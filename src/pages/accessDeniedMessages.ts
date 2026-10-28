@@ -54,9 +54,11 @@ export function getDeniedMessage(group: ScreenGroup, viewerRole: Role): DeniedMe
   switch (group) {
     case 'business':
       return viewerRole === 'consumer' ? FIGMA_BUSINESS_FOR_CONSUMER : GENERIC_DENIED_MESSAGE;
-    case 'consumerHome':
     case 'consumerShop':
       return viewerRole === 'company' ? FIGMA_SHOP_FOR_COMPANY : GENERIC_DENIED_MESSAGE;
+    case 'consumerHome':
+      // Figma 장보기 문구는 /shop/** 전용이라, 소비자 홈에는 공통 문구를 쓴다(사용자 지정).
+      return GENERIC_DENIED_MESSAGE;
     case 'consumerMyPage':
       return viewerRole === 'company' ? MY_PAGE_FOR_COMPANY : GENERIC_DENIED_MESSAGE;
     case 'consumerJoin':

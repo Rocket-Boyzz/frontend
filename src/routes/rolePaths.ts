@@ -13,7 +13,7 @@ export const ROLE_HOME_PATH: Record<Role, string> = {
 export const ROLE_HOME_LINK_LABEL: Record<Role, string> = {
   consumer: '홈으로 돌아가기',
   company: '기업 관리자 페이지로',
-  // Figma 변형 없음, 제안 문구(1차 계획에서 정함).
+  // Figma 변형 없음, 사용자 승인 문구.
   operator: '운영자 페이지로',
 };
 

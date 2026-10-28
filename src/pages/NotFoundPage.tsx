@@ -4,7 +4,7 @@ import { ErrorLayout } from '../layouts/ErrorLayout';
 import { ROUTES } from '../routes/paths';
 import { ROLE_HOME_LINK_LABEL, ROLE_HOME_PATH } from '../routes/rolePaths';
 
-// Figma 변형 없음, 제안 문구. 비회원이 랜딩으로 돌아가는 링크.
+// Figma 변형 없음, 사용자 승인 문구. 비회원이 랜딩으로 돌아가는 링크.
 const LANDING_LINK_LABEL = '처음 화면으로 돌아가기';
 
 /** 없는 주소. 로그인한 사용자는 역할 기본 화면으로, 그 밖에는 랜딩으로 돌아가는 링크를 둔다. */

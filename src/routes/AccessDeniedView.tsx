@@ -6,7 +6,7 @@ import { ROUTES } from './paths';
 import { ROLE_HOME_LINK_LABEL, ROLE_HOME_PATH } from './rolePaths';
 import type { ScreenGroup } from './screenGroups';
 
-// Figma 변형 없음, 제안 문구.
+// Figma 변형 없음, 사용자 승인 문구.
 const JOIN_RETURN_LABEL = '추가 정보 입력으로 돌아가기';
 
 interface AccessDeniedViewProps {

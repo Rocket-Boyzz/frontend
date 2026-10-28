@@ -27,6 +27,7 @@ const FIGMA_OPERATOR_ONLY =
 const OPERATOR_NOT_ALLOWED = '현재 운영자 계정으로 이용할 수 없는 화면입니다.';
 const MY_PAGE_FOR_COMPANY = '마이페이지는 소비자 계정에서 이용할 수 있습니다.';
 const JOIN_FOR_COMPANY = '이 화면은 소비자 계정에서만 이용할 수 있습니다.';
+const GENERIC_DENIED = '이 페이지에 접근할 권한이 없습니다.';
 const NOT_FOUND_TITLE = '페이지를 찾을 수 없습니다.';
 
 function escapeRegExp(text: string) {
@@ -130,11 +131,11 @@ describe('다른 역할 전용 화면 접근(SCR-034)', () => {
       returnPath: '/biz/admin',
     },
     {
-      name: '기업 → 소비자 홈',
+      name: '기업 → 소비자 홈(공통 문구)',
       viewer: company,
       path: '/home',
-      title: FIGMA_NO_PERMISSION,
-      description: FIGMA_SHOP_FOR_COMPANY,
+      title: GENERIC_DENIED,
+      description: null,
       navLabel: '기업 메뉴',
       returnLabel: '기업 관리자 페이지로',
       returnPath: '/biz/admin',
