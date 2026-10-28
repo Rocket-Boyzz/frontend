@@ -17,5 +17,10 @@ export default tseslint.config(
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // 테스트 코드는 Fast Refresh 대상이 아니라서 헬퍼 함수·상수를 컴포넌트와 함께 export해도 된다.
+    files: ['src/test/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
   prettier,
 );

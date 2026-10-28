@@ -19,6 +19,8 @@ Node.js 24 LTS와 npm을 사용합니다.
 - `npm run lint`: ESLint 검사
 - `npm run format`: Prettier 포맷 적용
 - `npm run format:check`: 포맷 검사
+- `npm run test`: 테스트 실행(Vitest)
+- `npm run test:watch`: 테스트 감시 모드
 - `npm run preview`: 빌드 미리보기
 
 ## 후속 작업
