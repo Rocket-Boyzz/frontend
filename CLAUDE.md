@@ -37,7 +37,7 @@
 - 린트: `npm run lint`
 - 포매팅 확인: `npm run format:check` (고치기: `npm run format`)
 - 빌드(타입 검사 포함): `npm run build`
-- 테스트: 아직 테스트 스크립트가 없다. 추가되면 여기에 적는다.
+- 테스트: `npm run test` (Vitest + React Testing Library, 감시 모드: `npm run test:watch`)
 
 ## 이 저장소에서 지킬 것
 - 브라우저는 백엔드 `/api/v1`만 부른다. AI 서버는 직접 부르지 않는다.

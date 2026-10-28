@@ -12,6 +12,8 @@ Node.js 24 LTS와 npm을 사용합니다.
 
 예시 API 주소는 실제 서버 주소가 아닙니다. 백엔드의 주소와 공통 경로를 확인하세요. `VITE_` 변수는 브라우저에 노출되므로 비밀 키를 넣지 마세요.
 
+로그인 연동 전에 역할별 화면을 확인하려면 `.env.local`에 `VITE_DEV_AUTH_MOCK=true`를 넣고 개발 서버를 실행하세요. 화면 구석의 패널에서 비로그인·소비자·기업·운영자 상태를 바꿀 수 있습니다. 개발 서버에서만 동작하고 배포 빌드에는 포함되지 않습니다. 이 값이 `true`인 채로 `npm run build`를 실행하면 빌드가 실패하므로, 빌드 전에 비워 두세요.
+
 ## 명령어
 
 - `npm run dev`: 개발 서버
@@ -19,6 +21,8 @@ Node.js 24 LTS와 npm을 사용합니다.
 - `npm run lint`: ESLint 검사
 - `npm run format`: Prettier 포맷 적용
 - `npm run format:check`: 포맷 검사
+- `npm run test`: 테스트 실행(Vitest)
+- `npm run test:watch`: 테스트 감시 모드
 - `npm run preview`: 빌드 미리보기
 
 ## 후속 작업
