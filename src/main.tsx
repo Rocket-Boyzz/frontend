@@ -16,8 +16,10 @@ interface AuthSetup {
 }
 
 async function loadAuthSetup(): Promise<AuthSetup> {
-  // 배포 빌드에서는 import.meta.env.DEV가 false로 바뀌어 아래 동적 import가 번들에서 빠진다.
-  if (import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_MOCK === 'true') {
+  // __DEV_AUTH_MOCK_ENABLED__는 빌드 명령에서 항상 false로 치환되어 아래 동적 import가 번들에서 빠진다.
+  // import.meta.env.DEV는 NODE_ENV에 따라 빌드에서도 true가 될 수 있어 단독 조건으로 쓰지 않는다.
+  // src/auth/dev는 이곳의 동적 import로만 불러온다(정적 import는 ESLint가 막는다).
+  if (__DEV_AUTH_MOCK_ENABLED__ && import.meta.env.DEV) {
     const { devAuthSource, DevAuthPanel } = await import('./auth/dev');
     return { source: devAuthSource, devTools: <DevAuthPanel /> };
   }
