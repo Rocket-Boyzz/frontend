@@ -18,3 +18,5 @@ export interface AuthSource {
   getSnapshot(): AuthState;
   subscribe(listener: () => void): () => void;
 }
+
+export type AuthenticatedState = Extract<AuthState, { status: 'authenticated' }>;

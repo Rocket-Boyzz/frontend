@@ -37,11 +37,14 @@ export default function App() {
         <Route path={ROUTES.join.path} element={<PlaceholderPage screen={ROUTES.join} />} />
       </Route>
 
-      <Route element={<RoleGuard area="consumer" allowedRoles={CONSUMER_ONLY} />}>
+      <Route element={<RoleGuard group="consumerHome" allowedRoles={CONSUMER_ONLY} />}>
         <Route
           path={ROUTES.consumerHome.path}
           element={<PlaceholderPage screen={ROUTES.consumerHome} />}
         />
+      </Route>
+
+      <Route element={<RoleGuard group="consumerMyPage" allowedRoles={CONSUMER_ONLY} />}>
         <Route path={ROUTES.myPage.path} element={<PlaceholderPage screen={ROUTES.myPage} />} />
         <Route
           path={ROUTES.myProfile.path}
@@ -49,7 +52,7 @@ export default function App() {
         />
       </Route>
 
-      <Route element={<RoleGuard area="consumer" allowedRoles={SHOP_VIEWERS} />}>
+      <Route element={<RoleGuard group="consumerShop" allowedRoles={SHOP_VIEWERS} />}>
         <Route path={ROUTES.shop.path} element={<PlaceholderPage screen={ROUTES.shop} />} />
         <Route
           path={ROUTES.shopProduct.path}
@@ -57,13 +60,13 @@ export default function App() {
         />
       </Route>
 
-      <Route element={<RoleGuard area="company" allowedRoles={COMPANY_ONLY} />}>
+      <Route element={<RoleGuard group="business" allowedRoles={COMPANY_ONLY} />}>
         <Route
           path={ROUTES.bizAdmin.path}
           element={
             <PlaceholderPage screen={ROUTES.bizAdmin}>
               <Link to={ROUTES.bizCreate.path} className="text-emerald-700 underline">
-                상품 생성 도우미로 새 상품 등록하기
+                상품 생성 도우미
               </Link>
             </PlaceholderPage>
           }
@@ -78,7 +81,7 @@ export default function App() {
         />
       </Route>
 
-      <Route element={<RoleGuard area="operator" allowedRoles={OPERATOR_ONLY} />}>
+      <Route element={<RoleGuard group="operator" allowedRoles={OPERATOR_ONLY} />}>
         <Route
           path={ROUTES.adminHome.path}
           element={<PlaceholderPage screen={ROUTES.adminHome} />}
