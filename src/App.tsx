@@ -5,6 +5,7 @@ import { AdminLoginPage } from './pages/auth/AdminLoginPage';
 import { BizLoginPage } from './pages/auth/BizLoginPage';
 import { BizSignupPage } from './pages/auth/BizSignupPage';
 import { ConsumerLoginPage } from './pages/auth/ConsumerLoginPage';
+import { JoinPage } from './pages/auth/JoinPage';
 import { LandingPage } from './pages/landing/LandingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -36,8 +37,9 @@ export default function App({ devRoutes }: AppProps) {
         <Route path={ROUTES.adminLogin.path} element={<AdminLoginPage />} />
       </Route>
 
+      {/* 화면 UI만 연결한다(ROC-28). 저장 요청·서버 오류·profileComplete 갱신은 연동 Task(ROC-29·30)가 props로 넘긴다. */}
       <Route element={<JoinGuard />}>
-        <Route path={ROUTES.join.path} element={<PlaceholderPage screen={ROUTES.join} />} />
+        <Route path={ROUTES.join.path} element={<JoinPage />} />
       </Route>
 
       <Route element={<RoleGuard group="consumerHome" allowedRoles={CONSUMER_ONLY} />}>

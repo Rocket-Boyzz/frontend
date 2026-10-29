@@ -1,13 +1,12 @@
-import { Navigate, useLocation } from 'react-router';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/useAuth';
-import { PublicLayout } from '../layouts/PublicLayout';
 import { AccessDeniedView } from './AccessDeniedView';
 import { ROUTES } from './paths';
 import { ROLE_LOGIN_PATH, type LoginRedirectState } from './rolePaths';
 
 /**
  * 가입 중 추가 정보 입력(/join). 프로필이 미완성인 소비자만 본다.
- * 아직 가입 절차 중이라 메뉴 없는 공개 레이아웃에 그린다.
+ * 화면(SCR-004 v2)이 인증 화면과 같은 분할 레이아웃(AuthShell)을 직접 그리므로 공통 헤더 레이아웃을 씌우지 않는다.
  */
 export function JoinGuard() {
   const auth = useAuth();
@@ -24,5 +23,5 @@ export function JoinGuard() {
 
   if (auth.profileComplete) return <Navigate to={ROUTES.consumerHome.path} replace />;
 
-  return <PublicLayout />;
+  return <Outlet />;
 }
