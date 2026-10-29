@@ -132,6 +132,28 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 - 브라우저 `<dialog>`의 `showModal()`로 띄워 배경을 비활성으로 만들고, 닫으면 열기 전에 포커스가 있던 요소로 포커스를 돌려줍니다.
 - 열려 있는 동안 배경 스크롤을 막습니다.
 
+### ModalFrame — 패널 모양이 다른 모달
+
+위 동작(포커스 복귀·Esc·딤 클릭·배경 스크롤 막기)만 쓰고 흰 상자는 화면이 직접 그릴 때 씁니다(SCR-009 가상 주문·결제, SCR-010 가상 주문 완료처럼 크기가 다르거나 모바일에서 전체 화면 시트인 모달). 그리는 동안 열려 있으므로 `open`이 false면 부모가 그리지 않습니다.
+
+| props              | 설명                                                                            |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `onClose`          | Esc·딤 클릭·브라우저가 닫은 경우                                                |
+| `labelledBy`       | 모달 이름이 되는 제목의 id                                                      |
+| `describedBy`      | 모달 설명이 되는 요소의 id                                                      |
+| `isDismissible`    | false면 Esc·딤 클릭으로 닫지 않음(결제 처리 중). 기본 true                      |
+| `paddingClassName` | 화면 가장자리와 패널 사이 여백. 기본 `p-4`. 모바일 전체 화면 시트는 `p-0 xl:p-4` |
+| `children`         | 패널. 크기·모서리·그림자(`shadow-modal`)는 패널이 정함                          |
+
+```tsx
+<ModalFrame onClose={onClose} labelledBy={titleId} paddingClassName="p-0 xl:p-4">
+  <div className="flex h-full w-full flex-col bg-surface xl:h-auto xl:w-130 xl:rounded-md xl:shadow-modal">
+    <h2 id={titleId}>가상 주문·결제</h2>
+    …
+  </div>
+</ModalFrame>
+```
+
 ```tsx
 <ConfirmModal
   open={isConfirmOpen}
