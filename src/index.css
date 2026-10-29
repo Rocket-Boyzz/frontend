@@ -133,6 +133,18 @@
 }
 
 /*
+ * hover 상태 레이어(공통 hover 규칙 3번). Figma에 hover 색이 없는, 색이 채워진 조작 요소(Point 버튼)에 쓴다.
+ * 새 색 값을 만들지 않고 action/ink를 8% 겹쳐 지금 배경을 한 단계 어둡게 보이게 한다.
+ * 비활성 요소에는 걸리지 않게 not-disabled:hover:state-dim 처럼 쓴다. 전체 규칙은 src/components/ui/README.md.
+ */
+@utility state-dim {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--color-ink) 8%, transparent),
+    color-mix(in srgb, var(--color-ink) 8%, transparent)
+  );
+}
+
+/*
  * 전역 기본 스타일. 글꼴은 @theme의 --font-sans를 Tailwind preflight가 html에 적용한다.
  * 클래스를 따로 주지 않은 글자는 Body/Default(14px Regular), text/primary, bg/page를 따른다.
  */

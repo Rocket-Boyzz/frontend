@@ -1,4 +1,5 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
+export { buttonClassName, type ButtonClassNameOptions } from './buttonStyles';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export {
   SelectField,

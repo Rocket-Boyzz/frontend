@@ -38,6 +38,8 @@ export type TextareaFieldProps = FieldBaseProps &
 const CONTROL_CLASS = cx(
   'w-full rounded-sm bg-surface px-3 text-body text-fg placeholder:text-cap',
   'disabled:cursor-not-allowed disabled:opacity-50',
+  // hover 규칙 2번(흰 바탕 → bg/sunken). 입력 중(포커스)에는 바탕을 바꾸지 않는다.
+  'not-disabled:hover:not-focus:bg-sunk',
   FOCUS_RING,
 );
 // Figma Field Error: 테두리를 1.5px(border-emphasis) err로 바꾼다.
