@@ -5,7 +5,7 @@ import { cx } from '../ui/classNames';
 import type { PriceRating, PriceRatingItem } from './checkoutTypes';
 
 /** 답 3개. 순서와 문구는 FR-028·Figma Price Rating(94:142). */
-export const PRICE_RATING_OPTIONS: ReadonlyArray<{ value: PriceRating; label: string }> = [
+const PRICE_RATING_OPTIONS: ReadonlyArray<{ value: PriceRating; label: string }> = [
   { value: 'expensive', label: '비싸다' },
   { value: 'fair', label: '적절하다' },
   { value: 'cheap', label: '싸다' },
