@@ -17,7 +17,7 @@ interface OperatorLayoutProps {
 
 export function OperatorLayout({ children }: OperatorLayoutProps) {
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-bg text-fg">
       <AppHeader homePath={ROUTES.adminHome.path} menu={OPERATOR_MENU} />
       {children ?? <Outlet />}
     </div>

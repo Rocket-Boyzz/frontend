@@ -17,7 +17,7 @@ interface BusinessLayoutProps {
 
 export function BusinessLayout({ children }: BusinessLayoutProps) {
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-bg text-fg">
       <AppHeader homePath={ROUTES.bizAdmin.path} menu={BUSINESS_MENU} />
       {children ?? <Outlet />}
     </div>

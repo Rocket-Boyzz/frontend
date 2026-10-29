@@ -6,6 +6,10 @@ import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
 import { anonymousAuthSource } from './auth/staticAuthSource';
 import type { AuthSource } from './auth/types';
+// 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)만 넣는다.
+// 굵기별 CSS는 글자 범위(unicode-range)별 조각으로 나뉘어 있어, 브라우저는 화면에 쓰인 글자의 조각만 받는다.
+import '@fontsource/noto-sans-kr/400.css';
+import '@fontsource/noto-sans-kr/700.css';
 import './index.css';
 
 const queryClient = new QueryClient();

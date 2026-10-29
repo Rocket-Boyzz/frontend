@@ -38,11 +38,13 @@ export type TextareaFieldProps = FieldBaseProps &
 const CONTROL_CLASS = cx(
   'w-full rounded-sm bg-surface px-3 text-body text-fg placeholder:text-cap',
   'disabled:cursor-not-allowed disabled:opacity-50',
+  // hover 규칙 2번(흰 바탕 → bg/sunken). 입력 중(포커스)에는 바탕을 바꾸지 않는다.
+  'not-disabled:hover:not-focus:bg-sunk',
   FOCUS_RING,
 );
-// Figma Field Error: 테두리를 1.5px err로 바꾼다. 테두리 두께는 Foundations 토큰이 없어 값 그대로 쓴다.
+// Figma Field Error: 테두리를 1.5px(border-emphasis) err로 바꾼다.
 const BORDER_DEFAULT = 'border border-line2';
-const BORDER_ERROR = 'border-[1.5px] border-err';
+const BORDER_ERROR = 'border-emphasis border-err';
 
 interface FieldA11y {
   controlId: string;

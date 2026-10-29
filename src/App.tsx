@@ -71,7 +71,7 @@ export default function App({ devRoutes }: AppProps) {
           path={ROUTES.bizAdmin.path}
           element={
             <PlaceholderPage screen={ROUTES.bizAdmin}>
-              <Link to={ROUTES.bizCreate.path} className="text-emerald-700 underline">
+              <Link to={ROUTES.bizCreate.path} className="text-fg2 underline hover:text-fg">
                 상품 생성 도우미
               </Link>
             </PlaceholderPage>

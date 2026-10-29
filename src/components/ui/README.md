@@ -11,6 +11,28 @@ import { Button, TextField, ConfirmModal, Notice } from '../components/ui';
 - 키보드 포커스는 모든 컴포넌트에서 `action/primary` 색 2px 외곽선으로 표시합니다(`classNames.ts`의 `FOCUS_RING`).
 - 개발 서버(`npm run dev`)에서 `/__dev/ui`를 열면 모든 컴포넌트와 상태를 볼 수 있습니다. 운영 빌드에는 들어가지 않습니다.
 
+## hover 규칙
+
+Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다. 새 색을 만들지 않고 Foundations 토큰 안에서 아래 순서로 정합니다. 화면에서 직접 만드는 조작 요소도 같은 규칙을 따릅니다.
+
+1. Figma에 hover 토큰이 있으면 그 토큰: `primary` 바탕 → `primary-d`
+2. 흰 바탕(`surface`) 조작 요소 → 바탕을 `bg/sunken`(`bg-sunk`)으로
+3. 색이 채워졌는데 hover 토큰이 없는 조작 요소 → `action/ink`를 8% 겹치는 상태 레이어(`state-dim`, `src/index.css`)
+4. 글자 링크 → 글자색을 한 단계 진하게(`text-sub` → `text-fg`, `text-fg2` → `text-fg`)
+5. 정보만 보여 주는 요소(Notice·Toast·Skeleton·Icon)에는 hover를 두지 않습니다. 그 안의 버튼은 Button 규칙을 따릅니다.
+6. 비활성 요소에는 hover를 걸지 않습니다(`not-disabled:hover:`·`enabled:hover:`). 입력칸은 입력 중(포커스)에도 바탕을 바꾸지 않습니다.
+
+| 컴포넌트·변형                  | hover                              | 규칙 |
+| ------------------------------ | ---------------------------------- | ---- |
+| Button `primary`               | `bg-primary` → `bg-primary-d`      | 1    |
+| Button `default`               | `bg-surface` → `bg-sunk`           | 2    |
+| Button `point`                 | `bg-point` + `state-dim`           | 3    |
+| TextField·SelectField·Textarea | `bg-surface` → `bg-sunk`           | 2, 6 |
+| Checkbox 미체크                | 상자 `bg-surface` → `bg-sunk`      | 2    |
+| Checkbox 체크                  | 상자 `bg-primary` → `bg-primary-d` | 1    |
+| Modal 닫기 버튼                | 투명 → `bg-sunk`                   | 2    |
+| Notice·Toast·Skeleton·Icon     | 없음                               | 5    |
+
 ## Button (Figma `29:26`)
 
 | props      | 값                                    | 기본값      | 설명                                               |
@@ -25,6 +47,14 @@ import { Button, TextField, ConfirmModal, Notice } from '../components/ui';
 ```tsx
 <Button variant="point" onClick={handleRequest}>진열 요청</Button>
 <Button variant="default" size="sm" disabled>임시 저장</Button>
+```
+
+페이지 이동은 `<button>`이 아니라 링크로 만듭니다. 버튼 모양이 필요하면 `buttonClassName`으로 같은 클래스를 붙입니다(`variant`·`size`·`className`, 기본값은 Button과 같음).
+
+```tsx
+<Link to={homePath} className={buttonClassName({ variant: 'point' })}>
+  홈으로 돌아가기
+</Link>
 ```
 
 ## 입력 필드: TextField · SelectField · TextareaField (Figma `30:54`)

@@ -12,7 +12,7 @@ interface ErrorLayoutProps {
 /** 메뉴 없는 공통 오류 레이아웃. 404와, 프로필 미완성 소비자에게 보여 주는 접근 불가 안내에 쓴다. */
 export function ErrorLayout({ homePath, children }: ErrorLayoutProps) {
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-bg text-fg">
       <AppHeader homePath={homePath} />
       {children ?? <Outlet />}
     </div>

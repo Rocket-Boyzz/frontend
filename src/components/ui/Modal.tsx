@@ -118,7 +118,8 @@ function ModalDialog({
             type="button"
             aria-label={closeLabel}
             onClick={onClose}
-            className={cx('-m-1 shrink-0 rounded-xs p-1', FOCUS_RING)}
+            // hover 규칙 2번(흰 바탕 → bg/sunken)
+            className={cx('-m-1 shrink-0 rounded-xs p-1 hover:bg-sunk', FOCUS_RING)}
           >
             <img src={closeIcon} alt="" width={20} height={20} className="block" />
           </button>
