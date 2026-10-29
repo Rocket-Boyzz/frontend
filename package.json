@@ -23,6 +23,7 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@amiceli/vitest-cucumber": "^8.0.0",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/dom": "^10.4.2",
