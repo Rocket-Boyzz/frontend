@@ -340,36 +340,35 @@ function VirtualCardPicker({
   return (
     <fieldset aria-describedby={noteId} className="flex min-w-0 flex-col gap-2">
       <legend className="sr-only">가상 카드 고르기</legend>
-      {/* 고른 카드는 3px 테두리가 크기에 더해져 Figma(199:2462 156×78, 나머지 150×72)처럼 조금 더 크다. */}
+      {/* 고른 카드는 3px 테두리가 크기에 더해져 Figma(199:2462 156×78, 나머지 150×72)처럼 조금 더 크다. */}{' '}
       <div className="flex items-start gap-2">
         {VIRTUAL_CARDS.map((card) => {
           const isSelected = cardId === card.id;
           return (
-            <label key={card.id} className="relative flex min-w-0 flex-1 cursor-pointer">
+            // 카드(label)가 바로 줄의 flex 항목이어야 고른 카드의 테두리가 크기에 더해진다.
+            // 색이 채워진 조작 요소라 hover는 상태 레이어(규칙 3). 그라데이션도 배경 이미지라 state-dim을
+            // 같은 요소에 걸면 덮어쓰므로 ::after 층에 건다. 고른 카드는 Figma 값 그대로 둔다.
+            // 그라데이션은 Figma처럼 sRGB로 섞는다(Tailwind 기본은 oklab).
+            <label
+              key={card.id}
+              className={cx(
+                'relative flex min-w-0 flex-1 cursor-pointer flex-col gap-3.5 overflow-hidden rounded-md bg-linear-to-r/srgb px-3 py-2.5 text-on-ink',
+                'after:pointer-events-none after:absolute after:inset-0',
+                'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary',
+                card.gradientClassName,
+                isSelected ? 'border-3 border-primary' : 'hover:after:state-dim',
+              )}
+            >
               <input
                 type="radio"
                 name={name}
                 value={card.id}
                 checked={isSelected}
                 onChange={() => onCardChange(card.id)}
-                className="peer sr-only"
+                className="sr-only"
               />
-              {/*
-                색이 채워진 조작 요소라 hover는 상태 레이어(규칙 3). 그라데이션도 배경 이미지라
-                state-dim을 같은 요소에 걸면 덮어쓰므로 ::after 층에 건다. 고른 카드는 Figma 값 그대로 둔다.
-              */}
-              <span
-                className={cx(
-                  'relative flex w-full flex-col gap-3.5 overflow-hidden rounded-md bg-linear-to-r px-3 py-2.5 text-on-ink',
-                  'after:pointer-events-none after:absolute after:inset-0',
-                  card.gradientClassName,
-                  isSelected ? 'border-3 border-primary' : 'hover:after:state-dim',
-                  PEER_FOCUS_RING,
-                )}
-              >
-                <span className="text-body-sm-strong whitespace-nowrap">{card.name}</span>
-                <span className="text-caption whitespace-nowrap">{card.maskedNumber}</span>
-              </span>
+              <span className="text-body-sm-strong whitespace-nowrap">{card.name}</span>
+              <span className="text-caption whitespace-nowrap">{card.maskedNumber}</span>
             </label>
           );
         })}
