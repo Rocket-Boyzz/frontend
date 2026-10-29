@@ -2,3 +2,6 @@ node_modules
 dist
 coverage
 package-lock.json
+
+# 팀 문서(Markdown)는 Prettier 형식을 따르지 않으므로 검사·자동 수정 대상에서 뺀다.
+*.md
