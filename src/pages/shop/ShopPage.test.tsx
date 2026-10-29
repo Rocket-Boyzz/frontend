@@ -84,6 +84,13 @@ describe('ShopPage(SCR-006)', () => {
     expect(handleOpenMenu).toHaveBeenCalledTimes(1);
   });
 
+  it('모바일 분류 칩 줄은 가로로 스크롤하되 스크롤바를 숨긴다(Figma 102:1075에 스크롤바 없음)', () => {
+    renderInRouter(<ShopPage categories={CATEGORIES} products={PRODUCTS} />);
+
+    const chipRow = screen.getByRole('button', { name: '카테고리' }).parentElement;
+    expect(chipRow).toHaveClass('overflow-x-auto', 'scrollbar-none');
+  });
+
   it('불러오는 중에는 자리표시와 안내를 보여 주고 상품 수는 숨긴다', () => {
     renderInRouter(<ShopPage categories={CATEGORIES} totalCount={24} isLoading />);
 

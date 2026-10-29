@@ -222,6 +222,19 @@
 }
 
 /*
+ * 스크롤은 유지하고 스크롤바만 숨긴다. 가로로 넘기는 칩 줄(장보기 모바일 분류 칩 102:1075)처럼
+ * Figma에 스크롤바가 없는 줄에 쓴다. Windows처럼 스크롤바가 자리를 차지하는 환경에서도 높이가 늘지 않는다.
+ * Firefox·최신 Chromium은 scrollbar-width, 그 밖의 WebKit 계열은 ::-webkit-scrollbar로 숨긴다.
+ */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
  * 남색 바탕의 48px 격자(Auth Panel/Pro grid 204:108, 랜딩 기업 소개 띠 grid 208:3029).
  * Figma는 1px 흰 선(불투명도 5%)으로 세로선을 x=48부터 높이 전체에, 가로선을 y=48부터 너비 전체에 그린다.
  * 반복 배경은 0 위치에도 선을 만들기 때문에 세로선·가로선을 나눠, 각각 왼쪽·위에서 48px 띄운 층에 그린다.

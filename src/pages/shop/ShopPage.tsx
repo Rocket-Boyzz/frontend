@@ -56,6 +56,9 @@ interface CategoryChipsProps {
 /**
  * 분류 칩 줄(97:160, 모바일 102:1075). 모바일은 가로 스크롤이고 맨 앞에 '카테고리' 칩과 구분선을 둔다.
  * 모바일 줄은 화면 오른쪽 끝까지 이어 스크롤되게 오른쪽 여백(16px)만큼 넓힌다.
+ * 스크롤바는 Figma에 없어 숨긴다(scrollbar-none). 키보드로 칩을 옮겨 다니면 브라우저가 포커스된 칩을 보이게 스크롤한다.
+ * 스크롤 줄은 위아래·왼쪽도 잘라내므로, 포커스 외곽선(2px + 간격 2px)이 보이게 4px 안쪽 여백을 두고
+ * 같은 크기의 바깥 음수 여백으로 배치를 그대로 둔다.
  */
 function CategoryChips({
   categories,
@@ -64,7 +67,7 @@ function CategoryChips({
   onOpenCategoryMenu,
 }: CategoryChipsProps) {
   return (
-    <div className="-mr-4 flex items-center gap-2 overflow-x-auto pr-4 xl:mr-0 xl:flex-wrap xl:overflow-visible xl:pr-0">
+    <div className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0">
       <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
         <img src={menuIcon16} alt="" width={16} height={16} />
         카테고리
