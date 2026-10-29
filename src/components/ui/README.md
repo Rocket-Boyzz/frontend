@@ -232,3 +232,38 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 <Logo variant="horizontal" className="h-9 w-33" />
 <Logo variant="symbol" alt="" className="size-8" />
 ```
+
+## TabChip (Figma `Tab Chip` 29:53)
+
+| props       | 설명                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `selected`  | 고른 칩이면 true(`aria-pressed`). 다른 화면을 여는 칩(장보기 모바일 '카테고리')은 비워 둡니다 |
+| `children`  | 칩 글자. 아이콘을 함께 넣으면 6px 간격으로 놓입니다                                            |
+| `className` | 배치용 클래스                                                                                  |
+
+높이 36, 좌우 14, `radius/pill`. 고른 칩은 `action/ink` 바탕에 굵은 글자, 고르지 않은 칩은 흰 바탕에 `border/strong` 테두리입니다. 그 밖의 `<button>` 속성은 그대로 전달됩니다.
+
+| 상태        | hover                     | 규칙 |
+| ----------- | ------------------------- | ---- |
+| 고르지 않음 | `bg-surface` → `bg-sunk`  | 2    |
+| 고름        | `bg-ink` + `state-dim`    | 3    |
+
+```tsx
+<TabChip selected={categoryId === null} onClick={() => onSelect(null)}>전체</TabChip>
+```
+
+## QtyStepper (Figma `Qty Stepper` 93:189)
+
+| props       | 설명                                                                   |
+| ----------- | ---------------------------------------------------------------------- |
+| `value`     | 현재 수량                                                              |
+| `onChange`  | 새 수량을 받는 함수                                                    |
+| `label`     | 묶음 이름. 기본 `수량`. 버튼은 "{label} 줄이기"·"{label} 늘리기"로 읽힘 |
+| `min`·`max` | 기본 `QTY_STEPPER_MIN`(1)·`QTY_STEPPER_MAX`(9). Figma 설명의 범위      |
+| `disabled`  | 두 버튼 모두 비활성                                                    |
+
+− 36 · 값 40 · + 36, `border/default` 테두리, `radius/sm`. 범위 끝에서는 해당 버튼이 비활성(50% 투명)입니다. 버튼 hover는 규칙 2(`bg-sunk`)입니다.
+
+```tsx
+<QtyStepper value={quantity} onChange={setQuantity} />
+```

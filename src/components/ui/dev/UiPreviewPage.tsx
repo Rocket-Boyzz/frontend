@@ -10,9 +10,11 @@ import {
   Modal,
   Notice,
   type NoticeTone,
+  QtyStepper,
   SelectField,
   Skeleton,
   SkeletonGroup,
+  TabChip,
   TextareaField,
   TextField,
   Toast,
@@ -264,6 +266,36 @@ function IconSection() {
   );
 }
 
+function TabChipSection() {
+  const [selected, setSelected] = useState('전체');
+
+  return (
+    <Section title="Tab Chip" figmaNode="29:53">
+      <div className="flex flex-wrap gap-2">
+        {['전체', '라면/면류', '음료'].map((label) => (
+          <TabChip key={label} selected={selected === label} onClick={() => setSelected(label)}>
+            {label}
+          </TabChip>
+        ))}
+        <TabChip disabled>비활성</TabChip>
+      </div>
+    </Section>
+  );
+}
+
+function QtyStepperSection() {
+  const [quantity, setQuantity] = useState(1);
+
+  return (
+    <Section title="Qty Stepper" figmaNode="93:189">
+      <div className="flex flex-wrap items-center gap-4">
+        <QtyStepper value={quantity} onChange={setQuantity} />
+        <QtyStepper value={1} onChange={() => {}} disabled label="비활성 수량" />
+      </div>
+    </Section>
+  );
+}
+
 /** 개발 서버 전용 공통 UI 컴포넌트 미리보기. 운영 빌드에는 들어가지 않는다(main.tsx 참고). */
 export function UiPreviewPage() {
   return (
@@ -283,6 +315,8 @@ export function UiPreviewPage() {
         <NoticeSection />
         <ToastSection />
         <IconSection />
+        <TabChipSection />
+        <QtyStepperSection />
       </main>
     </div>
   );

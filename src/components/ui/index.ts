@@ -14,7 +14,9 @@ export { ICON_NAMES, type IconName } from './iconSources';
 export { Logo, type LogoProps, type LogoVariant, SERVICE_NAME } from './Logo';
 export { ConfirmModal, type ConfirmModalProps, Modal, type ModalProps } from './Modal';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
+export { QTY_STEPPER_MAX, QTY_STEPPER_MIN, QtyStepper, type QtyStepperProps } from './QtyStepper';
 export { Skeleton, SkeletonGroup, type SkeletonGroupProps, type SkeletonProps } from './Skeleton';
+export { TabChip, type TabChipProps } from './TabChip';
 export {
   Toast,
   TOAST_DEFAULT_DURATION_MS,
