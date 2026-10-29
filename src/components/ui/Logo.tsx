@@ -1,3 +1,8 @@
+/*
+ * 화면 표시용 로고. Figma 원본(src/assets/brand/source, 가로형 1431×391·심볼 662×820, 합계 약 937KB)은
+ * 화면에서 최대 132px로만 그려서, 가장 큰 표시 크기의 3배(가로형 396×108·심볼 320×396)로 줄인 파일을 쓴다.
+ * 원본에서 다시 만들 때는 같은 비율을 유지한다. 원본 폴더는 import하지 않으므로 빌드에 들어가지 않는다.
+ */
 import logoHorizontal from '../../assets/brand/logo-horizontal.png';
 import logoSymbol from '../../assets/brand/logo-symbol.png';
 import { cx } from './classNames';
@@ -25,7 +30,7 @@ const LOGO_SOURCES: Record<LogoVariant, string> = {
 };
 
 /**
- * Figma 로고 원본 이미지. 크기는 화면마다 달라(헤더 132×36, 바닥글 102×28, 받침 안 32~132 정사각) className으로 정한다.
+ * Figma 로고 이미지. 크기는 화면마다 달라(헤더 132×36, 바닥글 102×28, 받침 안 32~132 정사각) className으로 정한다.
  */
 export function Logo({ variant, className, alt = SERVICE_NAME }: LogoProps) {
   return (
