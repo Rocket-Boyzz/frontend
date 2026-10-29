@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   Button,
   type ButtonSize,
@@ -18,24 +18,9 @@ import {
   Toast,
 } from '..';
 
-// 전역 글꼴은 ROC-23에서 정한다. 미리보기에서 Figma와 비교하려고 이 화면 안에서만 Noto Sans KR을 불러온다.
-const PREVIEW_FONT_HREF =
-  'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap';
-const PREVIEW_FONT_FAMILY = "'Noto Sans KR', system-ui, sans-serif";
-
 const BUTTON_VARIANTS: readonly ButtonVariant[] = ['point', 'primary', 'default'];
 const BUTTON_SIZES: readonly ButtonSize[] = ['lg', 'sm'];
 const NOTICE_TONES: readonly NoticeTone[] = ['note', 'warn', 'error', 'success'];
-
-function usePreviewFont() {
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = PREVIEW_FONT_HREF;
-    document.head.append(link);
-    return () => link.remove();
-  }, []);
-}
 
 interface SectionProps {
   title: string;
@@ -277,10 +262,8 @@ function IconSection() {
 
 /** 개발 서버 전용 공통 UI 컴포넌트 미리보기. 운영 빌드에는 들어가지 않는다(main.tsx 참고). */
 export function UiPreviewPage() {
-  usePreviewFont();
-
   return (
-    <div className="min-h-screen bg-surface text-fg" style={{ fontFamily: PREVIEW_FONT_FAMILY }}>
+    <div className="min-h-screen bg-surface text-fg">
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6">
         <header className="flex flex-col gap-1">
           <h1 className="text-h3 text-fg">공통 UI 컴포넌트 미리보기</h1>
