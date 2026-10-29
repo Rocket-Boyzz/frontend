@@ -1,5 +1,5 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { AuthShell, AuthStickyCta } from './AuthShell';
 
@@ -51,5 +51,52 @@ describe('AuthShell 화면 높이 레이아웃', () => {
       'max-lg:bottom-0',
       'max-lg:mt-auto',
     );
+  });
+
+  it('하단 고정 버튼 영역 위 여백은 기본 14라 폼 간격 14와 더해 앞 요소와 28을 둔다(ROC-26 화면)', () => {
+    renderShell();
+
+    const cta = screen.getByRole('button', { name: '로그인' }).parentElement;
+    expect(cta).toHaveClass('max-lg:pt-3.5');
+    expect(cta).not.toHaveClass('max-lg:pt-2.5');
+  });
+
+  it('ROC-28 — 폼 간격이 18인 화면은 버튼 영역 위 여백을 10으로 줄여 앞 요소와 28을 맞춘다(182:1794·199:2247)', () => {
+    renderInRouter(
+      <AuthStickyCta formGap={18}>
+        <button type="submit">저장하기</button>
+      </AuthStickyCta>,
+    );
+
+    const cta = screen.getByRole('button', { name: '저장하기' }).parentElement;
+    expect(cta).toHaveClass('max-lg:pt-2.5');
+    expect(cta).not.toHaveClass('max-lg:pt-3.5');
+  });
+});
+
+describe('AuthShell 오른쪽 위 링크', () => {
+  it('기본은 처음으로(/) 가는 링크다', () => {
+    renderShell();
+
+    expect(screen.getByRole('link', { name: '← 처음으로' })).toHaveAttribute('href', '/');
+  });
+
+  it('ROC-28 — 이동 대신 동작(onClick)을 넘기면 같은 모양의 버튼으로 그린다', () => {
+    const handleClick = vi.fn();
+    renderInRouter(
+      <AuthShell
+        screenId="SCR-004"
+        panel={null}
+        mobileHeader={null}
+        topLink={{ label: '계정 다시 고르기', onClick: handleClick }}
+      >
+        <p>본문</p>
+      </AuthShell>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '← 계정 다시 고르기' }));
+
+    expect(handleClick).toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: /처음으로/ })).not.toBeInTheDocument();
   });
 });

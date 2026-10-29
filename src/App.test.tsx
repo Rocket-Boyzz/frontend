@@ -38,6 +38,8 @@ const GUEST_HEADINGS = {
   adminLogin: '운영자 로그인',
 } as const;
 const ROLE_MENU_LABELS = ['소비자 메뉴', '기업 메뉴', '운영자 메뉴'];
+// SCR-004 추가 정보 입력 v2의 h1(Figma 181:1845, 닉네임을 넘기지 않은 라우트 연결 상태)
+const JOIN_HEADING = '연령대와 성별을 알려 주세요';
 
 function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -304,16 +306,18 @@ describe('소비자 프로필 완성 여부', () => {
       renderWithRoute(path, consumerIncomplete);
 
       expectPathname('/join');
-      expectScreenHeading(ROUTES.join.screenName);
+      expectScreenHeading(JOIN_HEADING);
     },
   );
 
-  it('프로필 미완성 소비자는 /join 을 메뉴 없는 레이아웃에서 본다', () => {
-    renderWithRoute('/join', consumerIncomplete);
+  it('프로필 미완성 소비자는 /join 에서 SCR-004 추가 정보 입력을 공통 헤더·메뉴 없이 본다(ROC-28)', () => {
+    const { container } = renderWithRoute('/join', consumerIncomplete);
 
     expectPathname('/join');
-    expectScreenHeading(ROUTES.join.screenName);
+    expect(container.querySelector('[data-screen-id="SCR-004"]')).toBeInTheDocument();
+    expectScreenHeading(JOIN_HEADING);
     expectNoMenu();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   });
 
   it('프로필 완성 소비자가 /join 에 오면 /home 으로 보낸다', () => {
