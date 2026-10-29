@@ -24,6 +24,7 @@
 | `api-convention` | API 설계·구현·연동 |
 | `ai-agent-rules` | AI 서버·에이전트·프롬프트 작업 |
 | `adr` | 결정을 기록하거나, 이미 정해진 결정이 있는지 찾을 때 |
+| `bdd-test` | 기능 구현·테스트 작성(.feature에서 시작하는 TDD), 테스트 규칙 점검(`/bdd-test check`) |
 
 ---
 
@@ -38,7 +39,7 @@
 - 린트: `npm run lint`
 - 포매팅 확인: `npm run format:check` (고치기: `npm run format`)
 - 빌드(타입 검사 포함): `npm run build`
-- 테스트: `npm run test` (Vitest + React Testing Library, 감시 모드: `npm run test:watch`)
+- 테스트: `npm run test` (Vitest + React Testing Library, 감시 모드: `npm run test:watch`). `.feature` 시나리오는 `src/features/`에서 vitest-cucumber로 실행하고 `@todo`는 빠진다(한 영역: `npx vitest run src/features/<영역>.feature.spec.tsx`)
 
 ## 이 저장소에서 지킬 것
 - 브라우저는 백엔드 `/api/v1`만 부른다. AI 서버는 직접 부르지 않는다.

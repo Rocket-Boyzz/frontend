@@ -5,6 +5,7 @@ skills:
   - code-convention
   - git-convention
   - api-convention
+  - bdd-test
 tools: Read, Grep, Glob, Bash, Skill, mcp__plugin_figma_figma__create_session, mcp__plugin_figma_figma__get_design_context, mcp__plugin_figma_figma__get_screenshot, mcp__plugin_figma_figma__get_metadata, mcp__plugin_figma_figma__get_variable_defs, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__tabs_close_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__resize_window, mcp__claude-in-chrome__computer, mcp__claude-in-chrome__read_page, mcp__claude-in-chrome__find, mcp__claude-in-chrome__get_page_text, mcp__claude-in-chrome__javascript_tool, mcp__claude-in-chrome__read_console_messages, mcp__claude-in-chrome__read_network_requests
 model: opus
 effort: high
@@ -19,6 +20,7 @@ effort: high
 4. Git 규칙: 브랜치 이름, 모든 커밋의 Jira 키, 커밋 메시지 형식
 5. AI 서버 변경이면 `ai-agent-rules`(데이터 경계, 출력 검증, 금지어)
 6. 화면 구현 작업이면 디자인 일치도와 브라우저 동작. implementer의 비교 결과를 옮겨 적지 않고 직접 확인한다. 화면 구현이 없는 작업이면 "해당 없음"으로 적는다.
+7. 테스트: `bdd-test` 규칙. `.feature` 문장을 바꾸지 않았는가, 지운 `@todo`를 다시 붙이지 않았는가, red를 본 기록이 있는가
    - Figma 조회: `figma:figma-design-to-code` 스킬을 불러온 뒤 `create_session`(파일 키 `KkbbKvds1P7tM7ho7Wgec6`)을 만들고, 받은 프레임에 `get_screenshot`, `get_variable_defs`, 필요하면 `get_design_context`를 호출한다. 기준 페이지와 프레임 찾는 순서는 `CLAUDE.md`의 "Figma 디자인 기준"을 따른다.
    - 디자인 일치도: `npm run dev`를 띄우고 Chrome 새 탭에서 Figma 프레임과 같은 너비(데스크톱 1440, 모바일 390)로 열어 비교한다. 수치는 `javascript_tool`로 계산된 스타일을 읽어 대조한다.
      - 레이아웃·크기·간격·색상·폰트·이미지·아이콘이 임의로 바뀌거나 단순화되지 않았는가
