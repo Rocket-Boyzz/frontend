@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import App from '../App';
@@ -17,15 +18,24 @@ export const TEST_AUTH_STATES = {
   operator: { status: 'authenticated', role: 'operator' },
 } as const satisfies Record<string, AuthState>;
 
+/** 테스트마다 새로 만드는 QueryClient. 실패한 요청을 다시 시도하지 않아 오류 상태를 바로 확인한다. */
+function createTestQueryClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+}
+
 /** 주어진 주소와 인증 공급자로 앱 라우트를 그린다. */
 export function renderWithRouteSource(path: string, source: AuthSource) {
   return render(
-    <AuthProvider source={source}>
-      <MemoryRouter initialEntries={[path]}>
-        <App />
-        <LocationProbe />
-      </MemoryRouter>
-    </AuthProvider>,
+    <QueryClientProvider client={createTestQueryClient()}>
+      <AuthProvider source={source}>
+        <MemoryRouter initialEntries={[path]}>
+          <App />
+          <LocationProbe />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
   );
 }
 

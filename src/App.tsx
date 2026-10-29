@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import type { Role } from './auth/types';
-import { AdminLoginPage } from './pages/auth/AdminLoginPage';
-import { BizLoginPage } from './pages/auth/BizLoginPage';
+import { AdminLoginContainer } from './pages/auth/AdminLoginContainer';
+import { BizLoginContainer } from './pages/auth/BizLoginContainer';
 import { BizSignupPage } from './pages/auth/BizSignupPage';
 import { ConsumerLoginPage } from './pages/auth/ConsumerLoginPage';
 import { JoinPage } from './pages/auth/JoinPage';
@@ -28,13 +28,13 @@ interface AppProps {
 export default function App({ devRoutes }: AppProps) {
   return (
     <Routes>
-      {/* 화면 UI만 연결한다(ROC-26). 제출·인증 상태·Toast 표시 조건은 연동 Task(ROC-27·30)가 props로 넘긴다. */}
+      {/* 기업·운영자 로그인은 API에 연결했다(ROC-27). 로그인되면 GuestOnlyGuard가 from 또는 역할 홈으로 보낸다. */}
       <Route element={<GuestOnlyGuard />}>
         <Route path={ROUTES.landing.path} element={<LandingPage />} />
         <Route path={ROUTES.consumerLogin.path} element={<ConsumerLoginPage />} />
-        <Route path={ROUTES.bizLogin.path} element={<BizLoginPage />} />
+        <Route path={ROUTES.bizLogin.path} element={<BizLoginContainer />} />
         <Route path={ROUTES.bizSignup.path} element={<BizSignupPage />} />
-        <Route path={ROUTES.adminLogin.path} element={<AdminLoginPage />} />
+        <Route path={ROUTES.adminLogin.path} element={<AdminLoginContainer />} />
       </Route>
 
       {/* 화면 UI만 연결한다(ROC-28). 저장 요청·서버 오류·profileComplete 갱신은 연동 Task(ROC-29·30)가 props로 넘긴다. */}
