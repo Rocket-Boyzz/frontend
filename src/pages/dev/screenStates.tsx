@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { CheckoutModal } from '../../components/checkout/CheckoutModal';
+import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
 import { productDetailPath } from '../../components/shop/productPaths';
 import { ROUTES } from '../../routes/paths';
@@ -15,11 +17,15 @@ import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
 import {
+  DEV_BUY_NOW_ITEMS,
   DEV_CATEGORIES,
+  DEV_CHECKOUT_ITEMS,
+  DEV_COMPLETED_ORDER,
   DEV_CONSUMER_HEADER,
   DEV_HOME_BANNERS,
   DEV_HOME_NEW_PRODUCTS,
   DEV_HOME_POPULAR_PRODUCTS,
+  DEV_PRICE_RATING_ITEMS,
   DEV_PRODUCT_CATEGORY_NAME,
   DEV_PRODUCT_CATEGORY_PATH,
   DEV_PRODUCT_DETAIL,
@@ -78,6 +84,29 @@ const DETAIL_DEFAULT: ProductDetailPageProps = {
   categoryName: DEV_PRODUCT_CATEGORY_NAME,
   categoryPath: DEV_PRODUCT_CATEGORY_PATH,
 };
+
+/** 소비자 홈 기본 화면. SCR-009·010 모달 프레임(100:500 등)의 배경도 이 화면이다. */
+const homeDefaultPage = () => (
+  <ConsumerHomePage
+    ageGroupLabel="20대"
+    banners={DEV_HOME_BANNERS}
+    newProducts={DEV_HOME_NEW_PRODUCTS}
+    popularProducts={DEV_HOME_POPULAR_PRODUCTS}
+  />
+);
+
+/*
+ * 가상 주문·결제·완료 모달은 연 화면 위에 뜬다. 여러 상품(장바구니 결제)은 Figma처럼 홈 위에,
+ * 바로 구매(상품 1개)는 상품 상세 위에 그린다. 미리보기라 닫기는 아무 일도 하지 않는다.
+ */
+const overHome = (modal: ReactNode) =>
+  homeScreen(
+    <>
+      {homeDefaultPage()}
+      {modal}
+    </>,
+  );
+const noop = () => {};
 
 const KAKAO_CONSENT: SocialConsentProps = {
   provider: 'kakao',
@@ -273,15 +302,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-005',
     title: '소비자 홈 · 기본',
     figmaNodes: ['96:5', '102:944'],
-    render: () =>
-      homeScreen(
-        <ConsumerHomePage
-          ageGroupLabel="20대"
-          banners={DEV_HOME_BANNERS}
-          newProducts={DEV_HOME_NEW_PRODUCTS}
-          popularProducts={DEV_HOME_POPULAR_PRODUCTS}
-        />,
-      ),
+    render: () => homeScreen(homeDefaultPage()),
   },
   {
     id: 'consumer-home-loading',
@@ -383,6 +404,100 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '상품 상세 · 담기·구매 불가(운영자 조회, Figma에 없음)',
     figmaNodes: [],
     render: () => detailScreen(<ProductDetailPage {...DETAIL_DEFAULT} canPurchase={false} />),
+  },
+  {
+    id: 'checkout',
+    screenId: 'SCR-009',
+    title: '가상 주문·결제 · 기본(3종 4개, 동의 체크)',
+    figmaNodes: ['100:500', '103:1175'],
+    render: () =>
+      overHome(<CheckoutModal open items={DEV_CHECKOUT_ITEMS} onClose={noop} initialIsAgreed />),
+  },
+  {
+    id: 'checkout-single',
+    screenId: 'SCR-009',
+    title: '가상 주문·결제 · 상품 상세 바로 구매(1개, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      detailScreen(
+        <>
+          <ProductDetailPage {...DETAIL_DEFAULT} />
+          <CheckoutModal open items={DEV_BUY_NOW_ITEMS} onClose={noop} />
+        </>,
+      ),
+  },
+  {
+    id: 'checkout-agree-error',
+    screenId: 'SCR-009',
+    title: '가상 주문·결제 · 동의 미체크 오류',
+    figmaNodes: ['199:2392'],
+    render: () =>
+      overHome(
+        <CheckoutModal open items={DEV_CHECKOUT_ITEMS} onClose={noop} initialHasSubmitAttempt />,
+      ),
+  },
+  {
+    id: 'checkout-processing',
+    screenId: 'SCR-009',
+    title: '가상 주문·결제 · 결제 처리 중',
+    figmaNodes: ['100:602'],
+    render: () =>
+      overHome(
+        <CheckoutModal
+          open
+          items={DEV_CHECKOUT_ITEMS}
+          onClose={noop}
+          initialIsAgreed
+          isSubmitting
+        />,
+      ),
+  },
+  {
+    id: 'checkout-failed',
+    screenId: 'SCR-009',
+    title: '가상 주문·결제 · 결제 실패(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      overHome(
+        <CheckoutModal
+          open
+          items={DEV_CHECKOUT_ITEMS}
+          onClose={noop}
+          initialIsAgreed
+          submitError={DEV_LOAD_ERROR}
+        />,
+      ),
+  },
+  {
+    id: 'order-complete',
+    screenId: 'SCR-010',
+    title: '가상 주문 완료 · 가격 평가 미응답(Figma에 없음, 카드 모양은 100:1248)',
+    figmaNodes: [],
+    render: () =>
+      overHome(
+        <OrderCompleteModal
+          open
+          order={DEV_COMPLETED_ORDER}
+          priceRatingItems={DEV_PRICE_RATING_ITEMS}
+          onClose={noop}
+        />,
+      ),
+  },
+  {
+    id: 'order-complete-rated',
+    screenId: 'SCR-010',
+    title: '가상 주문 완료 · 가격 평가 포함(1개 응답)',
+    figmaNodes: ['100:1165', '103:1225'],
+    render: () =>
+      overHome(
+        <OrderCompleteModal
+          open
+          order={DEV_COMPLETED_ORDER}
+          priceRatingItems={DEV_PRICE_RATING_ITEMS}
+          initialPriceRatings={{ [DEV_PRICE_RATING_ITEMS[0].productId]: 'fair' }}
+          onClose={noop}
+        />,
+      ),
   },
   {
     id: 'biz-login',

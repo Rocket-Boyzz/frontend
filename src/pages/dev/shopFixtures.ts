@@ -4,6 +4,11 @@
  * imageUrl을 비워 둔다(ProductImage가 이미지 자리 바탕만 그린다).
  */
 import type {
+  CheckoutItem,
+  CompletedOrder,
+  PriceRatingItem,
+} from '../../components/checkout/checkoutTypes';
+import type {
   ProductCategory,
   ProductDetail,
   ProductSummary,
@@ -102,6 +107,34 @@ export const DEV_PRODUCT_DETAIL: ProductDetail = {
 };
 export const DEV_PRODUCT_CATEGORY_NAME = '과자/떡/베이커리';
 export const DEV_PRODUCT_CATEGORY_PATH = ['가공식품', '과자/떡/베이커리', '스낵'] as const;
+
+function checkoutItem(product: ProductSummary, quantity: number): CheckoutItem {
+  return { productId: product.id, productName: product.name, price: product.price, quantity };
+}
+
+/** SCR-009 가상 주문·결제(100:500·103:1175) 주문 상품: 3종 4개, 8,600원. */
+export const DEV_CHECKOUT_ITEMS: readonly CheckoutItem[] = [
+  checkoutItem(COLA, 2),
+  checkoutItem(CHIPS, 1),
+  checkoutItem(GIMBAP, 1),
+];
+
+/** SCR-009를 상품 상세에서 바로 구매로 열었을 때(상품 1개). Figma에는 1개 프레임이 없다. */
+export const DEV_BUY_NOW_ITEMS: readonly CheckoutItem[] = [checkoutItem(SQUID, 1)];
+
+/** SCR-010 가상 주문 완료(100:1165·103:1225) 주문 결과. */
+export const DEV_COMPLETED_ORDER: CompletedOrder = {
+  orderNo: '2610281422',
+  payLabel: '새벽카드',
+  totalAmount: 8600,
+};
+
+/** SCR-010 가격 평가를 묻는 상품(100:1237·100:1248). 감자칩은 묻지 않는 예시다. */
+export const DEV_PRICE_RATING_ITEMS: readonly PriceRatingItem[] = [COLA, GIMBAP].map((product) => ({
+  productId: product.id,
+  productName: product.name,
+  price: product.price,
+}));
 
 /** 소비자 헤더 예시(Header/Consumer 93:52). */
 export const DEV_CONSUMER_HEADER = { nickname: '장보는곰', cartCount: 3 } as const;
