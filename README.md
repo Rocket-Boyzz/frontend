@@ -7,12 +7,14 @@ React, TypeScript, Vite, Tailwind CSS 기반 초기 프로젝트입니다. React
 Node.js 24 LTS와 npm을 사용합니다.
 
 1. `npm install`로 패키지를 설치합니다.
-2. `.env.example`을 복사해 `.env.local`을 만들고 백엔드 주소를 설정합니다. PowerShell: `Copy-Item .env.example .env.local`
+2. `.env.example`을 복사해 `.env.local`을 만듭니다. PowerShell: `Copy-Item .env.example .env.local`
 3. `npm run dev`를 실행하고 표시된 주소로 접속합니다.
 
-예시 API 주소는 실제 서버 주소가 아닙니다. 백엔드의 주소를 확인하세요. 공통 경로 `/api/v1`은 앱이 붙이므로 `VITE_API_BASE_URL`에는 주소만 넣습니다. `VITE_` 변수는 브라우저에 노출되므로 비밀 키를 넣지 마세요.
+로컬 개발에서는 `VITE_API_BASE_URL`을 비워 둡니다. 앱은 같은 출처의 `/api/v1`을 부르고, 개발 서버가 `/api` 요청을 백엔드(기본 `http://localhost:8080`, 바꾸려면 `VITE_DEV_API_PROXY_TARGET`)로 넘깁니다. 브라우저 입장에서는 같은 출처라 백엔드 CORS 설정이 없어도 되고, refreshToken 쿠키도 그대로 오갑니다. 백엔드를 먼저 띄워 두세요.
 
-`VITE_API_BASE_URL`이 없어도 앱은 실행됩니다. 랜딩, 개발용 인증 Mock(`VITE_DEV_AUTH_MOCK`), 컴포넌트·화면 미리보기(`/__dev/ui`, `/__dev/screens`)처럼 API를 부르지 않는 화면은 그대로 볼 수 있습니다. 로그인·가입처럼 API를 부르는 동작은 요청을 보내지 않고 "서버 주소 설정이 없어 요청을 보내지 못했어요" 안내를 보이며, 브라우저 콘솔에도 설정하라는 오류가 한 번 나옵니다.
+백엔드가 다른 출처에 있을 때만 `VITE_API_BASE_URL`에 절대 주소를 넣습니다(공통 경로 `/api/v1`은 앱이 붙이므로 주소만). 이때는 백엔드에 CORS 설정(이 화면의 출처를 명시하고 `allowCredentials` 켜기)이 있어야 요청과 쿠키가 오갑니다. `VITE_` 변수는 브라우저에 노출되므로 비밀 키를 넣지 마세요.
+
+배포 환경에서 `VITE_API_BASE_URL`을 비워 두면 같은 출처의 `/api`를 백엔드로 넘기는 설정(리버스 프록시 등)이 필요합니다.
 
 소비자 소셜 로그인을 쓰려면 `.env.local`에 제공자 앱 키(`VITE_OAUTH_KAKAO_CLIENT_ID`, `VITE_OAUTH_NAVER_CLIENT_ID`, `VITE_OAUTH_GOOGLE_CLIENT_ID`)를 넣습니다. 비어 있는 제공자는 버튼을 누르면 "준비 중" 안내가 나옵니다. 콜백 주소 `{접속 주소}/oauth/callback/{kakao|naver|google}`를 각 제공자 콘솔의 Redirect URI와 백엔드 `OAUTH_ALLOWED_REDIRECT_URIS`에 같은 값으로 등록해야 합니다.
 

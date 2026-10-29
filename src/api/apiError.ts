@@ -11,18 +11,12 @@ export const CLIENT_ERROR_CODES = {
   unexpectedResponse: 'UNEXPECTED_RESPONSE',
   /** axios 밖에서 난 오류. */
   unknown: 'UNKNOWN_ERROR',
-  /** 서버 주소(VITE_API_BASE_URL)가 설정되지 않아 요청을 보내지 않음. */
-  config: 'CONFIG_ERROR',
 } as const;
 
 const CLIENT_ERROR_CODE_SET: ReadonlySet<string> = new Set(Object.values(CLIENT_ERROR_CODES));
 
 /** 연결 실패·서버 내부 오류일 때 화면에 보이는 문구. 서버 내부 문구는 사용자에게 보이지 않는다. */
 export const RETRY_LATER_MESSAGE = '서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
-
-/** 서버 주소 설정이 없을 때 화면에 보이는 문구. 배포 설정 문제라 다시 시도해도 해결되지 않는다. */
-export const CONFIG_MISSING_MESSAGE =
-  '서버 주소 설정이 없어 요청을 보내지 못했어요. 서비스 관리자에게 알려 주세요.';
 
 /** 입력 오류의 필드별 이유(공통 오류 형식 `details.fields`). */
 export interface ApiFieldError {
@@ -125,7 +119,6 @@ export function unexpectedResponseError(status: number): ApiError {
  * 업무 오류(4xx)는 서버 message를 그대로 쓰고, 연결 실패·서버 내부 오류(5xx)는 다시 시도 문구를 쓴다.
  */
 export function getApiErrorMessage(error: ApiError): string {
-  if (error.code === CLIENT_ERROR_CODES.config) return CONFIG_MISSING_MESSAGE;
   if (CLIENT_ERROR_CODE_SET.has(error.code)) return RETRY_LATER_MESSAGE;
   if (error.status !== null && error.status >= 500) return RETRY_LATER_MESSAGE;
   return error.message || RETRY_LATER_MESSAGE;

@@ -1,28 +1,33 @@
-import { describe, expect, it, vi } from 'vitest';
-import {
-  ApiError,
-  CLIENT_ERROR_CODES,
-  CONFIG_MISSING_MESSAGE,
-  getApiErrorMessage,
-} from './apiError';
-import { createApiClient } from './client';
+import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
+import { describe, expect, it } from 'vitest';
+import { API_BASE_PATH, createApiClient } from './client';
 
-describe('서버 주소 설정이 없을 때 (ROC-27)', () => {
-  it('ROC-27: 클라이언트는 만들어지고(앱이 멈추지 않음), 요청할 때 CONFIG_ERROR로 실패한다', async () => {
-    const client = createApiClient(undefined);
-    const adapter = vi.fn();
+/** 요청을 보내지 않고, axios가 만든 최종 요청 주소(baseURL + url)를 돌려주는 어댑터. */
+const echoAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => ({
+  status: 200,
+  statusText: '',
+  headers: {},
+  config,
+  data: `${config.baseURL ?? ''}${config.url ?? ''}`,
+});
 
-    const request = client.get('/companies/me', { adapter });
+describe('API 주소 (ROC-27)', () => {
+  it.each([undefined, '', '   '])(
+    'ROC-27: VITE_API_BASE_URL이 비어 있으면(%j) 같은 출처의 /api/v1로 보낸다(개발 서버 프록시)',
+    async (apiOrigin) => {
+      const client = createApiClient(apiOrigin);
 
-    await expect(request).rejects.toBeInstanceOf(ApiError);
-    await expect(request).rejects.toMatchObject({ code: CLIENT_ERROR_CODES.config, status: null });
-    expect(adapter).not.toHaveBeenCalled();
-  });
+      const response = await client.get<string>('/companies/me', { adapter: echoAdapter });
 
-  it('ROC-27: 화면에는 서버 주소 설정이 없다는 문구를 보인다', () => {
-    const error = new ApiError({ status: null, code: CLIENT_ERROR_CODES.config, message: '' });
+      expect(client.defaults.baseURL).toBe(API_BASE_PATH);
+      expect(response.data).toBe('/api/v1/companies/me');
+    },
+  );
 
-    expect(getApiErrorMessage(error)).toBe(CONFIG_MISSING_MESSAGE);
+  it('ROC-27: 절대 주소가 있으면 {주소}/api/v1로 보낸다', () => {
+    expect(createApiClient('http://api.example').defaults.baseURL).toBe(
+      'http://api.example/api/v1',
+    );
   });
 
   it('ROC-27: 주소 끝의 / 는 한 번만 이어 붙인다', () => {
