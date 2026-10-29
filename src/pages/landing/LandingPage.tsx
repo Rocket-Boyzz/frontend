@@ -6,7 +6,10 @@ import glowApricot from '../../assets/landing/hero-glow-apricot.svg';
 import glowIndigo from '../../assets/landing/hero-glow-indigo.svg';
 import glowPrimary from '../../assets/landing/hero-glow-primary.svg';
 import { GridLines } from '../../components/brand/GridLines';
-import { ReactionMockCard } from '../../components/brand/ReactionMockCard';
+import {
+  ReactionMockCard,
+  type ReactionMockCardProps,
+} from '../../components/brand/ReactionMockCard';
 import { buttonClassName, Logo, Toast } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
@@ -219,11 +222,12 @@ function TrustStrip() {
 
 const BIZ_PROCESS = ['상품 페이지 초안', '운영자 검토·진열', '반응 리포트'];
 
-const MOBILE_KPIS = [
+/** 기업 소개 띠의 예시 지표. 데스크톱 예시 카드(208:3088)와 모바일 지표 칸(209:2955)이 같은 값을 쓴다. */
+const LANDING_EXAMPLE_KPIS: ReactionMockCardProps['kpis'] = [
   { label: '노출', value: '986' },
   { label: '상세 조회율', value: '31.4%' },
   { label: '가상 구매', value: '57건' },
-] as const;
+];
 
 const BIZ_LOGIN_TEXT_LINK = cx(
   'rounded-xs text-body-strong whitespace-nowrap text-tint2 hover:text-on-ink',
@@ -282,11 +286,7 @@ function BusinessBand() {
             className="relative w-110 shrink-0 self-stretch"
             productName="매콤 닭가슴살 컵밥"
             summary="테스트 2주차 · 30대 남성 반응 높음"
-            kpis={[
-              { label: '노출', value: '986' },
-              { label: '상세 조회율', value: '31.4%' },
-              { label: '가상 구매', value: '57건' },
-            ]}
+            kpis={LANDING_EXAMPLE_KPIS}
           />
         </div>
       </section>
@@ -303,7 +303,7 @@ function BusinessBand() {
             상품 페이지 초안 → 운영자 검토·진열 → 반응 리포트
           </p>
           <ul aria-label="예시 데이터" className="flex gap-2 text-on-ink">
-            {MOBILE_KPIS.map((kpi) => (
+            {LANDING_EXAMPLE_KPIS.map((kpi) => (
               <li
                 key={kpi.label}
                 className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-tile bg-on-ink/8 p-2.5"
