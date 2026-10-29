@@ -26,6 +26,7 @@ export type JoinStep = 'profile' | 'welcome';
 /** 가입 진행률. SCR-003 소셜 모의 인증이 1단계, 이 화면이 마지막 2단계다(Figma "2 / 2"). */
 const JOIN_STEP = { current: 2, total: 2 } as const;
 
+/** back 기본값. AuthShell 오른쪽 위 기본 링크와 같다. */
 const HOME_BACK: AuthBackAction = { label: '처음으로', to: ROUTES.landing.path };
 
 export interface JoinPageProps {
@@ -46,8 +47,13 @@ export interface JoinPageProps {
   isSubmitting?: boolean;
   /** 저장 실패(서버 오류 message·requestId. 예: PROFILE_REQUIRED). Figma에 없는 상태라 오류 Notice로 보인다. */
   error?: ProfileRequestError;
-  /** 모바일 상단 ← 동작. 없으면 처음으로(/) 이동한다(데스크톱 "← 처음으로"와 같다). */
-  onBack?: () => void;
+  /**
+   * 데스크톱 오른쪽 위 "← {label}"과 모바일 ←(입력 단계)의 동작. 한 값으로 두 곳을 함께 바꾼다.
+   * 페이지 이동이면 { label, to }, 이동 전에 할 일이 있으면(로그아웃 등) { label, onClick }.
+   * 기본은 처음으로(/)지만, 로그인한 미완성 소비자는 / → GuestOnlyGuard → /home → /join으로 되돌아와 눌러도 그대로다.
+   * 실제 대상(로그아웃 후 처음으로, SCR-003 등)은 연동(ROC-29·30)이 정한다.
+   */
+  back?: AuthBackAction;
   /**
    * 환영 화면 "장보기 시작하기". 버튼은 홈(/home)으로 가는 링크이고, 누를 때 이 콜백도 부른다.
    * 인증 상태의 profileComplete 갱신 시점을 연동(ROC-29·30)이 정할 수 있게 열어 둔다.
@@ -265,18 +271,18 @@ export function JoinPage({
   onSubmit,
   isSubmitting = false,
   error,
-  onBack,
+  back = HOME_BACK,
   onStartShopping,
 }: JoinPageProps) {
   // 환영 단계의 첫 안내 문구가 고른 연령대를 쓰므로 선택 값은 단계 밖(이 컴포넌트)에 둔다.
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(initialAgeGroup);
   const [gender, setGender] = useState<Gender | null>(initialGender);
-  const back: AuthBackAction = onBack ? { label: '이전으로', onClick: onBack } : HOME_BACK;
 
   if (step === 'welcome') {
     return (
       <AuthShell
         screenId={SCREEN_ID}
+        topLink={back}
         panel={
           <AuthPanelConsumer
             title="환영해요!"
@@ -293,6 +299,7 @@ export function JoinPage({
   return (
     <AuthShell
       screenId={SCREEN_ID}
+      topLink={back}
       panel={
         <AuthPanelConsumer
           title="마지막 단계예요"

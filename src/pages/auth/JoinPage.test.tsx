@@ -102,6 +102,50 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('저장하지 못했어요');
   });
 
+  describe('처음으로(데스크톱 오른쪽 위 링크·모바일 ←)', () => {
+    it('ROC-28 — 기본은 지금처럼 처음으로(/) 간다', () => {
+      renderInRouter(<JoinPage />);
+
+      expect(screen.getByRole('link', { name: '← 처음으로' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
+    });
+
+    it('ROC-28 — back으로 데스크톱 링크와 모바일 ←의 이동 대상을 함께 바꾼다', () => {
+      renderInRouter(<JoinPage back={{ label: '계정 다시 고르기', to: '/login' }} />);
+
+      expect(screen.getByRole('link', { name: '← 계정 다시 고르기' })).toHaveAttribute(
+        'href',
+        '/login',
+      );
+      expect(screen.getByRole('link', { name: '계정 다시 고르기' })).toHaveAttribute(
+        'href',
+        '/login',
+      );
+      expect(screen.queryByRole('link', { name: /처음으로/ })).not.toBeInTheDocument();
+    });
+
+    it('ROC-28 — back에 동작(onClick)을 넘기면 두 곳 모두 버튼이 되어 그 동작을 부른다', () => {
+      const handleBack = vi.fn();
+      renderInRouter(<JoinPage back={{ label: '로그아웃하고 처음으로', onClick: handleBack }} />);
+
+      fireEvent.click(screen.getByRole('button', { name: '← 로그아웃하고 처음으로' }));
+      fireEvent.click(screen.getByRole('button', { name: '로그아웃하고 처음으로' }));
+
+      expect(handleBack).toHaveBeenCalledTimes(2);
+    });
+
+    it('ROC-28 — 환영 화면의 데스크톱 링크도 같은 back을 쓴다', () => {
+      renderInRouter(
+        <JoinPage step="welcome" back={{ label: '계정 다시 고르기', to: '/login' }} />,
+      );
+
+      expect(screen.getByRole('link', { name: '← 계정 다시 고르기' })).toHaveAttribute(
+        'href',
+        '/login',
+      );
+    });
+  });
+
   describe('가입 완료 환영(181:1935)', () => {
     it('ROC-28 — 고른 연령대로 첫 안내를 쓰고, 장보기 시작하기는 홈으로 간다', () => {
       const handleStart = vi.fn();

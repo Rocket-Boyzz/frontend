@@ -2,14 +2,36 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import type { AuthBackAction } from './AuthMobileHeader';
 
-export interface AuthTopLink {
-  /** 화살표(←) 뒤에 붙는 이름. 예: "처음으로" */
-  label: string;
-  to: string;
-}
+/**
+ * 오른쪽 위 "← {label}"의 동작. 모바일 ←(AuthBackAction)과 같은 모양이라 한 값으로 두 곳을 함께 바꿀 수 있다.
+ * 페이지 이동이면 to(링크), 이동 전에 할 일이 있으면(로그아웃 등) onClick(버튼).
+ */
+export type AuthTopLink = AuthBackAction;
 
 const HOME_TOP_LINK: AuthTopLink = { label: '처음으로', to: ROUTES.landing.path };
+
+const TOP_LINK_CLASS = cx(
+  'absolute top-8 right-12 hidden rounded-xs text-body-sm-strong text-sub hover:text-fg lg:block',
+  FOCUS_RING,
+);
+
+function TopLink({ action }: { action: AuthTopLink }) {
+  const text = `← ${action.label}`;
+  if ('to' in action) {
+    return (
+      <Link to={action.to} className={TOP_LINK_CLASS}>
+        {text}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={action.onClick} className={TOP_LINK_CLASS}>
+      {text}
+    </button>
+  );
+}
 
 export interface AuthShellProps {
   /** 1024px 이상 왼쪽 브랜드 패널(AuthPanelPro·AuthPanelConsumer). */
@@ -19,8 +41,8 @@ export interface AuthShellProps {
   /** 오른쪽 위 "← 처음으로" 링크를 보일지(1024px 이상). 운영자 로그인은 Figma에서 숨겼다(201:562 opacity 0). */
   showHomeLink?: boolean;
   /**
-   * 오른쪽 위 링크의 이름과 주소. 기본은 "처음으로"(/).
-   * 내 정보 수정(SCR-004 199:2126)은 "← 마이페이지"로 마이페이지에 돌아간다.
+   * 오른쪽 위 링크의 이름과 동작. 기본은 "처음으로"(/).
+   * 내 정보 수정(SCR-004 199:2126)은 "← 마이페이지"로 마이페이지에 돌아가고, 가입(/join)은 연동 쪽이 이동 대상을 바꾼다.
    */
   topLink?: AuthTopLink;
   /** 폼 영역 내용. 1024px 이상에서는 너비 400 가운데 정렬. */
@@ -69,17 +91,7 @@ export function AuthShell({
       */}
       <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto max-lg:scroll-pb-35 lg:relative lg:min-w-0 lg:items-center lg:py-14">
         {mobileHeader}
-        {showHomeLink && (
-          <Link
-            to={topLink.to}
-            className={cx(
-              'absolute top-8 right-12 hidden rounded-xs text-body-sm-strong text-sub hover:text-fg lg:block',
-              FOCUS_RING,
-            )}
-          >
-            ← {topLink.label}
-          </Link>
-        )}
+        {showHomeLink && <TopLink action={topLink} />}
         <div className="flex w-full flex-1 flex-col px-4 lg:my-auto lg:max-w-100 lg:flex-none lg:px-0">
           {children}
         </div>
