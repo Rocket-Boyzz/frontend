@@ -38,6 +38,22 @@ describe('OrderCompleteModal(SCR-010) — ROC-33', () => {
     expect(within(dialog).getByText('실제로 나간 돈').nextElementSibling).toHaveTextContent('0원');
   });
 
+  it('모바일 시트(1280px 미만)에서도 결제 수단 줄을 보여 준다(D23 완료에 카드 이름 표시)', () => {
+    // jsdom은 Tailwind CSS를 읽지 않으므로, 반응형 접두사가 없는 기본(모바일) 숨김 규칙만 넣어 확인한다.
+    const style = document.createElement('style');
+    style.textContent = '.hidden { display: none; }';
+    document.head.append(style);
+    try {
+      renderComplete();
+
+      const payRow = screen.getByText('결제 수단').closest('div');
+      expect(payRow).toBeVisible();
+      expect(payRow).toHaveTextContent('새벽카드 (가상)');
+    } finally {
+      style.remove();
+    }
+  });
+
   it('결제 수단 이름이 없으면 결제 수단 줄을 두지 않는다', () => {
     renderComplete({ order: { orderNo: '2610281422', payLabel: null, totalAmount: 8600 } });
 

@@ -98,14 +98,17 @@ function OrderCompleteDialog({
             </p>
           </div>
 
-          {/* 주문 결과. 모바일(103:1235)은 안쪽 여백 14·줄 간격 6이고 결제 수단 줄이 없다. */}
+          {/*
+            주문 결과. 모바일(103:1235)은 안쪽 여백 14·줄 간격 6이다.
+            결제 수단 줄은 Figma 모바일 프레임에는 없지만, 완료 화면에 카드 이름을 보이기로 한 결정(Guide D23)에 따라 모든 너비에서 보인다.
+          */}
           <dl className="flex flex-col gap-1.5 rounded-md bg-sunk p-3.5 xl:gap-2 xl:p-4">
             <div className="flex items-start justify-between gap-3 text-body-sm">
               <dt className="text-sub">주문번호</dt>
               <dd className="text-fg">{order.orderNo}</dd>
             </div>
             {order.payLabel && (
-              <div className="hidden items-start justify-between gap-3 text-body-sm xl:flex">
+              <div className="flex items-start justify-between gap-3 text-body-sm">
                 <dt className="text-sub">결제 수단</dt>
                 <dd className="text-fg">{order.payLabel} (가상)</dd>
               </div>
