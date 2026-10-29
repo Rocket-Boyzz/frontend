@@ -1,0 +1,79 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { SelectField, TextareaField, TextField } from './Field';
+
+describe('TextField', () => {
+  it('레이블로 입력칸을 찾을 수 있고, 필수 표시는 aria-required로 알린다', () => {
+    render(<TextField label="상품명" required />);
+
+    const input = screen.getByRole('textbox', { name: '상품명' });
+    expect(input).toHaveAttribute('aria-required', 'true');
+    // 브라우저 기본 검증 말풍선을 띄우지 않으려고 native required는 쓰지 않는다.
+    expect(input).not.toHaveAttribute('required');
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('오류 문구를 입력칸과 연결하고 오류 상태로 표시한다', () => {
+    render(
+      <TextField label="상품명" helperText="20자 이내" errorMessage="상품명을 입력해 주세요." />,
+    );
+
+    const input = screen.getByRole('textbox', { name: '상품명' });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('상품명을 입력해 주세요.');
+    // 오류가 있으면 도움말 대신 오류 문구를 보여 준다.
+    expect(screen.queryByText('20자 이내')).not.toBeInTheDocument();
+  });
+
+  it('보조 설명·도움말·바깥에서 준 설명을 모두 연결한다', () => {
+    render(
+      <>
+        <p id="extra">추가 안내</p>
+        <TextField label="가격" hint="선택" helperText="원 단위" aria-describedby="extra" />
+      </>,
+    );
+
+    expect(screen.getByRole('textbox', { name: '가격' })).toHaveAccessibleDescription(
+      '선택 원 단위 추가 안내',
+    );
+  });
+
+  it('id를 주면 그 id로 레이블을 연결한다', () => {
+    render(<TextField id="product-name" label="상품명" />);
+
+    expect(screen.getByRole('textbox', { name: '상품명' })).toHaveAttribute('id', 'product-name');
+  });
+
+  it('비활성이면 입력할 수 없다', () => {
+    render(<TextField label="상품명" disabled />);
+
+    expect(screen.getByRole('textbox', { name: '상품명' })).toBeDisabled();
+  });
+});
+
+describe('SelectField', () => {
+  it('목록을 레이블과 연결하고 오류를 알린다', () => {
+    render(
+      <SelectField label="카테고리" errorMessage="카테고리를 선택해 주세요.">
+        <option value="">선택</option>
+        <option value="snack">과자</option>
+      </SelectField>,
+    );
+
+    const select = screen.getByRole('combobox', { name: '카테고리' });
+    expect(select).toHaveAttribute('aria-invalid', 'true');
+    expect(select).toHaveAccessibleDescription('카테고리를 선택해 주세요.');
+    expect(screen.getByRole('option', { name: '과자' })).toBeInTheDocument();
+  });
+});
+
+describe('TextareaField', () => {
+  it('여러 줄 입력칸을 레이블과 연결하고 오류를 알린다', () => {
+    render(<TextareaField label="상품 소개" errorMessage="상품 소개를 입력해 주세요." />);
+
+    const textarea = screen.getByRole('textbox', { name: '상품 소개' });
+    expect(textarea.tagName).toBe('TEXTAREA');
+    expect(textarea).toHaveAttribute('aria-invalid', 'true');
+    expect(textarea).toHaveAccessibleDescription('상품 소개를 입력해 주세요.');
+  });
+});
