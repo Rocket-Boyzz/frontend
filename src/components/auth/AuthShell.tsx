@@ -50,8 +50,10 @@ export function AuthShell({
       {/*
         데스크톱 위아래 여백 56: Figma는 40이지만, 폼이 넘쳐 위로 붙을 때 오른쪽 위 "처음으로"(위 32 + 높이 20)에 겹치지 않게 늘렸다.
         여백이 위아래 같아 폼이 들어갈 때의 세로 위치(가운데)는 Figma와 같다.
+        모바일 scroll-padding-bottom 140: 키보드로 이동한 입력칸이 하단 고정 버튼 영역에 가리지 않게 한다(WCAG 2.4.11).
+        버튼 영역이 가장 높은 화면(가입 완료, 버튼 2개: 위 14 + 48 + 8 + 48 + 아래 20 = 138)에 맞췄다.
       */}
-      <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto lg:relative lg:min-w-0 lg:items-center lg:py-14">
+      <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto max-lg:scroll-pb-35 lg:relative lg:min-w-0 lg:items-center lg:py-14">
         {mobileHeader}
         {showHomeLink && (
           <Link

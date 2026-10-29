@@ -35,6 +35,8 @@ describe('AuthShell 화면 높이 레이아웃', () => {
     expect(main).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden');
     // 1024px 미만: 상단 브랜드 영역도 스크롤 영역 안 맨 위에 있어 폼과 함께 스크롤된다.
     expect(main.firstElementChild).toBe(screen.getByTestId('mobile-header'));
+    // 키보드로 이동한 입력칸이 하단 고정 버튼 영역(최대 138)에 가리지 않게 아래 스크롤 여백 140을 둔다.
+    expect(main).toHaveClass('max-lg:scroll-pb-35');
     // 데스크톱: 폼은 가운데(my-auto)이고 넘치면 위부터 보인다. 너비는 최대 400이고 좁아지면 줄어든다.
     const formBox = screen.getByTestId('form').parentElement;
     expect(formBox).toHaveClass('w-full', 'lg:max-w-100', 'lg:my-auto');
