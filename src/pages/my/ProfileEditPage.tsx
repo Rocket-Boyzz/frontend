@@ -122,7 +122,10 @@ function ProfileEditForm({
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(initialAgeGroup);
   const [gender, setGender] = useState<Gender | null>(initialGender);
   const isComplete = ageGroup !== null && gender !== null;
-  const showSaved = !saveError && savedProfile && isSameProfile(savedProfile, ageGroup, gender);
+  // 저장 실패가 없고, 지금 선택이 방금 저장한 값과 같을 때만 저장 완료 안내를 보인다.
+  const isSavedNoticeVisible = Boolean(
+    !saveError && savedProfile && isSameProfile(savedProfile, ageGroup, gender),
+  );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,7 +136,7 @@ function ProfileEditForm({
   return (
     <form noValidate onSubmit={handleSubmit} className="contents">
       {saveError && <ProfileSaveErrorNotice error={saveError} />}
-      {showSaved && (
+      {isSavedNoticeVisible && savedProfile && (
         <Notice tone="success">
           저장했어요 · 다음 반응부터 {profileSummaryLabel(savedProfile)}으로 집계돼요.
         </Notice>
