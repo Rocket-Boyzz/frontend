@@ -6,7 +6,11 @@ import { readSignupToken } from '../../auth/signupToken';
 import { OAUTH_PENDING_STORAGE_KEY, prepareOAuthLogin } from '../../auth/socialLogin';
 import { navigateToExternalUrl } from '../../routes/externalNavigation';
 import { errorBody, mockApi, type MockApiReply } from '../../test/mockApi';
-import { LOCATION_TEST_ID, renderWithRouteSource } from '../../test/renderWithRoute';
+import {
+  LOCATION_STATE_TEST_ID,
+  LOCATION_TEST_ID,
+  renderWithRouteSource,
+} from '../../test/renderWithRoute';
 import { SOCIAL_LOGIN_MESSAGES } from './socialLoginMessages';
 
 vi.mock('../../routes/externalNavigation', () => ({ navigateToExternalUrl: vi.fn() }));
@@ -166,6 +170,32 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
     await waitFor(() => expectPathname('/login'));
     expect(server?.calls).toHaveLength(0);
     expect(screen.getByText(SOCIAL_LOGIN_MESSAGES.callback.stateMismatch)).toBeInTheDocument();
+  });
+
+  it('ROC-27: 콜백 실패 문구는 한 번 보인 뒤 history 상태에서 지워 새로고침하면 다시 보이지 않는다', async () => {
+    startedCallbackPath('kakao');
+
+    renderWithRouteSource('/login/callback/kakao?code=code-1&state=forged', sessionAuthSource);
+
+    await waitFor(() => expectPathname('/login'));
+    expect(screen.getByText(SOCIAL_LOGIN_MESSAGES.callback.stateMismatch)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId(LOCATION_STATE_TEST_ID)).toHaveTextContent('null'),
+    );
+    // 지운 뒤에도 지금 화면의 문구는 유지한다.
+    expect(screen.getByText(SOCIAL_LOGIN_MESSAGES.callback.stateMismatch)).toBeInTheDocument();
+  });
+
+  it('ROC-27: 콜백 실패 문구는 다음 제공자를 고르면 사라진다', async () => {
+    startedCallbackPath('kakao');
+    renderWithRouteSource('/login/callback/kakao?code=code-1&state=forged', sessionAuthSource);
+    await waitFor(() => expectPathname('/login'));
+
+    fireEvent.click(screen.getByRole('button', { name: '카카오로 계속하기' }));
+
+    expect(
+      screen.queryByText(SOCIAL_LOGIN_MESSAGES.callback.stateMismatch),
+    ).not.toBeInTheDocument();
   });
 
   it('ROC-27: 제공자가 error를 돌려주면 백엔드를 부르지 않고 /login에서 문구를 보인다', async () => {

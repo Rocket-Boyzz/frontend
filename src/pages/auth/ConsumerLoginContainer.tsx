@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { prepareOAuthLogin } from '../../auth/socialLogin';
 import type { SocialProvider } from '../../components/auth';
 import { navigateToExternalUrl } from '../../routes/externalNavigation';
@@ -14,8 +14,18 @@ import { readSocialLoginError, SOCIAL_LOGIN_MESSAGES } from './socialLoginMessag
  */
 export function ConsumerLoginContainer() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [startErrorMessage, setStartErrorMessage] = useState<string>();
+  // 콜백 실패 문구는 처음 그릴 때 한 번 읽어 화면 상태로 옮긴다(아래에서 history 상태는 지운다).
+  const [errorMessage, setErrorMessage] = useState(() => readSocialLoginError(location.state));
+  const hasCallbackErrorInHistory = readSocialLoginError(location.state) !== undefined;
+
+  useEffect(() => {
+    // history 상태에 남겨 두면 새로고침·뒤로 가기 때마다 지난 실패 문구가 다시 보인다.
+    if (hasCallbackErrorInHistory) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [hasCallbackErrorInHistory, location.pathname, navigate]);
 
   useEffect(() => {
     // 제공자 화면에서 뒤로 가기로 돌아오면 브라우저가 이 화면을 그대로 되살릴 수 있다(bfcache). 버튼 잠금을 푼다.
@@ -32,16 +42,16 @@ export function ConsumerLoginContainer() {
       result = prepareOAuthLogin(provider, readRedirectFromPath(location.state));
     } catch (error) {
       console.error('[auth] 소셜 로그인 시작 정보를 저장하지 못했습니다.', error);
-      setStartErrorMessage(SOCIAL_LOGIN_MESSAGES.storageUnavailable);
+      setErrorMessage(SOCIAL_LOGIN_MESSAGES.storageUnavailable);
       return;
     }
 
     if (!result.ok) {
-      setStartErrorMessage(SOCIAL_LOGIN_MESSAGES.notConfigured(provider));
+      setErrorMessage(SOCIAL_LOGIN_MESSAGES.notConfigured(provider));
       return;
     }
 
-    setStartErrorMessage(undefined);
+    setErrorMessage(undefined);
     setIsRedirecting(true);
     navigateToExternalUrl(result.authorizeUrl);
   }
@@ -50,7 +60,7 @@ export function ConsumerLoginContainer() {
     <ConsumerLoginPage
       onSelectProvider={handleSelectProvider}
       isPending={isRedirecting}
-      errorMessage={startErrorMessage ?? readSocialLoginError(location.state)}
+      errorMessage={errorMessage}
     />
   );
 }

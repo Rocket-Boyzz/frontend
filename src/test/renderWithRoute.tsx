@@ -8,7 +8,7 @@ import { createStaticAuthSource } from '../auth/staticAuthSource';
 import type { AuthSource, AuthState } from '../auth/types';
 import { LocationProbe } from './LocationProbe';
 
-export { FROM_TEST_ID, LOCATION_TEST_ID } from './testIds';
+export { FROM_TEST_ID, LOCATION_STATE_TEST_ID, LOCATION_TEST_ID } from './testIds';
 
 export const TEST_AUTH_STATES = {
   loading: { status: 'loading' },
