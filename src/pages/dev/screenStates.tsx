@@ -6,9 +6,11 @@ import { AdminLoginPage } from '../auth/AdminLoginPage';
 import { BizLoginPage } from '../auth/BizLoginPage';
 import { BizSignupPage } from '../auth/BizSignupPage';
 import { ConsumerLoginPage } from '../auth/ConsumerLoginPage';
+import { JoinPage, type JoinPageProps } from '../auth/JoinPage';
 import type { SocialConsentProps } from '../auth/SocialConsent';
 import { ConsumerLayout } from '../../layouts/ConsumerLayout';
 import { LandingPage } from '../landing/LandingPage';
+import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
@@ -80,6 +82,21 @@ const DETAIL_DEFAULT: ProductDetailPageProps = {
 const KAKAO_CONSENT: SocialConsentProps = {
   provider: 'kakao',
   profile: { nickname: '장보는곰', ageRange: null, gender: null },
+};
+
+/** SCR-004 선택 완료 예시(Figma 181:1809·182:1794: 20대·여성). */
+const JOIN_SELECTED: JoinPageProps = {
+  nickname: '장보는곰',
+  initialAgeGroup: '20대',
+  initialGender: '여',
+};
+
+/** 내 정보 수정 기존 값 예시(Figma 199:2126·199:2247: 20대·여성). */
+const PROFILE_EDIT_DEFAULT: ProfileEditPageProps = {
+  nickname: '장보는곰',
+  initialAgeGroup: '20대',
+  initialGender: '여',
+  header: DEV_CONSUMER_HEADER,
 };
 
 export const SCREEN_STATES: readonly ScreenState[] = [
@@ -154,6 +171,102 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         }}
       />
     ),
+  },
+  {
+    id: 'join',
+    screenId: 'SCR-004',
+    title: '추가 정보 입력 v2 · 선택 완료',
+    figmaNodes: ['181:1809', '182:1794'],
+    render: () => <JoinPage {...JOIN_SELECTED} />,
+  },
+  {
+    id: 'join-unselected',
+    screenId: 'SCR-004',
+    title: '추가 정보 입력 v2 · 미선택',
+    figmaNodes: ['181:1871'],
+    render: () => <JoinPage nickname="장보는곰" />,
+  },
+  {
+    id: 'join-submitting',
+    screenId: 'SCR-004',
+    title: '추가 정보 입력 · 저장 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => <JoinPage {...JOIN_SELECTED} isSubmitting />,
+  },
+  {
+    id: 'join-error',
+    screenId: 'SCR-004',
+    title: '추가 정보 입력 · 저장 실패(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <JoinPage
+        {...JOIN_SELECTED}
+        error={{ message: '연령대와 성별을 모두 골라 주세요.', requestId: 'req_7f3c21' }}
+      />
+    ),
+  },
+  {
+    id: 'join-welcome',
+    screenId: 'SCR-004',
+    title: '가입 완료 v2 · 환영',
+    figmaNodes: ['181:1935', '182:1827'],
+    render: () => <JoinPage {...JOIN_SELECTED} step="welcome" />,
+  },
+  {
+    id: 'profile-edit',
+    screenId: 'SCR-004',
+    title: '내 정보 수정 · 기본',
+    figmaNodes: ['199:2126', '199:2247'],
+    render: () => <ProfileEditPage {...PROFILE_EDIT_DEFAULT} />,
+  },
+  {
+    id: 'profile-edit-saved',
+    screenId: 'SCR-004',
+    // Figma 199:2188은 타일이 20대인데 안내 문구가 "30대·여성"이다. 화면은 지금 선택과 같은 저장 값일 때만 안내를 보이므로 30대로 맞췄다.
+    title: '내 정보 수정 · 저장 완료(타일은 30대로 맞춤)',
+    figmaNodes: ['199:2188'],
+    render: () => (
+      <ProfileEditPage
+        {...PROFILE_EDIT_DEFAULT}
+        initialAgeGroup="30대"
+        savedProfile={{ ageGroup: '30대', gender: '여' }}
+      />
+    ),
+  },
+  {
+    id: 'profile-edit-loading',
+    screenId: 'SCR-004',
+    title: '내 정보 수정 · 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => <ProfileEditPage nickname="장보는곰" header={DEV_CONSUMER_HEADER} isLoading />,
+  },
+  {
+    id: 'profile-edit-load-error',
+    screenId: 'SCR-004',
+    title: '내 정보 수정 · 불러오기 실패(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <ProfileEditPage
+        nickname="장보는곰"
+        header={DEV_CONSUMER_HEADER}
+        loadError={DEV_LOAD_ERROR}
+        onRetry={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'profile-edit-submitting',
+    screenId: 'SCR-004',
+    title: '내 정보 수정 · 저장 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => <ProfileEditPage {...PROFILE_EDIT_DEFAULT} isSubmitting />,
+  },
+  {
+    id: 'profile-edit-save-error',
+    screenId: 'SCR-004',
+    title: '내 정보 수정 · 저장 실패(Figma에 없음)',
+    figmaNodes: [],
+    render: () => <ProfileEditPage {...PROFILE_EDIT_DEFAULT} saveError={DEV_LOAD_ERROR} />,
   },
   {
     id: 'consumer-home',
