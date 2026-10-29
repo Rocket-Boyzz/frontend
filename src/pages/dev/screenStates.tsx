@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { LoadError } from '../../components/shop/LoadErrorNotice';
 import { productDetailPath } from '../../components/shop/productPaths';
 import { ROUTES } from '../../routes/paths';
 import { AdminLoginPage } from '../auth/AdminLoginPage';
@@ -60,6 +61,9 @@ const homeScreen = (page: ReactNode) => withConsumerLayout(ROUTES.consumerHome.p
 const shopScreen = (page: ReactNode) => withConsumerLayout(ROUTES.shop.path, page);
 const detailScreen = (page: ReactNode) =>
   withConsumerLayout(productDetailPath(DEV_PRODUCT_DETAIL.id), page);
+
+/** 조회 오류 예시. 서버 message가 없는 경우라 화면은 기본 문구를 보여 준다(Figma에 없는 상태). */
+const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
 
 const SHOP_DEFAULT: ShopPageProps = {
   categories: DEV_CATEGORIES,
@@ -178,8 +182,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-005',
     title: '소비자 홈 · 조회 오류(Figma에 없음)',
     figmaNodes: [],
-    render: () =>
-      homeScreen(<ConsumerHomePage errorMessage="" requestId="req_7f3c21" onRetry={() => {}} />),
+    render: () => homeScreen(<ConsumerHomePage error={DEV_LOAD_ERROR} onRetry={() => {}} />),
   },
   {
     id: 'consumer-home-empty',
@@ -209,12 +212,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     figmaNodes: [],
     render: () =>
       shopScreen(
-        <ShopPage
-          categories={DEV_CATEGORIES}
-          errorMessage=""
-          requestId="req_7f3c21"
-          onRetry={() => {}}
-        />,
+        <ShopPage categories={DEV_CATEGORIES} error={DEV_LOAD_ERROR} onRetry={() => {}} />,
       ),
   },
   {
@@ -264,8 +262,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-007',
     title: '상품 상세 · 조회 오류(Figma에 없음)',
     figmaNodes: [],
-    render: () =>
-      detailScreen(<ProductDetailPage errorMessage="" requestId="req_7f3c21" onRetry={() => {}} />),
+    render: () => detailScreen(<ProductDetailPage error={DEV_LOAD_ERROR} onRetry={() => {}} />),
   },
   {
     id: 'product-detail-view-only',

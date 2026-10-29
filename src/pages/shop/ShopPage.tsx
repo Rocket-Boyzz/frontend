@@ -1,7 +1,7 @@
 import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { EmptyState } from '../../components/shop/EmptyState';
-import { LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import {
   PRODUCT_GRID_CLASS,
   ProductCard,
@@ -34,9 +34,8 @@ export interface ShopPageProps {
   totalCount?: number;
   /** 첫 페이지 불러오는 중. */
   isLoading?: boolean;
-  /** 조회 실패. 서버 오류 message를 넘긴다(빈 문자열이면 기본 문구). */
-  errorMessage?: string;
-  requestId?: string;
+  /** 조회 실패. 있으면 오류 상태다(message가 없으면 기본 문구). 서버 오류의 message·requestId를 넘긴다. */
+  error?: LoadError;
   onRetry?: () => void;
   /** 다음 페이지가 있으면 true. 목록 끝에 '상품 더 보기' 버튼을 둔다. */
   hasMore?: boolean;
@@ -112,8 +111,7 @@ export function ShopPage({
   products = [],
   totalCount,
   isLoading = false,
-  errorMessage,
-  requestId,
+  error,
   onRetry,
   hasMore = false,
   isLoadingMore = false,
@@ -129,14 +127,8 @@ export function ShopPage({
         </SkeletonGroup>
       );
     }
-    if (errorMessage !== undefined) {
-      return (
-        <LoadErrorNotice
-          message={errorMessage || undefined}
-          requestId={requestId}
-          onRetry={onRetry}
-        />
-      );
+    if (error) {
+      return <LoadErrorNotice error={error} onRetry={onRetry} />;
     }
     if (products.length === 0) {
       // Figma에 없는 상태(전체 목록이 빈 경우). 검색 결과 없음 상자 모양으로 만들었다.
@@ -177,7 +169,7 @@ export function ShopPage({
     );
   }
 
-  const showCount = totalCount !== undefined && !isLoading && errorMessage === undefined;
+  const showCount = totalCount !== undefined && !isLoading && !error;
 
   return (
     <main

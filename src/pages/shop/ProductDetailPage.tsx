@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import backIcon16 from '../../assets/shop/icon-back-16.svg';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { formatPrice } from '../../components/shop/formatPrice';
-import { LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { ProductImage } from '../../components/shop/ProductImage';
 import type { ProductDetail, ProductQuantitySelection } from '../../components/shop/productTypes';
 import {
@@ -41,9 +41,8 @@ export interface ProductDetailPageProps {
   /** '장보기'·'이전 목록으로'·모바일 뒤로 가기가 가는 주소. 들어온 목록(검색·분류 포함)을 넘긴다. 기본은 /shop. */
   listPath?: string;
   isLoading?: boolean;
-  /** 조회 실패. 서버 오류 message를 넘긴다(빈 문자열이면 기본 문구). */
-  errorMessage?: string;
-  requestId?: string;
+  /** 조회 실패. 있으면 오류 상태다(message가 없으면 기본 문구). 서버 오류의 message·requestId를 넘긴다. */
+  error?: LoadError;
   onRetry?: () => void;
   /** 볼 수 없는 상품(진열 종료·중단, 404). 199:2280·199:2321 안내를 보여 준다. */
   isUnavailable?: boolean;
@@ -385,8 +384,7 @@ export function ProductDetailPage({
   categoryPath,
   listPath = ROUTES.shop.path,
   isLoading = false,
-  errorMessage,
-  requestId,
+  error,
   onRetry,
   isUnavailable = false,
   canPurchase = true,
@@ -427,18 +425,15 @@ export function ProductDetailPage({
     );
   }
 
-  if (errorMessage !== undefined || !product) {
+  // 상품 없이 오류도 없으면(연동 실수) 기본 문구로 오류를 보여 준다.
+  if (error || !product) {
     return (
       <main
         data-screen-id={SCREEN_ID}
         className={cx(CONSUMER_CONTAINER_CLASS, 'flex flex-col gap-4 pt-4 pb-6 xl:pt-8 xl:pb-16')}
       >
         <h1 className="sr-only">상품 상세</h1>
-        <LoadErrorNotice
-          message={errorMessage || undefined}
-          requestId={requestId}
-          onRetry={onRetry}
-        />
+        <LoadErrorNotice error={error ?? {}} onRetry={onRetry} />
       </main>
     );
   }

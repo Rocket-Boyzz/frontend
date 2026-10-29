@@ -78,7 +78,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('홈 상품을 불러오는 중');
     unmount();
 
-    const errorView = renderInRouter(<ConsumerHomePage errorMessage="" />);
+    const errorView = renderInRouter(<ConsumerHomePage error={{}} />);
     expect(screen.getByRole('alert')).toHaveTextContent('상품을 불러오지 못했어요.');
     errorView.unmount();
 

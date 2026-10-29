@@ -100,7 +100,7 @@ describe('ShopPage(SCR-006)', () => {
 
   it('조회 오류면 기본 문구와 다시 시도 버튼을 보여 준다', () => {
     const handleRetry = vi.fn();
-    renderInRouter(<ShopPage errorMessage="" requestId="req_1" onRetry={handleRetry} />);
+    renderInRouter(<ShopPage error={{ requestId: 'req_1' }} onRetry={handleRetry} />);
 
     expect(screen.getByRole('alert')).toHaveTextContent('상품을 불러오지 못했어요.');
     expect(screen.getByText('req_1')).toBeInTheDocument();

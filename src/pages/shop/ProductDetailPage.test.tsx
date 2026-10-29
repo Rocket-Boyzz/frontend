@@ -123,7 +123,9 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('상품 정보를 불러오는 중');
     unmount();
 
-    renderInRouter(<ProductDetailPage errorMessage="서버 오류예요." onRetry={handleRetry} />);
+    renderInRouter(
+      <ProductDetailPage error={{ message: '서버 오류예요.' }} onRetry={handleRetry} />,
+    );
     expect(screen.getByRole('alert')).toHaveTextContent('서버 오류예요.');
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(handleRetry).toHaveBeenCalledTimes(1);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { EmptyState } from '../../components/shop/EmptyState';
-import { LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import {
   PRODUCT_GRID_CLASS,
   ProductCard,
@@ -45,9 +45,8 @@ export interface ConsumerHomePageProps {
   /** 사용자 연령대. 있으면 신상품 제목을 "{연령대}가 좋아할 신상품"으로 쓴다. 예: "20대" */
   ageGroupLabel?: string;
   isLoading?: boolean;
-  /** 조회 실패. 서버 오류 message를 넘긴다(빈 문자열이면 기본 문구). */
-  errorMessage?: string;
-  requestId?: string;
+  /** 조회 실패. 있으면 오류 상태다(message가 없으면 기본 문구). 서버 오류의 message·requestId를 넘긴다. */
+  error?: LoadError;
   onRetry?: () => void;
   /** 신상 월드컵 참여. 월드컵 화면이 아직 없어 없으면 버튼을 aria-disabled(포커스는 남고 비활성 모양)로 둔다. */
   onJoinWorldCup?: () => void;
@@ -280,24 +279,16 @@ export function ConsumerHomePage({
   popularProducts = [],
   ageGroupLabel,
   isLoading = false,
-  errorMessage,
-  requestId,
+  error,
   onRetry,
   onJoinWorldCup,
 }: ConsumerHomePageProps) {
-  const hasError = errorMessage !== undefined;
   const isEmpty = newProducts.length === 0 && popularProducts.length === 0;
 
   function renderContent() {
     if (isLoading) return <HomeSkeleton />;
-    if (hasError) {
-      return (
-        <LoadErrorNotice
-          message={errorMessage || undefined}
-          requestId={requestId}
-          onRetry={onRetry}
-        />
-      );
+    if (error) {
+      return <LoadErrorNotice error={error} onRetry={onRetry} />;
     }
     return (
       <>
