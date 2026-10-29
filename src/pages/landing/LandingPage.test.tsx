@@ -16,7 +16,8 @@ describe('LandingPage(SCR-001)', () => {
     expect(hrefsOf('로그인')).toEqual(['/login']);
     expect(hrefsOf(/^기업 서비스 시작/)).toEqual(['/biz/login', '/biz/login', '/biz/login']);
     expect(hrefsOf(/기업용 서비스/)).toEqual(['/biz/login', '/biz/login', '/biz/login']);
-    expect(hrefsOf('이미 회원이에요 · 기업 로그인 ›')).toEqual(['/biz/login']);
+    // 기업 소개 띠의 "이미 회원이에요 · 기업 로그인 ›" 링크는 사용자 요청으로 지웠다.
+    expect(screen.queryByText(/이미 회원이에요/)).not.toBeInTheDocument();
   });
 
   it('운영자 진입 경로를 두지 않는다', () => {

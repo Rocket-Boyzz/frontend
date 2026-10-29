@@ -229,11 +229,6 @@ const LANDING_EXAMPLE_KPIS: ReactionMockCardProps['kpis'] = [
   { label: '가상 구매', value: '57건' },
 ];
 
-const BIZ_LOGIN_TEXT_LINK = cx(
-  'rounded-xs text-body-strong whitespace-nowrap text-tint2 hover:text-on-ink',
-  FOCUS_RING,
-);
-
 /** 기업 소개 띠(데스크톱 208:3028, 모바일 209:2951). 두 배치의 내용이 달라 각각 그린다. */
 function BusinessBand() {
   return (
@@ -273,14 +268,16 @@ function BusinessBand() {
                 </li>
               ))}
             </ol>
-            <div className="flex items-center gap-4">
-              <Link to={ROUTES.bizLogin.path} className={buttonClassName({ variant: 'primary' })}>
-                기업 서비스 시작하기
-              </Link>
-              <Link to={ROUTES.bizLogin.path} className={BIZ_LOGIN_TEXT_LINK}>
-                이미 회원이에요 · 기업 로그인 ›
-              </Link>
-            </div>
+            {/*
+              Figma(208:3077)의 "이미 회원이에요 · 기업 로그인 ›" 글자 링크는 사용자 요청으로 지웠다.
+              버튼만 남아 같은 자리(설명 단계 아래 간격 20, 왼쪽 정렬, 내용 너비)에 둔다.
+            */}
+            <Link
+              to={ROUTES.bizLogin.path}
+              className={buttonClassName({ variant: 'primary', className: 'self-start' })}
+            >
+              기업 서비스 시작하기
+            </Link>
           </div>
           <ReactionMockCard
             className="relative w-110 shrink-0 self-stretch"
