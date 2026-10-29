@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { discardConsumerSignup } from '../auth/session';
+import { discardConsumerSignup, dismissSignOut } from '../auth/session';
 import { useAuth } from '../auth/useAuth';
 import { ROUTES } from './paths';
 import { resolvePostLoginPath } from './postLoginPath';
@@ -31,6 +31,13 @@ export function GuestOnlyGuard() {
   useEffect(() => {
     if (shouldDiscardSignup) discardConsumerSignup();
   }, [shouldDiscardSignup]);
+
+  // 로그아웃·만료 뒤 보호 화면의 가드가 이곳(랜딩·로그인)으로 보냈다. 이유는 이미 썼으므로 지운다(ROC-30).
+  // 남겨 두면 나중에 보호 화면에 들어갈 때 로그인 대신 다시 로그아웃 후 화면으로 보낸다. 문구는 라우터 상태로 넘어왔다.
+  const hasSignOut = auth.status === 'anonymous' && auth.signOut !== undefined;
+  useEffect(() => {
+    if (hasSignOut) dismissSignOut();
+  }, [hasSignOut]);
 
   if (auth.status === 'loading') return null;
   if (auth.status === 'authenticated' && !isSignupPending) {
