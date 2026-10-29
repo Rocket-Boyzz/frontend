@@ -199,6 +199,17 @@
 }
 
 /*
+ * 화면 높이(뷰포트 높이) 구간 variant. 인증 화면 왼쪽 패널(높이 = 화면 높이)이 낮은 화면에서 글이 잘리지 않게
+ * 장식부터 숨기고, 그다음 간격을 줄이는 데 쓴다. 기준 높이는 각 패널 내용 높이를 계산한 값이다(AuthPanelPro·AuthPanelConsumer 주석).
+ * 예: h-below-736:hidden → 화면 높이 736px 미만에서 숨김.
+ */
+@custom-variant h-below-760 (@media (max-height: 759.98px));
+@custom-variant h-below-736 (@media (max-height: 735.98px));
+@custom-variant h-below-704 (@media (max-height: 703.98px));
+@custom-variant h-below-426 (@media (max-height: 425.98px));
+@custom-variant h-below-304 (@media (max-height: 303.98px));
+
+/*
  * hover 상태 레이어(공통 hover 규칙 3번). Figma에 hover 색이 없는, 색이 채워진 조작 요소(Point 버튼)에 쓴다.
  * 새 색 값을 만들지 않고 action/ink를 8% 겹쳐 지금 배경을 한 단계 어둡게 보이게 한다.
  * 비활성 요소에는 걸리지 않게 not-disabled:hover:state-dim 처럼 쓴다. 전체 규칙은 src/components/ui/README.md.

@@ -7,15 +7,16 @@ import iconCart from '../../assets/auth/icon-cart-18.svg';
 import iconCheck from '../../assets/auth/icon-check-14.svg';
 import iconTap from '../../assets/auth/icon-tap-40.svg';
 import sampleProduct from '../../assets/auth/sample-product.jpg';
+import { cx } from '../ui/classNames';
 
 /*
  * Figma Auth Panel/Consumer의 stage(206:118, 508×400) 장식 그림.
  * 기울어진 요소는 Figma처럼 "회전 전 경계 상자(flex 가운데 정렬) + 안쪽 요소 회전"으로 옮겼다.
  * 경계 상자 좌표·크기는 Figma 프레임 좌표를 그대로 쓴 한 번만 쓰는 값이라 테마 토큰으로 만들지 않았다.
  */
-export function ConsumerPanelStage() {
+export function ConsumerPanelStage({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" className="relative h-100 w-127 shrink-0">
+    <div aria-hidden="true" className={cx('relative h-100 w-127 shrink-0', className)}>
       {/* 색종이 */}
       <div className="absolute top-4 left-27.5 flex h-[16.471px] w-[14.128px] items-center justify-center">
         <div className="h-[14.4px] w-2 -rotate-30 rounded-hair bg-tint2" />
