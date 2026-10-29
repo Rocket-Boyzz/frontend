@@ -348,7 +348,7 @@ function VirtualCardPicker({
   return (
     <fieldset aria-describedby={noteId} className="flex min-w-0 flex-col gap-2">
       <legend className="sr-only">가상 카드 고르기</legend>
-      {/* 고른 카드는 3px 테두리가 크기에 더해져 Figma(199:2462 156×78, 나머지 150×72)처럼 조금 더 크다. */}{' '}
+      {/* 고른 카드는 3px 테두리가 크기에 더해져 Figma(199:2462 156×78, 나머지 150×72)처럼 조금 더 크다. */}
       <div className="flex items-start gap-2">
         {VIRTUAL_CARDS.map((card) => {
           const isSelected = cardId === card.id;
