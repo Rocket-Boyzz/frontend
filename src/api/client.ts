@@ -1,6 +1,6 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
-import { getAccessToken } from '../auth/session';
 import { toApiError } from './apiError';
+import { installSessionAuth } from './sessionAuth';
 
 /** 백엔드 공통 경로(API 명세 Base URL). 브라우저는 이 경로 아래만 부른다. */
 export const API_BASE_PATH = '/api/v1';
@@ -21,13 +21,8 @@ export function createApiClient(apiOrigin: string | undefined): AxiosInstance {
   });
 
   // 로그인했으면 accessToken을 붙인다. 요청이 Authorization을 직접 넣었으면(추가 정보 저장의 signupToken 등) 그대로 둔다.
-  client.interceptors.request.use((config) => {
-    const accessToken = getAccessToken();
-    if (accessToken && !config.headers.has('Authorization')) {
-      config.headers.set('Authorization', `Bearer ${accessToken}`);
-    }
-    return config;
-  });
+  // 401이면 토큰을 갱신해 한 번 다시 보낸다(ROC-30).
+  installSessionAuth(client);
 
   return client;
 }
