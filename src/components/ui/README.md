@@ -30,6 +30,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | TextField·SelectField·Textarea | `bg-surface` → `bg-sunk`           | 2, 6 |
 | Checkbox 미체크                | 상자 `bg-surface` → `bg-sunk`      | 2    |
 | Checkbox 체크                  | 상자 `bg-primary` → `bg-primary-d` | 1    |
+| SelectTileGroup 고르지 않은 타일 | `bg-surface` → `bg-sunk`         | 2, 6 |
 | Modal 닫기 버튼                | 투명 → `bg-sunk`                   | 2    |
 | 어두운 바탕 위 글자 링크       | `text-tint2` → `text-on-ink`       | 4    |
 | 탭(현재가 아닌 탭)             | `text-cap` → `text-sub`            | 4    |
@@ -268,4 +269,37 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ```tsx
 <QtyStepper value={quantity} onChange={setQuantity} />
+```
+
+## SelectTileGroup (Figma `Select Tile` 177:127)
+
+하나만 고르는 큰 선택 타일 묶음입니다(온보딩·내 정보 수정의 연령대·성별). 네이티브 라디오(같은 `name`)와 `fieldset`·`legend`로 그려서 그룹 이름, 선택 상태, 화살표 키 이동, Tab 한 번으로 묶음에 들어가기를 브라우저가 맡습니다.
+
+| props      | 설명                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `legend`   | 묶음 이름(그룹의 접근 가능한 이름)                                                    |
+| `name`     | 라디오 `name`. 같은 화면 안에서 묶음마다 다르게                                        |
+| `options`  | `{ value, label }` 목록. `label`이 타일 글자이자 라디오 이름                            |
+| `value`    | 고른 값. 아직 고르지 않았으면 `null`                                                  |
+| `onChange` | 고른 값을 받는 함수                                                                   |
+| `columns`  | 한 줄 타일 수(`2`·`3`)                                                                |
+| `hint`     | 타일 아래 안내(Caption·`status/err`). 그룹 설명(`aria-describedby`)으로 연결         |
+| `disabled` | 모든 타일을 고를 수 없게(저장 요청 중 등)                                             |
+
+고르지 않은 타일은 흰 바탕에 `border/default` 1px, 고른 타일은 `bg/tint` 바탕에 `action/primary` 2px 테두리·글자입니다. 모서리 12, 글자 Body/Strong, 높이는 SCR-004 화면 값(모바일 52·1024px 이상 56)입니다. 키보드 포커스는 타일 외곽선으로 보입니다.
+
+| 상태        | hover                    | 규칙 |
+| ----------- | ------------------------ | ---- |
+| 고르지 않음 | `bg-surface` → `bg-sunk` | 2    |
+| 고름        | 없음(Figma 값 그대로)    | -    |
+
+```tsx
+<SelectTileGroup
+  legend="성별"
+  name="gender"
+  options={[{ value: '여', label: '여성' }, { value: '남', label: '남성' }]}
+  value={gender}
+  onChange={setGender}
+  columns={2}
+/>
 ```
