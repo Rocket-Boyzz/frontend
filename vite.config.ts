@@ -35,6 +35,8 @@ export default defineConfig(({ command, mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // api/client.ts는 주소가 없으면 시작하지 않는다. 테스트는 실제 서버를 부르지 않으므로(src/test/mockApi.ts) 고정 주소를 쓴다.
+      env: { VITE_API_BASE_URL: 'http://api.test' },
     },
   };
 });
