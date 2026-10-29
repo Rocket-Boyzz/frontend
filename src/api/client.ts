@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getAccessToken } from '../auth/session';
 import { toApiError } from './apiError';
 
 const apiOrigin = import.meta.env.VITE_API_BASE_URL;
@@ -15,6 +16,15 @@ export const apiClient = axios.create({
   timeout: 10000,
   // 로그인·가입 응답의 refreshToken HttpOnly 쿠키를 받고, 갱신·로그아웃(ROC-30) 때 다시 보내려면 필요하다.
   withCredentials: true,
+});
+
+// 로그인했으면 accessToken을 붙인다. 요청이 Authorization을 직접 넣었으면(추가 정보 저장의 signupToken 등) 그대로 둔다.
+apiClient.interceptors.request.use((config) => {
+  const accessToken = getAccessToken();
+  if (accessToken && !config.headers.has('Authorization')) {
+    config.headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+  return config;
 });
 
 /**
