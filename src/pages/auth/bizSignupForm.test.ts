@@ -81,6 +81,54 @@ describe('기업 가입 서버 오류 → 필드 (ROC-27)', () => {
     });
   });
 
+  it('ROC-27: 코드로 칸을 못 찾으면 details.fields의 field로 칸에 연결한다(INVALID_INPUT)', () => {
+    const error = new ApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: '입력값을 확인해 주세요.',
+      details: {
+        fields: [
+          { field: 'loginId', reason: '아이디 형식이 맞지 않아요.' },
+          { field: 'password', reason: '비밀번호가 너무 짧아요.' },
+          { field: 'unknownField', reason: '무시' },
+        ],
+      },
+    });
+
+    expect(mapSignupError(error)).toEqual({
+      step: 'account',
+      fieldErrors: { loginId: '아이디 형식이 맞지 않아요.', password: '비밀번호가 너무 짧아요.' },
+    });
+  });
+
+  it('ROC-27: details.fields에 회사 정보 칸이 있으면 1단계로 돌아간다', () => {
+    const error = new ApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: '입력값을 확인해 주세요.',
+      details: { fields: [{ field: 'bizRegNo', reason: '숫자 10자리여야 해요.' }] },
+    });
+
+    expect(mapSignupError(error)).toEqual({
+      step: 'company',
+      fieldErrors: { bizRegNo: '숫자 10자리여야 해요.' },
+    });
+  });
+
+  it('ROC-27: details.fields가 화면 칸과 하나도 맞지 않으면 폼 위 문구', () => {
+    const error = new ApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: '입력값을 확인해 주세요.',
+      details: { fields: [{ field: 'other', reason: 'x' }] },
+    });
+
+    expect(mapSignupError(error)).toEqual({
+      step: 'account',
+      errorMessage: '입력값을 확인해 주세요.',
+    });
+  });
+
   it('ROC-27: 필드에 속하지 않는 오류(429)는 2단계 폼 위 문구', () => {
     const error = apiError(429, 'TOO_MANY_REQUESTS', '요청이 너무 많아요.');
 

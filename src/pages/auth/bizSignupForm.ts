@@ -87,13 +87,47 @@ export interface SignupErrorOutcome {
   errorMessage?: string;
 }
 
-/** 가입 실패를 어느 단계의 어느 칸에 보일지 정한다. 칸에 속하지 않는 오류는 2단계 폼 위 문구로 보인다. */
-export function mapSignupError(error: ApiError): SignupErrorOutcome {
-  const field = SIGNUP_ERROR_FIELD[error.code];
-  if (!field) return { step: 'account', errorMessage: getApiErrorMessage(error) };
+const SIGNUP_FIELD_NAMES: ReadonlySet<string> = new Set<BizSignupFieldName>([
+  'name',
+  'bizRegNo',
+  'loginId',
+  'password',
+  'passwordConfirm',
+]);
 
-  return {
-    step: COMPANY_STEP_FIELDS.has(field) ? 'company' : 'account',
-    fieldErrors: { [field]: getApiErrorMessage(error) },
-  };
+function isSignupFieldName(value: string): value is BizSignupFieldName {
+  return SIGNUP_FIELD_NAMES.has(value);
+}
+
+/** 서버 details.fields 중 화면 칸과 이름이 같은 항목. 문구는 항목의 reason을 쓴다. */
+function readDetailFieldErrors(error: ApiError): FieldErrors<BizSignupFieldName> {
+  const errors: FieldErrors<BizSignupFieldName> = {};
+  for (const { field, reason } of error.details?.fields ?? []) {
+    if (isSignupFieldName(field) && !errors[field]) errors[field] = reason;
+  }
+  return errors;
+}
+
+function stepOf(fieldErrors: FieldErrors<BizSignupFieldName>): SignupErrorOutcome['step'] {
+  const hasCompanyField = Object.keys(fieldErrors).some((field) =>
+    COMPANY_STEP_FIELDS.has(field as BizSignupFieldName),
+  );
+  return hasCompanyField ? 'company' : 'account';
+}
+
+/**
+ * 가입 실패를 어느 단계의 어느 칸에 보일지 정한다.
+ * 1) 오류 코드로 칸을 정하고, 2) 코드로 못 정하면(INVALID_INPUT 등) details.fields의 field로 정한다.
+ * 칸에 속하지 않는 오류는 2단계 폼 위 문구로 보인다.
+ */
+export function mapSignupError(error: ApiError): SignupErrorOutcome {
+  const codeField = SIGNUP_ERROR_FIELD[error.code];
+  const fieldErrors: FieldErrors<BizSignupFieldName> = codeField
+    ? { [codeField]: getApiErrorMessage(error) }
+    : readDetailFieldErrors(error);
+
+  if (!hasFieldErrors(fieldErrors)) {
+    return { step: 'account', errorMessage: getApiErrorMessage(error) };
+  }
+  return { step: stepOf(fieldErrors), fieldErrors };
 }
