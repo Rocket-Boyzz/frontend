@@ -9,7 +9,10 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
     cleanup();
   });
 
-  Scenario('화면에 문구를 그린다', ({ When, Then }) => {
+  Scenario('화면에 문구를 그린다', ({ Given, When, Then }) => {
+    Given('빈 화면이 준비돼 있고', () => {
+      expect(document.body).toBeEmptyDOMElement();
+    });
     When('안녕하세요 문구를 화면에 그리면', () => {
       render(<p>안녕하세요</p>);
     });
