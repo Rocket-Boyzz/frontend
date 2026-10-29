@@ -8,10 +8,10 @@ import { makeAccessToken } from '../test/accessTokens';
  */
 async function loadModules() {
   const session = await import('./session');
-  const { restoreSession } = await import('./restoreSession');
+  const { restoreSession, RESTORE_TIMEOUT_MS } = await import('./restoreSession');
   const { mockApi } = await import('../test/mockApi');
   const signupToken = await import('./signupToken');
-  return { session, restoreSession, mockApi, signupToken };
+  return { session, restoreSession, RESTORE_TIMEOUT_MS, mockApi, signupToken };
 }
 
 type Modules = Awaited<ReturnType<typeof loadModules>>;
@@ -39,6 +39,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   server?.restore();
   server = undefined;
   sessionStorage.clear();
@@ -178,5 +179,72 @@ describe('새로고침 복원 (ROC-30)', () => {
     await modules.restoreSession();
 
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('새로고침 복원 시간 상한 (ROC-30)', () => {
+  const consumerToken = () => makeAccessToken({ role: 'consumer', sub: CONSUMER_ID });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('ROC-30: 상한은 5초다', () => {
+    expect(modules.RESTORE_TIMEOUT_MS).toBe(5000);
+  });
+
+  it('ROC-30: 갱신 응답이 상한 안에 오지 않으면 요청을 취소하고 비로그인으로 확정한다', async () => {
+    const { calls } = serve({ 'POST /auth/refresh': 'no-response' });
+
+    const restoring = modules.restoreSession();
+    await vi.advanceTimersByTimeAsync(modules.RESTORE_TIMEOUT_MS - 1);
+    expect(modules.session.sessionAuthSource.getSnapshot()).toEqual({ status: 'loading' });
+
+    await vi.advanceTimersByTimeAsync(1);
+    await restoring;
+
+    expect(modules.session.sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+    expect(calls[0].signal?.aborted).toBe(true);
+  });
+
+  it('ROC-30: 상한은 갱신과 내 정보 조회를 합친 시간이다', async () => {
+    const { calls } = serve({
+      'POST /auth/refresh': {
+        status: 200,
+        data: { accessToken: consumerToken(), tokenType: 'Bearer' },
+        delayMs: 3000,
+      },
+      'GET /consumers/me': { status: 200, data: PROFILE, delayMs: 3000 },
+    });
+
+    const restoring = modules.restoreSession();
+    await vi.advanceTimersByTimeAsync(modules.RESTORE_TIMEOUT_MS);
+    await restoring;
+
+    expect(calls.map((call) => call.url)).toEqual(['/auth/refresh', '/consumers/me']);
+    expect(modules.session.sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+    expect(calls[1].signal?.aborted).toBe(true);
+  });
+
+  it('ROC-30: 상한 안에 끝나면 그대로 로그인 상태가 된다', async () => {
+    serve({
+      'POST /auth/refresh': {
+        status: 200,
+        data: { accessToken: consumerToken(), tokenType: 'Bearer' },
+        delayMs: 2000,
+      },
+      'GET /consumers/me': { status: 200, data: PROFILE, delayMs: 2000 },
+    });
+
+    const restoring = modules.restoreSession();
+    await vi.advanceTimersByTimeAsync(4000);
+    await restoring;
+
+    expect(modules.session.sessionAuthSource.getSnapshot()).toEqual({
+      status: 'authenticated',
+      role: 'consumer',
+      profileComplete: true,
+    });
   });
 });

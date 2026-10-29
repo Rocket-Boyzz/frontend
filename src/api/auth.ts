@@ -160,6 +160,11 @@ export function loginOperator(body: LoginRequest): Promise<OperatorLoginResponse
   );
 }
 
+/** 요청 취소 신호. 새로고침 복원이 시간 상한을 넘기면 진행 중인 요청을 취소한다(ROC-30). */
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
 /** GET /consumers/me 응답. 계정이 있는 소비자는 추가 정보까지 마쳤으므로 profileComplete는 항상 true다. */
 export interface ConsumerProfile extends ConsumerSummary {
   profileComplete: boolean;
@@ -177,8 +182,8 @@ function parseConsumerProfile(data: unknown, status: number): ConsumerProfile {
  * accessToken을 다시 발급받는다. 본문 없이 refreshToken 쿠키만 보낸다.
  * 쿠키가 없거나 만료되면 401 UNAUTHORIZED, 정지 기업·탈퇴 소비자는 403(ACCOUNT_SUSPENDED·ACCOUNT_WITHDRAWN).
  */
-export function refreshAccessToken(): Promise<RefreshTokenResponse> {
-  return postJson(AUTH_REFRESH_PATH, undefined, parseRefreshResponse);
+export function refreshAccessToken({ signal }: RequestOptions = {}): Promise<RefreshTokenResponse> {
+  return postJson(AUTH_REFRESH_PATH, undefined, parseRefreshResponse, { signal });
 }
 
 /** 로그아웃. 서버는 refreshToken 쿠키를 지우는 응답(204)만 준다. 이미 발급된 accessToken은 만료까지 유효하다. */
@@ -190,10 +195,12 @@ export function logout(): Promise<void> {
  * 소비자 내 정보. 새로고침 복원처럼 세션에 넣기 전의 accessToken으로 부를 때는 그 토큰을 넘긴다.
  * Authorization을 직접 넣은 요청이라 401이어도 토큰 갱신·재시도를 하지 않는다.
  */
-export function getMyConsumerProfile(accessToken?: string): Promise<ConsumerProfile> {
-  return getJson(
-    '/consumers/me',
-    parseConsumerProfile,
-    accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {},
-  );
+export function getMyConsumerProfile(
+  accessToken?: string,
+  { signal }: RequestOptions = {},
+): Promise<ConsumerProfile> {
+  return getJson('/consumers/me', parseConsumerProfile, {
+    signal,
+    ...(accessToken && { headers: { Authorization: `Bearer ${accessToken}` } }),
+  });
 }

@@ -45,13 +45,14 @@ async function requestJson<T>(
   }
 }
 
-/** JSON 본문으로 POST한다. 본문이 없는 요청은 body에 undefined를 넘긴다. */
+/** JSON 본문으로 POST한다. 본문이 없는 요청은 body에 undefined를 넘긴다. config로 취소 신호 등을 더 넘길 수 있다. */
 export function postJson<T>(
   path: string,
   body: unknown,
   parse: (data: unknown, status: number) => T,
+  config: Omit<AxiosRequestConfig, 'method' | 'url' | 'data'> = {},
 ): Promise<T> {
-  return requestJson({ method: 'POST', url: path, data: body }, parse);
+  return requestJson({ ...config, method: 'POST', url: path, data: body }, parse);
 }
 
 /** GET한다. config로 헤더 등을 더 넘길 수 있다. */
