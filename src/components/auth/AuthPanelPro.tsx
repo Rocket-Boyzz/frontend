@@ -1,3 +1,4 @@
+import { GridLines } from '../brand/GridLines';
 import { ReactionMockCard } from '../brand/ReactionMockCard';
 import { Logo, SERVICE_NAME } from '../ui';
 import { AuthPanelBrand } from './AuthPanelBrand';
@@ -108,10 +109,7 @@ export function AuthPanelPro({ role, title, sub }: AuthPanelProProps) {
 
   return (
     <aside className="relative hidden w-155 shrink-0 flex-col justify-between overflow-hidden bg-ink px-14 pt-12 pb-11 lg:flex">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-12 right-0 bottom-0 left-12 grid-lines"
-      />
+      <GridLines />
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.75 bg-tint2" />
 
       <AuthPanelBrand

@@ -211,23 +211,27 @@
 }
 
 /*
- * 남색 바탕의 48px 격자(Auth Panel/Pro 204:267, 랜딩 기업 소개 띠 208:3029).
- * Figma는 48px 간격의 1px 흰 선(불투명도 5%)을 x·y 48부터 그린다. 같은 선을 배경 그림으로 반복한다.
- * 선이 0 위치에도 생기지 않도록, 이 유틸리티를 붙인 요소를 왼쪽·위에서 48px 띄워 둔다(예: absolute inset-0 top-12 left-12).
+ * 남색 바탕의 48px 격자(Auth Panel/Pro grid 204:108, 랜딩 기업 소개 띠 grid 208:3029).
+ * Figma는 1px 흰 선(불투명도 5%)으로 세로선을 x=48부터 높이 전체에, 가로선을 y=48부터 너비 전체에 그린다.
+ * 반복 배경은 0 위치에도 선을 만들기 때문에 세로선·가로선을 나눠, 각각 왼쪽·위에서 48px 띄운 층에 그린다.
+ * 직접 쓰지 말고 GridLines 컴포넌트(src/components/brand/GridLines.tsx)를 쓴다.
  */
-@utility grid-lines {
-  background-image:
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--color-on-ink) 5%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--color-on-ink) 5%, transparent) 1px,
-      transparent 1px
-    );
-  background-size: 48px 48px;
+@utility grid-lines-vertical {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--color-on-ink) 5%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 48px 100%;
+}
+
+@utility grid-lines-horizontal {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-on-ink) 5%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 100% 48px;
 }
 
 /*

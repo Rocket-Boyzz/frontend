@@ -5,6 +5,7 @@ import eyebrowDot8 from '../../assets/landing/eyebrow-dot-8.svg';
 import glowApricot from '../../assets/landing/hero-glow-apricot.svg';
 import glowIndigo from '../../assets/landing/hero-glow-indigo.svg';
 import glowPrimary from '../../assets/landing/hero-glow-primary.svg';
+import { GridLines } from '../../components/brand/GridLines';
 import { ReactionMockCard } from '../../components/brand/ReactionMockCard';
 import { buttonClassName, Logo, Toast } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
@@ -238,10 +239,7 @@ function BusinessBand() {
         className={cx(CONTAINER, 'hidden pt-6 pb-18 xl:block')}
       >
         <div className="relative flex items-center gap-12 overflow-hidden rounded-hero bg-ink p-14">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-12 right-0 bottom-0 left-12 grid-lines"
-          />
+          <GridLines />
           <div className="relative flex min-w-0 flex-1 flex-col gap-5">
             <p className="text-badge tracking-eyebrow whitespace-pre text-tint2">
               {'FOR BUSINESS  ·  출시 전 수요 검증'}
