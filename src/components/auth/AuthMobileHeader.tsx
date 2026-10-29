@@ -57,7 +57,11 @@ const TONE_STYLE: Record<AuthMobileTone, ToneStyle> = {
   },
 };
 
-function BackControl({ back, className }: { back: AuthBackAction; className: string }) {
+/**
+ * 모바일 상단 왼쪽 ← (Heading/H3 18px 글자 화살표). 상단 브랜드 영역이 없는 화면(SCR-004 진행률 상단 182:1795)도 같은 모양으로 쓴다.
+ * className에는 글자색을 넣는다.
+ */
+export function AuthBackControl({ back, className }: { back: AuthBackAction; className: string }) {
   // Figma는 18px 글자 화살표(←)다. 누르기 쉽도록 보이는 크기는 그대로 두고 눌리는 영역만 넓힌다(-m-2 p-2).
   const controlClass = cx('-m-2 rounded-sm p-2 text-h3', FOCUS_RING, className);
   const arrow = <span aria-hidden="true">←</span>;
@@ -98,7 +102,7 @@ export function AuthMobileHeader({
     >
       {(back || roleLabel) && (
         <div className="flex min-h-6.25 items-center justify-between">
-          {back ? <BackControl back={back} className={style.arrow} /> : <span />}
+          {back ? <AuthBackControl back={back} className={style.arrow} /> : <span />}
           {roleLabel && (
             <span className="rounded-full border border-on-ink/40 px-2.5 py-0.75 text-badge text-on-ink">
               {roleLabel}

@@ -179,8 +179,11 @@ function DesktopHeader({
   );
 }
 
-/** 모바일 헤더(Header/Consumer Mobile 93:88, 390 기준·최소 360). 메뉴 이동은 하단 탭이 맡는다. */
-function MobileHeader({ cartCount, onOpenCart, onOpenSearch }: ConsumerHeaderProps) {
+/**
+ * 모바일 헤더(Header/Consumer Mobile 93:88, 390 기준·최소 360). 메뉴 이동은 하단 탭이 맡는다.
+ * 소비자 레이아웃 밖에서 모바일 헤더만 그리는 화면(내 정보 수정 모바일 199:2247)도 쓴다.
+ */
+export function ConsumerMobileHeader({ cartCount, onOpenCart, onOpenSearch }: ConsumerHeaderProps) {
   return (
     <header className="border-b border-line3 bg-surface xl:hidden">
       <p className="bg-strip-bg px-4 py-1.5 text-center text-caption text-strip-fg">
@@ -220,7 +223,7 @@ export function ConsumerHeader({
   return (
     <>
       <DesktopHeader currentPath={currentPath} {...props} />
-      <MobileHeader {...props} />
+      <ConsumerMobileHeader {...props} />
     </>
   );
 }

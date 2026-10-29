@@ -3,6 +3,14 @@ import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { cx, FOCUS_RING } from '../ui/classNames';
 
+export interface AuthTopLink {
+  /** 화살표(←) 뒤에 붙는 이름. 예: "처음으로" */
+  label: string;
+  to: string;
+}
+
+const HOME_TOP_LINK: AuthTopLink = { label: '처음으로', to: ROUTES.landing.path };
+
 export interface AuthShellProps {
   /** 1024px 이상 왼쪽 브랜드 패널(AuthPanelPro·AuthPanelConsumer). */
   panel: ReactNode;
@@ -10,6 +18,11 @@ export interface AuthShellProps {
   mobileHeader: ReactNode;
   /** 오른쪽 위 "← 처음으로" 링크를 보일지(1024px 이상). 운영자 로그인은 Figma에서 숨겼다(201:562 opacity 0). */
   showHomeLink?: boolean;
+  /**
+   * 오른쪽 위 링크의 이름과 주소. 기본은 "처음으로"(/).
+   * 내 정보 수정(SCR-004 199:2126)은 "← 마이페이지"로 마이페이지에 돌아간다.
+   */
+  topLink?: AuthTopLink;
   /** 폼 영역 내용. 1024px 이상에서는 너비 400 가운데 정렬. */
   children: ReactNode;
   /** 화면 맨 끝에 덧붙이는 요소(Toast 등). */
@@ -37,6 +50,7 @@ export function AuthShell({
   panel,
   mobileHeader,
   showHomeLink = true,
+  topLink = HOME_TOP_LINK,
   children,
   overlay,
   screenId,
@@ -57,13 +71,13 @@ export function AuthShell({
         {mobileHeader}
         {showHomeLink && (
           <Link
-            to={ROUTES.landing.path}
+            to={topLink.to}
             className={cx(
               'absolute top-8 right-12 hidden rounded-xs text-body-sm-strong text-sub hover:text-fg lg:block',
               FOCUS_RING,
             )}
           >
-            ← 처음으로
+            ← {topLink.label}
           </Link>
         )}
         <div className="flex w-full flex-1 flex-col px-4 lg:my-auto lg:max-w-100 lg:flex-none lg:px-0">

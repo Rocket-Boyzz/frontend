@@ -7,6 +7,8 @@ import {
   AuthPanelPro,
   AuthShell,
   AuthStickyCta,
+  type AuthTip,
+  AuthTipList,
 } from '../../components/auth';
 import { Button, buttonClassName, Notice, TextField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
@@ -278,15 +280,8 @@ function AccountStep({
   );
 }
 
-interface NextTip {
-  title: string;
-  /** 데스크톱 설명(188:3666). */
-  description: string;
-  /** 모바일 설명(189:3477). 짧은 문구. */
-  mobileDescription: string;
-}
-
-const NEXT_TIPS: readonly NextTip[] = [
+// 설명: 데스크톱 188:3666, 모바일 189:3477(짧은 문구).
+const NEXT_TIPS: readonly AuthTip[] = [
   {
     title: '상품 생성 도우미',
     description: '한 줄 아이디어로 분석하고 상품 페이지를 만들어요',
@@ -320,25 +315,7 @@ function CompleteStep() {
           상품 출시 전 반응 확인은 이렇게 진행돼요.
         </p>
       </div>
-      <ol className="flex flex-col gap-3.5 lg:gap-2.5">
-        {NEXT_TIPS.map((tip, index) => (
-          <li
-            key={tip.title}
-            className="flex items-center gap-3 rounded-xl border border-line3 bg-surface p-3.5 lg:px-4"
-          >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary">
-              {index + 1}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className="text-body-strong text-fg">{tip.title}</p>
-              <p className="text-caption text-sub">
-                <span className="lg:hidden">{tip.mobileDescription}</span>
-                <span className="hidden lg:inline">{tip.description}</span>
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <AuthTipList tips={NEXT_TIPS} className="gap-3.5 lg:gap-2.5" />
       <AuthStickyCta>
         {/*
           모바일(189:3465)은 [첫 상품 만들기] 위, [관리자 페이지] 아래 세로 배치라 DOM도 이 순서로 둔다.
