@@ -41,7 +41,7 @@ export interface LoginRedirectState {
   signOutMessage?: string;
 }
 
-/** 운영자가 로그아웃해 운영자 로그인으로 갈 때 넘기는 상태. "로그아웃했어요" Toast를 띄운다(ROC-30). */
+/** 로그아웃해 로그아웃 후 화면(랜딩·운영자 로그인)으로 갈 때 넘기는 상태. "로그아웃했어요" Toast를 띄운다(ROC-30). */
 export interface LoggedOutState {
   loggedOut: true;
 }

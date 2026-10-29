@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '../api/client';
+import { LANDING_LOGGED_OUT_MESSAGE } from '../pages/landing/LandingPage';
 import { type AuthSession, clearSession, sessionAuthSource, signIn } from '../auth/session';
 import { errorBody, mockApi, type MockApiReply } from '../test/mockApi';
 import {
@@ -79,7 +80,35 @@ describe('헤더 로그아웃 (ROC-30)', () => {
     await waitForPathname(/^\/$/);
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual(['POST /auth/logout']);
     await waitForAnonymous();
-    expect(screen.getByTestId(LOCATION_STATE_TEST_ID)).toHaveTextContent(/^null$/);
+  });
+
+  it.each([
+    ['소비자', CONSUMER, '/home'],
+    ['기업', COMPANY, '/biz/admin'],
+  ])(
+    'ROC-30: %s 계정이 로그아웃하면 랜딩에서 "로그아웃했어요" Toast를 한 번 보고, history 상태는 지운다',
+    async (_, session, path) => {
+      serve();
+      signIn(session);
+      renderWithRouteSource(path, sessionAuthSource, { isStrictMode: true });
+
+      fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+
+      await waitForPathname(/^\/$/);
+      expect(screen.getByText(LANDING_LOGGED_OUT_MESSAGE)).toBeInTheDocument();
+      // 새로고침·뒤로 가기로 다시 보이지 않도록 history 상태는 지운다.
+      await waitFor(() =>
+        expect(screen.getByTestId(LOCATION_STATE_TEST_ID)).toHaveTextContent(/^null$/),
+      );
+      expect(screen.getByText(LANDING_LOGGED_OUT_MESSAGE)).toBeInTheDocument();
+    },
+  );
+
+  it('ROC-30: 로그아웃하지 않고 랜딩에 들어오면(새로고침·재진입) Toast가 없다', async () => {
+    renderWithRouteSource('/', sessionAuthSource);
+
+    await waitForAnonymous();
+    expect(screen.queryByText(LANDING_LOGGED_OUT_MESSAGE)).not.toBeInTheDocument();
   });
 
   it('ROC-30: 기업 헤더에도 로그아웃 버튼이 있고, 누르면 랜딩에 간다', async () => {

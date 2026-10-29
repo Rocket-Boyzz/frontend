@@ -7,7 +7,7 @@ import { BizSignupContainer } from './pages/auth/BizSignupContainer';
 import { ConsumerLoginContainer } from './pages/auth/ConsumerLoginContainer';
 import { JoinPage } from './pages/auth/JoinPage';
 import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
-import { LandingPage } from './pages/landing/LandingPage';
+import { LandingContainer } from './pages/landing/LandingContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { GuestOnlyGuard } from './routes/GuestOnlyGuard';
@@ -31,7 +31,7 @@ export default function App({ devRoutes }: AppProps) {
     <Routes>
       {/* 로그인 화면은 API에 연결했다(ROC-27). 기업·운영자는 로그인되면 GuestOnlyGuard가 from 또는 역할 홈으로 보낸다. */}
       <Route element={<GuestOnlyGuard />}>
-        <Route path={ROUTES.landing.path} element={<LandingPage />} />
+        <Route path={ROUTES.landing.path} element={<LandingContainer />} />
         <Route path={ROUTES.consumerLogin.path} element={<ConsumerLoginContainer />} />
         <Route path={ROUTES.bizLogin.path} element={<BizLoginContainer />} />
         <Route path={ROUTES.adminLogin.path} element={<AdminLoginContainer />} />

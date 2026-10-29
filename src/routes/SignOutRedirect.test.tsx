@@ -1,31 +1,27 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { AuthState, SignOutInfo } from '../auth/types';
-import {
-  FROM_TEST_ID,
-  LOCATION_STATE_TEST_ID,
-  LOCATION_TEST_ID,
-  renderWithRoute,
-} from '../test/renderWithRoute';
+import { LANDING_LOGGED_OUT_MESSAGE } from '../pages/landing/LandingPage';
+import { FROM_TEST_ID, LOCATION_TEST_ID, renderWithRoute } from '../test/renderWithRoute';
 
 function signedOut(signOut: SignOutInfo): AuthState {
   return { status: 'anonymous', signOut };
-}
-
-function locationState(): unknown {
-  return JSON.parse(screen.getByTestId(LOCATION_STATE_TEST_ID).textContent ?? 'null');
 }
 
 describe('로그아웃·만료 뒤 가드 이동 (ROC-30)', () => {
   it.each([
     ['consumer', '/my'],
     ['company', '/biz/admin'],
-  ] as const)('ROC-30: %s가 로그아웃하면 보던 화면에서 랜딩(/)으로 간다', async (role, path) => {
-    renderWithRoute(path, signedOut({ role, reason: 'logout' }));
+  ] as const)(
+    'ROC-30: %s가 로그아웃하면 보던 화면에서 랜딩(/)으로 가고 로그아웃 표시를 넘긴다',
+    async (role, path) => {
+      renderWithRoute(path, signedOut({ role, reason: 'logout' }));
 
-    expect(await screen.findByTestId(LOCATION_TEST_ID)).toHaveTextContent(/^\/$/);
-    expect(locationState()).toBeNull();
-  });
+      expect(await screen.findByTestId(LOCATION_TEST_ID)).toHaveTextContent(/^\/$/);
+      // 랜딩이 상태를 읽고 바로 지우므로, 화면에 Toast가 떴는지로 확인한다.
+      expect(screen.getByText(LANDING_LOGGED_OUT_MESSAGE)).toBeInTheDocument();
+    },
+  );
 
   it('ROC-30: 운영자가 로그아웃하면 운영자 로그인으로 가고 로그아웃 표시를 넘긴다', async () => {
     renderWithRoute('/admin', signedOut({ role: 'operator', reason: 'logout' }));

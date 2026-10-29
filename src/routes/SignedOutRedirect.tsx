@@ -16,7 +16,8 @@ interface SignedOutRedirectProps {
 
 /**
  * 보호 화면에 비로그인 상태로 있을 때 보낼 곳(ROC-27·30).
- * - 로그아웃 버튼을 눌렀으면: 보던 화면과 관계없이 로그아웃한 역할의 로그아웃 후 화면(ROLE_LOGOUT_PATH). 운영자는 Toast 표시를 넘긴다.
+ * - 로그아웃 버튼을 눌렀으면: 보던 화면과 관계없이 로그아웃한 역할의 로그아웃 후 화면(ROLE_LOGOUT_PATH).
+ *   "로그아웃했어요" Toast 표시(loggedOut)를 넘긴다. 랜딩(SCR-001 201:3795)·운영자 로그인(SCR-024 201:661)이 띄운다.
  * - 그 밖(처음부터 비로그인, 토큰 만료): 화면 주인 역할의 로그인. 돌아올 위치(from)를 넘기고,
  *   같은 역할 계정이 정지·탈퇴로 만료됐으면 서버 문구도 넘긴다.
  *
@@ -27,7 +28,7 @@ export function SignedOutRedirect({ signOut, loginRole }: SignedOutRedirectProps
   const location = useLocation();
 
   if (signOut?.reason === 'logout') {
-    const state: LoggedOutState | null = signOut.role === 'operator' ? { loggedOut: true } : null;
+    const state: LoggedOutState = { loggedOut: true };
     return <Navigate to={ROLE_LOGOUT_PATH[signOut.role]} replace state={state} />;
   }
 
