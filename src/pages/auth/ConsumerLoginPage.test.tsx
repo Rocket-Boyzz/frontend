@@ -105,3 +105,15 @@ describe('ConsumerLoginPage', () => {
     });
   });
 });
+
+describe('SCR-002 왼쪽 패널 설명 줄바꿈', () => {
+  it('"시작해요." 다음에서 줄을 바꾸고, 긴 줄은 단어 단위로 다시 줄바꿈한다(사용자 요청)', () => {
+    renderInRouter(<ConsumerLoginPage />);
+
+    const sub = screen.getByText(/^소셜 계정으로 바로 시작해요\./);
+    expect(sub.textContent).toBe(
+      '소셜 계정으로 바로 시작해요.\n처음이면 자동으로 가입되고, 이미 가입했다면 로그인돼요.',
+    );
+    expect(sub).toHaveClass('whitespace-pre-line', 'break-keep');
+  });
+});

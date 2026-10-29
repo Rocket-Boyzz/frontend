@@ -131,7 +131,10 @@ export function ConsumerLoginPage({
       panel={
         <AuthPanelConsumer
           title={PANEL_TITLE}
-          sub="소셜 계정으로 바로 시작해요. 처음이면 자동으로 가입되고, 이미 가입했다면 로그인돼요."
+          // 사용자 요청: "시작해요." 다음에서 줄을 바꾼다(Figma 181:1696은 패널 폭에서 저절로 줄바꿈).
+          sub={
+            '소셜 계정으로 바로 시작해요.\n처음이면 자동으로 가입되고, 이미 가입했다면 로그인돼요.'
+          }
         />
       }
       mobileHeader={

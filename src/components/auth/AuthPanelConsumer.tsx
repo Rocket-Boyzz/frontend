@@ -6,6 +6,7 @@ import { ConsumerPanelStage } from './ConsumerPanelStage';
 export interface AuthPanelConsumerProps {
   /** 큰 제목. 줄바꿈은 \n으로 넣는다. */
   title: string;
+  /** 설명. 줄바꿈은 \n으로 넣는다. 한 줄이 패널 폭보다 길면 단어 단위로 다시 줄바꿈된다(break-keep). */
   sub: string;
 }
 
@@ -53,7 +54,7 @@ export function AuthPanelConsumer({ title, sub }: AuthPanelConsumerProps) {
 
         <div className="flex flex-col gap-3.5 h-below-304:gap-2">
           <p className="text-display-section whitespace-pre-line text-fg">{title}</p>
-          <p className="text-body-lg text-fg2">{sub}</p>
+          <p className="text-body-lg break-keep whitespace-pre-line text-fg2">{sub}</p>
         </div>
 
         <p className="text-caption text-sub">
