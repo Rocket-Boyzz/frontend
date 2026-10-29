@@ -21,7 +21,7 @@ ROC-27은 기업 가입·로그인, 운영자 로그인, 소비자 소셜 로그
 - 세션은 `AuthSource`(`sessionAuthSource`)로 노출한다. Mock이 아닐 때 `main.tsx`가 `anonymousAuthSource` 대신 이것을 쓴다.
 - signupToken은 sessionStorage 키 `naeil.auth.signupToken`에 만료 시각과 함께 둔다(10분). `signIn`·`clearSession`·만료된 값을 읽을 때 지운다. ROC-29는 `readSignupToken()`으로 읽어 `PUT /consumers/me/profile`의 `Authorization` 헤더에 직접 넣는다(요청 인터셉터는 이미 있는 `Authorization`을 덮어쓰지 않는다).
 - 요청 인터셉터가 메모리의 accessToken을 `Authorization: Bearer`로 붙이고, refreshToken 쿠키를 받기 위해 모든 요청에 `withCredentials: true`를 켠다.
-- `VITE_API_BASE_URL`이 없으면 앱을 멈추지 않고 요청 시점에 `CONFIG_ERROR`로 실패시킨다. 랜딩·Mock·미리보기는 이 값 없이도 동작한다.
+- `VITE_API_BASE_URL`이 비어 있으면 같은 출처의 상대 경로 `/api/v1`을 쓰고, 절대 주소가 있으면 `{주소}/api/v1`을 쓴다. 백엔드에 CORS 설정이 없으므로 로컬 개발은 값을 비우고 Vite 개발 서버 프록시(`/api` → `VITE_DEV_API_PROXY_TARGET`, 기본 `http://localhost:8080`)로 같은 출처처럼 부른다. 다른 출처의 백엔드를 절대 주소로 부르려면 백엔드 CORS(출처 명시 + `allowCredentials`)가 필요하다.
 
 ### 신규 소비자의 가입 진행 상태
 
@@ -41,7 +41,7 @@ ROC-27은 기업 가입·로그인, 운영자 로그인, 소비자 소셜 로그
 
 ### 소셜 로그인 콜백
 
-- 콜백 주소는 `/login/callback/:provider`(`ROUTES.consumerLoginCallback`), redirectUri는 `${window.location.origin}/login/callback/{provider}`다. 가드 없이 렌더한다.
+- 콜백 주소는 `/oauth/callback/:provider`(`ROUTES.consumerLoginCallback`), redirectUri는 `${window.location.origin}/oauth/callback/{provider}`다. backend `.env.example`이 세 제공자 개발 앱에 등록된 로컬 값으로 `http://localhost:5173/oauth/callback/{provider}`를 적어 두어 그 주소에 맞췄다. 가드 없이 렌더한다.
 - 인가 요청마다 32바이트 난수 state를 만들어 sessionStorage 키 `naeil.auth.oauthPending`에 provider·redirectUri·돌아갈 경로와 함께 둔다. 콜백에서 꺼내자마자 지우고(1회용) provider·state가 다르거나 `code`가 없으면 백엔드를 부르지 않고 `/login`으로 보낸다.
 - Google만 `scope=openid`를 보내고 카카오·네이버는 scope를 보내지 않는다. state는 제공자와 관계없이 항상 백엔드에 보낸다(백엔드는 네이버만 쓴다).
 - 제공자 client ID는 `VITE_OAUTH_{KAKAO,NAVER,GOOGLE}_CLIENT_ID`로 받고, 비어 있으면 버튼을 눌렀을 때 준비 중 문구를 보인다.
@@ -63,14 +63,15 @@ ROC-27은 기업 가입·로그인, 운영자 로그인, 소비자 소셜 로그
 ## 영향
 
 - 바뀌는 것: `src/api/*`, `src/auth/session.ts`·`signupToken.ts`·`socialLogin.ts`, `src/routes/GuestOnlyGuard.tsx`·`postLoginPath.ts`·`paths.ts`, `src/pages/auth/*Container.tsx`·`OAuthCallbackPage.tsx`, `src/main.tsx`, `.env.example`, README.
-- 다른 파트가 해야 할 것: 백엔드 `OAUTH_ALLOWED_REDIRECT_URIS`와 제공자 콘솔에 `{프론트 출처}/login/callback/{provider}` 등록. 백엔드 CORS는 출처를 명시하고 `allowCredentials`를 켜야 refreshToken 쿠키가 오간다.
+- 다른 파트가 해야 할 것: 운영 환경의 프론트 출처로 `{프론트 출처}/oauth/callback/{provider}`를 백엔드 `OAUTH_ALLOWED_REDIRECT_URIS`와 제공자 콘솔에 등록(로컬 `localhost:5173` 값은 이미 등록돼 있음). 배포에서 프론트와 백엔드 출처가 다르면 백엔드 CORS(출처 명시 + `allowCredentials`) 또는 같은 출처 `/api`를 백엔드로 넘기는 리버스 프록시(infra)가 필요하다.
 - 수정해야 할 문서: 화면 흐름도 SCR-003(소셜 모의 인증)과 2-1 소비자 진입 흐름. ADR-027(제안)의 "소셜 제공자 연령대를 5구간으로 바꾸는 규칙(ROC-27)"은 제공자 연령대를 받지 않으므로 실행할 수 없다. 소비자 로그인 화면(Figma SCR-002)의 "인증 결과를 흉내 내요" 안내 문구.
 - 후속 작업: ROC-29(`/join` 저장, signupToken 사용), ROC-30(refresh로 복원, 401 응답 인터셉터, 로그아웃 이동, 운영자 로그아웃 Toast). `JoinPage.tsx`의 "처음으로를 눌러도 /join으로 되돌아온다" 주석은 더 이상 맞지 않는다.
 
 ## 확인 필요
 
 - 콜백 주소와 토큰 보관 방식은 백엔드·제공자 콘솔 설정과 얽힌 팀 간 계약이다. 팀이 공통 결정으로 보면 Confluence 공통 ADR로 올리고 이 파일을 `대체됨`으로 바꾼다.
-- 개발·운영 환경의 실제 프론트 출처(redirectUri 값)와 제공자 앱 키 발급 담당.
+- 운영 환경의 실제 프론트 출처(redirectUri 값)와 배포 시 같은 출처 구성(리버스 프록시) 여부.
+- 운영자 계정을 만드는 API·시드가 백엔드에 없다. 로컬 테스트는 DB에 직접 넣어야 한다.
 - 모바일에서 제공자 앱을 거쳐 다른 브라우저·탭으로 돌아오면 sessionStorage가 없어 state 불일치가 난다. 허용할 제약인지, 다른 보관 방식이 필요한지.
 - 백엔드 `details.fields[].reason`이 사용자용 문구인지. 아니면 칸 연결 시 `message`를 써야 한다.
 - 실제 제공자 키·백엔드와의 OAuth 왕복은 아직 돌려보지 못했다.
