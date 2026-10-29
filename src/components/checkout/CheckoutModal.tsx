@@ -135,6 +135,7 @@ function CheckoutDialog({
 }: CheckoutModalProps) {
   const titleId = useId();
   const agreementId = useId();
+  const submitButtonId = useId();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [cardId, setCardId] = useState<VirtualCardId>('dawn');
   const [isAgreed, setIsAgreed] = useState(initialIsAgreed);
@@ -143,6 +144,13 @@ function CheckoutDialog({
   const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const isAgreementErrorVisible = hasSubmitAttempt && !isAgreed;
+
+  useEffect(() => {
+    if (isSubmitting || !submitError) return;
+    // 처리 중 상자(포커스가 있던 곳)가 사라지고 결제 화면으로 돌아오면 포커스가 body로 빠진다(NFR-012).
+    // 오류는 role="alert"로 알리고, 바로 다시 시도할 수 있게 결제 버튼으로 포커스를 옮긴다.
+    document.getElementById(submitButtonId)?.focus();
+  }, [isSubmitting, submitError, submitButtonId]);
 
   function handleSubmit() {
     // 처리 중에는 버튼이 없지만, 같은 렌더 안의 연속 입력도 막는다(중복 주문 방지).
@@ -221,7 +229,7 @@ function CheckoutDialog({
                 {submitError.message || DEFAULT_CHECKOUT_ERROR_MESSAGE}
               </Notice>
             )}
-            <Button variant="point" className="w-full" onClick={handleSubmit}>
+            <Button id={submitButtonId} variant="point" className="w-full" onClick={handleSubmit}>
               {formatPrice(totalAmount)} 가상 결제하기
             </Button>
           </div>

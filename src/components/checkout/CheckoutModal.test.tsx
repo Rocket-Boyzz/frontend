@@ -154,6 +154,27 @@ describe('CheckoutModal(SCR-009) — ROC-33', () => {
     expect(handleClose).toHaveBeenCalledTimes(2);
   });
 
+  it('처리 중에서 결제 실패로 돌아오면 다시 누를 결제 버튼으로 포커스를 옮긴다(NFR-012)', () => {
+    const { rerender } = render(
+      <CheckoutModal open items={ITEMS} onClose={() => {}} initialIsAgreed isSubmitting />,
+    );
+    // 처리 중 상자가 포커스를 갖고 있다가 결제 화면으로 바뀌면 그 요소가 사라진다.
+    expect(screen.getByRole('dialog', { name: '가상 결제 진행 중' })).toBeInTheDocument();
+
+    rerender(
+      <CheckoutModal
+        open
+        items={ITEMS}
+        onClose={() => {}}
+        initialIsAgreed
+        submitError={{ message: '판매가 끝난 상품이 있어요.' }}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('판매가 끝난 상품이 있어요.');
+    expect(screen.getByRole('button', { name: '8,600원 가상 결제하기' })).toHaveFocus();
+  });
+
   it('open이 false면 그리지 않는다', () => {
     renderCheckout({ open: false });
 
