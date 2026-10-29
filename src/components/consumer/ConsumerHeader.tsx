@@ -2,7 +2,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { Icon, Logo } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS } from '../ui/classNames';
 import { CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
 import { isCurrentMenu, useCurrentMenuPath } from './useCurrentMenuPath';
 
@@ -25,9 +25,6 @@ export interface ConsumerHeaderProps {
   /** 데스크톱 '카테고리' 버튼. 카테고리 메뉴 펼침은 ROC-35. */
   onOpenCategoryMenu?: () => void;
 }
-
-// hover 규칙 4(글자 링크는 글자색을 한 단계 진하게).
-const UTIL_LINK_CLASS = cx('rounded-xs text-body-sm text-sub hover:text-fg', FOCUS_RING);
 
 // 현재 메뉴는 포인트 밑줄 3px(Nav Item 30:97). 다른 메뉴는 밑줄이 없어 Figma처럼 높이가 3px 작다.
 const NAV_ITEM_CLASS = cx(
@@ -107,10 +104,10 @@ function DesktopHeader({
       </p>
       <div className="flex items-center justify-end gap-3 px-12 pt-2">
         {nickname && <span className="text-body-sm-strong text-fg">{nickname} 님</span>}
-        <Link to={ROUTES.myPage.path} className={UTIL_LINK_CLASS}>
+        <Link to={ROUTES.myPage.path} className={HEADER_UTIL_LINK_CLASS}>
           마이페이지
         </Link>
-        <button type="button" onClick={onLogout} className={UTIL_LINK_CLASS}>
+        <button type="button" onClick={onLogout} className={HEADER_UTIL_LINK_CLASS}>
           로그아웃
         </button>
       </div>
