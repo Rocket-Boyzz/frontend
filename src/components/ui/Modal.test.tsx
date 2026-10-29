@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { ConfirmModal, Modal } from './Modal';
+import { ConfirmModal, Modal, ModalFrame } from './Modal';
 
 function ModalHarness({ onClose }: { onClose?: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -110,6 +110,29 @@ describe('Modal', () => {
 
     rerender(<Modal open={false} onClose={vi.fn()} title="장바구니" />);
     expect(document.documentElement.style.overflow).toBe('');
+  });
+});
+
+describe('ModalFrame', () => {
+  it('isDismissible이 false면 딤 클릭·Esc·닫기 요청(cancel)으로 닫지 않는다(결제 처리 중)', () => {
+    const handleClose = vi.fn();
+    render(
+      <ModalFrame onClose={handleClose} labelledBy="frame-title" isDismissible={false}>
+        <h2 id="frame-title">가상 결제 진행 중</h2>
+      </ModalFrame>,
+    );
+    const dialog = screen.getByRole('dialog', { name: '가상 결제 진행 중' });
+
+    fireEvent.mouseDown(dialog);
+    fireEvent.click(dialog);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    const cancelEvent = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(cancelEvent);
+
+    expect(handleClose).not.toHaveBeenCalled();
+    // 브라우저가 dialog를 직접 닫지 않게 기본 동작은 여전히 막는다.
+    expect(cancelEvent.defaultPrevented).toBe(true);
+    expect(dialog).toHaveAttribute('open');
   });
 });
 
