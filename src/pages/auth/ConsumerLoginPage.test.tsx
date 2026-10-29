@@ -1,0 +1,105 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { renderInRouter } from '../../test/renderInRouter';
+import { ConsumerLoginPage } from './ConsumerLoginPage';
+
+describe('ConsumerLoginPage', () => {
+  describe('SCR-002 소셜 계정 선택', () => {
+    it('카카오·네이버·Google 버튼만 있고 이메일·기업 가입 입력은 없다(ADR-009, FR-002)', () => {
+      renderInRouter(<ConsumerLoginPage />);
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: '가상 쇼핑 시작하기' }),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+        'K카카오로 계속하기',
+        'N네이버로 계속하기',
+        'GGoogle로 계속하기',
+      ]);
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /회원가입/ })).not.toBeInTheDocument();
+      for (const link of screen.getAllByRole('link', { name: '기업 로그인 ›' })) {
+        expect(link).toHaveAttribute('href', '/biz/login');
+      }
+    });
+
+    it('소셜 버튼을 누르면 제공자를 넘긴다', () => {
+      const handleSelect = vi.fn();
+      renderInRouter(<ConsumerLoginPage onSelectProvider={handleSelect} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /네이버로 계속하기/ }));
+
+      expect(handleSelect).toHaveBeenCalledWith('naver');
+    });
+
+    it('요청 중이면 소셜 버튼을 막고, 오류는 오류 Notice로 보인다(Figma에 없음)', () => {
+      renderInRouter(<ConsumerLoginPage isPending errorMessage="탈퇴한 계정이에요." />);
+
+      for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
+      expect(screen.getByRole('alert')).toHaveTextContent('탈퇴한 계정이에요.');
+    });
+  });
+
+  describe('SCR-003 소셜 모의 인증', () => {
+    it('consent 값이 있으면 넘겨줄 정보를 보이고, 제공받지 못한 값은 "제공 안 함"으로 보인다', () => {
+      renderInRouter(
+        <ConsumerLoginPage
+          consent={{
+            provider: 'kakao',
+            profile: { nickname: '장보는곰', ageRange: null, gender: null },
+          }}
+        />,
+      );
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: '이 정보를 내일의 장에 공유할게요' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('카카오 로그인 · 모의 인증')).toBeInTheDocument();
+      expect(screen.getByText('장보는곰')).toBeInTheDocument();
+      expect(screen.getAllByText('제공 안 함')).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: /카카오로 계속하기/ })).not.toBeInTheDocument();
+    });
+
+    it('취소·동의·변경 버튼이 각 콜백을 부른다', () => {
+      const handleCancel = vi.fn();
+      const handleConsent = vi.fn();
+      const handleChange = vi.fn();
+      renderInRouter(
+        <ConsumerLoginPage
+          consent={{
+            provider: 'google',
+            profile: { nickname: '장보는곰', ageRange: '30대', gender: '여성' },
+            onCancel: handleCancel,
+            onConsent: handleConsent,
+            onChangeField: handleChange,
+          }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: '취소' }));
+      fireEvent.click(screen.getByRole('button', { name: '동의하고 계속하기' }));
+      fireEvent.click(screen.getByRole('button', { name: '연령대 변경' }));
+
+      expect(handleCancel).toHaveBeenCalledTimes(1);
+      expect(handleConsent).toHaveBeenCalledTimes(1);
+      expect(handleChange).toHaveBeenCalledWith('ageRange');
+      const gender = screen.getByText('성별').closest('div');
+      expect(gender).not.toBeNull();
+      expect(within(gender as HTMLElement).getByText('여성')).toBeInTheDocument();
+    });
+
+    it('요청 중이면 동의 버튼을 막는다', () => {
+      renderInRouter(
+        <ConsumerLoginPage
+          consent={{
+            provider: 'kakao',
+            profile: { nickname: '장보는곰', ageRange: null, gender: null },
+            isSubmitting: true,
+          }}
+        />,
+      );
+
+      expect(screen.getByRole('button', { name: '동의하고 계속하기' })).toBeDisabled();
+    });
+  });
+});
