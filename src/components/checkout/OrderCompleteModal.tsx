@@ -75,7 +75,7 @@ function OrderCompleteDialog({
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className={cx('-m-1 shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
+            className={cx('-m-1 flex shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
           >
             <Icon name="close" />
           </button>

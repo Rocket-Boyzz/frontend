@@ -181,7 +181,7 @@ function CheckoutDialog({
               type="button"
               aria-label="닫기"
               onClick={onClose}
-              className={cx('-m-1 shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
+              className={cx('-m-1 flex shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
             >
               <Icon name="close" />
             </button>
@@ -373,7 +373,7 @@ function VirtualCardPicker({
           );
         })}
       </div>
-      <p id={noteId} className="text-caption text-cap">
+      <p id={noteId} className="text-caption break-keep text-cap">
         가상 카드는 재미로 고르는 디자인이에요. 할부 없이 한 번에 가상 결제돼요.
       </p>
     </fieldset>
