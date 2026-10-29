@@ -18,12 +18,17 @@ export function Button({
   size = 'lg',
   type = 'button',
   className,
+  onClick,
   ...buttonProps
 }: ButtonProps) {
+  // aria-disabled는 포커스를 남긴 채 누를 수 없음을 알린다. 모양(50% 투명)과 함께 누름도 막는다.
+  const isAriaDisabled =
+    buttonProps['aria-disabled'] === true || buttonProps['aria-disabled'] === 'true';
   return (
     <button
       type={type}
       className={buttonClassName({ variant, size, className })}
+      onClick={isAriaDisabled ? undefined : onClick}
       {...buttonProps}
     />
   );

@@ -49,7 +49,7 @@ export interface ConsumerHomePageProps {
   errorMessage?: string;
   requestId?: string;
   onRetry?: () => void;
-  /** 신상 월드컵 참여. 월드컵 화면이 아직 없어 없으면 버튼이 동작하지 않는다(aria-disabled). */
+  /** 신상 월드컵 참여. 월드컵 화면이 아직 없어 없으면 버튼을 aria-disabled(포커스는 남고 비활성 모양)로 둔다. */
   onJoinWorldCup?: () => void;
 }
 

@@ -20,7 +20,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 3. 색이 채워졌는데 hover 토큰이 없는 조작 요소 → `action/ink`를 8% 겹치는 상태 레이어(`state-dim`, `src/index.css`)
 4. 글자 링크 → 글자색을 한 단계 진하게(`text-sub` → `text-fg`, `text-fg2` → `text-fg`). 어두운 바탕(`ink` 등) 위 글자 링크는 바탕과 대비가 더 큰 쪽으로 한 단계 올립니다(`text-tint2` → `text-on-ink`, [보충 ADR](../../../docs/adr/2026-10-29-hover-rule-dark-background-link.md))
 5. 정보만 보여 주는 요소(Notice·Toast·Skeleton·Icon)에는 hover를 두지 않습니다. 그 안의 버튼은 Button 규칙을 따릅니다.
-6. 비활성 요소에는 hover를 걸지 않습니다(`not-disabled:hover:`·`enabled:hover:`). 입력칸은 입력 중(포커스)에도 바탕을 바꾸지 않습니다.
+6. 비활성 요소에는 hover를 걸지 않습니다(`not-disabled:hover:`·`enabled:hover:`). Button은 `aria-disabled="true"`도 비활성으로 봅니다(`not-disabled:not-aria-disabled:hover:`). 입력칸은 입력 중(포커스)에도 바탕을 바꾸지 않습니다.
 
 | 컴포넌트·변형                  | hover                              | 규칙 |
 | ------------------------------ | ---------------------------------- | ---- |
@@ -42,6 +42,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | `size`     | `'lg'`(48px) · `'sm'`(36px)           | `'lg'`      |                                                    |
 | `type`     | `button` 속성                         | `'button'`  | 폼 제출 버튼은 `type="submit"`을 명시              |
 | `disabled` | boolean                               |             | 50% 투명(Figma Disabled), 누를 수 없음             |
+| `aria-disabled` | boolean                          |             | 50% 투명·hover 없음·누를 수 없음. 포커스는 남아 "누를 수 없음"을 알릴 수 있음 |
 
 그 밖의 `<button>` 속성은 그대로 전달됩니다.
 
