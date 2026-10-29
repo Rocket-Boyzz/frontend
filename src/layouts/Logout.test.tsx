@@ -33,18 +33,20 @@ function serve(logoutReply: MockApiReply = { status: 204 }) {
   return server;
 }
 
-/*
- * 로그아웃 뒤 이동한 화면(랜딩 등)을 처음 그리는 데 걸리는 시간.
- * 전체 테스트를 병렬로 돌리면 랜딩 첫 렌더가 기본 대기 시간(1초)을 넘을 때가 있어 늘린다.
- */
-const NAVIGATION_TIMEOUT_MS = 3000;
-
 function expectPathname(pattern: RegExp) {
   expect(screen.getByTestId(LOCATION_TEST_ID)).toHaveTextContent(pattern);
 }
 
 function waitForPathname(pattern: RegExp) {
-  return waitFor(() => expectPathname(pattern), { timeout: NAVIGATION_TIMEOUT_MS });
+  return waitFor(() => expectPathname(pattern));
+}
+
+/**
+ * 로그아웃 이유(signOut)는 주소가 바뀐 뒤 GuestOnlyGuard의 effect가 지운다.
+ * 주소 확인이 끝난 시점에는 아직 남아 있을 수 있으므로 기다려서 확인한다.
+ */
+function waitForAnonymous() {
+  return waitFor(() => expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' }));
 }
 
 beforeEach(() => {
@@ -76,7 +78,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
 
     await waitForPathname(/^\/$/);
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual(['POST /auth/logout']);
-    expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+    await waitForAnonymous();
     expect(screen.getByTestId(LOCATION_STATE_TEST_ID)).toHaveTextContent(/^null$/);
   });
 
@@ -88,7 +90,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
     await waitForPathname(/^\/$/);
-    expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+    await waitForAnonymous();
   });
 
   it('ROC-30: 운영자가 로그아웃하면 운영자 로그인으로 가서 "로그아웃했어요" Toast를 한 번 본다', async () => {
@@ -126,7 +128,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
     await waitForPathname(/^\/$/);
-    expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+    await waitForAnonymous();
   });
 
   it('ROC-30: 버튼을 여러 번 눌러도 로그아웃 요청은 한 번만 보낸다', async () => {
@@ -150,7 +152,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
     await waitForPathname(/^\/$/);
 
     // 랜딩에 들어오면 로그아웃 이유를 지운다.
-    await waitFor(() => expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' }));
+    await waitForAnonymous();
     expect(sessionAuthSource.getSnapshot()).not.toHaveProperty('signOut');
   });
 });
