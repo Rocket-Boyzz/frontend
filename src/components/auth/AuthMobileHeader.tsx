@@ -89,7 +89,7 @@ export function AuthMobileHeader({
   const style = TONE_STYLE[tone];
 
   return (
-    // 화면 높이가 낮아도 줄어들지 않고 위에 고정된다. 스크롤은 아래 폼 영역(main)만 한다.
+    // AuthShell의 스크롤 영역(main) 맨 위에서 폼과 함께 스크롤된다. 스크롤 영역 안의 flex 항목이라 내용 높이보다 줄어들지 않게 shrink-0을 둔다.
     <header
       className={cx(
         'relative flex shrink-0 flex-col overflow-hidden px-5 pt-5 lg:hidden',

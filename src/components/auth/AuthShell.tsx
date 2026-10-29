@@ -25,8 +25,11 @@ export interface AuthShellProps {
  *
  * 높이가 모자랄 때(낮은 노트북 화면에서 오류가 여러 개인 가입 2단계 등)
  * - 문서는 스크롤되지 않는다(바깥 h-dvh + overflow-hidden).
- * - 폼 영역(main)만 안에서 세로로 스크롤된다. 폼은 my-auto로 가운데 정렬해서, 넘치면 위부터 보이고 잘리지 않는다.
- * - 왼쪽 패널은 장식이라 아래가 잘린다(overflow-hidden). 모바일 상단 브랜드 영역은 줄어들지 않고 고정된다.
+ * - 스크롤 영역(main)만 안에서 세로로 스크롤된다. 데스크톱 폼은 my-auto로 가운데 정렬해서, 넘치면 위부터 보이고 잘리지 않는다.
+ * - 왼쪽 패널은 장식이라 아래가 잘린다(overflow-hidden).
+ * - 1024px 미만에서는 상단 브랜드 영역(mobileHeader)도 main 안 맨 위에 두어 폼과 함께 스크롤된다.
+ *   가로로 든 휴대폰처럼 낮은 화면에서 고정된 상단이 입력칸 자리를 차지하지 않게 하려는 것이다.
+ *   상단 영역은 1024px 이상에서 보이지 않으므로(lg:hidden) 데스크톱 배치는 그대로다.
  * 가로: 문서 스크롤바가 생기지 않으므로 1024px에서도 패널 620 + 폼 영역 404가 그대로 들어간다.
  * 폼 영역에 세로 스크롤바가 생겨 400보다 좁아지면 폼이 그만큼 줄어든다(w-full max-w-100, 가로 넘침 없음).
  */
@@ -44,12 +47,12 @@ export function AuthShell({
       className="flex h-dvh flex-col overflow-hidden bg-surface text-fg lg:flex-row"
     >
       {panel}
-      {mobileHeader}
       {/*
         데스크톱 위아래 여백 56: Figma는 40이지만, 폼이 넘쳐 위로 붙을 때 오른쪽 위 "처음으로"(위 32 + 높이 20)에 겹치지 않게 늘렸다.
         여백이 위아래 같아 폼이 들어갈 때의 세로 위치(가운데)는 Figma와 같다.
       */}
       <main className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto lg:relative lg:min-w-0 lg:items-center lg:py-14">
+        {mobileHeader}
         {showHomeLink && (
           <Link
             to={ROUTES.landing.path}

@@ -35,10 +35,13 @@ describe('BizLoginPage(SCR-014)', () => {
     );
   });
 
-  it('모바일 상단 브랜드 영역은 높이가 낮아도 줄어들지 않는다', () => {
+  it('모바일 상단 브랜드 영역은 스크롤 영역(main) 맨 위에서 폼과 함께 스크롤된다', () => {
     renderInRouter(<BizLoginPage />);
 
-    expect(screen.getByRole('banner')).toHaveClass('shrink-0', 'lg:hidden');
+    const main = screen.getByRole('main');
+    const header = main.querySelector('header');
+    expect(header).toBe(main.firstElementChild);
+    expect(header).toHaveClass('shrink-0', 'lg:hidden');
   });
 
   it('제출하면 API 필드 이름(loginId·password)으로 값을 넘긴다', () => {

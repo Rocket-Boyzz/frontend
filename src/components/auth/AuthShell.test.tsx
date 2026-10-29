@@ -28,11 +28,13 @@ describe('AuthShell 화면 높이 레이아웃', () => {
     expect(root).not.toHaveClass('min-h-dvh');
   });
 
-  it('높이가 모자라면 폼 영역(main)만 안에서 세로로 스크롤하고 가로로는 넘치지 않는다', () => {
+  it('높이가 모자라면 스크롤 영역(main)만 안에서 세로로 스크롤하고 가로로는 넘치지 않는다', () => {
     renderShell();
 
     const main = screen.getByRole('main');
     expect(main).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto', 'overflow-x-hidden');
+    // 1024px 미만: 상단 브랜드 영역도 스크롤 영역 안 맨 위에 있어 폼과 함께 스크롤된다.
+    expect(main.firstElementChild).toBe(screen.getByTestId('mobile-header'));
     // 데스크톱: 폼은 가운데(my-auto)이고 넘치면 위부터 보인다. 너비는 최대 400이고 좁아지면 줄어든다.
     const formBox = screen.getByTestId('form').parentElement;
     expect(formBox).toHaveClass('w-full', 'lg:max-w-100', 'lg:my-auto');
