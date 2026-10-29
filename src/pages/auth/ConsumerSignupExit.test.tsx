@@ -1,10 +1,15 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearSession, sessionAuthSource, startConsumerSignup } from '../../auth/session';
 import { readSignupToken, saveSignupToken } from '../../auth/signupToken';
 import { LOCATION_TEST_ID, renderWithRouteSource } from '../../test/renderWithRoute';
 
 const JOIN_HEADING = '연령대와 성별을 알려 주세요';
+
+// 세션은 앱 시작 때 복원 중(loading)으로 시작하므로(ROC-30), 테스트마다 비로그인에서 시작한다.
+beforeEach(() => {
+  clearSession();
+});
 
 afterEach(() => {
   clearSession();

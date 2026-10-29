@@ -1,35 +1,48 @@
 import type { CompanySummary, ConsumerSummary, OperatorSummary } from '../api/auth';
 import { clearSignupToken, saveSignupToken } from './signupToken';
-import type { AuthSource, AuthState } from './types';
+import type { AuthSource, AuthState, SignOutInfo } from './types';
 
 /**
- * 로그인한 계정의 세션. accessToken은 새로고침하면 사라지도록 메모리(이 모듈 변수)에만 둔다.
- * 새로고침 복원·토큰 갱신·만료·로그아웃(ROC-30)은 이 모듈의 signIn·clearSession을 불러 상태를 바꾼다.
+ * 새로고침 복원으로 들어온 기업·운영자 요약. 기업·운영자용 내 정보 API가 없어 accessToken의 계정 id만 있다(ROC-30).
+ * 로그인·가입 응답으로 들어오면 요약 전체가 있다.
+ */
+export type RestorableSummary<T extends { id: string }> = Pick<T, 'id'> & Partial<T>;
+
+/**
+ * 로그인한 계정의 세션. accessToken은 메모리(이 모듈 변수)에만 둔다.
+ * 새로고침하면 사라지고, 앱 시작 때 refreshToken 쿠키로 다시 받는다(restoreSession, ROC-30).
  */
 export type AuthSession =
   | { role: 'consumer'; accessToken: string; profileComplete: boolean; consumer: ConsumerSummary }
-  | { role: 'company'; accessToken: string; company: CompanySummary }
-  | { role: 'operator'; accessToken: string; operator: OperatorSummary };
+  | { role: 'company'; accessToken: string; company: RestorableSummary<CompanySummary> }
+  | { role: 'operator'; accessToken: string; operator: RestorableSummary<OperatorSummary> };
 
 /**
- * anonymous: 비로그인
+ * loading: 앱 시작 후 로그인 상태를 복원하는 중(ROC-30)
+ * anonymous: 비로그인. 방금 로그아웃·만료됐으면 signOut에 이유가 있다.
  * consumerSignup: 소셜 인증은 마쳤지만 계정이 아직 없는 신규 소비자. accessToken 없이 signupToken만 있다.
  * signedIn: 로그인함
  */
 type SessionState =
-  { kind: 'anonymous' } | { kind: 'consumerSignup' } | { kind: 'signedIn'; session: AuthSession };
+  | { kind: 'loading' }
+  | { kind: 'anonymous'; signOut?: SignOutInfo }
+  | { kind: 'consumerSignup' }
+  | { kind: 'signedIn'; session: AuthSession };
 
+const LOADING_STATE: AuthState = { status: 'loading' };
 const ANONYMOUS_STATE: AuthState = { status: 'anonymous' };
 
-let current: SessionState = { kind: 'anonymous' };
+let current: SessionState = { kind: 'loading' };
 // useSyncExternalStore는 상태가 같으면 같은 객체를 받아야 하므로, 상태를 바꿀 때만 새로 만든다.
-let snapshot: AuthState = ANONYMOUS_STATE;
+let snapshot: AuthState = LOADING_STATE;
 const listeners = new Set<() => void>();
 
 function toAuthState(state: SessionState): AuthState {
   switch (state.kind) {
+    case 'loading':
+      return LOADING_STATE;
     case 'anonymous':
-      return ANONYMOUS_STATE;
+      return state.signOut ? { status: 'anonymous', signOut: state.signOut } : ANONYMOUS_STATE;
     case 'consumerSignup':
       // 추가 정보 입력(/join)의 JoinGuard가 프로필 미완성 소비자로 보고 들여보낸다.
       return {
@@ -79,10 +92,41 @@ export function discardConsumerSignup(): void {
   if (current.kind === 'consumerSignup') setState({ kind: 'anonymous' });
 }
 
-/** 비로그인으로 되돌린다. 로그아웃·토큰 만료(ROC-30)에서 쓴다. */
-export function clearSession(): void {
+/**
+ * 비로그인으로 되돌린다. 로그아웃·토큰 만료(ROC-30)에서 쓴다.
+ * signOut을 넘기면 가드가 그 이유에 맞는 화면으로 보낸다(로그아웃 후 화면, 만료 문구가 있는 로그인).
+ */
+export function clearSession(signOut?: SignOutInfo): void {
   clearSignupToken();
+  setState(signOut ? { kind: 'anonymous', signOut } : { kind: 'anonymous' });
+}
+
+/** 로그아웃·만료 이유를 지운다. 가드가 이유에 맞는 화면으로 보낸 뒤, 비회원 화면이 부른다. */
+export function dismissSignOut(): void {
+  if (current.kind === 'anonymous' && current.signOut) setState({ kind: 'anonymous' });
+}
+
+/**
+ * 새로고침 복원 결과를 반영한다(ROC-30). 아직 복원 중(loading)일 때만 바꾼다.
+ * 복원을 기다리는 동안 소셜 로그인 콜백·기업 가입처럼 가드 밖 화면이 먼저 로그인했으면 그 상태를 지키기 위해서다.
+ * 실패해도 signupToken은 지우지 않는다. 남은 signupToken 정리는 GuestOnlyGuard가 한다(ROC-27).
+ */
+export function finishSessionRestore(session: AuthSession | null): void {
+  if (current.kind !== 'loading') return;
+  if (session) {
+    signIn(session);
+    return;
+  }
   setState({ kind: 'anonymous' });
+}
+
+/**
+ * 토큰 갱신으로 받은 accessToken으로 바꾼다(ROC-30). 화면이 보는 인증 상태는 같으므로 구독자에게 알리지 않는다.
+ * 그 사이 로그아웃했으면 아무것도 하지 않는다.
+ */
+export function replaceAccessToken(accessToken: string): void {
+  if (current.kind !== 'signedIn') return;
+  current = { kind: 'signedIn', session: { ...current.session, accessToken } };
 }
 
 export function getSession(): AuthSession | null {

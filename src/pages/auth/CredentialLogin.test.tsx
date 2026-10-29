@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RETRY_LATER_MESSAGE } from '../../api/apiError';
 import { clearSession, sessionAuthSource } from '../../auth/session';
 import { errorBody, mockApi, type MockApiReply } from '../../test/mockApi';
@@ -12,6 +12,11 @@ const INVALID = '아이디 또는 비밀번호가 맞지 않아요. 다시 입�
 const SUSPENDED = '이용이 정지된 계정이에요. 운영자에게 문의해 주세요.';
 
 let server: ReturnType<typeof mockApi> | undefined;
+
+// 세션은 앱 시작 때 복원 중(loading)으로 시작하므로(ROC-30), 테스트마다 비로그인에서 시작한다.
+beforeEach(() => {
+  clearSession();
+});
 
 afterEach(() => {
   server?.restore();

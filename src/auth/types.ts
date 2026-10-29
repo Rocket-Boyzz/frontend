@@ -1,12 +1,28 @@
 export type Role = 'consumer' | 'company' | 'operator';
 
 /**
+ * 로그인 상태가 끝난 이유(ROC-30). 가드가 비로그인 사용자를 어디로 보낼지 정할 때 쓴다.
+ * - logout: 로그아웃 버튼. 역할별 로그아웃 후 화면으로 보낸다.
+ * - expired: 토큰 갱신이 거절됨. 그 역할의 로그인 화면으로 보내고, message가 있으면 보여 준다.
+ */
+export interface SignOutInfo {
+  role: Role;
+  reason: 'logout' | 'expired';
+  /** 서버가 준 사용자용 문구(정지·탈퇴 계정). */
+  message?: string;
+}
+
+/**
  * 화면과 접근 가드가 보는 인증 상태.
  * 토큰 저장·갱신 방식은 아직 정하지 않았으므로(ADR-008) 여기에는 토큰을 두지 않는다.
  */
 export type AuthState =
   | { status: 'loading' }
-  | { status: 'anonymous' }
+  | {
+      status: 'anonymous';
+      /** 방금 로그인 상태가 끝났으면 그 이유. 비회원 화면에 들어가면 지운다(ROC-30). */
+      signOut?: SignOutInfo;
+    }
   | {
       status: 'authenticated';
       role: 'consumer';

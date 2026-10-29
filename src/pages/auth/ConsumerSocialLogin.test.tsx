@@ -47,6 +47,8 @@ function startedCallbackPath(
 }
 
 beforeEach(() => {
+  // 세션은 앱 시작 때 복원 중(loading)으로 시작하므로(ROC-30), 비로그인에서 시작한다.
+  clearSession();
   vi.stubEnv('VITE_OAUTH_KAKAO_CLIENT_ID', 'kakao-client');
   vi.stubEnv('VITE_OAUTH_NAVER_CLIENT_ID', 'naver-client');
   vi.stubEnv('VITE_OAUTH_GOOGLE_CLIENT_ID', '');

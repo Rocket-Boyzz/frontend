@@ -4,6 +4,7 @@ import { BrowserRouter, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
+import { restoreSession } from './auth/restoreSession';
 import { sessionAuthSource } from './auth/session';
 import type { AuthSource } from './auth/types';
 // 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)만 넣는다.
@@ -19,6 +20,15 @@ interface AuthSetup {
   devTools: ReactNode;
 }
 
+/**
+ * 실제 로그인 상태(ROC-27). accessToken은 메모리에만 있어, 시작할 때 refreshToken 쿠키로 로그인 상태를 복원한다(ROC-30).
+ * 복원이 끝날 때까지 상태는 loading이고 가드는 아무것도 그리지 않는다. Mock 인증일 때는 부르지 않는다.
+ */
+function createSessionAuthSetup(): AuthSetup {
+  void restoreSession();
+  return { source: sessionAuthSource, devTools: null };
+}
+
 async function loadAuthSetup(): Promise<AuthSetup> {
   // __DEV_AUTH_MOCK_ENABLED__는 빌드 명령에서 항상 false로 치환되어 아래 동적 import가 번들에서 빠진다.
   // import.meta.env.DEV는 NODE_ENV에 따라 빌드에서도 true가 될 수 있어 단독 조건으로 쓰지 않는다.
@@ -27,8 +37,7 @@ async function loadAuthSetup(): Promise<AuthSetup> {
     const { devAuthSource, DevAuthPanel } = await import('./auth/dev');
     return { source: devAuthSource, devTools: <DevAuthPanel /> };
   }
-  // 실제 로그인 상태(ROC-27). 메모리에만 있어 새로고침하면 비로그인으로 시작한다(복원은 ROC-30).
-  return { source: sessionAuthSource, devTools: null };
+  return createSessionAuthSetup();
 }
 
 async function loadDevRoutes(): Promise<ReactNode> {
@@ -70,8 +79,8 @@ function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
 }
 
 const authSetupPromise = loadAuthSetup().catch((error: unknown): AuthSetup => {
-  console.error('[auth] 인증 공급자를 불러오지 못해 비로그인 상태로 시작합니다.', error);
-  return { source: sessionAuthSource, devTools: null };
+  console.error('[auth] Mock 인증 공급자를 불러오지 못해 실제 로그인 상태로 시작합니다.', error);
+  return createSessionAuthSetup();
 });
 
 Promise.all([authSetupPromise, loadDevRoutes()]).then(([authSetup, devRoutes]) =>
