@@ -56,7 +56,7 @@ export interface ProductDetailPageProps {
   onAddToCart?: (selection: ProductQuantitySelection) => void;
   /** 바로 구매. 결제 모달은 ROC-33. */
   onBuyNow?: (selection: ProductQuantitySelection) => void;
-  /** 모바일 상단 장바구니 아이콘. 장바구니 모달은 ROC-37. */
+  /** 모바일 상단 장바구니 아이콘. canPurchase가 false면 두지 않는다. 장바구니 모달은 ROC-37. */
   onOpenCart?: () => void;
 }
 
@@ -188,14 +188,17 @@ function ProductBody({
           <Icon name="back" />
         </Link>
         <p className="min-w-0 flex-1 truncate text-body-strong text-fg">{categoryName}</p>
-        <button
-          type="button"
-          aria-label="장바구니"
-          onClick={onOpenCart}
-          className={cx('flex shrink-0 rounded-xs text-fg hover:bg-sunk', FOCUS_RING)}
-        >
-          <Icon name="cart" />
-        </button>
+        {/* 장바구니는 담기·구매와 같은 기준으로, 담을 수 없는 사용자(운영자)에게는 두지 않는다. */}
+        {canPurchase && (
+          <button
+            type="button"
+            aria-label="장바구니"
+            onClick={onOpenCart}
+            className={cx('flex shrink-0 rounded-xs text-fg hover:bg-sunk', FOCUS_RING)}
+          >
+            <Icon name="cart" />
+          </button>
+        )}
       </div>
 
       <div className={cx(DETAIL_CONTAINER_CLASS, 'flex flex-col xl:gap-6 xl:pt-6 xl:pb-16')}>

@@ -82,6 +82,16 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.queryByRole('button', { name: '장바구니 담기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '바로 구매' })).not.toBeInTheDocument();
     expect(screen.queryByText('합계 (가상)')).not.toBeInTheDocument();
+    // 모바일 상단 바의 장바구니도 같은 기준으로 숨긴다.
+    expect(screen.queryByRole('button', { name: '장바구니' })).not.toBeInTheDocument();
+  });
+
+  it('담기·구매를 할 수 있으면 모바일 상단 바의 장바구니 버튼이 콜백을 부른다', () => {
+    const handleOpenCart = vi.fn();
+    renderDetail({ onOpenCart: handleOpenCart });
+
+    fireEvent.click(screen.getByRole('button', { name: '장바구니' }));
+    expect(handleOpenCart).toHaveBeenCalledTimes(1);
   });
 
   it('상품 설명·상품 정보 탭을 바꾼다(구매 반응 탭은 없다)', () => {
