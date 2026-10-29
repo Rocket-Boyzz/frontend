@@ -15,10 +15,15 @@ interface FieldBaseProps {
   required?: boolean;
   /** 레이블 옆 보조 설명(Figma hint). */
   hint?: string;
-  /** 입력칸 아래 도움말. 오류가 있으면 오류 문구가 대신 보인다. */
-  helperText?: string;
+  /** 입력칸 아래 도움말. 오류가 있으면 오류 문구가 대신 보인다. 화면 너비별로 문구가 다르면 요소로 넘길 수 있다. */
+  helperText?: ReactNode;
   /** 오류 문구. 값이 있으면 오류 상태가 되고, 입력칸과 aria-invalid·aria-describedby로 연결된다. */
   errorMessage?: string;
+  /**
+   * 문구 없이 오류 상태(빨간 테두리·aria-invalid)만 보인다. 오류 문구를 화면의 다른 곳에 한 번만 둘 때 쓴다.
+   * 예: 로그인 실패에서 아이디 칸도 오류로 표시하고 문구는 비밀번호 칸 아래에만 둔다(aria-describedby로 그 문구를 연결).
+   */
+  isInvalid?: boolean;
   /** 바깥 여백·너비 같은 배치용 클래스. 감싸는 요소에 붙는다. */
   className?: string;
 }
@@ -58,8 +63,12 @@ interface FieldA11y {
   };
 }
 
+function hasError({ errorMessage, isInvalid }: Pick<FieldBaseProps, 'errorMessage' | 'isInvalid'>) {
+  return Boolean(errorMessage) || Boolean(isInvalid);
+}
+
 function useFieldA11y(
-  { hint, helperText, errorMessage, required }: FieldBaseProps,
+  { hint, helperText, errorMessage, isInvalid, required }: FieldBaseProps,
   id: string | undefined,
   extraDescribedBy: string | undefined,
 ): FieldA11y {
@@ -76,7 +85,7 @@ function useFieldA11y(
     messageId,
     controlProps: {
       id: controlId,
-      'aria-invalid': errorMessage ? true : undefined,
+      'aria-invalid': hasError({ errorMessage, isInvalid }) ? true : undefined,
       'aria-required': required ? true : undefined,
       'aria-describedby': describedBy || undefined,
     },
@@ -132,8 +141,8 @@ function FieldFrame({
 }
 
 function pickBaseProps<T extends FieldBaseProps>(props: T) {
-  const { label, required, hint, helperText, errorMessage, className, ...rest } = props;
-  return { base: { label, required, hint, helperText, errorMessage, className }, rest };
+  const { label, required, hint, helperText, errorMessage, isInvalid, className, ...rest } = props;
+  return { base: { label, required, hint, helperText, errorMessage, isInvalid, className }, rest };
 }
 
 /** 한 줄 입력(Figma Type=Input). */
@@ -148,7 +157,7 @@ export function TextField(props: TextFieldProps) {
         type={type}
         {...inputProps}
         {...a11y.controlProps}
-        className={cx(CONTROL_CLASS, 'h-11', base.errorMessage ? BORDER_ERROR : BORDER_DEFAULT)}
+        className={cx(CONTROL_CLASS, 'h-11', hasError(base) ? BORDER_ERROR : BORDER_DEFAULT)}
       />
     </FieldFrame>
   );
@@ -170,7 +179,7 @@ export function SelectField(props: SelectFieldProps) {
           className={cx(
             CONTROL_CLASS,
             'h-11 appearance-none pr-9.5',
-            base.errorMessage ? BORDER_ERROR : BORDER_DEFAULT,
+            hasError(base) ? BORDER_ERROR : BORDER_DEFAULT,
           )}
         >
           {children}
@@ -201,7 +210,7 @@ export function TextareaField(props: TextareaFieldProps) {
         className={cx(
           CONTROL_CLASS,
           'block h-24 resize-none py-2.5',
-          base.errorMessage ? BORDER_ERROR : BORDER_DEFAULT,
+          hasError(base) ? BORDER_ERROR : BORDER_DEFAULT,
         )}
       />
     </FieldFrame>

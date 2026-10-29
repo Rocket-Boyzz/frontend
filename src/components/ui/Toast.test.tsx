@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Toast, TOAST_DEFAULT_DURATION_MS } from './Toast';
+import { Toast, TOAST_DEFAULT_DURATION_MS, TOAST_DEFAULT_PLACEMENT } from './Toast';
 
 describe('Toast', () => {
   beforeEach(() => {
@@ -20,6 +20,22 @@ describe('Toast', () => {
     rerender(<Toast open message="로그아웃했어요" onClose={vi.fn()} />);
     expect(screen.getByRole('status')).toBe(status);
     expect(status).toHaveTextContent('로그아웃했어요');
+  });
+
+  it('기본 위치는 하단 가운데 48px이고, 화면에서 위치 클래스를 바꿀 수 있다', () => {
+    const { rerender } = render(<Toast open message="저장했어요" onClose={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveClass(...TOAST_DEFAULT_PLACEMENT.split(' '));
+
+    rerender(
+      <Toast
+        open
+        message="저장했어요"
+        onClose={vi.fn()}
+        placementClassName="inset-x-4 bottom-25"
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveClass('bottom-25');
+    expect(screen.getByRole('status')).not.toHaveClass('bottom-12');
   });
 
   it('체크 표시는 읽지 않는다', () => {

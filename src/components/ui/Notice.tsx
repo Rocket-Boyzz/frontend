@@ -19,6 +19,8 @@ export interface NoticeProps {
   actions?: ReactNode;
   /** 바깥 여백·너비 같은 배치용 클래스. */
   className?: string;
+  /** 입력칸의 aria-describedby로 이 문구를 연결할 때 쓰는 id. */
+  id?: string;
 }
 
 interface ToneStyle {
@@ -59,12 +61,14 @@ export function Notice({
   traceId,
   actions,
   className,
+  id,
 }: NoticeProps) {
   const style = TONE_STYLE[tone];
   const hasMeta = Boolean(requestId || traceId);
 
   return (
     <div
+      id={id}
       role={style.role}
       className={cx('flex w-full items-start gap-2 rounded-md px-3.5 py-2.5', style.box, className)}
     >

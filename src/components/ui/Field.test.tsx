@@ -13,6 +13,16 @@ describe('TextField', () => {
     expect(input).not.toHaveAttribute('aria-invalid');
   });
 
+  it('isInvalid는 문구 없이 오류 상태와 오류 테두리만 보인다', () => {
+    render(<TextField label="아이디" helperText="4~20자" isInvalid />);
+
+    const input = screen.getByRole('textbox', { name: '아이디' });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveClass('border-err');
+    // 오류 문구가 없으므로 도움말은 그대로 보인다.
+    expect(input).toHaveAccessibleDescription('4~20자');
+  });
+
   it('오류 문구를 입력칸과 연결하고 오류 상태로 표시한다', () => {
     render(
       <TextField label="상품명" helperText="20자 이내" errorMessage="상품명을 입력해 주세요." />,

@@ -28,7 +28,7 @@ export default defineConfig(({ command, mode }) => {
       // 개발 서버(serve)일 때만 true가 될 수 있다. 빌드에서는 모드·NODE_ENV와 관계없이 항상 false라서
       // main.tsx의 Mock 동적 import가 번들에서 빠진다.
       __DEV_AUTH_MOCK_ENABLED__: JSON.stringify(command === 'serve' && isDevAuthMockRequested),
-      // 공통 UI 컴포넌트 미리보기(src/components/ui/dev)도 같은 방식으로 개발 서버에서만 켠다.
+      // 공통 UI 컴포넌트 미리보기(src/components/ui/dev)와 화면 상태 미리보기(src/pages/dev)도 같은 방식으로 개발 서버에서만 켠다.
       // 화면 동작을 바꾸지 않는 개발 도구라 별도 환경변수 없이 개발 서버면 항상 켠다.
       __DEV_UI_PREVIEW_ENABLED__: JSON.stringify(command === 'serve'),
     },

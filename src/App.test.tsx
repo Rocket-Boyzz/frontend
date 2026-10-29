@@ -29,6 +29,15 @@ const MY_PAGE_FOR_COMPANY = '마이페이지는 소비자 계정에서 이용할
 const JOIN_FOR_COMPANY = '이 화면은 소비자 계정에서만 이용할 수 있습니다.';
 const GENERIC_DENIED = '이 페이지에 접근할 권한이 없습니다.';
 const NOT_FOUND_TITLE = '페이지를 찾을 수 없습니다.';
+// 비회원 전용 화면의 h1(Figma 정식안 제목)
+const GUEST_HEADINGS = {
+  landing: '내일의 신상품을오늘, 먼저 고르다.',
+  consumerLogin: '가상 쇼핑 시작하기',
+  bizLogin: '기업 로그인',
+  bizSignup: '회사 정보를 입력해 주세요',
+  adminLogin: '운영자 로그인',
+} as const;
+const ROLE_MENU_LABELS = ['소비자 메뉴', '기업 메뉴', '운영자 메뉴'];
 
 function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -314,12 +323,23 @@ describe('비회원 전용 화면', () => {
     ROUTES.adminLogin,
   ];
 
-  it.each(guestScreens)('비로그인 사용자는 $path 에서 $screenName 화면을 본다', (screenRoute) => {
-    renderWithRoute(screenRoute.path, anonymous);
+  // 각 화면의 h1은 Figma 정식안 제목이다(자리 화면의 screenName이 아니다).
+  it.each<[string, string, string]>([
+    [ROUTES.landing.path, 'SCR-001', GUEST_HEADINGS.landing],
+    [ROUTES.consumerLogin.path, 'SCR-002', GUEST_HEADINGS.consumerLogin],
+    [ROUTES.bizLogin.path, 'SCR-014', GUEST_HEADINGS.bizLogin],
+    [ROUTES.bizSignup.path, 'SCR-015', GUEST_HEADINGS.bizSignup],
+    [ROUTES.adminLogin.path, 'SCR-024', GUEST_HEADINGS.adminLogin],
+  ])('비로그인 사용자는 %s 에서 %s 화면을 역할 메뉴 없이 본다', (path, screenId, heading) => {
+    const { container } = renderWithRoute(path, anonymous);
 
-    expectPathname(screenRoute.path);
-    expectScreenHeading(screenRoute.screenName);
-    expectNoMenu();
+    expectPathname(path);
+    expect(container.querySelector(`[data-screen-id="${screenId}"]`)).toBeInTheDocument();
+    expectScreenHeading(heading);
+    // 랜딩은 자체 상단 메뉴(처음 화면 메뉴)가 있다. 로그인 후 역할 메뉴는 보이지 않아야 한다.
+    for (const roleMenu of ROLE_MENU_LABELS) {
+      expect(screen.queryByRole('navigation', { name: roleMenu })).not.toBeInTheDocument();
+    }
   });
 
   describe.each<[string, AuthState, string]>([
@@ -418,7 +438,7 @@ describe('인증 상태 확인 중', () => {
 
     expectPathname('/login');
     expectFrom('/home');
-    expectScreenHeading(ROUTES.consumerLogin.screenName);
+    expectScreenHeading(GUEST_HEADINGS.consumerLogin);
   });
 
   it('확인이 끝나 기업으로 로그인되면 그 자리에서 화면을 그린다', () => {
