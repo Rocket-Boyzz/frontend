@@ -67,10 +67,13 @@ function isSameProfile(
   return saved.ageGroup === ageGroup && saved.gender === gender;
 }
 
-/** 저장 버튼 영역. 모바일은 화면 아래에 붙는다(199:2270). */
+/**
+ * 저장 버튼 영역. 모바일은 화면 아래에 붙는다(199:2270).
+ * 모바일 폼 간격이 18이라 버튼 영역 위 여백을 줄여 앞 요소와 28(본문 아래 16 + 위 12)을 맞춘다.
+ */
 function SaveButton({ disabled, isBusy }: { disabled: boolean; isBusy: boolean }) {
   return (
-    <AuthStickyCta>
+    <AuthStickyCta formGap={18}>
       <Button
         type="submit"
         variant="point"

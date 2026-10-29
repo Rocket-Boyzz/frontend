@@ -8,7 +8,14 @@ export {
 } from './AuthMobileHeader';
 export { AuthPanelConsumer, type AuthPanelConsumerProps } from './AuthPanelConsumer';
 export { AuthPanelPro, type AuthPanelProProps, type ProRole } from './AuthPanelPro';
-export { AuthShell, type AuthShellProps, AuthStickyCta, type AuthTopLink } from './AuthShell';
+export {
+  AuthShell,
+  type AuthShellProps,
+  AuthStickyCta,
+  type AuthStickyCtaFormGap,
+  type AuthStickyCtaProps,
+  type AuthTopLink,
+} from './AuthShell';
 export { type AuthTip, AuthTipList, type AuthTipListProps } from './AuthTipList';
 export {
   ProviderMark,

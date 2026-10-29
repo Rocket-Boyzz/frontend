@@ -102,6 +102,12 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('저장하지 못했어요');
   });
 
+  it('ROC-28 — 하단 고정 버튼 영역은 폼 간격 18에 맞춰 위 여백을 줄인다(182:1794: 본문 아래 16 + 버튼 영역 위 12)', () => {
+    renderInRouter(<JoinPage />);
+
+    expect(screen.getByRole('button', { name: SUBMIT }).parentElement).toHaveClass('max-lg:pt-2.5');
+  });
+
   describe('처음으로(데스크톱 오른쪽 위 링크·모바일 ←)', () => {
     it('ROC-28 — 기본은 지금처럼 처음으로(/) 간다', () => {
       renderInRouter(<JoinPage />);

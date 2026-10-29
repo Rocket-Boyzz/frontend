@@ -33,6 +33,12 @@ describe('ProfileEditPage (ROC-28 SCR-004 내 정보 수정)', () => {
     for (const link of links) expect(link).toHaveAttribute('href', '/my');
   });
 
+  it('ROC-28 — 하단 고정 버튼 영역은 폼 간격 18에 맞춰 위 여백을 줄인다(199:2247: 본문 아래 16 + 버튼 영역 위 12)', () => {
+    renderInRouter(<ProfileEditPage initialAgeGroup="20대" initialGender="여" />);
+
+    expect(screen.getByRole('button', { name: SAVE }).parentElement).toHaveClass('max-lg:pt-2.5');
+  });
+
   it('ROC-28 — 저장 완료면 저장한 값으로 성공 안내를 보인다(199:2188)', () => {
     renderInRouter(
       <ProfileEditPage

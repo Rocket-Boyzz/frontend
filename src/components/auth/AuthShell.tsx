@@ -101,14 +101,37 @@ export function AuthShell({
   );
 }
 
+/** 하단 고정 버튼 영역 바로 앞 폼 간격(1024px 미만). 간격별로 버튼 영역 위 여백을 정한다. */
+export type AuthStickyCtaFormGap = 14 | 18;
+
+/*
+ * 앞 요소와의 최소 간격 28(Figma 본문 아래 16 + 버튼 영역 위 12) = 폼 간격 + 버튼 영역 위 여백.
+ * 14: 인증 화면(SCR-002·003·014·015) 폼 간격 14 + 14 / 18: SCR-004 가입 입력(182:1794)·내 정보 수정(199:2247) 폼 간격 18 + 10.
+ */
+const TOP_PADDING_BY_FORM_GAP: Record<AuthStickyCtaFormGap, string> = {
+  14: 'max-lg:pt-3.5',
+  18: 'max-lg:pt-2.5',
+};
+
+export interface AuthStickyCtaProps {
+  /** 이 영역을 담은 폼의 1024px 미만 세로 간격(px). 기본 14. */
+  formGap?: AuthStickyCtaFormGap;
+  children: ReactNode;
+}
+
 /**
  * 1024px 미만에서 화면 아래에 붙는 주요 버튼 영역(Figma "cta (하단 고정)" 189:3409 등: 위 12·아래 20, 간격 8).
  * 폼 영역(main) 스크롤 안에서 아래에 붙는다. 1024px 이상에서는 폼 흐름 안의 일반 요소가 된다.
- * 앞 요소와의 최소 간격 28(본문 아래 16 + 버튼 영역 위 12)은 폼 간격 14에 위 여백 14를 더해 맞춘다.
+ * 앞 요소와의 간격이 28이 되도록 폼 간격(formGap)에 맞춰 위 여백을 고른다.
  */
-export function AuthStickyCta({ children }: { children: ReactNode }) {
+export function AuthStickyCta({ formGap = 14, children }: AuthStickyCtaProps) {
   return (
-    <div className="flex flex-col gap-2 max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:mt-auto max-lg:bg-surface max-lg:px-4 max-lg:pt-3.5 max-lg:pb-5">
+    <div
+      className={cx(
+        'flex flex-col gap-2 max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:mt-auto max-lg:bg-surface max-lg:px-4 max-lg:pb-5',
+        TOP_PADDING_BY_FORM_GAP[formGap],
+      )}
+    >
       {children}
     </div>
   );

@@ -52,6 +52,26 @@ describe('AuthShell 화면 높이 레이아웃', () => {
       'max-lg:mt-auto',
     );
   });
+
+  it('하단 고정 버튼 영역 위 여백은 기본 14라 폼 간격 14와 더해 앞 요소와 28을 둔다(ROC-26 화면)', () => {
+    renderShell();
+
+    const cta = screen.getByRole('button', { name: '로그인' }).parentElement;
+    expect(cta).toHaveClass('max-lg:pt-3.5');
+    expect(cta).not.toHaveClass('max-lg:pt-2.5');
+  });
+
+  it('ROC-28 — 폼 간격이 18인 화면은 버튼 영역 위 여백을 10으로 줄여 앞 요소와 28을 맞춘다(182:1794·199:2247)', () => {
+    renderInRouter(
+      <AuthStickyCta formGap={18}>
+        <button type="submit">저장하기</button>
+      </AuthStickyCta>,
+    );
+
+    const cta = screen.getByRole('button', { name: '저장하기' }).parentElement;
+    expect(cta).toHaveClass('max-lg:pt-2.5');
+    expect(cta).not.toHaveClass('max-lg:pt-3.5');
+  });
 });
 
 describe('AuthShell 오른쪽 위 링크', () => {

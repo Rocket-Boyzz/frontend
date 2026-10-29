@@ -176,7 +176,8 @@ function ProfileStep({
       <p className="text-caption text-cap lg:hidden">
         기업은 이름 없이 연령대·성별 통계만 봐요. 마이페이지에서 언제든 바꿀 수 있어요.
       </p>
-      <AuthStickyCta>
+      {/* 모바일 폼 간격이 18이라 버튼 영역 위 여백을 줄여 앞 요소와 28(본문 아래 16 + 위 12, 182:1794)을 맞춘다. */}
+      <AuthStickyCta formGap={18}>
         <Button
           type="submit"
           variant="point"
