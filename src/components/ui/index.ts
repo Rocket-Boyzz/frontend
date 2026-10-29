@@ -11,7 +11,13 @@ export {
 } from './Field';
 export { Icon, type IconProps } from './Icon';
 export { ICON_NAMES, type IconName } from './iconSources';
+export { Logo, type LogoProps, type LogoVariant, SERVICE_NAME } from './Logo';
 export { ConfirmModal, type ConfirmModalProps, Modal, type ModalProps } from './Modal';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { Skeleton, SkeletonGroup, type SkeletonGroupProps, type SkeletonProps } from './Skeleton';
-export { Toast, TOAST_DEFAULT_DURATION_MS, type ToastProps } from './Toast';
+export {
+  Toast,
+  TOAST_DEFAULT_DURATION_MS,
+  TOAST_DEFAULT_PLACEMENT,
+  type ToastProps,
+} from './Toast';

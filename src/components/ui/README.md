@@ -59,14 +59,15 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ## 입력 필드: TextField · SelectField · TextareaField (Figma `30:54`)
 
-| props          | 설명                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------- |
-| `label`        | 필수. 화면 레이블이자 입력칸 이름                                                     |
-| `required`     | 빨간 `*`와 `aria-required`. 브라우저 기본 검증 말풍선은 띄우지 않으므로 화면에서 검증 |
-| `hint`         | 레이블 옆 보조 설명                                                                   |
-| `helperText`   | 입력칸 아래 도움말                                                                    |
-| `errorMessage` | 값이 있으면 오류 상태(빨간 테두리·문구). `aria-invalid`·`aria-describedby`로 연결     |
-| `className`    | 감싸는 요소에 붙는 배치용 클래스                                                      |
+| props          | 설명                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `label`        | 필수. 화면 레이블이자 입력칸 이름                                                      |
+| `required`     | 빨간 `*`와 `aria-required`. 브라우저 기본 검증 말풍선은 띄우지 않으므로 화면에서 검증  |
+| `hint`         | 레이블 옆 보조 설명                                                                    |
+| `helperText`   | 입력칸 아래 도움말. 화면 너비별로 문구가 다르면 요소(ReactNode)로 넘김                 |
+| `errorMessage` | 값이 있으면 오류 상태(빨간 테두리·문구). `aria-invalid`·`aria-describedby`로 연결      |
+| `isInvalid`    | 문구 없이 오류 상태(빨간 테두리·`aria-invalid`)만. 문구를 다른 칸 아래 한 곳에만 둘 때 |
+| `className`    | 감싸는 요소에 붙는 배치용 클래스                                                       |
 
 그 밖의 `<input>`·`<select>`·`<textarea>` 속성(`value`, `onChange`, `placeholder`, `disabled`, `id` 등)은 입력칸에 전달됩니다. `SelectField`는 `<option>`을 children으로 받습니다.
 
@@ -182,15 +183,17 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ## Toast (Figma `198:108`)
 
-| props        | 설명                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| `open`       | true일 때 보임                                                                             |
-| `message`    | 문구                                                                                       |
-| `showIcon`   | 앞쪽 체크 표시(✓). 기본 true                                                               |
-| `onClose`    | 표시 시간이 끝나면 호출. `open`을 false로 바꾸는 건 부모                                   |
-| `durationMs` | 표시 시간(ms). 기본 `TOAST_DEFAULT_DURATION_MS`(4000, 임시값). null이면 자동으로 닫지 않음 |
+| props                | 설명                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `open`               | true일 때 보임                                                                             |
+| `message`            | 문구                                                                                       |
+| `showIcon`           | 앞쪽 체크 표시(✓). 기본 true                                                               |
+| `onClose`            | 표시 시간이 끝나면 호출. `open`을 false로 바꾸는 건 부모                                   |
+| `durationMs`         | 표시 시간(ms). 기본 `TOAST_DEFAULT_DURATION_MS`(4000, 임시값). null이면 자동으로 닫지 않음 |
+| `placementClassName` | 위치 클래스. 기본 `TOAST_DEFAULT_PLACEMENT`(`inset-x-4 bottom-12`)                         |
 
-- 화면 하단 가운데(아래에서 48px, 임시값)에 뜹니다.
+- 화면 하단 가운데(아래에서 48px)에 뜹니다. Figma 데스크톱 프레임(SCR-001 201:3795, SCR-024 201:661)이 모두 48px입니다.
+- 화면 아래 고정 버튼을 피하거나(SCR-001 모바일 100px) 분할 화면의 오른쪽 영역 가운데에 띄울 때(SCR-024)는 `placementClassName`으로 바꿉니다.
 - 알림 영역(`role="status"`)을 항상 그려 두므로, 화면에 `<Toast>`를 하나 두고 `open`·`message`만 바꿉니다.
 - 여러 개 쌓기, 닫기 버튼, 마우스를 올렸을 때 멈추기는 아직 정하지 않았습니다.
 
@@ -213,4 +216,17 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
   <Icon name="cart" />
 </button>
 <span className="text-primary"><Icon name="home" label="홈" /></span>
+```
+
+## Logo (Figma `Logo/Horizontal` 154:107, `Logo/Symbol` 154:108)
+
+| props       | 설명                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| `variant`   | `horizontal`(가로형 logo_h.png) · `symbol`(심볼 logo.png)                                   |
+| `className` | 크기 클래스. 원본 비율을 유지한 채 상자 안에 맞춤(object-contain). 예: `h-9 w-33`, `size-8` |
+| `alt`       | 기본 서비스 이름(`SERVICE_NAME`). 옆에 서비스 이름 글자가 있으면 빈 문자열로 숨김           |
+
+```tsx
+<Logo variant="horizontal" className="h-9 w-33" />
+<Logo variant="symbol" alt="" className="size-8" />
 ```
