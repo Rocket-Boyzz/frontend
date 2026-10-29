@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
-import { loginCompany, loginConsumerWithOAuth, loginOperator, signupCompany } from './auth';
+import {
+  getMyConsumerProfile,
+  loginCompany,
+  loginConsumerWithOAuth,
+  loginOperator,
+  logout,
+  refreshAccessToken,
+  signupCompany,
+} from './auth';
 
 const COMPANY = { id: 'c-1', name: '가온식품', maskedBizRegNo: '123-45-*****' };
 
@@ -136,5 +144,82 @@ describe('가입·로그인 API (ROC-27)', () => {
 
     await expect(result).rejects.toBeInstanceOf(ApiError);
     await expect(result).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
+  });
+});
+
+describe('토큰 갱신·로그아웃·내 정보 API (ROC-30)', () => {
+  it('ROC-30: 토큰 갱신은 본문 없이 POST /auth/refresh 로 쿠키만 보내고 새 accessToken을 돌려준다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { accessToken: 'new-access', tokenType: 'Bearer' },
+    }));
+
+    const response = await refreshAccessToken();
+
+    expect(server.calls[0]).toMatchObject({
+      method: 'POST',
+      url: '/auth/refresh',
+      body: undefined,
+      withCredentials: true,
+    });
+    expect(response).toEqual({ accessToken: 'new-access', tokenType: 'Bearer' });
+  });
+
+  it('ROC-30: 갱신 응답에 accessToken이 없으면 UNEXPECTED_RESPONSE로 실패한다', async () => {
+    server = mockApi(() => ({ status: 200, data: { tokenType: 'Bearer' } }));
+
+    await expect(refreshAccessToken()).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
+  });
+
+  it('ROC-30: 갱신 거절(403 ACCOUNT_SUSPENDED)은 서버 문구를 담은 ApiError로 던진다', async () => {
+    server = mockApi(() => ({
+      status: 403,
+      data: errorBody('ACCOUNT_SUSPENDED', '이용이 정지된 계정이에요.'),
+    }));
+
+    await expect(refreshAccessToken()).rejects.toMatchObject({
+      status: 403,
+      code: 'ACCOUNT_SUSPENDED',
+      message: '이용이 정지된 계정이에요.',
+    });
+  });
+
+  it('ROC-30: 로그아웃은 POST /auth/logout 을 부르고 204를 받는다', async () => {
+    server = mockApi(() => ({ status: 204 }));
+
+    await expect(logout()).resolves.toBeUndefined();
+
+    expect(server.calls[0]).toMatchObject({
+      method: 'POST',
+      url: '/auth/logout',
+      withCredentials: true,
+    });
+  });
+
+  it('ROC-30: 내 정보는 GET /consumers/me 이고, 넘긴 accessToken을 Bearer로 붙인다', async () => {
+    const profile = {
+      id: 'u-1',
+      nickname: '장보는곰',
+      ageGroup: '30대',
+      gender: 'FEMALE',
+      profileComplete: true,
+    };
+    server = mockApi(() => ({ status: 200, data: profile }));
+
+    const response = await getMyConsumerProfile('restored-access');
+
+    expect(server.calls[0]).toMatchObject({ method: 'GET', url: '/consumers/me' });
+    expect(server.calls[0].headers.get('Authorization')).toBe('Bearer restored-access');
+    expect(response).toEqual(profile);
+  });
+
+  it('ROC-30: 내 정보 응답에 id나 profileComplete가 없으면 UNEXPECTED_RESPONSE로 실패한다', async () => {
+    server = mockApi(() => ({ status: 200, data: { id: 'u-1', nickname: '곰' } }));
+
+    await expect(getMyConsumerProfile('a')).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
   });
 });

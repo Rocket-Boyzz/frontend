@@ -1,4 +1,4 @@
-import axios, { type AxiosInstance } from 'axios';
+import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import { getAccessToken } from '../auth/session';
 import { toApiError } from './apiError';
 
@@ -35,18 +35,35 @@ export function createApiClient(apiOrigin: string | undefined): AxiosInstance {
 export const apiClient = createApiClient(import.meta.env.VITE_API_BASE_URL);
 
 /**
- * JSON 본문으로 POST하고, 응답 본문을 parse로 확인해 돌려준다.
+ * 요청을 보내고, 응답 본문을 parse로 확인해 돌려준다.
  * 실패하면 ApiError만 던진다(화면은 axios 오류를 직접 다루지 않는다).
  */
-export async function postJson<T>(
-  path: string,
-  body: unknown,
+async function requestJson<T>(
+  config: AxiosRequestConfig,
   parse: (data: unknown, status: number) => T,
 ): Promise<T> {
   try {
-    const response = await apiClient.post<unknown>(path, body);
+    const response = await apiClient.request<unknown>(config);
     return parse(response.data, response.status);
   } catch (error) {
     throw toApiError(error);
   }
+}
+
+/** JSON 본문으로 POST한다. 본문이 없는 요청은 body에 undefined를 넘긴다. */
+export function postJson<T>(
+  path: string,
+  body: unknown,
+  parse: (data: unknown, status: number) => T,
+): Promise<T> {
+  return requestJson({ method: 'POST', url: path, data: body }, parse);
+}
+
+/** GET한다. config로 헤더 등을 더 넘길 수 있다. */
+export function getJson<T>(
+  path: string,
+  parse: (data: unknown, status: number) => T,
+  config: Omit<AxiosRequestConfig, 'method' | 'url'> = {},
+): Promise<T> {
+  return requestJson({ ...config, method: 'GET', url: path }, parse);
 }
