@@ -6,14 +6,15 @@ export type ButtonVariant = 'point' | 'primary' | 'default';
 export type ButtonSize = 'lg' | 'sm';
 
 /*
- * hover는 공통 hover 규칙(README "hover 규칙")을 따른다. not-disabled로 비활성 버튼에는 걸지 않는다.
+ * hover는 공통 hover 규칙(README "hover 규칙")을 따른다. 비활성 버튼에는 걸지 않는다.
+ * - disabled 속성(:disabled)과, 포커스는 남기고 누를 수 없음만 알리는 aria-disabled="true" 모두 비활성으로 본다.
  * primary: Figma action/primary-hover 토큰 / default: 흰 바탕 → bg/sunken / point: 상태 레이어(state-dim)
- * <a>에는 :disabled가 없으므로 링크 모양 버튼에도 같은 hover가 걸린다.
+ * <a>에는 :disabled가 없으므로 링크 모양 버튼은 aria-disabled로만 비활성 모양이 된다.
  */
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  point: 'bg-point text-on-point not-disabled:hover:state-dim',
-  primary: 'bg-primary text-on-primary not-disabled:hover:bg-primary-d',
-  default: 'border border-line2 bg-surface text-fg2 not-disabled:hover:bg-sunk',
+  point: 'bg-point text-on-point not-disabled:not-aria-disabled:hover:state-dim',
+  primary: 'bg-primary text-on-primary not-disabled:not-aria-disabled:hover:bg-primary-d',
+  default: 'border border-line2 bg-surface text-fg2 not-disabled:not-aria-disabled:hover:bg-sunk',
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
@@ -46,7 +47,9 @@ export function buttonClassName({
 }: ButtonClassNameOptions = {}): string {
   return cx(
     'inline-flex items-center justify-center gap-1.5 rounded-sm whitespace-nowrap',
+    // Figma Disabled: 50% 투명. aria-disabled도 같은 모양이다.
     'disabled:cursor-not-allowed disabled:opacity-50',
+    'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
     FOCUS_RING,
     VARIANT_CLASS[variant],
     SIZE_CLASS[size],

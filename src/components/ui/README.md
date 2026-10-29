@@ -18,9 +18,9 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 1. Figma에 hover 토큰이 있으면 그 토큰: `primary` 바탕 → `primary-d`
 2. 흰 바탕(`surface`) 조작 요소 → 바탕을 `bg/sunken`(`bg-sunk`)으로
 3. 색이 채워졌는데 hover 토큰이 없는 조작 요소 → `action/ink`를 8% 겹치는 상태 레이어(`state-dim`, `src/index.css`)
-4. 글자 링크 → 글자색을 한 단계 진하게(`text-sub` → `text-fg`, `text-fg2` → `text-fg`). 어두운 바탕(`ink` 등) 위 글자 링크는 바탕과 대비가 더 큰 쪽으로 한 단계 올립니다(`text-tint2` → `text-on-ink`, [보충 ADR](../../../docs/adr/2026-10-29-hover-rule-dark-background-link.md))
+4. 글자 링크 → 글자색을 한 단계 진하게(`text-sub` → `text-fg`, `text-fg2` → `text-fg`). 탭처럼 기본 글자가 `text-cap`이면 `text-sub`로 한 단계만 올립니다([보충 ADR](../../../docs/adr/2026-10-29-hover-rule-caption-tab.md)). 어두운 바탕(`ink` 등) 위 글자 링크는 바탕과 대비가 더 큰 쪽으로 한 단계 올립니다(`text-tint2` → `text-on-ink`, [보충 ADR](../../../docs/adr/2026-10-29-hover-rule-dark-background-link.md))
 5. 정보만 보여 주는 요소(Notice·Toast·Skeleton·Icon)에는 hover를 두지 않습니다. 그 안의 버튼은 Button 규칙을 따릅니다.
-6. 비활성 요소에는 hover를 걸지 않습니다(`not-disabled:hover:`·`enabled:hover:`). 입력칸은 입력 중(포커스)에도 바탕을 바꾸지 않습니다.
+6. 비활성 요소에는 hover를 걸지 않습니다(`not-disabled:hover:`·`enabled:hover:`). Button은 `aria-disabled="true"`도 비활성으로 봅니다(`not-disabled:not-aria-disabled:hover:`). 입력칸은 입력 중(포커스)에도 바탕을 바꾸지 않습니다.
 
 | 컴포넌트·변형                  | hover                              | 규칙 |
 | ------------------------------ | ---------------------------------- | ---- |
@@ -32,6 +32,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | Checkbox 체크                  | 상자 `bg-primary` → `bg-primary-d` | 1    |
 | Modal 닫기 버튼                | 투명 → `bg-sunk`                   | 2    |
 | 어두운 바탕 위 글자 링크       | `text-tint2` → `text-on-ink`       | 4    |
+| 탭(현재가 아닌 탭)             | `text-cap` → `text-sub`            | 4    |
 | Notice·Toast·Skeleton·Icon     | 없음                               | 5    |
 
 ## Button (Figma `29:26`)
@@ -42,6 +43,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | `size`     | `'lg'`(48px) · `'sm'`(36px)           | `'lg'`      |                                                    |
 | `type`     | `button` 속성                         | `'button'`  | 폼 제출 버튼은 `type="submit"`을 명시              |
 | `disabled` | boolean                               |             | 50% 투명(Figma Disabled), 누를 수 없음             |
+| `aria-disabled` | boolean                          |             | 50% 투명·hover 없음·누를 수 없음. 포커스는 남아 "누를 수 없음"을 알릴 수 있음 |
 
 그 밖의 `<button>` 속성은 그대로 전달됩니다.
 
@@ -231,4 +233,39 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 ```tsx
 <Logo variant="horizontal" className="h-9 w-33" />
 <Logo variant="symbol" alt="" className="size-8" />
+```
+
+## TabChip (Figma `Tab Chip` 29:53)
+
+| props       | 설명                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `selected`  | 고른 칩이면 true(`aria-pressed`). 다른 화면을 여는 칩(장보기 모바일 '카테고리')은 비워 둡니다 |
+| `children`  | 칩 글자. 아이콘을 함께 넣으면 6px 간격으로 놓입니다                                            |
+| `className` | 배치용 클래스                                                                                  |
+
+높이 36, 좌우 14, `radius/pill`. 고른 칩은 `action/ink` 바탕에 굵은 글자, 고르지 않은 칩은 흰 바탕에 `border/strong` 테두리입니다. 그 밖의 `<button>` 속성은 그대로 전달됩니다.
+
+| 상태        | hover                     | 규칙 |
+| ----------- | ------------------------- | ---- |
+| 고르지 않음 | `bg-surface` → `bg-sunk`  | 2    |
+| 고름        | `bg-ink` + `state-dim`    | 3    |
+
+```tsx
+<TabChip selected={categoryId === null} onClick={() => onSelect(null)}>전체</TabChip>
+```
+
+## QtyStepper (Figma `Qty Stepper` 93:189)
+
+| props       | 설명                                                                   |
+| ----------- | ---------------------------------------------------------------------- |
+| `value`     | 현재 수량                                                              |
+| `onChange`  | 새 수량을 받는 함수                                                    |
+| `label`     | 묶음 이름. 기본 `수량`. 버튼은 "{label} 줄이기"·"{label} 늘리기"로 읽힘 |
+| `min`·`max` | 기본 `QTY_STEPPER_MIN`(1)·`QTY_STEPPER_MAX`(9). Figma 설명의 범위      |
+| `disabled`  | 두 버튼 모두 비활성                                                    |
+
+− 36 · 값 40 · + 36, `border/default` 테두리, `radius/sm`. 범위 끝에서는 해당 버튼이 비활성(50% 투명)입니다. 버튼 hover는 규칙 2(`bg-sunk`)입니다.
+
+```tsx
+<QtyStepper value={quantity} onChange={setQuantity} />
 ```

@@ -1,0 +1,39 @@
+/*
+ * 장보기 화면이 받는 상품·분류 데이터. 필드 이름은 백엔드 API 명세 초안(GET /products, GET /products/{id},
+ * GET /categories)의 응답 필드를 따른다. 응답을 이 모양으로 바꾸는 일은 연동 Task(ROC-32)가 한다.
+ *
+ * 상품 유형(출시 예정·기존)은 화면에서 구분하지 않으므로(Figma Guide D21) 여기에 두지 않는다.
+ * 브랜드명·회사명도 표시하지 않는다(D2·BR-003).
+ */
+
+/** 목록·카드에 쓰는 상품 요약. */
+export interface ProductSummary {
+  /** uuid */
+  id: string;
+  name: string;
+  /** 원 단위 정수. 받은 값을 그대로 표시한다(표시 가격 = 이벤트 presentedPrice, 결정 D11). */
+  price: number;
+  /** 용량·구성. 예: "200g · 1봉" */
+  unitLabel: string;
+  imageUrl: string;
+  /** 분류 id(정수). 이름은 GET /categories에서 따로 받는다. */
+  categoryId: number;
+}
+
+/** 상품 상세. */
+export interface ProductDetail extends ProductSummary {
+  /** 기업이 확정한 소개문. 줄바꿈(\n)을 그대로 보여 준다. */
+  description: string;
+}
+
+/** 장보기 분류 칩에 쓰는 분류(네이버 중분류, 결정 D3). */
+export interface ProductCategory {
+  id: number;
+  name: string;
+}
+
+/** 담기·바로 구매 콜백이 받는 값. */
+export interface ProductQuantitySelection {
+  productId: string;
+  quantity: number;
+}

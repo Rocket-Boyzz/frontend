@@ -52,4 +52,23 @@ describe('Button', () => {
     fireEvent.click(button);
     expect(handleClick).not.toHaveBeenCalled();
   });
+
+  it('aria-disabled면 포커스는 남기고, 누를 수 없으며 비활성 모양(50% 투명)이고 hover를 걸지 않는다', () => {
+    const handleClick = vi.fn();
+    render(
+      <Button aria-disabled onClick={handleClick}>
+        참여하기
+      </Button>,
+    );
+
+    const button = screen.getByRole('button', { name: '참여하기' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    button.focus();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(handleClick).not.toHaveBeenCalled();
+    expect(button).toHaveClass('aria-disabled:opacity-50', 'aria-disabled:cursor-not-allowed');
+    expect(button).toHaveClass('not-disabled:not-aria-disabled:hover:bg-sunk');
+  });
 });

@@ -1,0 +1,133 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { ProductDetail } from '../../components/shop/productTypes';
+import { renderInRouter } from '../../test/renderInRouter';
+import { ProductDetailPage, VIRTUAL_DELIVERY_TEXT } from './ProductDetailPage';
+
+const PRODUCT: ProductDetail = {
+  id: 'p-squid',
+  name: '버터풍미 오징어채',
+  price: 4900,
+  unitLabel: '200g · 1봉',
+  imageUrl: '',
+  categoryId: 2,
+  description: '버터 향을 입힌 오징어채예요.\n맥주 안주로 좋아요.',
+};
+
+function renderDetail(props: Partial<Parameters<typeof ProductDetailPage>[0]> = {}) {
+  return renderInRouter(
+    <ProductDetailPage
+      product={PRODUCT}
+      categoryName="과자/떡/베이커리"
+      categoryPath={['가공식품', '과자/떡/베이커리', '스낵']}
+      {...props}
+    />,
+  );
+}
+
+describe('ProductDetailPage(SCR-007)', () => {
+  it('상품명·가격·분류 경로·배송 안내를 보여 주고 경로는 들어온 목록으로 돌아간다', () => {
+    renderDetail({ listPath: '/shop?category=2' });
+
+    expect(screen.getByRole('heading', { level: 1, name: PRODUCT.name })).toBeInTheDocument();
+    expect(screen.getAllByText('4,900원').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('가공식품 > 과자/떡/베이커리 > 스낵').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(VIRTUAL_DELIVERY_TEXT).length).toBeGreaterThan(0);
+
+    const breadcrumb = screen.getByRole('navigation', { name: '경로' });
+    expect(within(breadcrumb).getByRole('link', { name: '장보기' })).toHaveAttribute(
+      'href',
+      '/shop?category=2',
+    );
+    expect(within(breadcrumb).getByText('과자/떡/베이커리')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← 이전 목록으로' })).toHaveAttribute(
+      'href',
+      '/shop?category=2',
+    );
+    expect(screen.getByRole('link', { name: '이전 목록으로' })).toHaveAttribute(
+      'href',
+      '/shop?category=2',
+    );
+  });
+
+  it('수량을 바꾸면 합계가 바뀌고, 담기·바로 구매는 상품 id와 수량을 넘긴다', () => {
+    const handleAddToCart = vi.fn();
+    const handleBuyNow = vi.fn();
+    renderDetail({ onAddToCart: handleAddToCart, onBuyNow: handleBuyNow });
+
+    // 데스크톱 정보 영역과 모바일 하단 바가 같은 수량을 쓴다.
+    fireEvent.click(screen.getAllByRole('button', { name: '수량 늘리기' })[0]);
+    expect(screen.getByText('9,800원')).toBeInTheDocument();
+    for (const group of screen.getAllByRole('group', { name: '수량' })) {
+      expect(group).toHaveTextContent('2');
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: '장바구니 담기' }));
+    fireEvent.click(screen.getByRole('button', { name: '담기' }));
+    expect(handleAddToCart.mock.calls).toEqual([
+      [{ productId: 'p-squid', quantity: 2 }],
+      [{ productId: 'p-squid', quantity: 2 }],
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: '바로 가상 구매' }));
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+    expect(handleBuyNow).toHaveBeenCalledTimes(2);
+    expect(handleBuyNow).toHaveBeenLastCalledWith({ productId: 'p-squid', quantity: 2 });
+  });
+
+  it('담기·구매를 할 수 없는 사용자(운영자)에게는 수량·담기·구매 영역을 숨긴다', () => {
+    renderDetail({ canPurchase: false });
+
+    expect(screen.queryByRole('group', { name: '수량' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '장바구니 담기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '바로 구매' })).not.toBeInTheDocument();
+    expect(screen.queryByText('합계 (가상)')).not.toBeInTheDocument();
+    // 모바일 상단 바의 장바구니도 같은 기준으로 숨긴다.
+    expect(screen.queryByRole('button', { name: '장바구니' })).not.toBeInTheDocument();
+  });
+
+  it('담기·구매를 할 수 있으면 모바일 상단 바의 장바구니 버튼이 콜백을 부른다', () => {
+    const handleOpenCart = vi.fn();
+    renderDetail({ onOpenCart: handleOpenCart });
+
+    fireEvent.click(screen.getByRole('button', { name: '장바구니' }));
+    expect(handleOpenCart).toHaveBeenCalledTimes(1);
+  });
+
+  it('상품 설명·상품 정보 탭을 바꾼다(구매 반응 탭은 없다)', () => {
+    renderDetail();
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['상품 설명', '상품 정보']);
+    expect(screen.getByRole('tabpanel', { name: '상품 설명' })).toHaveTextContent(
+      '버터 향을 입힌 오징어채예요.',
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: '상품 정보' }));
+    expect(screen.getByRole('tab', { name: '상품 정보' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: '상품 정보' })).toHaveTextContent('용량·구성');
+  });
+
+  it('볼 수 없는 상품이면 판매 종료 안내와 장보기 링크를 보여 준다', () => {
+    renderInRouter(<ProductDetailPage isUnavailable />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: '판매가 끝난 상품이에요' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '장보기로 가기' })).toHaveAttribute('href', '/shop');
+  });
+
+  it('불러오는 중·조회 오류 상태를 보여 준다', () => {
+    const handleRetry = vi.fn();
+    const { unmount } = renderInRouter(<ProductDetailPage isLoading />);
+    expect(screen.getByRole('status')).toHaveTextContent('상품 정보를 불러오는 중');
+    unmount();
+
+    renderInRouter(
+      <ProductDetailPage error={{ message: '서버 오류예요.' }} onRetry={handleRetry} />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('서버 오류예요.');
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(handleRetry).toHaveBeenCalledTimes(1);
+  });
+});

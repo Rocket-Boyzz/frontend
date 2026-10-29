@@ -63,6 +63,18 @@ function expectNoMenu() {
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
 }
 
+/**
+ * 보는 사람 역할의 메뉴만 있는지 확인한다.
+ * 소비자 레이아웃은 데스크톱 헤더 메뉴와 모바일 하단 탭에 같은 이름(소비자 메뉴)을 쓰고, 화면 너비별로 하나만 보인다.
+ */
+function expectOnlyMenu(navLabel: string) {
+  const navigations = screen.getAllByRole('navigation');
+  expect(navigations.length).toBeGreaterThan(0);
+  for (const navigation of navigations) {
+    expect(navigation).toHaveAccessibleName(navLabel);
+  }
+}
+
 describe('비로그인 사용자의 보호 화면 접근', () => {
   it.each([
     ['/home', '/login'],
@@ -249,8 +261,7 @@ describe('다른 역할 전용 화면 접근(SCR-034)', () => {
       if (navLabel === null) {
         expectNoMenu();
       } else {
-        expect(screen.getAllByRole('navigation')).toHaveLength(1);
-        expect(screen.getByRole('navigation', { name: navLabel })).toBeInTheDocument();
+        expectOnlyMenu(navLabel);
       }
       expect(within(main).getByRole('link', { name: returnLabel })).toHaveAttribute(
         'href',
@@ -281,8 +292,7 @@ describe('허용된 역할의 화면 표시', () => {
 
       expectPathname(path);
       expectScreenHeading(screenName);
-      expect(screen.getAllByRole('navigation')).toHaveLength(1);
-      expect(screen.getByRole('navigation', { name: navLabel })).toBeInTheDocument();
+      expectOnlyMenu(navLabel);
     },
   );
 });

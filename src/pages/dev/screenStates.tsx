@@ -1,10 +1,28 @@
 import type { ReactNode } from 'react';
+import type { LoadError } from '../../components/shop/LoadErrorNotice';
+import { productDetailPath } from '../../components/shop/productPaths';
+import { ROUTES } from '../../routes/paths';
 import { AdminLoginPage } from '../auth/AdminLoginPage';
 import { BizLoginPage } from '../auth/BizLoginPage';
 import { BizSignupPage } from '../auth/BizSignupPage';
 import { ConsumerLoginPage } from '../auth/ConsumerLoginPage';
 import type { SocialConsentProps } from '../auth/SocialConsent';
+import { ConsumerLayout } from '../../layouts/ConsumerLayout';
 import { LandingPage } from '../landing/LandingPage';
+import { ConsumerHomePage } from '../shop/ConsumerHomePage';
+import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
+import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
+import {
+  DEV_CATEGORIES,
+  DEV_CONSUMER_HEADER,
+  DEV_HOME_BANNERS,
+  DEV_HOME_NEW_PRODUCTS,
+  DEV_HOME_POPULAR_PRODUCTS,
+  DEV_PRODUCT_CATEGORY_NAME,
+  DEV_PRODUCT_CATEGORY_PATH,
+  DEV_PRODUCT_DETAIL,
+  DEV_SHOP_PRODUCTS,
+} from './shopFixtures';
 
 export interface ScreenState {
   /** 주소에 쓰는 이름. /__dev/screens/{id} */
@@ -25,6 +43,39 @@ const FIGMA_ADMIN_LOGIN_FAILED = '운영자 ID 또는 비밀번호가 맞지 않
 const FIGMA_BIZ_REG_NO_TAKEN =
   '이미 가입된 사업자등록번호예요. 기업 로그인을 이용하거나 운영자에게 문의해 주세요.';
 const VERIFIED_COMPANY = { name: '가온식품', maskedBizRegNo: '123-45-*****' };
+
+/**
+ * 소비자 화면은 소비자 레이아웃(헤더·모바일 하단 탭) 안에 그려 Figma 프레임 전체와 비교한다.
+ * 미리보기 주소(/__dev/screens/...) 대신 실제 화면 주소를 activePath로 줘서 헤더·하단 탭의 현재 메뉴 표시가 Figma와 같게 한다.
+ * <Routes location>으로 주소를 바꾸면 상위 라우트(/__dev/screens/:stateId)와 맞지 않아 react-router가 오류를 낸다.
+ */
+function withConsumerLayout(path: string, page: ReactNode) {
+  return (
+    <ConsumerLayout header={DEV_CONSUMER_HEADER} activePath={path}>
+      {page}
+    </ConsumerLayout>
+  );
+}
+
+const homeScreen = (page: ReactNode) => withConsumerLayout(ROUTES.consumerHome.path, page);
+const shopScreen = (page: ReactNode) => withConsumerLayout(ROUTES.shop.path, page);
+const detailScreen = (page: ReactNode) =>
+  withConsumerLayout(productDetailPath(DEV_PRODUCT_DETAIL.id), page);
+
+/** 조회 오류 예시. 서버 message가 없는 경우라 화면은 기본 문구를 보여 준다(Figma에 없는 상태). */
+const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
+
+const SHOP_DEFAULT: ShopPageProps = {
+  categories: DEV_CATEGORIES,
+  products: DEV_SHOP_PRODUCTS,
+  totalCount: 24,
+};
+
+const DETAIL_DEFAULT: ProductDetailPageProps = {
+  product: DEV_PRODUCT_DETAIL,
+  categoryName: DEV_PRODUCT_CATEGORY_NAME,
+  categoryPath: DEV_PRODUCT_CATEGORY_PATH,
+};
 
 const KAKAO_CONSENT: SocialConsentProps = {
   provider: 'kakao',
@@ -103,6 +154,122 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         }}
       />
     ),
+  },
+  {
+    id: 'consumer-home',
+    screenId: 'SCR-005',
+    title: '소비자 홈 · 기본',
+    figmaNodes: ['96:5', '102:944'],
+    render: () =>
+      homeScreen(
+        <ConsumerHomePage
+          ageGroupLabel="20대"
+          banners={DEV_HOME_BANNERS}
+          newProducts={DEV_HOME_NEW_PRODUCTS}
+          popularProducts={DEV_HOME_POPULAR_PRODUCTS}
+        />,
+      ),
+  },
+  {
+    id: 'consumer-home-loading',
+    screenId: 'SCR-005',
+    title: '소비자 홈 · 불러오는 중',
+    figmaNodes: ['199:2817', '199:3103'],
+    render: () => homeScreen(<ConsumerHomePage isLoading />),
+  },
+  {
+    id: 'consumer-home-error',
+    screenId: 'SCR-005',
+    title: '소비자 홈 · 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => homeScreen(<ConsumerHomePage error={DEV_LOAD_ERROR} onRetry={() => {}} />),
+  },
+  {
+    id: 'consumer-home-empty',
+    screenId: 'SCR-005',
+    title: '소비자 홈 · 진열 상품 없음(Figma에 없음)',
+    figmaNodes: [],
+    render: () => homeScreen(<ConsumerHomePage banners={DEV_HOME_BANNERS} />),
+  },
+  {
+    id: 'shop',
+    screenId: 'SCR-006',
+    title: '장보기 · 기본',
+    figmaNodes: ['97:116', '102:1054'],
+    render: () => shopScreen(<ShopPage {...SHOP_DEFAULT} />),
+  },
+  {
+    id: 'shop-loading',
+    screenId: 'SCR-006',
+    title: '장보기 · 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => shopScreen(<ShopPage categories={DEV_CATEGORIES} isLoading />),
+  },
+  {
+    id: 'shop-error',
+    screenId: 'SCR-006',
+    title: '장보기 · 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      shopScreen(
+        <ShopPage categories={DEV_CATEGORIES} error={DEV_LOAD_ERROR} onRetry={() => {}} />,
+      ),
+  },
+  {
+    id: 'shop-empty',
+    screenId: 'SCR-006',
+    title: '장보기 · 진열 상품 없음(Figma에 없음)',
+    figmaNodes: [],
+    render: () => shopScreen(<ShopPage categories={DEV_CATEGORIES} products={[]} totalCount={0} />),
+  },
+  {
+    id: 'shop-has-more',
+    screenId: 'SCR-006',
+    title: '장보기 · 다음 페이지 있음(Figma에 없음)',
+    figmaNodes: [],
+    render: () => shopScreen(<ShopPage {...SHOP_DEFAULT} hasMore onLoadMore={() => {}} />),
+  },
+  {
+    id: 'shop-loading-more',
+    screenId: 'SCR-006',
+    title: '장보기 · 다음 페이지 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => shopScreen(<ShopPage {...SHOP_DEFAULT} hasMore isLoadingMore />),
+  },
+  {
+    id: 'product-detail',
+    screenId: 'SCR-007',
+    title: '상품 상세 · 기본',
+    figmaNodes: ['98:268', '102:1149'],
+    render: () => detailScreen(<ProductDetailPage {...DETAIL_DEFAULT} />),
+  },
+  {
+    id: 'product-detail-unavailable',
+    screenId: 'SCR-007',
+    title: '상품 상세 · 볼 수 없는 상품',
+    figmaNodes: ['199:2280', '199:2321'],
+    render: () => detailScreen(<ProductDetailPage isUnavailable />),
+  },
+  {
+    id: 'product-detail-loading',
+    screenId: 'SCR-007',
+    title: '상품 상세 · 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => detailScreen(<ProductDetailPage isLoading />),
+  },
+  {
+    id: 'product-detail-error',
+    screenId: 'SCR-007',
+    title: '상품 상세 · 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => detailScreen(<ProductDetailPage error={DEV_LOAD_ERROR} onRetry={() => {}} />),
+  },
+  {
+    id: 'product-detail-view-only',
+    screenId: 'SCR-007',
+    title: '상품 상세 · 담기·구매 불가(운영자 조회, Figma에 없음)',
+    figmaNodes: [],
+    render: () => detailScreen(<ProductDetailPage {...DETAIL_DEFAULT} canPurchase={false} />),
   },
   {
     id: 'biz-login',
