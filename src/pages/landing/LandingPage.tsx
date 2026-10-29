@@ -33,7 +33,7 @@ const NAV_LINK = cx(
 );
 
 export interface LandingPageProps {
-  /** 로그아웃 직후 진입이면 true. "로그아웃했어요" Toast를 띄운다(201:3795·201:3923). 로그아웃 처리는 ROC-30. */
+  /** 로그아웃 직후 진입이면 true. "로그아웃했어요" Toast를 띄운다(201:3795·201:3923). 로그아웃 연결은 LandingContainer(ROC-30). */
   showLoggedOutToast?: boolean;
 }
 

@@ -1,14 +1,20 @@
 import {
   AxiosError,
   AxiosHeaders,
+  CanceledError,
   type AxiosAdapter,
   type AxiosResponse,
+  type GenericAbortSignal,
   type InternalAxiosRequestConfig,
 } from 'axios';
 import { apiClient } from '../api/client';
 
-/** 가짜 서버가 돌려줄 응답. status가 400 이상이면 axios 오류로 거절한다. */
-export type MockApiReply = { status: number; data?: unknown } | 'network-error';
+/**
+ * 가짜 서버가 돌려줄 응답. status가 400 이상이면 axios 오류로 거절한다.
+ * delayMs가 있으면 그만큼 기다렸다가 응답한다. 'no-response'는 응답하지 않는다(요청을 취소하면 실제 axios처럼 CanceledError).
+ */
+export type MockApiReply =
+  { status: number; data?: unknown; delayMs?: number } | 'network-error' | 'no-response';
 
 export interface MockApiCall {
   method: string;
@@ -18,6 +24,8 @@ export interface MockApiCall {
   body: unknown;
   headers: AxiosHeaders;
   withCredentials: boolean;
+  /** 요청에 넘긴 취소 신호. */
+  signal?: GenericAbortSignal;
 }
 
 type MockApiHandler = (call: MockApiCall) => MockApiReply;
@@ -48,12 +56,25 @@ export function mockApi(handler: MockApiHandler) {
       body: parseBody(config.data),
       headers: AxiosHeaders.from(config.headers),
       withCredentials: Boolean(config.withCredentials),
+      signal: config.signal,
     };
     calls.push(call);
     const reply = handler(call);
 
     if (reply === 'network-error') {
       throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
+    }
+
+    if (reply === 'no-response') {
+      return new Promise<AxiosResponse>((_, reject) => {
+        config.signal?.addEventListener?.('abort', () => {
+          reject(new CanceledError(undefined, undefined, config));
+        });
+      });
+    }
+
+    if (reply.delayMs) {
+      await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
     }
 
     const response: AxiosResponse = {

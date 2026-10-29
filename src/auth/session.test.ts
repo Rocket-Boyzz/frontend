@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSession,
+  dismissSignOut,
+  finishSessionRestore,
   getAccessToken,
+  getSession,
+  replaceAccessToken,
   sessionAuthSource,
   signIn,
   startConsumerSignup,
@@ -16,8 +20,8 @@ afterEach(() => {
 });
 
 describe('session (ROC-27)', () => {
-  it('ROC-27: 처음에는 비로그인이고 accessToken이 없다', () => {
-    expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+  it('ROC-30: 처음에는 복원 중(loading)이고 accessToken이 없다', () => {
+    expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'loading' });
     expect(getAccessToken()).toBeNull();
   });
 
@@ -77,5 +81,59 @@ describe('session (ROC-27)', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
     expect(readSignupToken()).toBeNull();
+  });
+});
+
+describe('session (ROC-30)', () => {
+  it('ROC-30: clearSession에 이유를 넘기면 비로그인 상태에 함께 담는다', () => {
+    signIn({ role: 'company', accessToken: 'a', company: COMPANY });
+
+    clearSession({ role: 'company', reason: 'expired', message: '정지된 계정이에요.' });
+
+    expect(sessionAuthSource.getSnapshot()).toEqual({
+      status: 'anonymous',
+      signOut: { role: 'company', reason: 'expired', message: '정지된 계정이에요.' },
+    });
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it('ROC-30: dismissSignOut은 이유만 지우고, 이유가 없으면 알리지 않는다', () => {
+    clearSession({ role: 'operator', reason: 'logout' });
+    const listener = vi.fn();
+    sessionAuthSource.subscribe(listener);
+
+    dismissSignOut();
+    dismissSignOut();
+
+    expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-30: replaceAccessToken은 토큰만 바꾸고 화면 상태는 그대로 둔다(알리지 않음)', () => {
+    signIn({ role: 'company', accessToken: 'old', company: COMPANY });
+    const before = sessionAuthSource.getSnapshot();
+    const listener = vi.fn();
+    sessionAuthSource.subscribe(listener);
+
+    replaceAccessToken('new');
+
+    expect(getAccessToken()).toBe('new');
+    expect(getSession()).toMatchObject({ role: 'company', company: COMPANY });
+    expect(sessionAuthSource.getSnapshot()).toBe(before);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('ROC-30: 로그아웃한 뒤에는 replaceAccessToken이 다시 로그인시키지 않는다', () => {
+    replaceAccessToken('new');
+
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it('ROC-30: 복원 중이 아니면 finishSessionRestore는 상태를 바꾸지 않는다', () => {
+    signIn({ role: 'company', accessToken: 'a', company: COMPANY });
+
+    finishSessionRestore(null);
+
+    expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'authenticated', role: 'company' });
   });
 });

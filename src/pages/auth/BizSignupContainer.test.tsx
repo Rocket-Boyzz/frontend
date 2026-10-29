@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearSession, sessionAuthSource } from '../../auth/session';
 import { errorBody, mockApi, type MockApiReply } from '../../test/mockApi';
 import { LOCATION_TEST_ID, renderWithRouteSource } from '../../test/renderWithRoute';
@@ -14,6 +14,11 @@ const BIZ_REG_NO_TAKEN =
   '이미 가입된 사업자등록번호예요. 기업 로그인을 이용하거나 운영자에게 문의해 주세요.';
 
 let server: ReturnType<typeof mockApi> | undefined;
+
+// 세션은 앱 시작 때 복원 중(loading)으로 시작하므로(ROC-30), 테스트마다 비로그인에서 시작한다.
+beforeEach(() => {
+  clearSession();
+});
 
 afterEach(() => {
   server?.restore();

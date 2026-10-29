@@ -5,7 +5,7 @@ Feature: 권한 분리
 
   # 설계 기법: 결정 테이블 (역할 × 화면)
   # 메모: 화면 경로 이름은 화면 흐름도 기준. 실제 라우트가 정해지면 연결 코드에서 맞춘다
-  @TC-AUTH-006 @P0 @FR-003 @FE @E2E @todo
+  @TC-AUTH-006 @P0 @FR-003 @FE @E2E
   Scenario Outline: 계정 유형에 맞지 않는 화면에 들어가면 접근 권한 없음 화면을 보여준다
     Given <역할> 계정으로 로그인해 있고
     When <화면>에 들어가면
@@ -18,7 +18,7 @@ Feature: 권한 분리
       | 기업   | 운영자 요청 목록     |
       | 운영자 | 기업 대시보드        |
 
-  @TC-AUTH-006 @P0 @FR-003 @FE @E2E @todo
+  @TC-AUTH-006 @P0 @FR-003 @FE @E2E
   Scenario Outline: 계정 유형에 맞는 화면에는 들어갈 수 있다
     Given <역할> 계정으로 로그인해 있고
     When <화면>에 들어가면

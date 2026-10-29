@@ -9,3 +9,12 @@ export function cx(...classNames: Array<string | false | null | undefined>): str
  */
 export const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+/**
+ * 헤더 위쪽 줄의 글자 버튼·링크(마이페이지, 로그아웃). Figma Header/Consumer·Business·Admin의 util 줄(Body/Small, text/sub).
+ * hover 규칙 4(글자 링크는 글자색을 한 단계 진하게).
+ */
+export const HEADER_UTIL_LINK_CLASS = cx(
+  'rounded-xs text-body-sm text-sub hover:text-fg',
+  FOCUS_RING,
+);
