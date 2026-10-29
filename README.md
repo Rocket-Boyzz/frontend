@@ -12,6 +12,8 @@ Node.js 24 LTS와 npm을 사용합니다.
 
 예시 API 주소는 실제 서버 주소가 아닙니다. 백엔드의 주소를 확인하세요. 공통 경로 `/api/v1`은 앱이 붙이므로 `VITE_API_BASE_URL`에는 주소만 넣습니다. `VITE_` 변수는 브라우저에 노출되므로 비밀 키를 넣지 마세요.
 
+`VITE_API_BASE_URL`이 없어도 앱은 실행됩니다. 랜딩, 개발용 인증 Mock(`VITE_DEV_AUTH_MOCK`), 컴포넌트·화면 미리보기(`/__dev/ui`, `/__dev/screens`)처럼 API를 부르지 않는 화면은 그대로 볼 수 있습니다. 로그인·가입처럼 API를 부르는 동작은 요청을 보내지 않고 "서버 주소 설정이 없어 요청을 보내지 못했어요" 안내를 보이며, 브라우저 콘솔에도 설정하라는 오류가 한 번 나옵니다.
+
 소비자 소셜 로그인을 쓰려면 `.env.local`에 제공자 앱 키(`VITE_OAUTH_KAKAO_CLIENT_ID`, `VITE_OAUTH_NAVER_CLIENT_ID`, `VITE_OAUTH_GOOGLE_CLIENT_ID`)를 넣습니다. 비어 있는 제공자는 버튼을 누르면 "준비 중" 안내가 나옵니다. 콜백 주소 `{접속 주소}/login/callback/{kakao|naver|google}`를 각 제공자 콘솔의 Redirect URI와 백엔드 `OAUTH_ALLOWED_REDIRECT_URIS`에 같은 값으로 등록해야 합니다.
 
 로그인 상태(accessToken)는 메모리에만 두므로 새로고침하면 로그아웃 상태로 시작합니다. 로그인 유지·토큰 갱신은 ROC-30에서 구현합니다.
