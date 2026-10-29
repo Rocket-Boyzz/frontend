@@ -104,6 +104,22 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
     });
   });
 
+  it('ROC-27: StrictMode에서 effect가 두 번 실행돼도 state를 한 번만 확인하고 백엔드를 한 번만 부른다', async () => {
+    replyWith({ status: 200, data: EXISTING_MEMBER });
+    const { path } = startedCallbackPath('kakao');
+
+    renderWithRouteSource(path, sessionAuthSource, { isStrictMode: true });
+
+    // 두 번째 실행이 이미 지운 state를 다시 확인하면 /login(state 불일치)으로 튕긴다. 응답 전까지 콜백 화면에 머물러야 한다.
+    expectPathname('/login/callback/kakao');
+    expect(
+      screen.getByRole('heading', { level: 1, name: SOCIAL_LOGIN_MESSAGES.signingIn }),
+    ).toBeInTheDocument();
+    await waitFor(() => expectPathname('/home'));
+    expect(server?.calls).toHaveLength(1);
+    expect(sessionAuthSource.getSnapshot()).toMatchObject({ status: 'authenticated' });
+  });
+
   it('ROC-27: 보호 화면에서 로그인을 시작했으면 그 화면으로 돌아간다', async () => {
     replyWith({ status: 200, data: EXISTING_MEMBER });
     const { path } = startedCallbackPath('kakao', { returnTo: '/my' });

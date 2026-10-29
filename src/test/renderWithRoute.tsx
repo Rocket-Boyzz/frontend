@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router';
 import App from '../App';
 import { AuthProvider } from '../auth/AuthProvider';
@@ -25,9 +26,18 @@ function createTestQueryClient() {
   });
 }
 
+interface RenderWithRouteOptions {
+  /** main.tsx처럼 StrictMode로 감싼다. 개발 모드에서 effect가 두 번 실행되는 상황을 확인할 때 쓴다. */
+  isStrictMode?: boolean;
+}
+
 /** 주어진 주소와 인증 공급자로 앱 라우트를 그린다. */
-export function renderWithRouteSource(path: string, source: AuthSource) {
-  return render(
+export function renderWithRouteSource(
+  path: string,
+  source: AuthSource,
+  { isStrictMode = false }: RenderWithRouteOptions = {},
+) {
+  const tree = (
     <QueryClientProvider client={createTestQueryClient()}>
       <AuthProvider source={source}>
         <MemoryRouter initialEntries={[path]}>
@@ -35,8 +45,9 @@ export function renderWithRouteSource(path: string, source: AuthSource) {
           <LocationProbe />
         </MemoryRouter>
       </AuthProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  return render(isStrictMode ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 /** 주어진 주소와 고정 인증 상태로 앱 라우트를 그린다. */
