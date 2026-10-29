@@ -87,7 +87,7 @@ describe('가입·로그인 API (ROC-27)', () => {
     }));
     const body = {
       code: 'code-1',
-      redirectUri: 'http://localhost/login/callback/naver',
+      redirectUri: 'http://localhost/oauth/callback/naver',
       state: 's',
     };
 
@@ -111,7 +111,7 @@ describe('가입·로그인 API (ROC-27)', () => {
 
     const response = await loginConsumerWithOAuth('kakao', {
       code: 'code-1',
-      redirectUri: 'http://localhost/login/callback/kakao',
+      redirectUri: 'http://localhost/oauth/callback/kakao',
     });
 
     expect(response).toEqual({ isNew: true, profileComplete: false, signupToken: 'signup-1' });

@@ -23,7 +23,7 @@ export const ROUTES = {
     source: 'poc',
   },
   consumerLoginCallback: {
-    path: '/login/callback/:provider',
+    path: '/oauth/callback/:provider',
     screenId: 'SCR-002',
     screenName: '소셜 로그인 처리',
     source: 'proposed',

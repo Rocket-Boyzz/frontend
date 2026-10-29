@@ -31,7 +31,7 @@ describe('소셜 로그인 시작 (ROC-27)', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       response_type: 'code',
       client_id: 'kakao-client',
-      redirect_uri: `${ORIGIN}/login/callback/kakao`,
+      redirect_uri: `${ORIGIN}/oauth/callback/kakao`,
       state,
     });
   });
@@ -40,7 +40,7 @@ describe('소셜 로그인 시작 (ROC-27)', () => {
     const { url } = startAndReadState('naver');
 
     expect(`${url.origin}${url.pathname}`).toBe('https://nid.naver.com/oauth2.0/authorize');
-    expect(url.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/login/callback/naver`);
+    expect(url.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/oauth/callback/naver`);
     expect(url.searchParams.has('scope')).toBe(false);
   });
 
@@ -81,7 +81,7 @@ describe('소셜 로그인 콜백 확인 (ROC-27)', () => {
       provider: 'naver',
       code: 'code-1',
       state,
-      redirectUri: `${ORIGIN}/login/callback/naver`,
+      redirectUri: `${ORIGIN}/oauth/callback/naver`,
       returnTo: '/shop?category=1',
     });
   });

@@ -28,7 +28,7 @@ function toSocialLoginErrorMessage(error: ApiError): string {
 }
 
 /**
- * 소셜 제공자 인가 후 돌아오는 콜백(/login/callback/:provider, ROC-27).
+ * 소셜 제공자 인가 후 돌아오는 콜백(/oauth/callback/:provider, ROC-27).
  * state·code를 확인하고 맞을 때만 백엔드를 부른다. 결과에 따라 /home(또는 시작 전 화면)·/join·/login으로 보낸다.
  * 로그인 상태와 관계없이 처리해야 해서 가드 밖에 둔다.
  */

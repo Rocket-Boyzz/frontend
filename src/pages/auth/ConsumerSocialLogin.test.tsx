@@ -43,7 +43,7 @@ function startedCallbackPath(
   const result = prepareOAuthLogin(provider, returnTo);
   if (!result.ok) throw new Error('client id가 없습니다.');
   const state = new URL(result.authorizeUrl).searchParams.get('state') ?? '';
-  return { path: `/login/callback/${provider}?code=${code}&state=${state}`, state };
+  return { path: `/oauth/callback/${provider}?code=${code}&state=${state}`, state };
 }
 
 beforeEach(() => {
@@ -99,7 +99,7 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
     expect(server?.calls[0]).toMatchObject({
       method: 'POST',
       url: '/consumers/oauth/naver',
-      body: { code: 'code-1', redirectUri: `${ORIGIN}/login/callback/naver`, state },
+      body: { code: 'code-1', redirectUri: `${ORIGIN}/oauth/callback/naver`, state },
     });
     expect(sessionAuthSource.getSnapshot()).toEqual({
       status: 'authenticated',
@@ -115,7 +115,7 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
     renderWithRouteSource(path, sessionAuthSource, { isStrictMode: true });
 
     // 두 번째 실행이 이미 지운 state를 다시 확인하면 /login(state 불일치)으로 튕긴다. 응답 전까지 콜백 화면에 머물러야 한다.
-    expectPathname('/login/callback/kakao');
+    expectPathname('/oauth/callback/kakao');
     expect(
       screen.getByRole('heading', { level: 1, name: SOCIAL_LOGIN_MESSAGES.signingIn }),
     ).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
     replyWith({ status: 200, data: EXISTING_MEMBER });
     startedCallbackPath('kakao');
 
-    renderWithRouteSource('/login/callback/kakao?code=code-1&state=forged', sessionAuthSource);
+    renderWithRouteSource('/oauth/callback/kakao?code=code-1&state=forged', sessionAuthSource);
 
     await waitFor(() => expectPathname('/login'));
     expect(server?.calls).toHaveLength(0);
@@ -175,7 +175,7 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
   it('ROC-27: 콜백 실패 문구는 한 번 보인 뒤 history 상태에서 지워 새로고침하면 다시 보이지 않는다', async () => {
     startedCallbackPath('kakao');
 
-    renderWithRouteSource('/login/callback/kakao?code=code-1&state=forged', sessionAuthSource);
+    renderWithRouteSource('/oauth/callback/kakao?code=code-1&state=forged', sessionAuthSource);
 
     await waitFor(() => expectPathname('/login'));
     expect(screen.getByText(SOCIAL_LOGIN_MESSAGES.callback.stateMismatch)).toBeInTheDocument();
@@ -188,7 +188,7 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
 
   it('ROC-27: 콜백 실패 문구는 다음 제공자를 고르면 사라진다', async () => {
     startedCallbackPath('kakao');
-    renderWithRouteSource('/login/callback/kakao?code=code-1&state=forged', sessionAuthSource);
+    renderWithRouteSource('/oauth/callback/kakao?code=code-1&state=forged', sessionAuthSource);
     await waitFor(() => expectPathname('/login'));
 
     fireEvent.click(screen.getByRole('button', { name: '카카오로 계속하기' }));
@@ -203,7 +203,7 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
     const { state } = startedCallbackPath('kakao');
 
     renderWithRouteSource(
-      `/login/callback/kakao?error=access_denied&state=${state}`,
+      `/oauth/callback/kakao?error=access_denied&state=${state}`,
       sessionAuthSource,
     );
 
