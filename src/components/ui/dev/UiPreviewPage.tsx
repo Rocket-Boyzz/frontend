@@ -118,6 +118,10 @@ function CheckboxSection() {
         <Checkbox label="비활성" disabled />
         <Checkbox label="비활성(체크)" disabled defaultChecked />
       </div>
+      <Checkbox
+        className="max-w-60"
+        label="여러 줄 문구: 문구가 길어 줄이 바뀌면 상자는 첫 줄 가운데에 맞춥니다."
+      />
       <p className="text-caption text-cap">오류: SCR-009 동의 미체크 오류 프레임 기준</p>
       <Checkbox
         label="실제 돈이 나가지 않는 가상 결제임을 확인했습니다."

@@ -122,6 +122,12 @@
   --radius-pill: 18px; /* radius/pill */
   --radius-full: 999px; /* radius/full */
 
+  /*
+   * 테두리 두께. Foundations 변수에는 없지만 Figma Field Error(30:54)와 Checkbox 상자(29:91)가 같은 1.5px을 쓴다.
+   * 기본 1px은 Tailwind 기본(border)을 쓴다. 예: border-emphasis border-err
+   */
+  --border-width-emphasis: 1.5px;
+
   /* Effect · Elevation/Modal: DROP_SHADOW #0F14292E, y 12, blur 32 */
   --shadow-modal: 0 12px 32px 0 rgb(15 20 41 / 0.18);
 }
