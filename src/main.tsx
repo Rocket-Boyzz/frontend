@@ -4,7 +4,7 @@ import { BrowserRouter, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
-import { anonymousAuthSource } from './auth/staticAuthSource';
+import { sessionAuthSource } from './auth/session';
 import type { AuthSource } from './auth/types';
 // 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)만 넣는다.
 // 굵기별 CSS는 글자 범위(unicode-range)별 조각으로 나뉘어 있어, 브라우저는 화면에 쓰인 글자의 조각만 받는다.
@@ -27,7 +27,8 @@ async function loadAuthSetup(): Promise<AuthSetup> {
     const { devAuthSource, DevAuthPanel } = await import('./auth/dev');
     return { source: devAuthSource, devTools: <DevAuthPanel /> };
   }
-  return { source: anonymousAuthSource, devTools: null };
+  // 실제 로그인 상태(ROC-27). 메모리에만 있어 새로고침하면 비로그인으로 시작한다(복원은 ROC-30).
+  return { source: sessionAuthSource, devTools: null };
 }
 
 async function loadDevRoutes(): Promise<ReactNode> {
@@ -70,7 +71,7 @@ function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
 
 const authSetupPromise = loadAuthSetup().catch((error: unknown): AuthSetup => {
   console.error('[auth] 인증 공급자를 불러오지 못해 비로그인 상태로 시작합니다.', error);
-  return { source: anonymousAuthSource, devTools: null };
+  return { source: sessionAuthSource, devTools: null };
 });
 
 Promise.all([authSetupPromise, loadDevRoutes()]).then(([authSetup, devRoutes]) =>

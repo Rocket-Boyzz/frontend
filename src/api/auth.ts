@@ -1,0 +1,155 @@
+import type { SocialProvider } from '../components/auth/socialProviders';
+import { unexpectedResponseError } from './apiError';
+import { postJson } from './client';
+
+/*
+ * 가입·로그인 API(백엔드 develop 구현 기준). 필드 이름은 백엔드와 같다.
+ * refreshToken은 HttpOnly 쿠키로만 오므로 응답 본문에 없다. 갱신·로그아웃(/auth/refresh·/auth/logout)은 ROC-30.
+ */
+
+export type TokenType = 'Bearer';
+
+export interface ConsumerSummary {
+  id: string;
+  nickname: string;
+  /** 서버 값 그대로(연령대 구간이 문서마다 달라 화면 목록으로 좁히지 않는다). */
+  ageGroup: string;
+  gender: string;
+}
+
+export interface CompanySummary {
+  id: string;
+  name: string;
+  /** 가린 사업자등록번호(예: 123-45-*****). */
+  maskedBizRegNo: string;
+}
+
+export interface OperatorSummary {
+  id: string;
+  loginId: string;
+}
+
+export interface LoginRequest {
+  loginId: string;
+  password: string;
+}
+
+export interface ConsumerOAuthRequest {
+  code: string;
+  /** 인가 요청에 쓴 redirect_uri와 같은 값. */
+  redirectUri: string;
+  /** 네이버만 필수. 다른 제공자는 서버가 무시한다. */
+  state?: string;
+}
+
+export interface ExistingConsumerOAuthResponse {
+  isNew: false;
+  profileComplete: true;
+  accessToken: string;
+  tokenType: TokenType;
+  consumer: ConsumerSummary;
+}
+
+/** 신규 소비자. 계정·accessToken·쿠키는 아직 없고, 추가 정보 저장(ROC-29)에 쓸 signupToken(10분 유효)만 있다. */
+export interface NewConsumerOAuthResponse {
+  isNew: true;
+  profileComplete: false;
+  signupToken: string;
+}
+
+export type ConsumerOAuthResponse = ExistingConsumerOAuthResponse | NewConsumerOAuthResponse;
+
+export interface CompanySignupRequest {
+  name: string;
+  /** 숫자 10자리. 하이픈은 서버가 지우지만 화면에서 지워 보낸다. */
+  bizRegNo: string;
+  loginId: string;
+  password: string;
+  passwordConfirm: string;
+}
+
+export interface CompanyAuthResponse {
+  accessToken: string;
+  tokenType: TokenType;
+  company: CompanySummary;
+}
+
+export interface OperatorLoginResponse {
+  accessToken: string;
+  tokenType: TokenType;
+  operator: OperatorSummary;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+/** 요약 객체는 id만 확인한다. 나머지 필드는 표시용이라 서버 형식을 믿는다. */
+function readSummary<T>(value: unknown): T | null {
+  return isRecord(value) && isNonEmptyString(value.id) ? (value as T) : null;
+}
+
+function readTokenResponse<K extends string, S>(
+  data: unknown,
+  status: number,
+  summaryKey: K,
+): { accessToken: string; tokenType: TokenType } & Record<K, S> {
+  if (!isRecord(data) || !isNonEmptyString(data.accessToken)) throw unexpectedResponseError(status);
+  const summary = readSummary<S>(data[summaryKey]);
+  if (!summary) throw unexpectedResponseError(status);
+  return { accessToken: data.accessToken, tokenType: 'Bearer', [summaryKey]: summary } as {
+    accessToken: string;
+    tokenType: TokenType;
+  } & Record<K, S>;
+}
+
+function parseConsumerOAuthResponse(data: unknown, status: number): ConsumerOAuthResponse {
+  if (!isRecord(data)) throw unexpectedResponseError(status);
+
+  if (data.isNew === true) {
+    if (!isNonEmptyString(data.signupToken)) throw unexpectedResponseError(status);
+    return { isNew: true, profileComplete: false, signupToken: data.signupToken };
+  }
+
+  if (data.isNew === false) {
+    const { accessToken, tokenType, consumer } = readTokenResponse<'consumer', ConsumerSummary>(
+      data,
+      status,
+      'consumer',
+    );
+    return { isNew: false, profileComplete: true, accessToken, tokenType, consumer };
+  }
+
+  throw unexpectedResponseError(status);
+}
+
+/** 소비자 소셜 로그인(가입 겸용). 처음 온 소비자면 isNew=true와 signupToken을 받는다. */
+export function loginConsumerWithOAuth(
+  provider: SocialProvider,
+  body: ConsumerOAuthRequest,
+): Promise<ConsumerOAuthResponse> {
+  return postJson(`/consumers/oauth/${provider}`, body, parseConsumerOAuthResponse);
+}
+
+/** 기업 가입. 성공(201)하면 바로 로그인 상태가 된다. */
+export function signupCompany(body: CompanySignupRequest): Promise<CompanyAuthResponse> {
+  return postJson('/companies', body, (data, status) =>
+    readTokenResponse<'company', CompanySummary>(data, status, 'company'),
+  );
+}
+
+export function loginCompany(body: LoginRequest): Promise<CompanyAuthResponse> {
+  return postJson('/companies/login', body, (data, status) =>
+    readTokenResponse<'company', CompanySummary>(data, status, 'company'),
+  );
+}
+
+export function loginOperator(body: LoginRequest): Promise<OperatorLoginResponse> {
+  return postJson('/operators/login', body, (data, status) =>
+    readTokenResponse<'operator', OperatorSummary>(data, status, 'operator'),
+  );
+}

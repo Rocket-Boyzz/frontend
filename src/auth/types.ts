@@ -7,7 +7,16 @@ export type Role = 'consumer' | 'company' | 'operator';
 export type AuthState =
   | { status: 'loading' }
   | { status: 'anonymous' }
-  | { status: 'authenticated'; role: 'consumer'; profileComplete: boolean }
+  | {
+      status: 'authenticated';
+      role: 'consumer';
+      profileComplete: boolean;
+      /**
+       * 소셜 인증만 마치고 계정이 아직 없는 신규 소비자(accessToken 없이 signupToken만 있음, ROC-27).
+       * 추가 정보 입력(/join)에는 들어가지만, 비회원 전용 화면에서는 비로그인처럼 다룬다.
+       */
+      isSignupPending?: boolean;
+    }
   | { status: 'authenticated'; role: 'company' | 'operator' };
 
 /**
