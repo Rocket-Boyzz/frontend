@@ -9,6 +9,11 @@ import {
 interface ConsumerLayoutProps {
   /** 헤더에 넘길 사용자·장바구니 정보와 콜백. 연결은 ROC-30(로그아웃)·ROC-35(검색·카테고리)·ROC-37·38(장바구니). */
   header?: ConsumerHeaderProps;
+  /**
+   * 현재 메뉴 표시 기준 주소. 없으면 라우터의 지금 주소를 쓴다(실제 라우트는 비워 둔다).
+   * 화면 상태 미리보기처럼 실제 화면 주소가 아닌 곳에서 그릴 때만 넘긴다.
+   */
+  activePath?: string;
   children?: ReactNode;
 }
 
@@ -22,17 +27,17 @@ const MOBILE_CHROME_CLASS = 'max-xl:group-has-[[data-own-mobile-chrome]]/consume
 /**
  * 소비자 화면 레이아웃: 소비자 헤더(데스크톱 Header/Consumer, 모바일 Header/Consumer Mobile) + 본문 + 모바일 하단 탭.
  */
-export function ConsumerLayout({ header, children }: ConsumerLayoutProps) {
+export function ConsumerLayout({ header, activePath, children }: ConsumerLayoutProps) {
   return (
     <div className="group/consumer min-h-screen bg-bg text-fg">
       {/* 1280px 미만에서는 데스크톱 헤더가 원래 숨겨져 있어, 감싼 요소를 숨기면 모바일 헤더만 숨는다. */}
       <div className={MOBILE_CHROME_CLASS}>
-        <ConsumerHeader {...header} />
+        <ConsumerHeader {...header} activePath={activePath} />
       </div>
       {children ?? <Outlet />}
       <div className={MOBILE_CHROME_CLASS}>
         <div aria-hidden="true" className={`${CONSUMER_TAB_BAR_SPACER_CLASS} xl:hidden`} />
-        <ConsumerTabBar />
+        <ConsumerTabBar activePath={activePath} />
       </div>
     </div>
   );

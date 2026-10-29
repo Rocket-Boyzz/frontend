@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Route, Routes } from 'react-router';
 import { productDetailPath } from '../../components/shop/productPaths';
 import { ROUTES } from '../../routes/paths';
 import { AdminLoginPage } from '../auth/AdminLoginPage';
@@ -46,16 +45,14 @@ const VERIFIED_COMPANY = { name: '가온식품', maskedBizRegNo: '123-45-*****' 
 
 /**
  * 소비자 화면은 소비자 레이아웃(헤더·모바일 하단 탭) 안에 그려 Figma 프레임 전체와 비교한다.
- * 미리보기 주소(/__dev/screens/...) 대신 실제 화면 주소를 현재 위치로 줘서 헤더·하단 탭의 현재 메뉴 표시가 Figma와 같게 한다.
+ * 미리보기 주소(/__dev/screens/...) 대신 실제 화면 주소를 activePath로 줘서 헤더·하단 탭의 현재 메뉴 표시가 Figma와 같게 한다.
+ * <Routes location>으로 주소를 바꾸면 상위 라우트(/__dev/screens/:stateId)와 맞지 않아 react-router가 오류를 낸다.
  */
 function withConsumerLayout(path: string, page: ReactNode) {
   return (
-    <Routes location={path}>
-      <Route
-        path="*"
-        element={<ConsumerLayout header={DEV_CONSUMER_HEADER}>{page}</ConsumerLayout>}
-      />
-    </Routes>
+    <ConsumerLayout header={DEV_CONSUMER_HEADER} activePath={path}>
+      {page}
+    </ConsumerLayout>
   );
 }
 

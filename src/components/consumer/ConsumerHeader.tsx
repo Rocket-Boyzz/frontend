@@ -1,9 +1,10 @@
 import type { FormEvent } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { Icon, Logo } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
 import { CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
+import { isCurrentMenu, useCurrentMenuPath } from './useCurrentMenuPath';
 
 /** 검색창 안내 문구(Header/Consumer 93:65). */
 export const CONSUMER_SEARCH_PLACEHOLDER = '어떤 상품을 찾고 계신가요?';
@@ -34,6 +35,25 @@ const NAV_ITEM_CLASS = cx(
   'aria-[current=page]:border-b-3 aria-[current=page]:border-point aria-[current=page]:text-fg',
   FOCUS_RING,
 );
+
+interface NavItemProps {
+  to: string;
+  currentPath: string;
+  label: string;
+}
+
+/** 데스크톱 메뉴 항목(Nav Item 30:101). 현재 메뉴 판단은 currentPath로 한다(useCurrentMenuPath). */
+function NavItem({ to, currentPath, label }: NavItemProps) {
+  return (
+    <Link
+      to={to}
+      aria-current={isCurrentMenu(to, currentPath) ? 'page' : undefined}
+      className={NAV_ITEM_CLASS}
+    >
+      {label}
+    </Link>
+  );
+}
 
 interface CartButtonProps {
   cartCount?: number;
@@ -66,13 +86,14 @@ function CartButton({ cartCount = 0, onOpenCart, className }: CartButtonProps) {
 
 /** 데스크톱 헤더(Header/Consumer 93:52, 1440 기준). */
 function DesktopHeader({
+  currentPath,
   nickname,
   cartCount,
   onOpenCart,
   onLogout,
   onSearchSubmit,
   onOpenCategoryMenu,
-}: ConsumerHeaderProps) {
+}: ConsumerHeaderProps & { currentPath: string }) {
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const keyword = new FormData(event.currentTarget).get('keyword');
@@ -140,14 +161,10 @@ function DesktopHeader({
         <nav aria-label={CONSUMER_MENU_LABEL}>
           <ul className="flex items-center gap-7">
             <li>
-              <NavLink to={ROUTES.consumerHome.path} className={NAV_ITEM_CLASS}>
-                홈
-              </NavLink>
+              <NavItem to={ROUTES.consumerHome.path} currentPath={currentPath} label="홈" />
             </li>
             <li>
-              <NavLink to={ROUTES.shop.path} className={NAV_ITEM_CLASS}>
-                장보기
-              </NavLink>
+              <NavItem to={ROUTES.shop.path} currentPath={currentPath} label="장보기" />
             </li>
             <li>
               {/* 신상 월드컵은 이동할 화면이 아직 없어(화면 흐름도에 없음) 랜딩처럼 글자만 둔다. */}
@@ -195,10 +212,14 @@ function MobileHeader({ cartCount, onOpenCart, onOpenSearch }: ConsumerHeaderPro
  * 소비자 화면 상단. 1280px 이상은 데스크톱 헤더, 그보다 좁으면 모바일 헤더를 보여 준다(랜딩과 같은 기준).
  * 검색·카테고리·장바구니·로그아웃은 모양만 두고 동작은 콜백으로 연다.
  */
-export function ConsumerHeader(props: ConsumerHeaderProps) {
+export function ConsumerHeader({
+  activePath,
+  ...props
+}: ConsumerHeaderProps & { activePath?: string }) {
+  const currentPath = useCurrentMenuPath(activePath);
   return (
     <>
-      <DesktopHeader {...props} />
+      <DesktopHeader currentPath={currentPath} {...props} />
       <MobileHeader {...props} />
     </>
   );

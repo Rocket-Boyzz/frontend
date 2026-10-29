@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../test/renderInRouter';
 import { ConsumerLayout } from './ConsumerLayout';
@@ -78,5 +79,34 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     renderInRouter(<ConsumerLayout header={{ cartCount: 0 }}>본문</ConsumerLayout>);
 
     expect(screen.getAllByRole('button', { name: '장바구니' })).toHaveLength(2);
+  });
+
+  function currentMenuLabels() {
+    return menus().map((menu) =>
+      within(menu)
+        .getAllByRole('link')
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+        .map((link) => link.textContent),
+    );
+  }
+
+  it('실제 라우트에서는 지금 주소로 현재 메뉴를 고른다(상품 상세는 장보기)', () => {
+    render(
+      <MemoryRouter initialEntries={['/shop/products/p-1']}>
+        <ConsumerLayout>본문</ConsumerLayout>
+      </MemoryRouter>,
+    );
+
+    expect(currentMenuLabels()).toEqual([['장보기'], ['장보기']]);
+  });
+
+  it('activePath를 주면 지금 주소 대신 그 주소로 현재 메뉴를 고른다(화면 상태 미리보기)', () => {
+    render(
+      <MemoryRouter initialEntries={['/__dev/screens/consumer-home']}>
+        <ConsumerLayout activePath="/home">본문</ConsumerLayout>
+      </MemoryRouter>,
+    );
+
+    expect(currentMenuLabels()).toEqual([['홈'], ['홈']]);
   });
 });
