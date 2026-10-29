@@ -77,10 +77,12 @@ describe('ConsumerLoginPage', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: '취소' }));
+      // 모바일 상단 ← 도 취소와 같이 SCR-002로 돌아간다.
+      fireEvent.click(screen.getByRole('button', { name: '취소하고 계정 다시 고르기' }));
       fireEvent.click(screen.getByRole('button', { name: '동의하고 계속하기' }));
       fireEvent.click(screen.getByRole('button', { name: '연령대 변경' }));
 
-      expect(handleCancel).toHaveBeenCalledTimes(1);
+      expect(handleCancel).toHaveBeenCalledTimes(2);
       expect(handleConsent).toHaveBeenCalledTimes(1);
       expect(handleChange).toHaveBeenCalledWith('ageRange');
       const gender = screen.getByText('성별').closest('div');

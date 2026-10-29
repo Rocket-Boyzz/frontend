@@ -25,7 +25,10 @@ export interface SocialConsentProfile {
 export interface SocialConsentProps {
   provider: SocialProvider;
   profile: SocialConsentProfile;
-  /** 취소: SCR-002로 돌아간다(화면 흐름도). consent 값을 지우는 것은 연동 쪽이 한다. */
+  /**
+   * 취소: SCR-002로 돌아간다(화면 흐름도). consent 값을 지우는 것은 연동 쪽이 한다.
+   * 모바일 상단 ← 도 같은 동작이다. 연결되지 않았을 때만 ← 가 처음으로(/) 이동한다.
+   */
   onCancel?: () => void;
   /** 동의하고 계속하기. 연동(ROC-27·30)에서 가입·로그인 요청을 연결한다. */
   onConsent?: () => void;
@@ -74,7 +77,11 @@ export function SocialConsent({
       mobileHeader={
         <AuthMobileHeader
           tone="consumer"
-          back={{ label: '처음으로', to: ROUTES.landing.path }}
+          back={
+            onCancel
+              ? { label: '취소하고 계정 다시 고르기', onClick: onCancel }
+              : { label: '처음으로', to: ROUTES.landing.path }
+          }
           title={panelTitle}
           sub={panelSub}
         />
