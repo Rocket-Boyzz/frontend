@@ -61,6 +61,7 @@ describe('session (ROC-27)', () => {
       status: 'authenticated',
       role: 'consumer',
       profileComplete: false,
+      isSignupPending: true,
     });
     expect(readSignupToken()).toBe('signup-token');
     expect(getAccessToken()).toBeNull();

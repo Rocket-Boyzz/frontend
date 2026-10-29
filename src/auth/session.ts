@@ -32,7 +32,12 @@ function toAuthState(state: SessionState): AuthState {
       return ANONYMOUS_STATE;
     case 'consumerSignup':
       // 추가 정보 입력(/join)의 JoinGuard가 프로필 미완성 소비자로 보고 들여보낸다.
-      return { status: 'authenticated', role: 'consumer', profileComplete: false };
+      return {
+        status: 'authenticated',
+        role: 'consumer',
+        profileComplete: false,
+        isSignupPending: true,
+      };
     case 'signedIn': {
       const { session } = state;
       if (session.role === 'consumer') {
@@ -63,6 +68,15 @@ export function signIn(session: AuthSession): void {
 export function startConsumerSignup(signupToken: string): void {
   saveSignupToken(signupToken);
   setState({ kind: 'consumerSignup' });
+}
+
+/**
+ * 가입 진행을 그만둔다. signupToken을 지우고, 가입 진행 상태였으면 비로그인으로 되돌린다.
+ * 로그인한 계정의 세션은 건드리지 않는다. 랜딩·소비자 로그인에 들어왔을 때 GuestOnlyGuard가 부른다.
+ */
+export function discardConsumerSignup(): void {
+  clearSignupToken();
+  if (current.kind === 'consumerSignup') setState({ kind: 'anonymous' });
 }
 
 /** 비로그인으로 되돌린다. 로그아웃·토큰 만료(ROC-30)에서 쓴다. */
