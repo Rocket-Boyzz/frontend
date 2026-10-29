@@ -3,7 +3,7 @@ import { Link, Route, Routes } from 'react-router';
 import type { Role } from './auth/types';
 import { AdminLoginContainer } from './pages/auth/AdminLoginContainer';
 import { BizLoginContainer } from './pages/auth/BizLoginContainer';
-import { BizSignupPage } from './pages/auth/BizSignupPage';
+import { BizSignupContainer } from './pages/auth/BizSignupContainer';
 import { ConsumerLoginPage } from './pages/auth/ConsumerLoginPage';
 import { JoinPage } from './pages/auth/JoinPage';
 import { LandingPage } from './pages/landing/LandingPage';
@@ -33,9 +33,14 @@ export default function App({ devRoutes }: AppProps) {
         <Route path={ROUTES.landing.path} element={<LandingPage />} />
         <Route path={ROUTES.consumerLogin.path} element={<ConsumerLoginPage />} />
         <Route path={ROUTES.bizLogin.path} element={<BizLoginContainer />} />
-        <Route path={ROUTES.bizSignup.path} element={<BizSignupPage />} />
         <Route path={ROUTES.adminLogin.path} element={<AdminLoginContainer />} />
       </Route>
+
+      {/*
+        기업 회원가입은 가입 직후 로그인 상태에서도 완료 단계를 보여 줘야 해서 GuestOnlyGuard 밖에 둔다.
+        로그인한 사용자를 돌려보내는 확인은 BizSignupContainer가 한다(ROC-27).
+      */}
+      <Route path={ROUTES.bizSignup.path} element={<BizSignupContainer />} />
 
       {/* 화면 UI만 연결한다(ROC-28). 저장 요청·서버 오류·profileComplete 갱신은 연동 Task(ROC-29·30)가 props로 넘긴다. */}
       <Route element={<JoinGuard />}>
