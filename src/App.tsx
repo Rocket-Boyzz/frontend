@@ -4,8 +4,9 @@ import type { Role } from './auth/types';
 import { AdminLoginContainer } from './pages/auth/AdminLoginContainer';
 import { BizLoginContainer } from './pages/auth/BizLoginContainer';
 import { BizSignupContainer } from './pages/auth/BizSignupContainer';
-import { ConsumerLoginPage } from './pages/auth/ConsumerLoginPage';
+import { ConsumerLoginContainer } from './pages/auth/ConsumerLoginContainer';
 import { JoinPage } from './pages/auth/JoinPage';
+import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
 import { LandingPage } from './pages/landing/LandingPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -28,10 +29,10 @@ interface AppProps {
 export default function App({ devRoutes }: AppProps) {
   return (
     <Routes>
-      {/* 기업·운영자 로그인은 API에 연결했다(ROC-27). 로그인되면 GuestOnlyGuard가 from 또는 역할 홈으로 보낸다. */}
+      {/* 로그인 화면은 API에 연결했다(ROC-27). 기업·운영자는 로그인되면 GuestOnlyGuard가 from 또는 역할 홈으로 보낸다. */}
       <Route element={<GuestOnlyGuard />}>
         <Route path={ROUTES.landing.path} element={<LandingPage />} />
-        <Route path={ROUTES.consumerLogin.path} element={<ConsumerLoginPage />} />
+        <Route path={ROUTES.consumerLogin.path} element={<ConsumerLoginContainer />} />
         <Route path={ROUTES.bizLogin.path} element={<BizLoginContainer />} />
         <Route path={ROUTES.adminLogin.path} element={<AdminLoginContainer />} />
       </Route>
@@ -41,6 +42,9 @@ export default function App({ devRoutes }: AppProps) {
         로그인한 사용자를 돌려보내는 확인은 BizSignupContainer가 한다(ROC-27).
       */}
       <Route path={ROUTES.bizSignup.path} element={<BizSignupContainer />} />
+
+      {/* 소셜 제공자 인가 후 콜백. 결과에 따라 직접 /home·/join·/login으로 보내므로 가드를 씌우지 않는다(ROC-27). */}
+      <Route path={ROUTES.consumerLoginCallback.path} element={<OAuthCallbackPage />} />
 
       {/* 화면 UI만 연결한다(ROC-28). 저장 요청·서버 오류·profileComplete 갱신은 연동 Task(ROC-29·30)가 props로 넘긴다. */}
       <Route element={<JoinGuard />}>
