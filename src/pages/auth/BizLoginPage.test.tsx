@@ -35,6 +35,12 @@ describe('BizLoginPage(SCR-014)', () => {
     );
   });
 
+  it('모바일 상단 브랜드 영역은 높이가 낮아도 줄어들지 않는다', () => {
+    renderInRouter(<BizLoginPage />);
+
+    expect(screen.getByRole('banner')).toHaveClass('shrink-0', 'lg:hidden');
+  });
+
   it('제출하면 API 필드 이름(loginId·password)으로 값을 넘긴다', () => {
     const handleSubmit = vi.fn();
     renderInRouter(<BizLoginPage onSubmit={handleSubmit} />);

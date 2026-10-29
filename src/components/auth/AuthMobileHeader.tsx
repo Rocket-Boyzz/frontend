@@ -89,7 +89,13 @@ export function AuthMobileHeader({
   const style = TONE_STYLE[tone];
 
   return (
-    <header className={cx('relative flex flex-col overflow-hidden px-5 pt-5 lg:hidden', style.box)}>
+    // 화면 높이가 낮아도 줄어들지 않고 위에 고정된다. 스크롤은 아래 폼 영역(main)만 한다.
+    <header
+      className={cx(
+        'relative flex shrink-0 flex-col overflow-hidden px-5 pt-5 lg:hidden',
+        style.box,
+      )}
+    >
       {(back || roleLabel) && (
         <div className="flex min-h-6.25 items-center justify-between">
           {back ? <BackControl back={back} className={style.arrow} /> : <span />}
