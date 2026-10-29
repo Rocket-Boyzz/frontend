@@ -57,6 +57,7 @@ export function BizLoginPage({ onSubmit, isSubmitting = false, errorMessage }: B
           back={{ label: '처음으로', to: ROUTES.landing.path }}
           roleLabel="기업"
           title="기업 로그인"
+          isTitleDecorative
           sub="출시 전에 반응부터 확인하세요."
         />
       }

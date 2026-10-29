@@ -26,6 +26,15 @@ describe('BizLoginPage(SCR-014)', () => {
     }
   });
 
+  it('모바일 상단 제목(기업 로그인)은 h1과 같아 화면 읽기 프로그램에서 숨긴다', () => {
+    renderInRouter(<BizLoginPage />);
+
+    expect(screen.getByText('기업 로그인', { selector: 'p' })).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  });
+
   it('제출하면 API 필드 이름(loginId·password)으로 값을 넘긴다', () => {
     const handleSubmit = vi.fn();
     renderInRouter(<BizLoginPage onSubmit={handleSubmit} />);

@@ -24,8 +24,8 @@ export type BizAccountValues = Record<(typeof ACCOUNT_FIELDS)[number], string>;
 export type BizSignupFieldName = keyof BizCompanyValues | keyof BizAccountValues;
 
 /**
- * 1단계 제출 버튼 이름. Figma(188:3429)는 "번호 확인하고 다음"이지만 정합성 결정 D-08이 '사업자등록번호 확인'으로 정했다.
- * 문서와 Figma가 달라 보류 대상으로 보고했고, 정해지기 전까지 문서 쪽 이름을 쓴다.
+ * 1단계 제출 버튼 이름. 정합성 결정 D-08의 '사업자등록번호 확인'으로 확정했다(사용자 결정).
+ * Figma(188:3429·189:3430)의 "번호 확인하고 다음"과 다르다.
  */
 export const COMPANY_STEP_SUBMIT_LABEL = '사업자등록번호 확인';
 
@@ -340,16 +340,19 @@ function CompleteStep() {
         ))}
       </ol>
       <AuthStickyCta>
-        {/* 데스크톱은 [관리자 페이지][첫 상품 만들기] 가로, 모바일은 첫 상품 만들기가 위인 세로 배치다. */}
-        <div className="flex flex-col-reverse gap-2 lg:flex-row">
-          <Link to={ROUTES.bizAdmin.path} className={buttonClassName({ className: 'flex-1' })}>
-            관리자 페이지
-          </Link>
+        {/*
+          모바일(189:3465)은 [첫 상품 만들기] 위, [관리자 페이지] 아래 세로 배치라 DOM도 이 순서로 둔다.
+          데스크톱(188:3629)은 [관리자 페이지][첫 상품 만들기] 가로 배치라 1024px 이상에서만 순서를 뒤집는다.
+        */}
+        <div className="flex flex-col gap-2 lg:flex-row-reverse">
           <Link
             to={ROUTES.bizCreate.path}
             className={buttonClassName({ variant: 'point', className: 'flex-1' })}
           >
             첫 상품 만들기
+          </Link>
+          <Link to={ROUTES.bizAdmin.path} className={buttonClassName({ className: 'flex-1' })}>
+            관리자 페이지
           </Link>
         </div>
       </AuthStickyCta>
@@ -403,6 +406,8 @@ export function BizSignupPage(props: BizSignupPageProps) {
     account: '로그인 계정을\n만들어 주세요',
     complete: companyName ? `환영해요,\n${companyName}` : '가입이 끝났어요',
   };
+  // 폼의 h1(모바일에서는 화면 읽기 전용)과 같은 글이면 상단 제목은 두 번 읽지 않게 숨긴다. 환영 문구처럼 다르면 그대로 둔다.
+  const isMobileTitleSameAsHeading = !(isComplete && companyName);
   const mobileBack: AuthBackAction =
     step === 'account' && onBack ? { label: '이전 단계로', onClick: onBack } : HOME_BACK;
 
@@ -416,6 +421,7 @@ export function BizSignupPage(props: BizSignupPageProps) {
           back={mobileBack}
           roleLabel="기업"
           title={mobileTitle[step]}
+          isTitleDecorative={isMobileTitleSameAsHeading}
           sub={isComplete ? '이제 첫 상품을 만들어 볼까요?' : undefined}
         />
       }

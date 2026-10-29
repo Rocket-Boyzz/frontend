@@ -16,6 +16,11 @@ export interface AuthMobileHeaderProps {
   /** 큰 제목(Display/Title). 화면의 h1은 폼 쪽에 있으므로 여기서는 문단으로 그린다. 줄바꿈은 \n. */
   title?: string;
   sub?: string;
+  /**
+   * 제목이 폼의 h1과 같은 글이면 true. 화면 읽기 프로그램이 같은 제목을 두 번 읽지 않도록 숨긴다(aria-hidden).
+   * 모바일에서 h1은 화면 읽기 전용(sr-only)으로 폼에 남아 있다.
+   */
+  isTitleDecorative?: boolean;
   /** 오른쪽에 겹쳐 그리는 장식(소비자 스티커 등). */
   decoration?: ReactNode;
 }
@@ -78,6 +83,7 @@ export function AuthMobileHeader({
   roleLabel,
   title,
   sub,
+  isTitleDecorative = false,
   decoration,
 }: AuthMobileHeaderProps) {
   const style = TONE_STYLE[tone];
@@ -98,7 +104,12 @@ export function AuthMobileHeader({
         <Logo variant="symbol" alt="" className={style.logo} />
       </span>
       {title && (
-        <p className={cx('text-display-title whitespace-pre-line', style.title)}>{title}</p>
+        <p
+          aria-hidden={isTitleDecorative || undefined}
+          className={cx('text-display-title whitespace-pre-line', style.title)}
+        >
+          {title}
+        </p>
       )}
       {sub && <p className={style.sub}>{sub}</p>}
       {decoration}

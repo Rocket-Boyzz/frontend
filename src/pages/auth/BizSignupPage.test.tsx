@@ -40,6 +40,15 @@ describe('BizSignupPage(SCR-015)', () => {
       );
     });
 
+    it('모바일 상단 제목은 폼 h1과 같은 글이라 화면 읽기 프로그램에서 숨긴다', () => {
+      renderInRouter(<BizSignupPage />);
+
+      expect(screen.getByText(/회사 정보를\s*입력해 주세요/, { selector: 'p' })).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+    });
+
     it('번호 중복이면 서버 문구를 사업자등록번호 칸 오류로 보이고 입력값을 유지한다(188:3493)', () => {
       renderInRouter(
         <BizSignupPage
@@ -132,6 +141,16 @@ describe('BizSignupPage(SCR-015)', () => {
       );
       expect(screen.getAllByText(/환영해요,\s*가온식품/).length).toBeGreaterThan(0);
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+      // 모바일 순서(첫 상품 만들기 → 관리자 페이지)가 DOM·포커스 순서이고, 데스크톱에서만 가로로 뒤집는다.
+      const create = screen.getByRole('link', { name: '첫 상품 만들기' });
+      const admin = screen.getByRole('link', { name: '관리자 페이지' });
+      expect(create.compareDocumentPosition(admin) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(create.parentElement).toHaveClass('flex-col', 'lg:flex-row-reverse');
+      // 환영 문구는 h1(가입이 끝났어요)과 달라 화면 읽기 프로그램에서도 읽는다.
+      for (const welcome of screen.getAllByText(/환영해요,\s*가온식품/)) {
+        expect(welcome).not.toHaveAttribute('aria-hidden');
+      }
     });
   });
 });
