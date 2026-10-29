@@ -1,0 +1,207 @@
+import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
+import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
+import { EmptyState } from '../../components/shop/EmptyState';
+import { LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import {
+  PRODUCT_GRID_CLASS,
+  ProductCard,
+  ProductCardSkeleton,
+} from '../../components/shop/ProductCard';
+import type { ProductCategory, ProductSummary } from '../../components/shop/productTypes';
+import { Button, SkeletonGroup, TabChip } from '../../components/ui';
+import { cx } from '../../components/ui/classNames';
+
+const SCREEN_ID = 'SCR-006';
+
+/** 첫 화면 자리표시 카드 수(데스크톱 2줄). 모바일은 앞의 4개(2줄)만 보인다. */
+const LOADING_CARD_COUNT = 8;
+const MOBILE_LOADING_CARD_COUNT = 4;
+/** 다음 페이지를 불러오는 동안 목록 끝에 붙이는 자리표시 카드 수(데스크톱 1줄). 모바일은 2개. */
+const LOADING_MORE_CARD_COUNT = 4;
+const MOBILE_LOADING_MORE_CARD_COUNT = 2;
+
+export interface ShopPageProps {
+  /** 분류 칩. '전체' 칩은 화면이 맨 앞에 둔다. 분류 목록은 GET /categories(ROC-32). */
+  categories?: readonly ProductCategory[];
+  /** 고른 분류 id. null이면 '전체'. */
+  selectedCategoryId?: number | null;
+  /** 분류 칩 선택. null은 '전체'. 분류 선택 동작은 ROC-35. */
+  onSelectCategory?: (categoryId: number | null) => void;
+  /** 모바일 '카테고리' 칩(카테고리 전체 화면 열기). 전체 화면은 ROC-35. */
+  onOpenCategoryMenu?: () => void;
+  products?: readonly ProductSummary[];
+  /** 전체 상품 수. 있으면 "상품 N개"로 보여 준다. 목록 API 응답에 있는지는 문서에 없다. */
+  totalCount?: number;
+  /** 첫 페이지 불러오는 중. */
+  isLoading?: boolean;
+  /** 조회 실패. 서버 오류 message를 넘긴다(빈 문자열이면 기본 문구). */
+  errorMessage?: string;
+  requestId?: string;
+  onRetry?: () => void;
+  /** 다음 페이지가 있으면 true. 목록 끝에 '상품 더 보기' 버튼을 둔다. */
+  hasMore?: boolean;
+  /** 다음 페이지 불러오는 중. 버튼 대신 자리표시 카드를 붙인다. */
+  isLoadingMore?: boolean;
+  /** 다음 페이지 불러오기(cursor 페이지네이션). */
+  onLoadMore?: () => void;
+}
+
+interface CategoryChipsProps {
+  categories: readonly ProductCategory[];
+  selectedCategoryId: number | null;
+  onSelectCategory?: (categoryId: number | null) => void;
+  onOpenCategoryMenu?: () => void;
+}
+
+/**
+ * 분류 칩 줄(97:160, 모바일 102:1075). 모바일은 가로 스크롤이고 맨 앞에 '카테고리' 칩과 구분선을 둔다.
+ * 모바일 줄은 화면 오른쪽 끝까지 이어 스크롤되게 오른쪽 여백(16px)만큼 넓힌다.
+ */
+function CategoryChips({
+  categories,
+  selectedCategoryId,
+  onSelectCategory,
+  onOpenCategoryMenu,
+}: CategoryChipsProps) {
+  return (
+    <div className="-mr-4 flex items-center gap-2 overflow-x-auto pr-4 xl:mr-0 xl:flex-wrap xl:overflow-visible xl:pr-0">
+      <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
+        <img src={menuIcon16} alt="" width={16} height={16} />
+        카테고리
+      </TabChip>
+      <div aria-hidden="true" className="h-5 w-px shrink-0 bg-line xl:hidden" />
+      <div role="group" aria-label="분류" className="contents">
+        <TabChip selected={selectedCategoryId === null} onClick={() => onSelectCategory?.(null)}>
+          전체
+        </TabChip>
+        {categories.map((category) => (
+          <TabChip
+            key={category.id}
+            selected={selectedCategoryId === category.id}
+            onClick={() => onSelectCategory?.(category.id)}
+          >
+            {category.name}
+          </TabChip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SkeletonCards({ count, mobileCount }: { count: number; mobileCount: number }) {
+  return Array.from({ length: count }, (_, index) => (
+    <li key={index} className={cx(index >= mobileCount && 'max-xl:hidden')}>
+      <ProductCardSkeleton />
+    </li>
+  ));
+}
+
+/**
+ * SCR-006 장보기(Figma 97:116 데스크톱, 102:1054 모바일 390). 출시 예정·기존 상품을 한 목록에 섞어 보여 준다(FR-023).
+ * 검색 결과 없음(97:251)·검색 동작·카테고리 메뉴는 ROC-35, 조회 연동은 ROC-32에서 props로 넘긴다.
+ * Figma의 정렬 선택(97:175 '신상 먼저')은 정렬 UI를 두지 않기로 한 결정에 따라 만들지 않았다.
+ */
+export function ShopPage({
+  categories = [],
+  selectedCategoryId = null,
+  onSelectCategory,
+  onOpenCategoryMenu,
+  products = [],
+  totalCount,
+  isLoading = false,
+  errorMessage,
+  requestId,
+  onRetry,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
+}: ShopPageProps) {
+  function renderList() {
+    if (isLoading) {
+      return (
+        <SkeletonGroup label="상품 목록을 불러오는 중">
+          <ul className={PRODUCT_GRID_CLASS}>
+            <SkeletonCards count={LOADING_CARD_COUNT} mobileCount={MOBILE_LOADING_CARD_COUNT} />
+          </ul>
+        </SkeletonGroup>
+      );
+    }
+    if (errorMessage !== undefined) {
+      return (
+        <LoadErrorNotice
+          message={errorMessage || undefined}
+          requestId={requestId}
+          onRetry={onRetry}
+        />
+      );
+    }
+    if (products.length === 0) {
+      // Figma에 없는 상태(전체 목록이 빈 경우). 검색 결과 없음 상자 모양으로 만들었다.
+      return (
+        <EmptyState
+          title="아직 진열된 상품이 없어요"
+          description="새 상품이 진열되면 여기에서 보여 드릴게요."
+        />
+      );
+    }
+    return (
+      <div className="flex flex-col gap-6 xl:gap-8">
+        <ul className={PRODUCT_GRID_CLASS} aria-busy={isLoadingMore || undefined}>
+          {products.map((product) => (
+            <li key={product.id}>
+              <ProductCard product={product} />
+            </li>
+          ))}
+          {isLoadingMore && (
+            <SkeletonCards
+              count={LOADING_MORE_CARD_COUNT}
+              mobileCount={MOBILE_LOADING_MORE_CARD_COUNT}
+            />
+          )}
+        </ul>
+        {isLoadingMore && (
+          <p role="status" className="sr-only">
+            상품을 더 불러오는 중
+          </p>
+        )}
+        {hasMore && !isLoadingMore && (
+          // Figma에 없는 요소. 다음 페이지 방식이 정해지지 않아 키보드로도 쓸 수 있는 버튼으로 둔다.
+          <Button className="self-center" onClick={onLoadMore}>
+            상품 더 보기
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const showCount = totalCount !== undefined && !isLoading && errorMessage === undefined;
+
+  return (
+    <main
+      data-screen-id={SCREEN_ID}
+      className={cx(
+        CONSUMER_CONTAINER_CLASS,
+        'flex flex-col gap-5 pt-4 pb-6 xl:gap-6 xl:pt-8 xl:pb-16',
+      )}
+    >
+      <div className="flex flex-col gap-0.5 xl:gap-1">
+        <h1 className="text-h2 text-fg xl:text-h1">장보기</h1>
+        <p className="text-caption text-sub xl:text-body">
+          분류별로 상품을 둘러보고 비교해 보세요.
+        </p>
+      </div>
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+        <CategoryChips
+          categories={categories}
+          selectedCategoryId={selectedCategoryId}
+          onSelectCategory={onSelectCategory}
+          onOpenCategoryMenu={onOpenCategoryMenu}
+        />
+        {showCount && (
+          <p className="shrink-0 text-caption text-sub xl:text-body-sm">상품 {totalCount}개</p>
+        )}
+      </div>
+      {renderList()}
+    </main>
+  );
+}
