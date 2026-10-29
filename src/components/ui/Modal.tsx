@@ -28,27 +28,48 @@ export interface ModalProps {
 }
 
 /**
- * Figma Modal/Confirm(30:122) 틀. 브라우저 기본 <dialog>의 showModal()로 띄워
- * 배경을 비활성(inert)으로 만들고, 닫히면 열기 전에 포커스가 있던 요소로 포커스를 돌려준다.
+ * Figma Modal/Confirm(30:122) 틀. 동작(포커스·Esc·딤 클릭·배경 스크롤)은 ModalFrame이 맡는다.
  */
 export function Modal(props: ModalProps) {
   if (!props.open) return null;
   return <ModalDialog {...props} />;
 }
 
-function ModalDialog({
+export interface ModalFrameProps {
+  /** 닫기 요청(Esc·딤 클릭·브라우저가 닫은 경우). 열림 상태를 바꾸는 것은 부모가 한다. */
+  onClose: () => void;
+  /** 모달 이름이 되는 제목 요소의 id. */
+  labelledBy: string;
+  /** 모달 설명이 되는 요소의 id. */
+  describedBy?: string;
+  /**
+   * false면 Esc·딤 클릭으로 닫지 않는다(가상 결제 처리 중처럼 기다려야 하는 상태).
+   * 닫기 버튼을 둘지는 안쪽 내용이 정한다.
+   */
+  isDismissible?: boolean;
+  /** 화면 전체를 덮는 배치 영역(dialog)의 여백 클래스. 기본은 사방 16px. */
+  paddingClassName?: string;
+  /** 흰 상자(패널). 크기·모양은 안쪽 내용이 정한다. */
+  children: ReactNode;
+}
+
+/**
+ * 모달 동작만 맡는 틀. 브라우저 기본 <dialog>의 showModal()로 띄워 배경을 비활성(inert)으로 만들고,
+ * 닫히면 열기 전에 포커스가 있던 요소로 포커스를 돌려준다. 열려 있는 동안 배경 스크롤을 막는다.
+ * 그리는 동안 열려 있다. 닫을 때는 부모가 이 요소를 빼서 안쪽 상태를 초기화한다.
+ * 패널 모양이 Modal과 다른 화면(SCR-009 가상 주문·결제, SCR-010 가상 주문 완료)이 이 틀을 쓴다.
+ */
+export function ModalFrame({
   onClose,
-  title,
-  description,
+  labelledBy,
+  describedBy,
+  isDismissible = true,
+  paddingClassName = 'p-4',
   children,
-  actions,
-  closeLabel = '닫기',
-}: ModalProps) {
+}: ModalFrameProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const pointerDownOnBackdropRef = useRef(false);
-  const titleId = useId();
-  const descriptionId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -73,13 +94,13 @@ function ModalDialog({
     if (event.key !== 'Escape') return;
     // 브라우저가 dialog를 직접 닫지 않게 막고, 열림 상태는 부모가 정하게 한다.
     event.preventDefault();
-    onClose();
+    if (isDismissible) onClose();
   }
 
   function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
     // Esc 이외의 닫기 요청(모바일 뒤로 가기 제스처 등)
     event.preventDefault();
-    onClose();
+    if (isDismissible) onClose();
   }
 
   function handleMouseDown(event: MouseEvent<HTMLDialogElement>) {
@@ -91,22 +112,47 @@ function ModalDialog({
     const isBackdropClick =
       pointerDownOnBackdropRef.current && event.target === event.currentTarget;
     pointerDownOnBackdropRef.current = false;
-    if (isBackdropClick) onClose();
+    if (isBackdropClick && isDismissible) onClose();
   }
 
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby={titleId}
-      aria-describedby={description ? descriptionId : undefined}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
       // 브라우저가 강제로 닫은 경우에도 부모 상태를 맞춘다.
       onClose={onClose}
       onMouseDown={handleMouseDown}
       onClick={handleClick}
-      // dialog 자체는 화면 전체를 덮는 투명한 배치 영역이고, 딤은 ::backdrop, 흰 상자는 안쪽 div다.
-      className="m-0 h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent p-4 backdrop:bg-scrim open:flex"
+      // dialog 자체는 화면 전체를 덮는 투명한 배치 영역이고, 딤은 ::backdrop, 흰 상자는 안쪽 패널이다.
+      className={cx(
+        'm-0 h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-transparent backdrop:bg-scrim open:flex',
+        paddingClassName,
+      )}
+    >
+      {children}
+    </dialog>
+  );
+}
+
+function ModalDialog({
+  onClose,
+  title,
+  description,
+  children,
+  actions,
+  closeLabel = '닫기',
+}: ModalProps) {
+  const titleId = useId();
+  const descriptionId = useId();
+
+  return (
+    <ModalFrame
+      onClose={onClose}
+      labelledBy={titleId}
+      describedBy={description ? descriptionId : undefined}
     >
       <div className="flex max-h-full w-full max-w-110 flex-col gap-4 overflow-y-auto rounded-md bg-surface p-6 shadow-modal">
         <div className="flex items-center gap-2">
@@ -132,7 +178,7 @@ function ModalDialog({
         {children}
         {actions && <div className="flex flex-wrap justify-end gap-2">{actions}</div>}
       </div>
-    </dialog>
+    </ModalFrame>
   );
 }
 
