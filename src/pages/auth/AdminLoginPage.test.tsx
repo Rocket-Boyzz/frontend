@@ -20,12 +20,25 @@ describe('AdminLoginPage(SCR-024)', () => {
     expect(handleSubmit).toHaveBeenCalledWith({ loginId: 'admin', password: 'pw' });
   });
 
-  it('로그인 실패면 오류 Notice와 비밀번호 칸 오류 테두리를 보인다(201:592)', () => {
+  it('로그인 실패면 오류 Notice를 보이고 두 칸을 모두 오류로 표시해 Notice와 연결한다(ADR-010)', () => {
     renderInRouter(<AdminLoginPage errorMessage={FAILED} />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(FAILED);
-    expect(screen.getByLabelText('비밀번호')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('운영자 ID')).not.toHaveAttribute('aria-invalid');
+    for (const label of ['운영자 ID', '비밀번호']) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input).toHaveClass('border-err');
+      expect(input).toHaveAccessibleDescription(FAILED);
+    }
+  });
+
+  it('실패가 아니면 두 칸 모두 오류 상태가 아니다', () => {
+    renderInRouter(<AdminLoginPage />);
+
+    for (const label of ['운영자 ID', '비밀번호']) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('aria-describedby');
+    }
   });
 
   it('기본으로는 Toast를 띄우지 않고, 로그아웃 직후면 "로그아웃했어요"를 띄운다(201:661)', () => {

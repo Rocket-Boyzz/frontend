@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { AuthMobileHeader, AuthPanelPro, AuthShell } from '../../components/auth';
 import { Button, Notice, TextField, Toast } from '../../components/ui';
 import { readFormValues } from './formValues';
@@ -25,7 +25,8 @@ export interface AdminLoginPageProps {
   /** 요청 중. 로그인 버튼을 막는다(Figma에 없는 상태). */
   isSubmitting?: boolean;
   /**
-   * 로그인 실패 문구(서버 오류 message). 값이 있으면 폼 위 오류 Notice와 비밀번호 칸 오류 테두리를 보인다(201:592).
+   * 로그인 실패 문구(서버 오류 message). 값이 있으면 폼 위 오류 Notice를 보이고, 두 입력칸을 모두 오류로 표시해 Notice와 연결한다.
+   * Figma(201:592)는 비밀번호 칸만 오류지만, 어느 값이 틀렸는지 알리지 않도록(ADR-010) SCR-014와 같이 두 칸을 함께 표시한다(사용자 결정).
    * 어느 값이 틀렸는지 알리지 않는 문구여야 한다(ADR-010).
    */
   errorMessage?: string;
@@ -45,6 +46,9 @@ export function AdminLoginPage({
   showLoggedOutToast = false,
 }: AdminLoginPageProps) {
   const [isToastOpen, setIsToastOpen] = useState(showLoggedOutToast);
+  const errorNoticeId = useId();
+  const isFailed = Boolean(errorMessage);
+  const describedBy = isFailed ? errorNoticeId : undefined;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,14 +81,25 @@ export function AdminLoginPage({
           <h1 className="text-display-title text-fg">운영자 로그인</h1>
           <p className="text-body text-sub">발급받은 운영자 ID와 비밀번호로 로그인해요.</p>
         </div>
-        {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
-        <TextField label="운영자 ID" name="loginId" autoComplete="username" />
+        {errorMessage && (
+          <Notice tone="error" id={errorNoticeId}>
+            {errorMessage}
+          </Notice>
+        )}
+        <TextField
+          label="운영자 ID"
+          name="loginId"
+          autoComplete="username"
+          isInvalid={isFailed}
+          aria-describedby={describedBy}
+        />
         <TextField
           label="비밀번호"
           name="password"
           type="password"
           autoComplete="current-password"
-          isInvalid={Boolean(errorMessage)}
+          isInvalid={isFailed}
+          aria-describedby={describedBy}
         />
         <Button
           type="submit"

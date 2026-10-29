@@ -163,6 +163,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | `traceId`   | AI 실행 오류의 `details.traceId`. "실행 ID"로 표시                                            |
 | `actions`   | 문구 아래 행동 버튼(재시도·직접 작성 등). `Button size="sm"` 권장                             |
 | `className` | 배치용 클래스                                                                                 |
+| `id`        | 입력칸의 `aria-describedby`로 이 문구를 연결할 때 쓰는 id                                     |
 
 `error`는 `role="alert"`, `success`는 `role="status"`로 알립니다. `note`·`warn`은 알림 역할이 없습니다.
 
