@@ -33,8 +33,18 @@ function serve(logoutReply: MockApiReply = { status: 204 }) {
   return server;
 }
 
+/*
+ * 로그아웃 뒤 이동한 화면(랜딩 등)을 처음 그리는 데 걸리는 시간.
+ * 전체 테스트를 병렬로 돌리면 랜딩 첫 렌더가 기본 대기 시간(1초)을 넘을 때가 있어 늘린다.
+ */
+const NAVIGATION_TIMEOUT_MS = 3000;
+
 function expectPathname(pattern: RegExp) {
   expect(screen.getByTestId(LOCATION_TEST_ID)).toHaveTextContent(pattern);
+}
+
+function waitForPathname(pattern: RegExp) {
+  return waitFor(() => expectPathname(pattern), { timeout: NAVIGATION_TIMEOUT_MS });
 }
 
 beforeEach(() => {
@@ -64,7 +74,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
-    await waitFor(() => expectPathname(/^\/$/));
+    await waitForPathname(/^\/$/);
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual(['POST /auth/logout']);
     expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
     expect(screen.getByTestId(LOCATION_STATE_TEST_ID)).toHaveTextContent(/^null$/);
@@ -77,7 +87,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
-    await waitFor(() => expectPathname(/^\/$/));
+    await waitForPathname(/^\/$/);
     expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
   });
 
@@ -88,7 +98,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
-    await waitFor(() => expectPathname(/^\/admin\/login$/));
+    await waitForPathname(/^\/admin\/login$/);
     expect(screen.getByText('로그아웃했어요')).toBeInTheDocument();
     // 새로고침·뒤로 가기로 다시 보이지 않도록 history 상태는 지운다.
     await waitFor(() =>
@@ -104,7 +114,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
-    await waitFor(() => expectPathname(/^\/admin\/login$/));
+    await waitForPathname(/^\/admin\/login$/);
   });
 
   it('ROC-30: 로그아웃 요청이 실패해도 이 브라우저에서는 로그아웃한다', async () => {
@@ -115,7 +125,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
-    await waitFor(() => expectPathname(/^\/$/));
+    await waitForPathname(/^\/$/);
     expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
   });
 
@@ -128,7 +138,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
     fireEvent.click(button);
     fireEvent.click(button);
 
-    await waitFor(() => expectPathname(/^\/$/));
+    await waitForPathname(/^\/$/);
     expect(calls).toHaveLength(1);
   });
 
@@ -137,7 +147,7 @@ describe('헤더 로그아웃 (ROC-30)', () => {
     signIn(COMPANY);
     renderWithRouteSource('/biz/admin', sessionAuthSource);
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
-    await waitFor(() => expectPathname(/^\/$/));
+    await waitForPathname(/^\/$/);
 
     // 랜딩에 들어오면 로그아웃 이유를 지운다.
     await waitFor(() => expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' }));
@@ -159,7 +169,7 @@ describe('토큰 만료로 로그아웃 (ROC-30)', () => {
       await apiClient.get('/companies/me/products').catch(() => undefined);
     });
 
-    await waitFor(() => expectPathname(/^\/biz\/login$/));
+    await waitForPathname(/^\/biz\/login$/);
     expect(screen.getByText('이용이 정지된 기업 계정이에요.')).toBeInTheDocument();
     // 문구는 history에서 지우고, 다시 로그인하면 원래 화면으로 돌아가도록 from은 남긴다.
     await waitFor(() =>
@@ -175,7 +185,7 @@ describe('토큰 만료로 로그아웃 (ROC-30)', () => {
     }));
     clearSession({ role: 'company', reason: 'expired', message: '이용이 정지된 기업 계정이에요.' });
     renderWithRouteSource('/biz/admin', sessionAuthSource);
-    await waitFor(() => expectPathname(/^\/biz\/login$/));
+    await waitForPathname(/^\/biz\/login$/);
 
     fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'gaon' } });
     fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'wrong' } });
