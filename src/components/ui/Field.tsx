@@ -1,0 +1,207 @@
+import {
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+  useId,
+} from 'react';
+import chevIcon from './icons/chev.svg';
+import { cx, FOCUS_RING } from './classNames';
+
+interface FieldBaseProps {
+  /** 입력 항목 이름. 화면에 보이는 레이블이자 접근 가능한 이름이다. */
+  label: string;
+  /** 필수 표시(*)와 aria-required. 브라우저 기본 검증 말풍선은 띄우지 않는다. */
+  required?: boolean;
+  /** 레이블 옆 보조 설명(Figma hint). */
+  hint?: string;
+  /** 입력칸 아래 도움말. 오류가 있으면 오류 문구가 대신 보인다. */
+  helperText?: string;
+  /** 오류 문구. 값이 있으면 오류 상태가 되고, 입력칸과 aria-invalid·aria-describedby로 연결된다. */
+  errorMessage?: string;
+  /** 바깥 여백·너비 같은 배치용 클래스. 감싸는 요소에 붙는다. */
+  className?: string;
+}
+
+type ControlOverrides = 'className' | 'required' | 'children';
+
+export type TextFieldProps = FieldBaseProps &
+  Omit<InputHTMLAttributes<HTMLInputElement>, ControlOverrides>;
+export type SelectFieldProps = FieldBaseProps &
+  Omit<SelectHTMLAttributes<HTMLSelectElement>, ControlOverrides> & {
+    /** <option> 목록. */
+    children: ReactNode;
+  };
+export type TextareaFieldProps = FieldBaseProps &
+  Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, ControlOverrides>;
+
+const CONTROL_CLASS = cx(
+  'w-full rounded-sm bg-surface px-3 text-body text-fg placeholder:text-cap',
+  'disabled:cursor-not-allowed disabled:opacity-50',
+  FOCUS_RING,
+);
+// Figma Field Error: 테두리를 1.5px err로 바꾼다. 테두리 두께는 Foundations 토큰이 없어 값 그대로 쓴다.
+const BORDER_DEFAULT = 'border border-line2';
+const BORDER_ERROR = 'border-[1.5px] border-err';
+
+interface FieldA11y {
+  controlId: string;
+  hintId: string | undefined;
+  messageId: string | undefined;
+  controlProps: {
+    id: string;
+    'aria-invalid': true | undefined;
+    'aria-required': true | undefined;
+    'aria-describedby': string | undefined;
+  };
+}
+
+function useFieldA11y(
+  { hint, helperText, errorMessage, required }: FieldBaseProps,
+  id: string | undefined,
+  extraDescribedBy: string | undefined,
+): FieldA11y {
+  const generatedId = useId();
+  const controlId = id ?? `${generatedId}-control`;
+  const hintId = hint ? `${controlId}-hint` : undefined;
+  const message = errorMessage || helperText;
+  const messageId = message ? `${controlId}-message` : undefined;
+  const describedBy = [hintId, messageId, extraDescribedBy].filter(Boolean).join(' ');
+
+  return {
+    controlId,
+    hintId,
+    messageId,
+    controlProps: {
+      id: controlId,
+      'aria-invalid': errorMessage ? true : undefined,
+      'aria-required': required ? true : undefined,
+      'aria-describedby': describedBy || undefined,
+    },
+  };
+}
+
+interface FieldFrameProps extends FieldBaseProps {
+  a11y: FieldA11y;
+  children: ReactNode;
+}
+
+/** Figma Field(30:54): 레이블 줄(이름·필수·보조 설명) + 입력칸 + 도움말/오류 문구. */
+function FieldFrame({
+  label,
+  required,
+  hint,
+  helperText,
+  errorMessage,
+  className,
+  a11y,
+  children,
+}: FieldFrameProps) {
+  const message = errorMessage || helperText;
+
+  return (
+    <div className={cx('flex w-full flex-col gap-1.5', className)}>
+      <div className="flex flex-wrap items-center gap-1">
+        <label htmlFor={a11y.controlId} className="text-body-sm-strong text-fg">
+          {label}
+          {required && (
+            <span aria-hidden="true" className="ml-1 text-err">
+              *
+            </span>
+          )}
+        </label>
+        {hint && (
+          <span id={a11y.hintId} className="text-caption text-cap">
+            {hint}
+          </span>
+        )}
+      </div>
+      {children}
+      {message && (
+        <p
+          id={a11y.messageId}
+          className={cx('text-caption', errorMessage ? 'text-err' : 'text-cap')}
+        >
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function pickBaseProps<T extends FieldBaseProps>(props: T) {
+  const { label, required, hint, helperText, errorMessage, className, ...rest } = props;
+  return { base: { label, required, hint, helperText, errorMessage, className }, rest };
+}
+
+/** 한 줄 입력(Figma Type=Input). */
+export function TextField(props: TextFieldProps) {
+  const { base, rest } = pickBaseProps(props);
+  const { id, 'aria-describedby': describedBy, type = 'text', ...inputProps } = rest;
+  const a11y = useFieldA11y(base, id, describedBy);
+
+  return (
+    <FieldFrame {...base} a11y={a11y}>
+      <input
+        type={type}
+        {...inputProps}
+        {...a11y.controlProps}
+        className={cx(CONTROL_CLASS, 'h-11', base.errorMessage ? BORDER_ERROR : BORDER_DEFAULT)}
+      />
+    </FieldFrame>
+  );
+}
+
+/** 목록 선택(Figma Type=Select). 브라우저 기본 select에 Figma 화살표 아이콘을 얹는다. */
+export function SelectField(props: SelectFieldProps) {
+  const { base, rest } = pickBaseProps(props);
+  const { id, 'aria-describedby': describedBy, children, ...selectProps } = rest;
+  const a11y = useFieldA11y(base, id, describedBy);
+
+  return (
+    <FieldFrame {...base} a11y={a11y}>
+      <div className="relative w-full">
+        <select
+          {...selectProps}
+          {...a11y.controlProps}
+          // 오른쪽 여백 = 안쪽 여백 12 + 아이콘 18 + 간격 8 (Figma control)
+          className={cx(
+            CONTROL_CLASS,
+            'h-11 appearance-none pr-9.5',
+            base.errorMessage ? BORDER_ERROR : BORDER_DEFAULT,
+          )}
+        >
+          {children}
+        </select>
+        <img
+          src={chevIcon}
+          alt=""
+          width={18}
+          height={18}
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2"
+        />
+      </div>
+    </FieldFrame>
+  );
+}
+
+/** 여러 줄 입력(Figma Type=Textarea, 높이 96). Figma에 크기 조절 손잡이가 없어 크기 조절을 막는다. */
+export function TextareaField(props: TextareaFieldProps) {
+  const { base, rest } = pickBaseProps(props);
+  const { id, 'aria-describedby': describedBy, ...textareaProps } = rest;
+  const a11y = useFieldA11y(base, id, describedBy);
+
+  return (
+    <FieldFrame {...base} a11y={a11y}>
+      <textarea
+        {...textareaProps}
+        {...a11y.controlProps}
+        className={cx(
+          CONTROL_CLASS,
+          'block h-24 resize-none py-2.5',
+          base.errorMessage ? BORDER_ERROR : BORDER_DEFAULT,
+        )}
+      />
+    </FieldFrame>
+  );
+}

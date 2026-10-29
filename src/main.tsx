@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
@@ -26,13 +26,29 @@ async function loadAuthSetup(): Promise<AuthSetup> {
   return { source: anonymousAuthSource, devTools: null };
 }
 
-function render({ source, devTools }: AuthSetup) {
+async function loadDevRoutes(): Promise<ReactNode> {
+  // __DEV_UI_PREVIEW_ENABLED__는 빌드 명령에서 항상 false로 치환되어 아래 동적 import와 미리보기 주소가 번들에서 빠진다.
+  // import.meta.env.DEV 단독 조건을 쓰지 않는 이유는 loadAuthSetup과 같다.
+  // src/components/ui/dev는 이곳의 동적 import로만 불러온다(정적 import는 ESLint가 막는다).
+  // 실패 처리도 조건 안에 둬서 미리보기 관련 문자열이 운영 번들에 남지 않게 한다.
+  if (__DEV_UI_PREVIEW_ENABLED__ && import.meta.env.DEV) {
+    try {
+      const { UI_PREVIEW_PATH, UiPreviewPage } = await import('./components/ui/dev');
+      return <Route path={UI_PREVIEW_PATH} element={<UiPreviewPage />} />;
+    } catch (error) {
+      console.error('[dev] 컴포넌트 미리보기를 불러오지 못했습니다.', error);
+    }
+  }
+  return null;
+}
+
+function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
         <AuthProvider source={source}>
           <BrowserRouter>
-            <App />
+            <App devRoutes={devRoutes} />
           </BrowserRouter>
           {devTools}
         </AuthProvider>
@@ -41,9 +57,11 @@ function render({ source, devTools }: AuthSetup) {
   );
 }
 
-loadAuthSetup()
-  .catch((error: unknown) => {
-    console.error('[auth] 인증 공급자를 불러오지 못해 비로그인 상태로 시작합니다.', error);
-    return { source: anonymousAuthSource, devTools: null };
-  })
-  .then(render);
+const authSetupPromise = loadAuthSetup().catch((error: unknown): AuthSetup => {
+  console.error('[auth] 인증 공급자를 불러오지 못해 비로그인 상태로 시작합니다.', error);
+  return { source: anonymousAuthSource, devTools: null };
+});
+
+Promise.all([authSetupPromise, loadDevRoutes()]).then(([authSetup, devRoutes]) =>
+  render(authSetup, devRoutes),
+);

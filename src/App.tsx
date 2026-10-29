@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import type { Role } from './auth/types';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -13,7 +14,12 @@ const SHOP_VIEWERS: readonly Role[] = ['consumer', 'operator'];
 const COMPANY_ONLY: readonly Role[] = ['company'];
 const OPERATOR_ONLY: readonly Role[] = ['operator'];
 
-export default function App() {
+interface AppProps {
+  /** 개발 서버에서만 넘기는 추가 라우트(컴포넌트 미리보기). 운영 빌드와 테스트에서는 없다. */
+  devRoutes?: ReactNode;
+}
+
+export default function App({ devRoutes }: AppProps) {
   return (
     <Routes>
       <Route element={<GuestOnlyGuard />}>
@@ -91,6 +97,8 @@ export default function App() {
           element={<PlaceholderPage screen={ROUTES.adminRequest} />}
         />
       </Route>
+
+      {devRoutes}
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

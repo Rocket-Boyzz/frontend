@@ -1,0 +1,302 @@
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  Button,
+  type ButtonSize,
+  type ButtonVariant,
+  Checkbox,
+  ConfirmModal,
+  Icon,
+  ICON_NAMES,
+  Modal,
+  Notice,
+  type NoticeTone,
+  SelectField,
+  Skeleton,
+  SkeletonGroup,
+  TextareaField,
+  TextField,
+  Toast,
+} from '..';
+
+// 전역 글꼴은 ROC-23에서 정한다. 미리보기에서 Figma와 비교하려고 이 화면 안에서만 Noto Sans KR을 불러온다.
+const PREVIEW_FONT_HREF =
+  'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap';
+const PREVIEW_FONT_FAMILY = "'Noto Sans KR', system-ui, sans-serif";
+
+const BUTTON_VARIANTS: readonly ButtonVariant[] = ['point', 'primary', 'default'];
+const BUTTON_SIZES: readonly ButtonSize[] = ['lg', 'sm'];
+const NOTICE_TONES: readonly NoticeTone[] = ['note', 'warn', 'error', 'success'];
+
+function usePreviewFont() {
+  useEffect(() => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = PREVIEW_FONT_HREF;
+    document.head.append(link);
+    return () => link.remove();
+  }, []);
+}
+
+interface SectionProps {
+  title: string;
+  figmaNode: string;
+  children: ReactNode;
+}
+
+function Section({ title, figmaNode, children }: SectionProps) {
+  return (
+    <section className="flex flex-col gap-4 border-t border-line2 pt-6">
+      <h2 className="text-h3 text-fg">
+        {title} <span className="text-caption text-cap">Figma {figmaNode}</span>
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function ButtonSection() {
+  return (
+    <Section title="Button" figmaNode="29:26">
+      {BUTTON_VARIANTS.map((variant) => (
+        <div key={variant} className="flex flex-wrap items-center gap-3">
+          <span className="w-16 text-caption text-cap">{variant}</span>
+          {BUTTON_SIZES.map((size) => (
+            <div key={size} className="flex flex-wrap items-center gap-3">
+              <Button variant={variant} size={size}>
+                버튼
+              </Button>
+              <Button variant={variant} size={size} disabled>
+                버튼
+              </Button>
+            </div>
+          ))}
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function FieldSection() {
+  return (
+    <Section title="Field" figmaNode="30:54">
+      <div className="grid gap-6 md:grid-cols-2">
+        <TextField label="항목 이름" required placeholder="입력값" />
+        <TextField
+          label="항목 이름"
+          required
+          defaultValue="입력값"
+          errorMessage="항목 이름을 입력해 주세요."
+        />
+        <SelectField label="항목 이름" required defaultValue="a">
+          <option value="a">입력값</option>
+          <option value="b">다른 값</option>
+        </SelectField>
+        <SelectField
+          label="항목 이름"
+          required
+          defaultValue="a"
+          errorMessage="항목을 선택해 주세요."
+        >
+          <option value="a">입력값</option>
+          <option value="b">다른 값</option>
+        </SelectField>
+        <TextareaField label="항목 이름" required defaultValue="입력값" />
+        <TextareaField
+          label="항목 이름"
+          required
+          defaultValue="입력값"
+          errorMessage="상품 소개를 입력해 주세요."
+        />
+        <TextField
+          label="보조 설명과 도움말"
+          hint="선택 · 보조 설명"
+          helperText="도움말"
+          placeholder="입력값"
+        />
+        <TextField label="비활성" defaultValue="입력값" disabled />
+      </div>
+    </Section>
+  );
+}
+
+function CheckboxSection() {
+  const [isAgreed, setIsAgreed] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const agreementError =
+    isSubmitted && !isAgreed ? '주문 내용과 가상 결제 안내를 확인하고 동의해 주세요.' : undefined;
+
+  return (
+    <Section title="Checkbox" figmaNode="29:91">
+      <div className="flex flex-wrap gap-4">
+        <Checkbox label="확인 항목" defaultChecked />
+        <Checkbox label="확인 항목" />
+        <Checkbox label="비활성" disabled />
+        <Checkbox label="비활성(체크)" disabled defaultChecked />
+      </div>
+      <p className="text-caption text-cap">오류: SCR-009 동의 미체크 오류 프레임 기준</p>
+      <Checkbox
+        label="실제 돈이 나가지 않는 가상 결제임을 확인했습니다."
+        checked={isAgreed}
+        onChange={(event) => setIsAgreed(event.target.checked)}
+        errorMessage={agreementError}
+      />
+      <div>
+        <Button variant="point" size="sm" onClick={() => setIsSubmitted(true)}>
+          동의 확인
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
+function ModalSection() {
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isContentOpen, setIsContentOpen] = useState(false);
+  const [lastResult, setLastResult] = useState('');
+
+  return (
+    <Section title="Modal / Confirm" figmaNode="30:122">
+      <div className="flex flex-wrap gap-3">
+        <Button variant="default" onClick={() => setIsConfirmOpen(true)}>
+          확인 모달 열기
+        </Button>
+        <Button variant="default" onClick={() => setIsContentOpen(true)}>
+          내용 모달 열기
+        </Button>
+      </div>
+      {lastResult && <p className="text-caption text-cap">마지막 선택: {lastResult}</p>}
+      <ConfirmModal
+        open={isConfirmOpen}
+        title="확인할 내용"
+        description="이 작업을 하면 어떤 일이 일어나는지 설명합니다."
+        onConfirm={() => {
+          setLastResult('확인');
+          setIsConfirmOpen(false);
+        }}
+        onCancel={() => {
+          setLastResult('취소');
+          setIsConfirmOpen(false);
+        }}
+      />
+      <Modal
+        open={isContentOpen}
+        onClose={() => setIsContentOpen(false)}
+        title="내용 모달"
+        description="입력 필드 같은 내용을 넣을 수 있습니다."
+        actions={
+          <Button variant="point" onClick={() => setIsContentOpen(false)}>
+            쇼핑 계속하기
+          </Button>
+        }
+      >
+        <TextField label="메모" placeholder="입력값" />
+      </Modal>
+    </Section>
+  );
+}
+
+function SkeletonSection() {
+  return (
+    <Section title="Skeleton" figmaNode="198:107">
+      <Skeleton />
+      <SkeletonGroup label="상품 목록을 불러오는 중" className="flex flex-col gap-2">
+        <Skeleton className="h-40 w-full max-w-60" />
+        <Skeleton className="h-4 w-full max-w-60" />
+        <Skeleton className="h-3 w-32" />
+      </SkeletonGroup>
+    </Section>
+  );
+}
+
+function NoticeSection() {
+  return (
+    <Section title="Notice" figmaNode="29:82">
+      <div className="grid gap-4 md:grid-cols-2">
+        {NOTICE_TONES.map((tone) => (
+          <Notice key={tone} tone={tone}>
+            안내 문구가 들어갑니다.
+          </Notice>
+        ))}
+      </div>
+      <Notice
+        tone="error"
+        requestId="req_7f3c21"
+        traceId="run-q8w2e5r1t9"
+        actions={
+          <>
+            <Button variant="default" size="sm">
+              다시 시도
+            </Button>
+            <Button variant="default" size="sm">
+              직접 작성
+            </Button>
+          </>
+        }
+      >
+        LLM 응답 오류로 3번 시도 모두 실패했습니다.
+      </Notice>
+    </Section>
+  );
+}
+
+function ToastSection() {
+  const [isToastOpen, setIsToastOpen] = useState(false);
+
+  return (
+    <Section title="Toast" figmaNode="198:108">
+      <div>
+        <Button variant="default" onClick={() => setIsToastOpen(true)}>
+          토스트 띄우기
+        </Button>
+      </div>
+      <Toast open={isToastOpen} message="로그아웃했어요" onClose={() => setIsToastOpen(false)} />
+    </Section>
+  );
+}
+
+function IconSection() {
+  return (
+    <Section title="Icon" figmaNode="92:55~92:83">
+      <ul className="flex flex-wrap gap-4">
+        {ICON_NAMES.map((name) => (
+          <li key={name} className="flex w-16 flex-col items-center gap-1 text-fg">
+            <Icon name={name} />
+            <span className="text-caption text-cap">{name}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center gap-4">
+        <span className="text-primary">
+          <Icon name="cart" label="장바구니" />
+        </span>
+        <span className="text-caption text-cap">글자색(text-primary)으로 선 색을 바꾼 예</span>
+      </div>
+    </Section>
+  );
+}
+
+/** 개발 서버 전용 공통 UI 컴포넌트 미리보기. 운영 빌드에는 들어가지 않는다(main.tsx 참고). */
+export function UiPreviewPage() {
+  usePreviewFont();
+
+  return (
+    <div className="min-h-screen bg-surface text-fg" style={{ fontFamily: PREVIEW_FONT_FAMILY }}>
+      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6">
+        <header className="flex flex-col gap-1">
+          <h1 className="text-h3 text-fg">공통 UI 컴포넌트 미리보기</h1>
+          <p className="text-body-sm text-sub">
+            개발 서버에서만 열리는 화면입니다. 사용법은 src/components/ui/README.md를 보세요.
+          </p>
+        </header>
+        <ButtonSection />
+        <FieldSection />
+        <CheckboxSection />
+        <ModalSection />
+        <SkeletonSection />
+        <NoticeSection />
+        <ToastSection />
+        <IconSection />
+      </main>
+    </div>
+  );
+}

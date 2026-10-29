@@ -1,0 +1,78 @@
+import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
+import { cx, FOCUS_RING } from './classNames';
+import checkIcon from './icons/checkbox-check.svg';
+import { Notice } from './Notice';
+
+export interface CheckboxProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'className' | 'children'
+> {
+  /** 체크 상자 오른쪽 문구. 접근 가능한 이름이 된다. */
+  label: ReactNode;
+  /**
+   * 오류 문구. 값이 있으면 체크 상자 아래에 오류 Notice를 띄우고 aria-invalid·aria-describedby로 연결한다.
+   * (Figma SCR-009 "동의 미체크 오류": 상자 모양은 그대로, 16px 아래에 Notice Type=Error)
+   */
+  errorMessage?: string;
+  /** 바깥 여백·너비 같은 배치용 클래스. */
+  className?: string;
+}
+
+/** Figma Checkbox(29:91). 브라우저 기본 체크 상자에 Figma 모양을 입혀 키보드(Space)·화면 읽기 동작을 그대로 쓴다. */
+export function Checkbox({
+  label,
+  errorMessage,
+  className,
+  id,
+  disabled,
+  'aria-describedby': describedBy,
+  ...inputProps
+}: CheckboxProps) {
+  const generatedId = useId();
+  const inputId = id ?? `${generatedId}-checkbox`;
+  const errorId = errorMessage ? `${inputId}-error` : undefined;
+  const ariaDescribedBy = [errorId, describedBy].filter(Boolean).join(' ') || undefined;
+
+  return (
+    <div className={cx('flex flex-col gap-4', className)}>
+      <label
+        htmlFor={inputId}
+        className={cx(
+          'inline-flex w-fit items-center gap-2',
+          disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+        )}
+      >
+        <span className="relative inline-flex size-4.5 shrink-0">
+          <input
+            {...inputProps}
+            id={inputId}
+            type="checkbox"
+            disabled={disabled}
+            aria-invalid={errorMessage ? true : undefined}
+            aria-describedby={ariaDescribedBy}
+            className={cx(
+              'peer size-4.5 cursor-pointer appearance-none rounded-xs border-[1.5px] border-line2 bg-surface',
+              'disabled:cursor-not-allowed',
+              'checked:border-0 checked:bg-primary',
+              FOCUS_RING,
+            )}
+          />
+          {/* 체크 표시 14px을 18px 상자 가운데에 둔다. */}
+          <img
+            src={checkIcon}
+            alt=""
+            width={14}
+            height={14}
+            className="pointer-events-none absolute top-0.5 left-0.5 hidden peer-checked:block"
+          />
+        </span>
+        <span className="text-body text-fg">{label}</span>
+      </label>
+      {errorMessage && (
+        <div id={errorId}>
+          <Notice tone="error">{errorMessage}</Notice>
+        </div>
+      )}
+    </div>
+  );
+}
