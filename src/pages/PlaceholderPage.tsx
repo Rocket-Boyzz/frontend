@@ -10,9 +10,9 @@ interface PlaceholderPageProps {
 export function PlaceholderPage({ screen, children }: PlaceholderPageProps) {
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <p className="text-sm font-semibold text-emerald-700">{screen.screenId}</p>
-      <h1 className="mt-2 text-2xl font-bold">{screen.screenName}</h1>
-      <p className="mt-3 text-stone-600">화면 준비 중이에요.</p>
+      <p className="text-body-sm-strong text-sub">{screen.screenId}</p>
+      <h1 className="mt-2 text-h1 text-fg">{screen.screenName}</h1>
+      <p className="mt-3 text-body-lg text-fg2">화면 준비 중이에요.</p>
       {children && <div className="mt-6">{children}</div>}
     </main>
   );

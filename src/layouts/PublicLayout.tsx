@@ -11,7 +11,7 @@ interface PublicLayoutProps {
 /** 비회원 화면(소개·인증)과 가입 중 추가 정보 화면의 레이아웃. */
 export function PublicLayout({ children }: PublicLayoutProps) {
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-bg text-fg">
       <AppHeader homePath={ROUTES.landing.path} />
       {children ?? <Outlet />}
     </div>

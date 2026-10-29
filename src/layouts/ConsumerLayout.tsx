@@ -18,13 +18,17 @@ interface ConsumerLayoutProps {
 
 export function ConsumerLayout({ children }: ConsumerLayoutProps) {
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-bg text-fg">
       <AppHeader
         homePath={ROUTES.consumerHome.path}
         menu={CONSUMER_MENU}
         extra={
           // 장바구니는 모달(SCR-008~010)로 열 예정이라 라우트가 없다. 지금은 자리만 둔다.
-          <button type="button" disabled className="text-sm text-stone-400">
+          <button
+            type="button"
+            disabled
+            className="text-body whitespace-nowrap text-sub disabled:cursor-not-allowed disabled:opacity-50"
+          >
             장바구니
           </button>
         }

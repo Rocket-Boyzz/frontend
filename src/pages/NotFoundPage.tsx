@@ -1,5 +1,7 @@
 import { Link } from 'react-router';
 import { useAuth } from '../auth/useAuth';
+import { PageMessage } from '../components/PageMessage';
+import { buttonClassName } from '../components/ui';
 import { ErrorLayout } from '../layouts/ErrorLayout';
 import { ROUTES } from '../routes/paths';
 import { ROLE_HOME_LINK_LABEL, ROLE_HOME_PATH } from '../routes/rolePaths';
@@ -7,7 +9,10 @@ import { ROLE_HOME_LINK_LABEL, ROLE_HOME_PATH } from '../routes/rolePaths';
 // Figma 변형 없음, 사용자 승인 문구. 비회원이 랜딩으로 돌아가는 링크.
 const LANDING_LINK_LABEL = '처음 화면으로 돌아가기';
 
-/** 없는 주소. 로그인한 사용자는 역할 기본 화면으로, 그 밖에는 랜딩으로 돌아가는 링크를 둔다. */
+/**
+ * 없는 주소. 로그인한 사용자는 역할 기본 화면으로, 그 밖에는 랜딩으로 돌아가는 링크를 둔다.
+ * Figma 프레임이 없어 SCR-034 접근 권한 없음과 같은 본문 모양(PageMessage)으로 만든다.
+ */
 export function NotFoundPage() {
   const auth = useAuth();
   const isAuthenticated = auth.status === 'authenticated';
@@ -16,13 +21,15 @@ export function NotFoundPage() {
 
   return (
     <ErrorLayout homePath={homePath}>
-      <main className="mx-auto max-w-3xl px-6 py-10">
-        {/* 사용자 지정 문구 */}
-        <h1 className="text-2xl font-bold">페이지를 찾을 수 없습니다.</h1>
-        <Link className="mt-6 inline-block text-emerald-700 underline" to={homePath}>
-          {homeLabel}
-        </Link>
-      </main>
+      <PageMessage
+        // 사용자 지정 문구
+        title="페이지를 찾을 수 없습니다."
+        action={
+          <Link to={homePath} className={buttonClassName({ variant: 'point' })}>
+            {homeLabel}
+          </Link>
+        }
+      />
     </ErrorLayout>
   );
 }
