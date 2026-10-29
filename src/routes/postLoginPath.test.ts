@@ -32,4 +32,14 @@ describe('isSafeInternalPath (ROC-27)', () => {
   ])('ROC-27: %s → %s', (path, expected) => {
     expect(isSafeInternalPath(path)).toBe(expected);
   });
+
+  // URL 해석기는 탭·줄바꿈을 지우므로 '/\t/evil.example'은 '//evil.example'(다른 사이트)로 읽힌다.
+  it.each([
+    ['탭', '/\t/evil.example'],
+    ['줄바꿈', '/\n/evil.example'],
+    ['캐리지 리턴', '/\r/evil.example'],
+    ['탭 뒤 역슬래시', '/\t\\evil.example'],
+  ])('ROC-27: 제어 문자(%s)를 끼워 외부 주소로 읽히는 경로는 막는다', (_name, path) => {
+    expect(isSafeInternalPath(path)).toBe(false);
+  });
 });

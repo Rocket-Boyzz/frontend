@@ -1,14 +1,27 @@
 import type { Role } from '../auth/types';
 import { ROLE_HOME_PATH } from './rolePaths';
 
-/** 같은 사이트 안의 경로인지. `//다른사이트`·`/\다른사이트`처럼 브라우저가 외부 주소로 읽는 값은 막는다. */
+/**
+ * 같은 사이트 안의 경로인지. `//다른사이트`·`/\다른사이트`처럼 브라우저가 외부 주소로 읽는 값은 막는다.
+ * 문자열 비교만으로는 URL 해석기가 지우는 탭·줄바꿈(`/\t/다른사이트`)을 놓치므로, 실제로 해석한 출처도 비교한다.
+ */
 export function isSafeInternalPath(path: unknown): path is string {
-  return (
-    typeof path === 'string' &&
-    path.startsWith('/') &&
-    !path.startsWith('//') &&
-    !path.startsWith('/\\')
-  );
+  if (
+    typeof path !== 'string' ||
+    !path.startsWith('/') ||
+    path.startsWith('//') ||
+    path.startsWith('/\\')
+  ) {
+    return false;
+  }
+
+  const { origin } = window.location;
+  try {
+    return new URL(path, origin).origin === origin;
+  } catch {
+    // 해석할 수 없는 경로는 내부 경로로 보지 않는다.
+    return false;
+  }
 }
 
 function readString(record: object, key: string): string {
