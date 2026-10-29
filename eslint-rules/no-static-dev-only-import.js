@@ -8,10 +8,12 @@ const SRC_DIR = path.join(PROJECT_ROOT, 'src');
  * 개발 서버에서만 쓰는 폴더. main.tsx의 조건부 동적 import로만 불러와야 운영 번들에서 빠진다.
  * - src/auth/dev: 개발용 인증 Mock
  * - src/components/ui/dev: 공통 UI 컴포넌트 미리보기
+ * - src/pages/dev: 화면 상태 미리보기
  */
 const DEV_ONLY_DIRS = [
   path.join(SRC_DIR, 'auth', 'dev'),
   path.join(SRC_DIR, 'components', 'ui', 'dev'),
+  path.join(SRC_DIR, 'pages', 'dev'),
 ];
 
 function isInsideDir(dir, targetPath) {
@@ -41,7 +43,10 @@ function resolveSpecifier(specifier, importerPath) {
 export const noStaticDevOnlyImport = {
   meta: {
     type: 'problem',
-    docs: { description: '개발 전용 폴더(src/auth/dev, src/components/ui/dev) 정적 import 금지' },
+    docs: {
+      description:
+        '개발 전용 폴더(src/auth/dev, src/components/ui/dev, src/pages/dev) 정적 import 금지',
+    },
     schema: [],
     messages: {
       forbidden:

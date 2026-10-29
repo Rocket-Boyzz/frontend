@@ -33,14 +33,21 @@ async function loadAuthSetup(): Promise<AuthSetup> {
 async function loadDevRoutes(): Promise<ReactNode> {
   // __DEV_UI_PREVIEW_ENABLED__는 빌드 명령에서 항상 false로 치환되어 아래 동적 import와 미리보기 주소가 번들에서 빠진다.
   // import.meta.env.DEV 단독 조건을 쓰지 않는 이유는 loadAuthSetup과 같다.
-  // src/components/ui/dev는 이곳의 동적 import로만 불러온다(정적 import는 ESLint가 막는다).
+  // src/components/ui/dev(컴포넌트)·src/pages/dev(화면 상태)는 이곳의 동적 import로만 불러온다(정적 import는 ESLint가 막는다).
   // 실패 처리도 조건 안에 둬서 미리보기 관련 문자열이 운영 번들에 남지 않게 한다.
   if (__DEV_UI_PREVIEW_ENABLED__ && import.meta.env.DEV) {
     try {
-      const { UI_PREVIEW_PATH, UiPreviewPage } = await import('./components/ui/dev');
-      return <Route path={UI_PREVIEW_PATH} element={<UiPreviewPage />} />;
+      const [{ UI_PREVIEW_PATH, UiPreviewPage }, { SCREEN_PREVIEW_PATH, ScreenPreviewPage }] =
+        await Promise.all([import('./components/ui/dev'), import('./pages/dev')]);
+      return (
+        <>
+          <Route path={UI_PREVIEW_PATH} element={<UiPreviewPage />} />
+          <Route path={SCREEN_PREVIEW_PATH} element={<ScreenPreviewPage />} />
+          <Route path={`${SCREEN_PREVIEW_PATH}/:stateId`} element={<ScreenPreviewPage />} />
+        </>
+      );
     } catch (error) {
-      console.error('[dev] 컴포넌트 미리보기를 불러오지 못했습니다.', error);
+      console.error('[dev] 미리보기를 불러오지 못했습니다.', error);
     }
   }
   return null;
