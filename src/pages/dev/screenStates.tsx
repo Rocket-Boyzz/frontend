@@ -17,6 +17,7 @@ import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPag
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
+import { CartPreview } from './CartPreview';
 import {
   DEV_BUY_NOW_ITEMS,
   DEV_CART_ITEMS,
@@ -98,8 +99,7 @@ const homeDefaultPage = () => (
 );
 
 /*
- * 장바구니·가상 주문·결제·완료 모달은 연 화면 위에 뜬다. 장바구니는 Figma처럼 홈 위에 그린다.
- * 가상 주문·결제·완료 모달도 연 화면 위에 뜬다. 여러 상품(장바구니 결제)은 Figma처럼 홈 위에,
+ * 장바구니·가상 주문·결제·완료 모달은 연 화면 위에 뜬다. 장바구니와 여러 상품(장바구니 결제)은 Figma처럼 홈 위에,
  * 바로 구매(상품 1개)는 상품 상세 위에 그린다. 미리보기라 닫기는 아무 일도 하지 않는다.
  */
 const overHome = (modal: ReactNode) =>
@@ -421,7 +421,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-008',
     title: '장바구니 · 담은 상품 있음(3종 4개)',
     figmaNodes: ['100:320', '103:1109'],
-    render: () => overHome(<CartModal open items={DEV_CART_ITEMS} onClose={noop} />),
+    render: () => overHome(<CartPreview initialItems={DEV_CART_ITEMS} />),
   },
   {
     id: 'cart-empty',
