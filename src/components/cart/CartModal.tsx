@@ -21,7 +21,7 @@ export interface CartModalProps {
   items: readonly CartItem[];
   /** 닫기 버튼·Esc·딤 클릭·'장보기로 가기'. 모달을 연 화면으로 돌아간다. */
   onClose: () => void;
-  /** 수량 늘리기·줄이기(1~9). 0이 되는 줄이기는 onRemove로 간다. */
+  /** 수량 늘리기·줄이기(1~99, QTY_STEPPER_MAX). 0이 되는 줄이기는 onRemove로 간다. */
   onChangeQuantity?: (productId: string, quantity: number) => void;
   /** 수량 1에서 줄이기(장바구니에서 빼기). */
   onRemove?: (productId: string) => void;

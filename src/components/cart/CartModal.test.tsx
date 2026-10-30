@@ -76,9 +76,12 @@ describe('CartModal(SCR-008) — ROC-37', () => {
     expect(handleChangeQuantity).toHaveBeenLastCalledWith('p-cola', 1);
   });
 
-  it('ROC-37 수량 상한(9)에서는 늘리기 버튼이 비활성이다', () => {
-    renderCart({ items: [{ ...ITEMS[0], quantity: 9 }] });
+  it('ROC-37 수량 상한(99)에서는 늘리기 버튼이 비활성이고, 9에서는 더 늘릴 수 있다', () => {
+    const { unmount } = renderCart({ items: [{ ...ITEMS[0], quantity: 9 }] });
+    expect(screen.getByRole('button', { name: '콜라향 제로 탄산수 수량 늘리기' })).toBeEnabled();
+    unmount();
 
+    renderCart({ items: [{ ...ITEMS[0], quantity: 99 }] });
     expect(screen.getByRole('button', { name: '콜라향 제로 탄산수 수량 늘리기' })).toBeDisabled();
   });
 

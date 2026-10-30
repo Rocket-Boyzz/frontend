@@ -20,7 +20,17 @@ describe('QtyStepper', () => {
     expect(screen.getByRole('group', { name: '수량' })).toHaveTextContent('2');
   });
 
-  it('범위 끝(1·9)에서는 해당 버튼을 비활성으로 둔다', () => {
+  it('ROC-37 수량 상한은 가상 주문 API와 같은 99다', () => {
+    expect(QTY_STEPPER_MAX).toBe(99);
+  });
+
+  it('ROC-37 9를 넘어도 99까지는 늘릴 수 있다', () => {
+    render(<ControlledStepper initialValue={9} />);
+    fireEvent.click(screen.getByRole('button', { name: '수량 늘리기' }));
+    expect(screen.getByRole('group', { name: '수량' })).toHaveTextContent('10');
+  });
+
+  it('범위 끝(1·99)에서는 해당 버튼을 비활성으로 둔다', () => {
     const { unmount } = render(<ControlledStepper initialValue={1} />);
     expect(screen.getByRole('button', { name: '수량 줄이기' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '수량 늘리기' })).toBeEnabled();

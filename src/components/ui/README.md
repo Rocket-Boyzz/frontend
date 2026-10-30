@@ -286,7 +286,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | `onChange`      | 새 수량을 받는 함수                                                                                   |
 | `label`         | 묶음 이름. 기본 `수량`. 버튼은 "{label} 줄이기"·"{label} 늘리기"로 읽힘                               |
 | `decreaseLabel` | 줄이기 버튼 이름. 기본 "{label} 줄이기". 장바구니(SCR-008)는 수량 1일 때 "{상품명} 장바구니에서 빼기" |
-| `min`·`max`     | 기본 `QTY_STEPPER_MIN`(1)·`QTY_STEPPER_MAX`(9). Figma 설명의 범위                                     |
+| `min`·`max`     | 기본 `QTY_STEPPER_MIN`(1)·`QTY_STEPPER_MAX`(99). 가상 주문 API 범위(Figma 설명은 1~9, 반영 요청)      |
 | `disabled`      | 두 버튼 모두 비활성                                                                                   |
 
 − 36 · 값 40 · + 36, `border/default` 테두리, `radius/sm`. 범위 끝에서는 해당 버튼이 비활성(50% 투명)입니다. 버튼 hover는 규칙 2(`bg-sunk`)입니다.
