@@ -3,6 +3,7 @@
  * Figma에서 실제 이미지가 있는 상품은 오징어채뿐이고(Image/Product Default 47:22), 나머지는 이미지 자리라
  * imageUrl을 비워 둔다(ProductImage가 이미지 자리 바탕만 그린다).
  */
+import type { CartItem } from '../../components/cart/cartTypes';
 import type {
   CheckoutItem,
   CompletedOrder,
@@ -117,6 +118,16 @@ export const DEV_CHECKOUT_ITEMS: readonly CheckoutItem[] = [
   checkoutItem(COLA, 2),
   checkoutItem(CHIPS, 1),
   checkoutItem(GIMBAP, 1),
+];
+
+/**
+ * SCR-008 장바구니(100:320·103:1109) 담은 상품: 3종 4개, 8,600원. SCR-009와 같은 주문이다.
+ * Figma 썸네일은 이미지 자리(예시 글자 '콜라향' 등은 임시 표기)라 imageUrl을 비운다.
+ */
+export const DEV_CART_ITEMS: readonly CartItem[] = [
+  { ...checkoutItem(COLA, 2), imageUrl: COLA.imageUrl },
+  { ...checkoutItem(CHIPS, 1), imageUrl: CHIPS.imageUrl },
+  { ...checkoutItem(GIMBAP, 1), imageUrl: GIMBAP.imageUrl },
 ];
 
 /** SCR-009를 상품 상세에서 바로 구매로 열었을 때(상품 1개). Figma에는 1개 프레임이 없다. */
