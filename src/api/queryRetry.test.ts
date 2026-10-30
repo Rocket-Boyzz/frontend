@@ -29,6 +29,17 @@ describe('조회 재시도 정책 (ROC-32)', () => {
     expect(shouldRetryQuery(MAX_QUERY_RETRIES, error)).toBe(false);
   });
 
+  it('ROC-32: 시간 초과는 다시 시도하지 않는다(요청마다 10초라 다시 보내면 30초 넘게 기다리게 된다)', () => {
+    const timeout = new ApiError({
+      status: null,
+      code: CLIENT_ERROR_CODES.network,
+      message: '',
+      isTimeout: true,
+    });
+
+    expect(shouldRetryQuery(0, timeout)).toBe(false);
+  });
+
   it('ROC-32: 성공 응답의 형식 오류(2xx UNEXPECTED_RESPONSE)·알 수 없는 오류는 다시 시도하지 않는다', () => {
     expect(shouldRetryQuery(0, apiError(200, CLIENT_ERROR_CODES.unexpectedResponse))).toBe(false);
     expect(shouldRetryQuery(0, new Error('boom'))).toBe(false);
