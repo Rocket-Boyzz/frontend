@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { CartModal } from '../../components/cart/CartModal';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
 import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
@@ -16,8 +17,10 @@ import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPag
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
+import { CartPreview } from './CartPreview';
 import {
   DEV_BUY_NOW_ITEMS,
+  DEV_CART_ITEMS,
   DEV_CATEGORIES,
   DEV_CHECKOUT_ITEMS,
   DEV_COMPLETED_ORDER,
@@ -96,7 +99,7 @@ const homeDefaultPage = () => (
 );
 
 /*
- * 가상 주문·결제·완료 모달은 연 화면 위에 뜬다. 여러 상품(장바구니 결제)은 Figma처럼 홈 위에,
+ * 장바구니·가상 주문·결제·완료 모달은 연 화면 위에 뜬다. 장바구니와 여러 상품(장바구니 결제)은 Figma처럼 홈 위에,
  * 바로 구매(상품 1개)는 상품 상세 위에 그린다. 미리보기라 닫기는 아무 일도 하지 않는다.
  */
 const overHome = (modal: ReactNode) =>
@@ -412,6 +415,20 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '상품 상세 · 담기·구매 불가(운영자 조회, Figma에 없음)',
     figmaNodes: [],
     render: () => detailScreen(<ProductDetailPage {...DETAIL_DEFAULT} canPurchase={false} />),
+  },
+  {
+    id: 'cart',
+    screenId: 'SCR-008',
+    title: '장바구니 · 담은 상품 있음(3종 4개)',
+    figmaNodes: ['100:320', '103:1109'],
+    render: () => overHome(<CartPreview initialItems={DEV_CART_ITEMS} />),
+  },
+  {
+    id: 'cart-empty',
+    screenId: 'SCR-008',
+    title: '장바구니 · 빈 장바구니(모바일은 Figma에 없음)',
+    figmaNodes: ['100:442'],
+    render: () => overHome(<CartModal open items={[]} onClose={noop} />),
   },
   {
     id: 'checkout',

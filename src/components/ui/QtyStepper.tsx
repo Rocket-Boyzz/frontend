@@ -1,14 +1,23 @@
 import { cx, FOCUS_RING } from './classNames';
 
-/** Figma Qty Stepper(93:189) 설명의 수량 범위(1~9). */
+/**
+ * 수량 범위. 상한은 가상 주문 API(POST /virtual-orders)가 받는 1~99에 맞춘다(2026-10-30 사용자 결정, ROC-37).
+ * Figma Qty Stepper(93:189) 설명도 1~99로 고쳤다. 결정: docs/adr/2026-10-30-quantity-limit-99.md
+ * 9였을 때는 상품 상세에서 같은 상품을 여러 번 담으면 장바구니 수량이 화면에서 고를 수 있는 범위를 넘었다.
+ */
 export const QTY_STEPPER_MIN = 1;
-export const QTY_STEPPER_MAX = 9;
+export const QTY_STEPPER_MAX = 99;
 
 export interface QtyStepperProps {
   value: number;
   onChange: (nextValue: number) => void;
   /** 화면 읽기 프로그램이 읽는 묶음 이름. 예: "수량" */
   label?: string;
+  /**
+   * 줄이기 버튼 이름. 기본은 "{label} 줄이기".
+   * 장바구니처럼 수량 1에서 줄이면 항목이 빠지는 곳은 그 동작을 이름으로 알린다(예: "감자칩 장바구니에서 빼기").
+   */
+  decreaseLabel?: string;
   min?: number;
   max?: number;
   disabled?: boolean;
@@ -30,6 +39,7 @@ export function QtyStepper({
   value,
   onChange,
   label = '수량',
+  decreaseLabel = `${label} 줄이기`,
   min = QTY_STEPPER_MIN,
   max = QTY_STEPPER_MAX,
   disabled = false,
@@ -46,7 +56,7 @@ export function QtyStepper({
     >
       <button
         type="button"
-        aria-label={`${label} 줄이기`}
+        aria-label={decreaseLabel}
         disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
         className={STEP_BUTTON_CLASS}

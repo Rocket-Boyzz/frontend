@@ -135,7 +135,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ### ModalFrame — 패널 모양이 다른 모달
 
-위 동작(포커스 복귀·Esc·딤 클릭·배경 스크롤 막기)만 쓰고 흰 상자는 화면이 직접 그릴 때 씁니다(SCR-009 가상 주문·결제, SCR-010 가상 주문 완료처럼 크기가 다르거나 모바일에서 전체 화면 시트인 모달). 그리는 동안 열려 있으므로 `open`이 false면 부모가 그리지 않습니다.
+위 동작(포커스 복귀·Esc·딤 클릭·배경 스크롤 막기)만 쓰고 흰 상자는 화면이 직접 그릴 때 씁니다(SCR-008 장바구니, SCR-009 가상 주문·결제, SCR-010 가상 주문 완료처럼 크기가 다르거나 모바일에서 전체 화면 시트인 모달). 그리는 동안 열려 있으므로 `open`이 false면 부모가 그리지 않습니다.
 
 | props              | 설명                                                                            |
 | ------------------ | ------------------------------------------------------------------------------- |
@@ -280,19 +280,22 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ## QtyStepper (Figma `Qty Stepper` 93:189)
 
-| props       | 설명                                                                   |
-| ----------- | ---------------------------------------------------------------------- |
-| `value`     | 현재 수량                                                              |
-| `onChange`  | 새 수량을 받는 함수                                                    |
-| `label`     | 묶음 이름. 기본 `수량`. 버튼은 "{label} 줄이기"·"{label} 늘리기"로 읽힘 |
-| `min`·`max` | 기본 `QTY_STEPPER_MIN`(1)·`QTY_STEPPER_MAX`(9). Figma 설명의 범위      |
-| `disabled`  | 두 버튼 모두 비활성                                                    |
+| props           | 설명                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------- |
+| `value`         | 현재 수량                                                                                             |
+| `onChange`      | 새 수량을 받는 함수                                                                                   |
+| `label`         | 묶음 이름. 기본 `수량`. 버튼은 "{label} 줄이기"·"{label} 늘리기"로 읽힘                               |
+| `decreaseLabel` | 줄이기 버튼 이름. 기본 "{label} 줄이기". 장바구니(SCR-008)는 수량 1일 때 "{상품명} 장바구니에서 빼기" |
+| `min`·`max`     | 기본 `QTY_STEPPER_MIN`(1)·`QTY_STEPPER_MAX`(99). 가상 주문 API 범위(Figma 설명도 1~99)                |
+| `disabled`      | 두 버튼 모두 비활성                                                                                   |
 
 − 36 · 값 40 · + 36, `border/default` 테두리, `radius/sm`. 범위 끝에서는 해당 버튼이 비활성(50% 투명)입니다. 버튼 hover는 규칙 2(`bg-sunk`)입니다.
 
 ```tsx
 <QtyStepper value={quantity} onChange={setQuantity} />
 ```
+
+장바구니처럼 0으로 줄여 항목을 빼는 곳은 `min={0}`을 주고, 0이 된 값을 받으면 항목을 지웁니다(`src/components/cart/CartModal.tsx`).
 
 ## SelectTileGroup (Figma `Select Tile` 177:127)
 
