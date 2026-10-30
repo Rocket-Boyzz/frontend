@@ -6,10 +6,12 @@ import { RETRY_LATER_MESSAGE } from '../../api/apiError';
 import { ORDER_RESULT_UNKNOWN_MESSAGE } from './ProductDetailContainer';
 import App from '../../App';
 import { AuthProvider } from '../../auth/AuthProvider';
+import { clearSession, signIn } from '../../auth/session';
 import { createStaticAuthSource } from '../../auth/staticAuthSource';
 import type { AuthState } from '../../auth/types';
 import type { ProductDetail } from '../../components/shop/productTypes';
 import { ROUTES } from '../../routes/paths';
+import { makeAccessToken } from '../../test/accessTokens';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../../test/mockApi';
 import {
   createTestQueryClient,
@@ -58,7 +60,23 @@ afterEach(() => {
   server?.restore();
   server = undefined;
   vi.restoreAllMocks();
+  clearSession();
+  window.localStorage.clear();
 });
+
+/**
+ * 이벤트 공통 모듈(trackEvent, ROC-52)은 요청 토큰과 같은 세션(session.ts)의 소비자 id로 보낸다.
+ * 화면은 정적 인증 공급자로 그리므로, 소비자 상태면 같은 소비자로 세션에도 로그인해 둔다.
+ */
+function signInSessionAs(authState: AuthState) {
+  if (authState.status !== 'authenticated' || authState.role !== 'consumer') return;
+  signIn({
+    role: 'consumer',
+    accessToken: makeAccessToken({ role: 'consumer', sub: 'consumer-1' }),
+    profileComplete: authState.profileComplete,
+    consumer: { id: 'consumer-1', nickname: '소비자', ageGroup: '20s', gender: 'female' },
+  });
+}
 
 function serve(detailReply: MockApiReply = DETAIL, eventsReply: MockApiReply = ACCEPTED) {
   server = mockApi((call) => (call.url === '/events' ? eventsReply : detailReply));
@@ -87,6 +105,7 @@ function NavigateButton({ to }: { to: string }) {
 
 /** 같은 앱(같은 컨테이너 인스턴스)에서 상품 사이를 옮겨 다니며 그린다. */
 function renderNavigableDetail(paths: readonly string[]) {
+  signInSessionAs(TEST_AUTH_STATES.consumerComplete);
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
       <AuthProvider source={createStaticAuthSource(TEST_AUTH_STATES.consumerComplete)}>
@@ -105,6 +124,7 @@ function renderDetail(
   authState: AuthState = TEST_AUTH_STATES.consumerComplete,
   options: RenderOptions = {},
 ) {
+  signInSessionAs(authState);
   return renderWithRouteSource(DETAIL_PATH, createStaticAuthSource(authState), options);
 }
 
@@ -619,11 +639,12 @@ describe('바로 구매 주문 연동 (ROC-34)', () => {
     renderDetail();
     await submitBuyNow();
     await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
-    await new Promise((resolve) => setTimeout(resolve, 20));
 
-    const eventTypes = eventCalls(calls).flatMap((call) =>
-      (call.body as { events: { eventType: string }[] }).events.map((event) => event.eventType),
-    );
-    expect(eventTypes).toEqual(['product_view']);
+    // 이벤트는 묶음 대기(ROC-52) 뒤에 가므로 조회 이벤트가 도착할 때까지 기다린 뒤 확인한다.
+    const eventTypes = () =>
+      eventCalls(calls).flatMap((call) =>
+        (call.body as { events: { eventType: string }[] }).events.map((event) => event.eventType),
+      );
+    await waitFor(() => expect(eventTypes()).toEqual(['product_view']));
   });
 });
