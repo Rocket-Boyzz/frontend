@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_LATER_MESSAGE } from '../../api/apiError';
+import { ORDER_RESULT_UNKNOWN_MESSAGE } from './ProductDetailContainer';
 import App from '../../App';
 import { AuthProvider } from '../../auth/AuthProvider';
 import { createStaticAuthSource } from '../../auth/staticAuthSource';
@@ -484,7 +485,79 @@ describe('바로 구매 주문 연동 (ROC-34)', () => {
     expect(second.headers.get('Idempotency-Key')).toBe(first.headers.get('Idempotency-Key'));
   });
 
-  it('ROC-34: 연결 실패·5xx는 통일된 다시 시도 문구를 보이고 주문을 다시 보내지 않는다(재시도 없음)', async () => {
+  it('ROC-34: 결제하기를 같은 렌더 안에서 두 번 눌러도 주문은 1건만 보낸다', async () => {
+    const { calls } = serveOrder(() => ({ ...CREATED, delayMs: 50 }) as MockApiReply);
+
+    renderDetail();
+    await findProductHeading();
+    fireEvent.click(screen.getAllByRole('button', { name: '수량 늘리기' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+    const dialog = screen.getByRole('dialog', { name: '가상 주문·결제' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /가상 결제임을 확인했습니다/ }));
+    const pay = within(dialog).getByRole('button', { name: '9,000원 가상 결제하기' });
+    fireEvent.click(pay);
+    fireEvent.click(pay);
+
+    await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    expect(orderCalls(calls)).toHaveLength(1);
+  });
+
+  it.each([
+    ['응답 시간 초과', 'timeout' as MockApiReply],
+    ['연결 실패', 'network-error' as MockApiReply],
+    ['게이트웨이 오류(504)', { status: 504, data: '<html>Gateway Timeout</html>' } as MockApiReply],
+  ])('ROC-34: %s처럼 결과를 알 수 없으면 주문이 접수됐을 수 있다고 안내한다', async (_, reply) => {
+    serveOrder(() => reply);
+
+    renderDetail();
+    await submitBuyNow();
+
+    const dialog = await screen.findByRole('dialog', { name: '가상 주문·결제' });
+    expect(await within(dialog).findByText(ORDER_RESULT_UNKNOWN_MESSAGE)).toBeInTheDocument();
+    expect(within(dialog).queryByText(RETRY_LATER_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('ROC-34: 요청 중에는 Escape로도 결제 창을 닫을 수 없다', async () => {
+    serveOrder(() => ({ ...CREATED, delayMs: 50 }) as MockApiReply);
+
+    renderDetail();
+    await submitBuyNow();
+
+    const processing = await screen.findByRole('dialog', { name: '가상 결제 진행 중' });
+    fireEvent.keyDown(processing, { key: 'Escape' });
+    fireEvent(
+      processing.closest('dialog') ?? processing,
+      new Event('cancel', { cancelable: true }),
+    );
+    expect(screen.getByRole('dialog', { name: '가상 결제 진행 중' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' }),
+    ).toBeInTheDocument();
+  });
+
+  it('ROC-34: 완료 모달을 닫고 다시 바로 구매하면 이전 완료 모달 없이 새 Idempotency-Key로 보낸다', async () => {
+    const { calls } = serveOrder(() => CREATED);
+
+    renderDetail();
+    await submitBuyNow();
+    const complete = await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    fireEvent.click(within(complete).getByRole('button', { name: '쇼핑 계속하기' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+    expect(
+      screen.queryByRole('dialog', { name: '가상 주문이 완료됐어요' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '가상 주문·결제' })).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '가상 주문·결제' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /가상 결제임을 확인했습니다/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '9,000원 가상 결제하기' }));
+    await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+
+    const [first, second] = orderCalls(calls);
+    expect(second.headers.get('Idempotency-Key')).not.toBe(first.headers.get('Idempotency-Key'));
+  });
+
+  it('ROC-34: 응답을 받은 5xx는 통일된 다시 시도 문구를 보이고 주문을 다시 보내지 않는다(재시도 없음)', async () => {
     const { calls } = serveOrder(() => ({
       status: 500,
       data: errorBody('INTERNAL_ERROR', '내부 오류 상세'),
@@ -511,11 +584,11 @@ describe('바로 구매 주문 연동 (ROC-34)', () => {
     renderDetail();
     await submitBuyNow();
     const dialog = await screen.findByRole('dialog', { name: '가상 주문·결제' });
-    await within(dialog).findByText(RETRY_LATER_MESSAGE);
+    await within(dialog).findByText(ORDER_RESULT_UNKNOWN_MESSAGE);
 
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     await submitBuyNow({ isFirstOpen: false });
-    expect(screen.queryByText(RETRY_LATER_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.queryByText(ORDER_RESULT_UNKNOWN_MESSAGE)).not.toBeInTheDocument();
     await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
 
     const [first, second] = orderCalls(calls);

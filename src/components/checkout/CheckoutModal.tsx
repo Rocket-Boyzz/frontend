@@ -153,7 +153,7 @@ function CheckoutDialog({
   }, [isSubmitting, submitError, submitButtonId]);
 
   function handleSubmit() {
-    // 처리 중에는 버튼이 없지만, 같은 렌더 안의 연속 입력도 막는다(중복 주문 방지).
+    // 처리 중에는 버튼이 없다. 같은 렌더 안의 연속 입력은 이 prop이 아직 false라 막지 못하므로, 주문을 보내는 쪽이 따로 막는다(ROC-34).
     if (isSubmitting) return;
     setHasSubmitAttempt(true);
     if (!isAgreed) {

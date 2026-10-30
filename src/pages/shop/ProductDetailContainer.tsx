@@ -8,6 +8,7 @@ import { createVirtualOrder, type VirtualOrder } from '../../api/virtualOrders';
 import { useAuth } from '../../auth/useAuth';
 import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes';
 import { toLoadError } from '../../components/shop/loadError';
+import type { LoadError } from '../../components/shop/LoadErrorNotice';
 import type { ProductDetail, ProductQuantitySelection } from '../../components/shop/productTypes';
 import { ROUTES } from '../../routes/paths';
 import { isSafeInternalPath } from '../../routes/postLoginPath';
@@ -51,6 +52,30 @@ function useProductViewEvent(product: ProductDetail | undefined, canSend: boolea
   }, [canSend, product]);
 }
 
+/**
+ * 주문 결과를 알 수 없을 때(응답을 받지 못함: 시간 초과·연결 끊김, 또는 게이트웨이 502·503·504) 보이는 문구.
+ * 서버가 주문을 이미 저장했을 수 있어 "다시 시도"만 권하면 같은 주문이 두 번 생길 수 있다(ROC-34 브라우저 확인에서 실제로 발생).
+ * 백엔드가 Idempotency-Key를 읽기 전(ROC-126)까지의 완화책이다.
+ */
+export const ORDER_RESULT_UNKNOWN_MESSAGE =
+  '주문 결과를 확인하지 못했어요. 주문이 이미 접수됐을 수 있으니 주문 내역을 확인한 뒤 다시 시도해 주세요.';
+
+const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/** 주문 결과를 알 수 없는 실패인지. 응답을 받은 4xx·500은 주문이 저장되지 않았다고 본다. */
+function isOrderResultUnknown(error: ApiError): boolean {
+  return error.status === null || GATEWAY_STATUSES.has(error.status);
+}
+
+function toOrderError(error: ApiError | null): LoadError | undefined {
+  if (!error) return undefined;
+  if (!isOrderResultUnknown(error)) return toLoadError(error);
+  return {
+    message: ORDER_RESULT_UNKNOWN_MESSAGE,
+    ...(error.requestId && { requestId: error.requestId }),
+  };
+}
+
 interface BuyNowOrderVariables {
   selection: ProductQuantitySelection;
   submission: CheckoutSubmission;
@@ -64,8 +89,10 @@ interface BuyNowOrderVariables {
  * - 구매 이벤트(virtual_purchase)는 보내지 않는다. 서버가 주문 저장과 같은 트랜잭션에서 기록한다(공통 ADR-028, 백엔드 ROC-117).
  */
 function useBuyNowOrder() {
-  // 지금 주문 시도의 키. 결제 모달을 열 때·완료 모달을 닫을 때 새로 만든다.
-  const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
+  // 지금 주문 시도의 키. 결제 모달을 열 때만 만든다(마운트 때 만들지 않아 crypto.randomUUID가 없는 환경에서도 상세는 열린다).
+  const [attemptKey, setAttemptKey] = useState<string | null>(null);
+  // 요청을 보낸 뒤 응답이 오기 전인지. isSubmitting prop은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 입력은 여기서 막는다.
+  const inFlightRef = useRef(false);
   const mutation = useMutation<VirtualOrder, ApiError, BuyNowOrderVariables>({
     mutationFn: ({ selection, submission, idempotencyKey }) =>
       createVirtualOrder(
@@ -80,24 +107,42 @@ function useBuyNowOrder() {
   });
   // TanStack Query는 결과 알림을 다음 틱에 묶어 보내 reset()이 바로 화면에 반영되지 않는다.
   // 지난 시도의 오류·완료 주문이 새 모달에 잠깐이라도 보이지 않도록, 지금 시도의 키로 보낸 결과만 쓴다.
-  const isCurrentAttempt = mutation.variables?.idempotencyKey === attemptKey;
+  const isCurrentAttempt = attemptKey !== null && mutation.variables?.idempotencyKey === attemptKey;
 
-  /** 새 주문 시도를 시작한다(결제 모달 열기, 완료 모달 닫기). */
+  /** 새 주문 시도를 시작한다(결제 모달 열기). */
   function startNewAttempt() {
     setAttemptKey(crypto.randomUUID());
+    inFlightRef.current = false;
+    mutation.reset();
+  }
+
+  /** 완료 모달을 닫는다. 다음 바로 구매가 새 시도를 시작하므로 키를 비워 둔다. */
+  function finishAttempt() {
+    setAttemptKey(null);
+    inFlightRef.current = false;
     mutation.reset();
   }
 
   function submit(selection: ProductQuantitySelection, submission: CheckoutSubmission) {
-    mutation.mutate({ selection, submission, idempotencyKey: attemptKey });
+    if (!attemptKey || inFlightRef.current) return;
+    inFlightRef.current = true;
+    mutation.mutate(
+      { selection, submission, idempotencyKey: attemptKey },
+      {
+        onSettled: () => {
+          inFlightRef.current = false;
+        },
+      },
+    );
   }
 
   return {
     startNewAttempt,
+    finishAttempt,
     submit,
     isSubmitting: isCurrentAttempt && mutation.isPending,
-    // 4xx는 서버 message, 연결 실패·5xx·시간 초과는 통일 문구(toLoadError → getApiErrorMessage).
-    error: isCurrentAttempt ? toLoadError(mutation.error) : undefined,
+    // 4xx는 서버 message, 응답을 받은 500은 통일 문구, 결과를 알 수 없는 실패는 주문 내역 확인 안내.
+    error: isCurrentAttempt ? toOrderError(mutation.error) : undefined,
     order: isCurrentAttempt ? mutation.data : undefined,
   };
 }
@@ -139,7 +184,7 @@ function ProductDetailView({ productId }: { productId: string }) {
       isSubmittingBuyNow={buyNow.isSubmitting}
       buyNowError={buyNow.error}
       completedOrder={buyNow.order}
-      onCloseOrderComplete={buyNow.startNewAttempt}
+      onCloseOrderComplete={buyNow.finishAttempt}
     />
   );
 }

@@ -14,7 +14,10 @@ import { apiClient } from '../api/client';
  * delayMs가 있으면 그만큼 기다렸다가 응답한다. 'no-response'는 응답하지 않는다(요청을 취소하면 실제 axios처럼 CanceledError).
  */
 export type MockApiReply =
-  { status: number; data?: unknown; delayMs?: number } | 'network-error' | 'no-response';
+  | { status: number; data?: unknown; delayMs?: number }
+  | 'network-error'
+  | 'timeout'
+  | 'no-response';
 
 export interface MockApiCall {
   method: string;
@@ -63,6 +66,10 @@ export function mockApi(handler: MockApiHandler) {
 
     if (reply === 'network-error') {
       throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
+    }
+
+    if (reply === 'timeout') {
+      throw new AxiosError('timeout of 10000ms exceeded', AxiosError.ECONNABORTED, config, {});
     }
 
     if (reply === 'no-response') {
