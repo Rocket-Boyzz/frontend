@@ -2,7 +2,7 @@ import { cx, FOCUS_RING } from './classNames';
 
 /**
  * 수량 범위. 상한은 가상 주문 API(POST /virtual-orders)가 받는 1~99에 맞춘다(2026-10-30 사용자 결정, ROC-37).
- * Figma Qty Stepper(93:189) 설명은 1~9라 디자인 반영 요청이 필요하다.
+ * Figma Qty Stepper(93:189) 설명도 1~99로 고쳤다. 결정: docs/adr/2026-10-30-quantity-limit-99.md
  * 9였을 때는 상품 상세에서 같은 상품을 여러 번 담으면 장바구니 수량이 화면에서 고를 수 있는 범위를 넘었다.
  */
 export const QTY_STEPPER_MIN = 1;
