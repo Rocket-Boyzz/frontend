@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   CLIENT_ERROR_CODES,
@@ -18,12 +18,12 @@ function requestConfig(): InternalAxiosRequestConfig {
   };
 }
 
-function responseError(status: number, data: unknown) {
+function responseError(status: number, data: unknown, headers: Record<string, string> = {}) {
   const config = requestConfig();
   return new AxiosError('Request failed', AxiosError.ERR_BAD_RESPONSE, config, null, {
     status,
     statusText: '',
-    headers: {},
+    headers,
     config,
     data,
   });
@@ -139,5 +139,42 @@ describe('getApiErrorMessage (ROC-27)', () => {
     new ApiError({ status: 502, code: CLIENT_ERROR_CODES.unexpectedResponse, message: '' }),
   ])('ROC-27: 연결 실패·서버 오류는 잠시 후 다시 시도 문구를 쓴다 (%#)', (error) => {
     expect(getApiErrorMessage(error)).toBe(RETRY_LATER_MESSAGE);
+  });
+});
+
+describe('toApiError Retry-After (ROC-52)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('ROC-52: Retry-After 초 값을 retryAfterMs로 읽는다(헤더 이름 대소문자 무관)', () => {
+    const body = { error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후' } };
+
+    expect(toApiError(responseError(429, body, { 'retry-after': '5' })).retryAfterMs).toBe(5000);
+    expect(toApiError(responseError(503, body, { 'Retry-After': '0' })).retryAfterMs).toBe(0);
+    expect(toApiError(responseError(429, '<html>', { 'Retry-After': '2' })).retryAfterMs).toBe(
+      2000,
+    );
+  });
+
+  it('ROC-52: Retry-After HTTP 날짜는 지금부터 남은 시간으로 읽는다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.parse('2026-10-30T03:00:00Z'));
+    const body = { error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후' } };
+
+    const error = toApiError(
+      responseError(429, body, { 'Retry-After': 'Fri, 30 Oct 2026 03:00:10 GMT' }),
+    );
+
+    expect(error.retryAfterMs).toBe(10_000);
+  });
+
+  it('ROC-52: Retry-After가 없거나 읽을 수 없으면 retryAfterMs가 없다', () => {
+    const body = { error: { code: 'TOO_MANY_REQUESTS', message: '잠시 후' } };
+
+    expect(toApiError(responseError(429, body)).retryAfterMs).toBeUndefined();
+    expect(
+      toApiError(responseError(429, body, { 'Retry-After': 'soon' })).retryAfterMs,
+    ).toBeUndefined();
   });
 });
