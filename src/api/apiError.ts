@@ -1,4 +1,4 @@
-import { isAxiosError } from 'axios';
+import { AxiosError, isAxiosError } from 'axios';
 
 /**
  * 서버 응답이 없거나 공통 오류 형식이 아닐 때 쓰는 클라이언트 전용 코드.
@@ -36,6 +36,8 @@ export interface ApiErrorInit {
   message: string;
   requestId?: string | null;
   details?: ApiErrorDetails;
+  /** 응답을 시간 안에 받지 못함. 코드는 NETWORK_ERROR 그대로이고, 다시 시도 여부를 정할 때만 쓴다(ROC-32). */
+  isTimeout?: boolean;
 }
 
 /**
@@ -47,14 +49,23 @@ export class ApiError extends Error {
   readonly code: string;
   readonly requestId: string | null;
   readonly details?: ApiErrorDetails;
+  readonly isTimeout: boolean;
 
-  constructor({ status, code, message, requestId = null, details }: ApiErrorInit) {
+  constructor({
+    status,
+    code,
+    message,
+    requestId = null,
+    details,
+    isTimeout = false,
+  }: ApiErrorInit) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.requestId = requestId;
     this.details = details;
+    this.isTimeout = isTimeout;
   }
 }
 
@@ -96,7 +107,8 @@ export function toApiError(error: unknown): ApiError {
 
   const { response } = error;
   if (!response) {
-    return new ApiError({ status: null, code: CLIENT_ERROR_CODES.network, message: '' });
+    const isTimeout = error.code === AxiosError.ECONNABORTED || error.code === AxiosError.ETIMEDOUT;
+    return new ApiError({ status: null, code: CLIENT_ERROR_CODES.network, message: '', isTimeout });
   }
 
   return (

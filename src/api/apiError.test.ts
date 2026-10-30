@@ -81,6 +81,22 @@ describe('toApiError (ROC-27)', () => {
     expect(error.code).toBe(CLIENT_ERROR_CODES.network);
   });
 
+  it('ROC-32: 시간 초과는 isTimeout으로 따로 알린다(코드는 NETWORK_ERROR 그대로)', () => {
+    const timeout = toApiError(
+      new AxiosError('timeout of 10000ms exceeded', AxiosError.ECONNABORTED, requestConfig(), {}),
+    );
+    const timedOut = toApiError(
+      new AxiosError('timeout', AxiosError.ETIMEDOUT, requestConfig(), {}),
+    );
+    const network = toApiError(
+      new AxiosError('Network Error', AxiosError.ERR_NETWORK, requestConfig(), {}),
+    );
+
+    expect(timeout.isTimeout).toBe(true);
+    expect(timedOut.isTimeout).toBe(true);
+    expect(network.isTimeout).toBe(false);
+  });
+
   it('ROC-27: 공통 오류 형식이 아닌 응답은 UNEXPECTED_RESPONSE, 상태는 유지한다', () => {
     const error = toApiError(responseError(502, '<html>Bad Gateway</html>'));
 

@@ -2,8 +2,10 @@ import React, { type ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { shouldRetryQuery } from './api/queryRetry';
 import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
+import { clearQueriesOnSignOut } from './auth/clearQueriesOnSignOut';
 import { restoreSession } from './auth/restoreSession';
 import { sessionAuthSource } from './auth/session';
 import type { AuthSource } from './auth/types';
@@ -13,7 +15,8 @@ import '@fontsource/noto-sans-kr/400.css';
 import '@fontsource/noto-sans-kr/700.css';
 import './index.css';
 
-const queryClient = new QueryClient();
+// 4xx는 다시 보내지 않고 연결 실패·5xx만 제한해 다시 보낸다(ROC-32). 기본값(3회)이면 404 상품도 몇 초 뒤에야 안내가 나온다.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: shouldRetryQuery } } });
 
 interface AuthSetup {
   source: AuthSource;
@@ -64,6 +67,8 @@ async function loadDevRoutes(): Promise<ReactNode> {
 }
 
 function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
+  // 로그아웃·만료로 로그인 상태가 끝나면 조회 캐시를 비운다(ROC-32). 앱이 사는 동안 구독을 유지한다.
+  clearQueriesOnSignOut(source, queryClient);
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>

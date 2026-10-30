@@ -277,7 +277,13 @@ describe('허용된 역할의 화면 표시', () => {
   it.each<[string, AuthState, string, string, string]>([
     ['소비자', consumerComplete, '/home', ROUTES.consumerHome.screenName, '소비자 메뉴'],
     ['소비자', consumerComplete, '/shop', ROUTES.shop.screenName, '소비자 메뉴'],
-    ['소비자', consumerComplete, '/shop/products/1', ROUTES.shopProduct.screenName, '소비자 메뉴'],
+    [
+      '소비자',
+      consumerComplete,
+      '/shop/products/3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42',
+      ROUTES.shopProduct.screenName,
+      '소비자 메뉴',
+    ],
     ['소비자', consumerComplete, '/my', ROUTES.myPage.screenName, '소비자 메뉴'],
     ['소비자', consumerComplete, '/my/profile', ROUTES.myProfile.screenName, '소비자 메뉴'],
     ['기업', company, '/biz/admin', ROUTES.bizAdmin.screenName, '기업 메뉴'],
@@ -286,7 +292,13 @@ describe('허용된 역할의 화면 표시', () => {
     ['운영자', operator, '/admin', ROUTES.adminHome.screenName, '운영자 메뉴'],
     ['운영자', operator, '/admin/requests/1', ROUTES.adminRequest.screenName, '운영자 메뉴'],
     ['운영자', operator, '/shop', ROUTES.shop.screenName, '운영자 메뉴'],
-    ['운영자', operator, '/shop/products/1', ROUTES.shopProduct.screenName, '운영자 메뉴'],
+    [
+      '운영자',
+      operator,
+      '/shop/products/3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42',
+      ROUTES.shopProduct.screenName,
+      '운영자 메뉴',
+    ],
   ])(
     '%s 사용자는 %s 화면을 자기 레이아웃 안에서 본다',
     (_roleName, viewer, path, screenName, navLabel) => {
