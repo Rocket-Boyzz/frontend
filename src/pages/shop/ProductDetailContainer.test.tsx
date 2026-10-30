@@ -134,6 +134,21 @@ describe('ProductDetailContainer(SCR-007) 상세 조회 연동 (ROC-32)', () => 
     expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
+  it('ROC-32: 상품 id 형식이 아니면 요청하지 않고 판매가 끝난 상품 안내를 보인다', async () => {
+    serve();
+
+    renderWithRouteSource(
+      '/shop/products/abc',
+      createStaticAuthSource(TEST_AUTH_STATES.consumerComplete),
+    );
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '판매가 끝난 상품이에요' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(server?.calls).toEqual([]);
+  });
+
   it('ROC-32: 연결 실패는 다시 시도 문구를 보이고, 다시 시도하면 다시 부른다', async () => {
     let shouldFail = true;
     server = mockApi(() => {

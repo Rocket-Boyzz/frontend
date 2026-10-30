@@ -13,6 +13,14 @@ export const PRODUCTS_PATH = '/products';
 /** 없거나 내려간(hidden) 상품의 404 오류 코드. */
 export const PRODUCT_NOT_FOUND_CODE = 'PRODUCT_NOT_FOUND';
 
+// 8-4-4-4-12 16진수. 백엔드는 형식이 다른 id를 404가 아니라 400 INVALID_INPUT으로 돌려준다.
+const PRODUCT_ID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 상품 id(uuid) 형식인지. 아니면 상세를 요청하지 않고 볼 수 없는 상품으로 처리한다(ROC-32). */
+export function isProductId(value: string): boolean {
+  return PRODUCT_ID_FORMAT.test(value);
+}
+
 export interface ProductListQuery {
   categoryId?: number;
   keyword?: string;

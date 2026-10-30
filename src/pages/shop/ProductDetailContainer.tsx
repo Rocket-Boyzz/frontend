@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { type ApiError, toApiError } from '../../api/apiError';
 import { createBehaviorEvent, sendBehaviorEvents } from '../../api/events';
-import { getProduct, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
+import { getProduct, isProductId, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
 import { useAuth } from '../../auth/useAuth';
 import { toLoadError } from '../../components/shop/loadError';
 import type { ProductDetail } from '../../components/shop/productTypes';
@@ -56,15 +56,18 @@ function ProductDetailView({ productId }: { productId: string }) {
   // 가드가 소비자·운영자만 들여보낸다. 가상 주문·행동 이벤트 대상은 소비자뿐이다.
   const isConsumer = auth.status === 'authenticated' && auth.role === 'consumer';
 
+  // 주소의 id가 상품 id 형식이 아니면 요청하지 않는다. 다시 시도해도 같은 결과라 볼 수 없는 상품으로 안내한다.
+  const isValidId = isProductId(productId);
   const query = useQuery<ProductDetail, ApiError>({
     queryKey: productDetailQueryKey(productId),
     queryFn: () => getProduct(productId),
+    enabled: isValidId,
   });
 
   useProductViewEvent(query.data, isConsumer);
 
   // 다시 조회 중 상품이 내려갔으면(404) 보던 상품 대신 판매 종료 안내를 보인다.
-  const isUnavailable = query.error?.code === PRODUCT_NOT_FOUND_CODE;
+  const isUnavailable = !isValidId || query.error?.code === PRODUCT_NOT_FOUND_CODE;
   // 그 밖의 실패는 받은 상품이 없을 때만 오류 화면이다. 보는 중 다시 조회가 실패해도 보던 상품을 그대로 둔다.
   const error = isUnavailable || query.data ? undefined : toLoadError(query.error);
 
@@ -72,7 +75,7 @@ function ProductDetailView({ productId }: { productId: string }) {
     <ProductDetailPage
       product={query.data}
       listPath={readListPath(location.state)}
-      isLoading={query.isPending}
+      isLoading={isValidId && query.isPending}
       error={error}
       onRetry={() => void query.refetch()}
       isUnavailable={isUnavailable}
@@ -83,7 +86,7 @@ function ProductDetailView({ productId }: { productId: string }) {
 
 /**
  * SCR-007 상품 상세 조회 연동(ROC-32). GET /products/{productId}를 불러 ProductDetailPage에 넘긴다.
- * 404 PRODUCT_NOT_FOUND는 판매가 끝난 상품 안내, 그 밖의 실패는 다시 시도할 수 있는 오류 상태다.
+ * 404 PRODUCT_NOT_FOUND와 형식이 틀린 상품 id는 판매가 끝난 상품 안내, 그 밖의 실패는 다시 시도할 수 있는 오류 상태다.
  * 분류 이름(categoryName·categoryPath)은 GET /categories가 백엔드에 없어 넘기지 않는다.
  * 담기·바로 구매 요청은 ROC-38·34가 콜백으로 연결한다.
  *

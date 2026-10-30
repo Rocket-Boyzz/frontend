@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
-import { getProduct, getProducts } from './products';
+import { getProduct, getProducts, isProductId } from './products';
 
 const ITEM = {
   id: '3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42',
@@ -131,4 +131,15 @@ describe('가격 형식 확인 (ROC-32 검토)', () => {
       });
     },
   );
+});
+
+describe('isProductId (ROC-32)', () => {
+  it('ROC-32: 8-4-4-4-12 16진수 uuid만 상품 id로 본다', () => {
+    expect(isProductId('3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42')).toBe(true);
+    expect(isProductId('3F6B2C1E-8A4D-4F7E-9B21-5C0D7E8A1F42')).toBe(true);
+    expect(isProductId('abc')).toBe(false);
+    expect(isProductId('')).toBe(false);
+    expect(isProductId('1-1-1-1-1')).toBe(false);
+    expect(isProductId('3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42x')).toBe(false);
+  });
 });
