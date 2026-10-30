@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { Receipt } from '../checkout/Receipt';
@@ -50,8 +50,33 @@ function CartDialog({
   shopPath = ROUTES.shop.path,
 }: CartModalProps) {
   const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const shopLinkRef = useRef<HTMLAnchorElement>(null);
+  const previousItemsRef = useRef(items);
   const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const isEmpty = items.length === 0;
+
+  useEffect(() => {
+    const previousItems = previousItemsRef.current;
+    previousItemsRef.current = items;
+    // 부모가 상품을 지운 다음 렌더에서 옮긴다. onRemove를 부른 시점에는 아직 행이 남아 있다.
+    const removedIndex = findRemovedIndex(previousItems, items);
+    if (removedIndex === -1) return;
+    const panel = panelRef.current;
+    // 누른 빼기 버튼이 행과 함께 사라지면 포커스가 body로 빠진다(NFR-012). 포커스가 모달 안에 남아 있으면 그대로 둔다.
+    if (!panel || panel.contains(document.activeElement)) return;
+    if (items.length === 0) {
+      shopLinkRef.current?.focus();
+      return;
+    }
+    // 같은 자리에 온 다음 상품, 마지막 상품을 뺐으면 이전 상품의 수량 묶음 첫 버튼.
+    const targetItem = items[Math.min(removedIndex, items.length - 1)];
+    panel
+      .querySelector<HTMLElement>(
+        `[data-product-id="${CSS.escape(targetItem.productId)}"] [role="group"] button:not(:disabled)`,
+      )
+      ?.focus();
+  }, [items]);
 
   function handleQuantityChange(productId: string, quantity: number) {
     if (quantity <= REMOVE_QUANTITY) {
@@ -64,6 +89,7 @@ function CartDialog({
   return (
     <ModalFrame onClose={onClose} labelledBy={titleId} paddingClassName="p-0 xl:p-4">
       <div
+        ref={panelRef}
         data-screen-id={SCREEN_ID}
         className="flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-120 xl:gap-4 xl:overflow-y-auto xl:rounded-md xl:p-6 xl:shadow-modal"
       >
@@ -112,6 +138,7 @@ function CartDialog({
           {isEmpty ? (
             // 페이지 이동이라 링크다(Figma Button Primary L 100:498 모양).
             <Link
+              ref={shopLinkRef}
               to={shopPath}
               onClick={onClose}
               className={buttonClassName({ variant: 'primary', className: 'w-full' })}
@@ -135,6 +162,12 @@ function CartDialog({
   );
 }
 
+/** 이전 목록에 있다가 지금 목록에서 빠진 첫 상품의 이전 위치. 빠진 상품이 없으면 -1. */
+function findRemovedIndex(previousItems: readonly CartItem[], items: readonly CartItem[]): number {
+  const currentIds = new Set(items.map((item) => item.productId));
+  return previousItems.findIndex((item) => !currentIds.has(item.productId));
+}
+
 /** 장바구니 상품 행(Figma Cart Item 94:143): 썸네일 64 · 이름·단가 · 수량 · 금액(너비 72, 오른쪽 맞춤). */
 function CartItemRow({
   item,
@@ -144,9 +177,13 @@ function CartItemRow({
   onQuantityChange: (quantity: number) => void;
 }) {
   return (
-    <li className="flex items-center gap-3 border-b border-line3 py-3">
+    <li
+      data-product-id={item.productId}
+      className="flex items-center gap-3 border-b border-line3 py-3"
+    >
       <ProductImage imageUrl={item.imageUrl} alt="" size="S" className="w-16 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {/* Figma 103:1109는 상품명을 글자 단위로도 줄바꿈한다("버터꿀 감자 / 칩"). break-keep을 주면 달라져 쓰지 않는다. */}
         <p className="text-body text-fg">{item.productName}</p>
         <p className="text-caption text-cap">{formatPrice(item.price)}</p>
       </div>

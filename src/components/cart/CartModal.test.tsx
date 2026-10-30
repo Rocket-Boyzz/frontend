@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { CartModal, type CartModalProps } from './CartModal';
@@ -32,6 +33,24 @@ function getRow(productName: string) {
   if (!row) throw new Error(`${productName} 행이 없다`);
   return row;
 }
+
+/** 부모처럼 onRemove를 받으면 items에서 그 상품을 지우고 다시 그린다. */
+function RemovableCart({ initialItems }: { initialItems: readonly CartItem[] }) {
+  const [items, setItems] = useState(initialItems);
+  return (
+    <CartModal
+      open
+      items={items}
+      onClose={() => {}}
+      onRemove={(productId) =>
+        setItems((current) => current.filter((item) => item.productId !== productId))
+      }
+    />
+  );
+}
+
+/** 모두 수량 1이라 줄이기 버튼이 곧 빼기 버튼이다. */
+const SINGLE_QUANTITY_ITEMS: readonly CartItem[] = ITEMS.map((item) => ({ ...item, quantity: 1 }));
 
 describe('CartModal(SCR-008) — ROC-37', () => {
   it('ROC-37 담은 상품의 이름·단가·수량·금액을 목록으로 보여 준다', () => {
@@ -121,5 +140,45 @@ describe('CartModal(SCR-008) — ROC-37', () => {
     renderCart({ open: false });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  describe('ROC-37 상품을 뺀 뒤 포커스(NFR-012)', () => {
+    it('ROC-37 가운데 상품을 빼면 같은 자리에 온 다음 상품의 첫 수량 버튼으로 포커스를 옮긴다', () => {
+      renderInRouter(<RemovableCart initialItems={SINGLE_QUANTITY_ITEMS} />);
+
+      const removeButton = screen.getByRole('button', { name: '버터꿀 감자칩 장바구니에서 빼기' });
+      removeButton.focus();
+      fireEvent.click(removeButton);
+
+      expect(screen.queryByText('버터꿀 감자칩')).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: '떡갈비 냉동 김밥 장바구니에서 빼기' }),
+      ).toHaveFocus();
+    });
+
+    it('ROC-37 마지막 상품을 빼면 이전 상품의 첫 수량 버튼으로 포커스를 옮긴다', () => {
+      renderInRouter(<RemovableCart initialItems={SINGLE_QUANTITY_ITEMS} />);
+
+      const removeButton = screen.getByRole('button', {
+        name: '떡갈비 냉동 김밥 장바구니에서 빼기',
+      });
+      removeButton.focus();
+      fireEvent.click(removeButton);
+
+      expect(screen.getByRole('button', { name: '버터꿀 감자칩 장바구니에서 빼기' })).toHaveFocus();
+    });
+
+    it('ROC-37 하나뿐인 상품을 빼면 빈 장바구니의 장보기로 가기 링크로 포커스를 옮긴다', () => {
+      renderInRouter(<RemovableCart initialItems={[SINGLE_QUANTITY_ITEMS[0]]} />);
+
+      const removeButton = screen.getByRole('button', {
+        name: '콜라향 제로 탄산수 장바구니에서 빼기',
+      });
+      removeButton.focus();
+      fireEvent.click(removeButton);
+
+      expect(screen.getByText('장바구니가 비어 있습니다.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '장보기로 가기' })).toHaveFocus();
+    });
   });
 });
