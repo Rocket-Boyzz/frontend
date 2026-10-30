@@ -5,7 +5,7 @@ import { AdminLoginContainer } from './pages/auth/AdminLoginContainer';
 import { BizLoginContainer } from './pages/auth/BizLoginContainer';
 import { BizSignupContainer } from './pages/auth/BizSignupContainer';
 import { ConsumerLoginContainer } from './pages/auth/ConsumerLoginContainer';
-import { JoinPage } from './pages/auth/JoinPage';
+import { JoinContainer } from './pages/auth/JoinContainer';
 import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
 import { LandingContainer } from './pages/landing/LandingContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -48,9 +48,9 @@ export default function App({ devRoutes }: AppProps) {
       {/* 소셜 제공자 인가 후 콜백. 결과에 따라 직접 /home·/join·/login으로 보내므로 가드를 씌우지 않는다(ROC-27). */}
       <Route path={ROUTES.consumerLoginCallback.path} element={<OAuthCallbackPage />} />
 
-      {/* 화면 UI만 연결한다(ROC-28). 저장 요청·서버 오류·profileComplete 갱신은 연동 Task(ROC-29·30)가 props로 넘긴다. */}
+      {/* 가입 완료 연동(ROC-29). 성공 후 환영 단계를 보이는 동안에는 세션을 바꾸지 않아 JoinGuard가 /home으로 보내지 않는다. */}
       <Route element={<JoinGuard />}>
-        <Route path={ROUTES.join.path} element={<JoinPage />} />
+        <Route path={ROUTES.join.path} element={<JoinContainer />} />
       </Route>
 
       <Route element={<RoleGuard group="consumerHome" allowedRoles={CONSUMER_ONLY} />}>
