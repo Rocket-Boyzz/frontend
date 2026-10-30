@@ -1,0 +1,84 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { useLocation, useParams } from 'react-router';
+import { type ApiError, toApiError } from '../../api/apiError';
+import { createBehaviorEvent, sendBehaviorEvents } from '../../api/events';
+import { getProduct, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
+import { useAuth } from '../../auth/useAuth';
+import { toLoadError } from '../../components/shop/loadError';
+import type { ProductDetail } from '../../components/shop/productTypes';
+import { ROUTES } from '../../routes/paths';
+import { isSafeInternalPath } from '../../routes/postLoginPath';
+import { ProductDetailPage } from './ProductDetailPage';
+
+/**
+ * 상세로 이동할 때 넘기는 라우터 상태. 뒤로 가면 진입한 목록(검색·분류 포함)으로 돌아가기 위한 주소다(화면 흐름도).
+ * 상품 카드 링크는 아직 넘기지 않아 기본 /shop으로 돌아간다. 분류·검색 목록을 붙이는 ROC-35·36이 넘긴다.
+ */
+export interface ProductDetailLocationState {
+  listPath?: string;
+}
+
+/** 라우터 상태의 목록 주소. 없거나 외부 주소면 /shop. */
+function readListPath(state: unknown): string {
+  if (typeof state !== 'object' || state === null || !('listPath' in state)) {
+    return ROUTES.shop.path;
+  }
+  const { listPath } = state as ProductDetailLocationState;
+  return isSafeInternalPath(listPath) ? listPath : ROUTES.shop.path;
+}
+
+/**
+ * 상세를 불러온 뒤 product_view 이벤트를 상품당 1회 보낸다(FR-025). 소비자만 보낸다(운영자는 403 CONSUMER_ONLY).
+ * 상세 1회 진입당 1건이다. 화면을 나갔다가 같은 상품을 다시 열면 이 훅이 새로 시작해 다시 1건 보낸다.
+ * 실패는 화면을 멈추지 않고 오류 코드만 남긴다. 재시도·임시 큐는 ROC-52.
+ */
+function useProductViewEvent(product: ProductDetail | undefined, canSend: boolean) {
+  // 마지막으로 보낸 상품 id. StrictMode의 effect 이중 실행과 다시 조회(refetch)로 바뀐 product 객체에 다시 보내지 않는다.
+  const sentProductIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!canSend || !product || sentProductIdRef.current === product.id) return;
+    sentProductIdRef.current = product.id;
+    sendBehaviorEvents([createBehaviorEvent('product_view', product.id, product.price)]).catch(
+      (error: unknown) => {
+        console.warn('[events] product_view 이벤트를 보내지 못했습니다.', toApiError(error).code);
+      },
+    );
+  }, [canSend, product]);
+}
+
+/**
+ * SCR-007 상품 상세 조회 연동(ROC-32). GET /products/{productId}를 불러 ProductDetailPage에 넘긴다.
+ * 404 PRODUCT_NOT_FOUND는 판매가 끝난 상품 안내, 그 밖의 실패는 다시 시도할 수 있는 오류 상태다.
+ * 분류 이름(categoryName·categoryPath)은 GET /categories가 백엔드에 없어 넘기지 않는다.
+ * 담기·바로 구매 요청은 ROC-38·34가 콜백으로 연결한다.
+ */
+export function ProductDetailContainer() {
+  const { productId = '' } = useParams();
+  const location = useLocation();
+  const auth = useAuth();
+  // 가드가 소비자·운영자만 들여보낸다. 가상 주문·행동 이벤트 대상은 소비자뿐이다.
+  const isConsumer = auth.status === 'authenticated' && auth.role === 'consumer';
+
+  const query = useQuery<ProductDetail, ApiError>({
+    queryKey: ['products', 'detail', productId],
+    queryFn: () => getProduct(productId),
+  });
+
+  useProductViewEvent(query.data, isConsumer);
+
+  const isUnavailable = query.error?.code === PRODUCT_NOT_FOUND_CODE;
+
+  return (
+    <ProductDetailPage
+      product={query.data}
+      listPath={readListPath(location.state)}
+      isLoading={query.isPending}
+      error={isUnavailable ? undefined : toLoadError(query.error)}
+      onRetry={() => void query.refetch()}
+      isUnavailable={isUnavailable}
+      canPurchase={isConsumer}
+    />
+  );
+}

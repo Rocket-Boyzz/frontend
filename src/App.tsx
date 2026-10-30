@@ -10,6 +10,8 @@ import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
 import { LandingContainer } from './pages/landing/LandingContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ProductDetailContainer } from './pages/shop/ProductDetailContainer';
+import { ShopContainer } from './pages/shop/ShopContainer';
 import { GuestOnlyGuard } from './routes/GuestOnlyGuard';
 import { JoinGuard } from './routes/JoinGuard';
 import { ROUTES } from './routes/paths';
@@ -66,12 +68,10 @@ export default function App({ devRoutes }: AppProps) {
         />
       </Route>
 
+      {/* 장보기 목록·상품 상세는 API에 연결했다(ROC-32). 분류·검색은 ROC-35·36, 담기·구매는 ROC-38·34. */}
       <Route element={<RoleGuard group="consumerShop" allowedRoles={SHOP_VIEWERS} />}>
-        <Route path={ROUTES.shop.path} element={<PlaceholderPage screen={ROUTES.shop} />} />
-        <Route
-          path={ROUTES.shopProduct.path}
-          element={<PlaceholderPage screen={ROUTES.shopProduct} />}
-        />
+        <Route path={ROUTES.shop.path} element={<ShopContainer />} />
+        <Route path={ROUTES.shopProduct.path} element={<ProductDetailContainer />} />
       </Route>
 
       <Route element={<RoleGuard group="business" allowedRoles={COMPANY_ONLY} />}>
