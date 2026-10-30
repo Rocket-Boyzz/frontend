@@ -74,3 +74,8 @@ export function startEventTracker(
     target.document.removeEventListener('visibilitychange', handleVisibilityChange);
   };
 }
+
+/** 테스트용. 앱 전체에 하나인 전송기의 묶음 타이머·쉬는 시간·진행 중 재시도를 정리해 다음 테스트로 넘어가지 않게 한다. */
+export function resetEventTrackerForTest(): void {
+  tracker.reset();
+}

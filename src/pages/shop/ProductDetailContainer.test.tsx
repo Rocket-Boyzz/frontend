@@ -7,6 +7,7 @@ import { ORDER_RESULT_UNKNOWN_MESSAGE } from './ProductDetailContainer';
 import App from '../../App';
 import { AuthProvider } from '../../auth/AuthProvider';
 import { clearSession, signIn } from '../../auth/session';
+import { resetEventTrackerForTest } from '../../events/trackEvent';
 import { createStaticAuthSource } from '../../auth/staticAuthSource';
 import type { AuthState } from '../../auth/types';
 import type { ProductDetail } from '../../components/shop/productTypes';
@@ -61,6 +62,8 @@ afterEach(() => {
   server = undefined;
   vi.restoreAllMocks();
   clearSession();
+  // 이벤트 모듈은 앱 전체에 하나라 묶음 타이머·쉬는 시간이 다음 테스트로 넘어가지 않게 정리한다(ROC-52).
+  resetEventTrackerForTest();
   window.localStorage.clear();
 });
 

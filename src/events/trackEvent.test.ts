@@ -5,7 +5,7 @@ import { mockApi, type MockApiCall, type MockApiReply } from '../test/mockApi';
 import { makeAccessToken } from '../test/accessTokens';
 import { createEventQueueStore } from './eventQueueStore';
 import { BATCH_DELAY_MS, RETRY_DELAYS_MS } from './eventTracker';
-import { startEventTracker, trackEvent } from './trackEvent';
+import { resetEventTrackerForTest, startEventTracker, trackEvent } from './trackEvent';
 
 const CONSUMER_A = 'consumer-a';
 const CONSUMER_B = 'consumer-b';
@@ -52,7 +52,8 @@ afterEach(async () => {
   stopTracker?.();
   stopTracker = undefined;
   clearSession();
-  // 이 테스트가 남긴 묶음 대기가 다음 테스트에서 돌지 않게 흘려보낸다(로그인한 소비자가 없어 보내지 않는다).
+  // 이 테스트가 남긴 묶음 대기·재시도·쉬는 시간이 다음 테스트로 넘어가지 않게 한다.
+  resetEventTrackerForTest();
   await vi.runOnlyPendingTimersAsync();
   server?.restore();
   server = undefined;

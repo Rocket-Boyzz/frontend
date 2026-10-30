@@ -8,6 +8,7 @@ import {
   type EventTracker,
   MAX_BATCH_SIZE,
   RETRY_DELAYS_MS,
+  STOP_COOLDOWN_MS,
 } from './eventTracker';
 
 const CONSUMER_A = 'consumer-a';
@@ -51,6 +52,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  tracker.reset();
+  vi.unstubAllGlobals();
   server?.restore();
   server = undefined;
   vi.useRealTimers();
@@ -121,12 +124,22 @@ describe('공통 이벤트 전송 — 화면을 막지 않음 (ROC-52)', () => {
     await runPastRetries();
   });
 
-  it('ROC-52: 이벤트 id를 만들 수 없어도(crypto.randomUUID 없음) 예외를 던지지 않는다', () => {
-    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
-      throw new Error('insecure context');
-    });
+  it('ROC-52: crypto.randomUUID가 없는 환경(HTTP)에서도 uuid v4 id로 기록한다', () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+
+    tracker.track('product_view', 'p-1', 1000);
+
+    vi.unstubAllGlobals();
+    expect(store.read(CONSUMER_A)[0].id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it('ROC-52: 이벤트 id를 만들 수 없어도(crypto 없음) 예외를 던지지 않는다', () => {
+    vi.stubGlobal('crypto', undefined);
 
     expect(() => tracker.track('product_view', 'p-1', 1000)).not.toThrow();
+    vi.unstubAllGlobals();
     expect(warn).toHaveBeenCalled();
   });
 
@@ -337,6 +350,8 @@ describe('공통 이벤트 전송 — 계정별 큐와 재전송 (ROC-52)', () =
 
     isDown = false;
     calls.length = 0;
+    // 재시도까지 실패한 뒤 쉬는 시간이 지나야 새 이벤트로 다시 보낸다.
+    await vi.advanceTimersByTimeAsync(STOP_COOLDOWN_MS);
     tracker.track('product_view', 'p-2', 1000);
     await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
 
@@ -361,5 +376,151 @@ describe('공통 이벤트 전송 — 계정별 큐와 재전송 (ROC-52)', () =
 
     expect(calls).toHaveLength(1);
     expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+});
+
+describe('공통 이벤트 전송 — 겹친 계기와 응답 형식 (ROC-52)', () => {
+  it('ROC-52: 보내는 중에 online·pagehide·묶음 타이머가 겹쳐도 같은 이벤트 요청은 1개다', async () => {
+    const { calls } = serve(() => ({ ...ACCEPTED, delayMs: 300 }));
+
+    tracker.track('product_view', 'p-1', 1000);
+    void tracker.flush();
+    void tracker.flush();
+    void tracker.flush();
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS * 3);
+
+    expect(calls).toHaveLength(1);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+
+  it('ROC-52: 2xx인데 응답 형식이 틀려도 서버가 받은 것으로 보고 큐에서 지운다', async () => {
+    const { calls } = serve(() => ({ status: 202, data: { saved: 'x' } }));
+
+    tracker.track('product_view', 'p-1', 1000);
+    await runPastRetries();
+
+    expect(calls).toHaveLength(1);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+});
+
+describe('공통 이벤트 전송 — 재시도 실패 뒤 쉬는 시간 (ROC-52)', () => {
+  /** 연결 실패로 처음 + 재시도 3회를 모두 쓰게 만든다. */
+  async function failOnce() {
+    tracker.track('product_view', 'p-1', 1000);
+    await runPastRetries();
+  }
+
+  it(`ROC-52: 재시도까지 실패하면 ${STOP_COOLDOWN_MS}ms 동안 새 이벤트·50건 도달로는 보내지 않고 큐에만 넣는다`, async () => {
+    let isDown = true;
+    const { calls } = serve(() => (isDown ? 'network-error' : ACCEPTED));
+    await failOnce();
+    expect(calls).toHaveLength(4);
+
+    isDown = false;
+    for (let index = 0; index < MAX_BATCH_SIZE; index += 1) {
+      tracker.track('impression', `p-${index}`, 1000);
+    }
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS * 5);
+
+    expect(calls).toHaveLength(4);
+    expect(queuedIds(CONSUMER_A)).toHaveLength(MAX_BATCH_SIZE + 1);
+  });
+
+  it('ROC-52: 쉬는 시간이 지나면 다음 이벤트로 다시 보낸다', async () => {
+    let isDown = true;
+    const { calls } = serve(() => (isDown ? 'network-error' : ACCEPTED));
+    await failOnce();
+
+    isDown = false;
+    await vi.advanceTimersByTimeAsync(STOP_COOLDOWN_MS);
+    tracker.track('product_view', 'p-2', 1000);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+
+    expect(calls).toHaveLength(5);
+    expect(sentEvents(calls[4]).map((event) => event.productId)).toEqual(['p-1', 'p-2']);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+
+  it('ROC-52: 쉬는 시간이어도 flush(online·로그인·탭 숨김)는 바로 보낸다', async () => {
+    let isDown = true;
+    const { calls } = serve(() => (isDown ? 'network-error' : ACCEPTED));
+    await failOnce();
+
+    isDown = false;
+    await tracker.flush();
+
+    expect(calls).toHaveLength(5);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+
+  it('ROC-52: 429의 Retry-After(초)가 있으면 다음 시도를 그만큼 미룬다', async () => {
+    const { calls } = serve((_call, index) =>
+      index === 0
+        ? {
+            status: 429,
+            data: errorBody('TOO_MANY_REQUESTS', '잠시 후'),
+            headers: { 'Retry-After': '5' },
+          }
+        : ACCEPTED,
+    );
+
+    tracker.track('product_view', 'p-1', 1000);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls).toHaveLength(2);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+
+  it('ROC-52: Retry-After가 쉬는 시간보다 길면 바로 멈추고 그 시간 동안 새 이벤트로는 보내지 않는다', async () => {
+    const retryAfterSeconds = STOP_COOLDOWN_MS / 1000 + 30;
+    let isLimited = true;
+    const { calls } = serve(() =>
+      isLimited
+        ? {
+            status: 429,
+            data: errorBody('TOO_MANY_REQUESTS', '잠시 후'),
+            headers: { 'Retry-After': String(retryAfterSeconds) },
+          }
+        : ACCEPTED,
+    );
+
+    tracker.track('product_view', 'p-1', 1000);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+    expect(calls).toHaveLength(1);
+
+    isLimited = false;
+    await vi.advanceTimersByTimeAsync(STOP_COOLDOWN_MS);
+    tracker.track('product_view', 'p-2', 1000);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(retryAfterSeconds * 1000);
+    tracker.track('product_view', 'p-3', 1000);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+    expect(calls).toHaveLength(2);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+});
+
+describe('공통 이벤트 전송 — 테스트용 초기화 (ROC-52)', () => {
+  it('ROC-52: reset은 묶음 타이머·쉬는 시간·진행 중 재시도를 버려 다음 테스트로 넘어가지 않게 한다', async () => {
+    const { calls } = serve(() => 'network-error');
+    tracker.track('product_view', 'p-1', 1000);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+    expect(calls).toHaveLength(1);
+
+    tracker.reset();
+    await runPastRetries();
+    expect(calls).toHaveLength(1);
+
+    tracker.track('product_view', 'p-2', 1000);
+    tracker.reset();
+    await runPastRetries();
+    expect(calls).toHaveLength(1);
   });
 });

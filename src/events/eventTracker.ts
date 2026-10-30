@@ -26,6 +26,13 @@ export const MAX_BATCH_SIZE = 50;
 /** 처음 보낸 뒤 다시 보내기 전 대기 시간. 길이가 재시도 횟수(최대 3회)다. */
 export const RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
 
+/**
+ * 재시도까지 실패한 뒤 이 시간 동안은 새 이벤트·묶음 타이머로 전송을 시작하지 않고 큐에만 넣는다.
+ * 오프라인·429가 이어질 때 사용자가 움직일 때마다 요청 4번(처음 + 재시도 3회)이 반복되지 않게 한다.
+ * online·로그인·탭 숨김(flush)은 이 시간과 상관없이 보낸다. 429·503의 Retry-After가 더 길면 그만큼 쉰다.
+ */
+export const STOP_COOLDOWN_MS = 30_000;
+
 const INVALID_EVENT_CODE = 'INVALID_EVENT';
 const TOO_MANY_REQUESTS_STATUS = 429;
 const UNAUTHORIZED_STATUS = 401;
@@ -34,8 +41,10 @@ const FORBIDDEN_STATUS = 403;
 export interface EventTracker {
   /** 지금 일어난 행동을 기록한다. 바로 끝나고 예외를 던지지 않는다. 로그인한 소비자가 아니면 아무것도 하지 않는다. */
   track(eventType: BehaviorEventType, productId: string, presentedPrice: number): void;
-  /** 묶음 대기 없이 지금 소비자의 큐를 보낸다. 실패해도 거절되지 않는다. */
+  /** 묶음 대기와 쉬는 시간 없이 지금 소비자의 큐를 보낸다. 실패해도 거절되지 않는다. */
   flush(): Promise<void>;
+  /** 테스트용. 묶음 타이머·쉬는 시간을 지우고 진행 중인 전송·재시도 대기의 결과를 버린다(큐는 그대로). */
+  reset(): void;
 }
 
 interface EventTrackerOptions {
@@ -91,10 +100,23 @@ export function createEventTracker({
 }: EventTrackerOptions): EventTracker {
   let batchTimer: ReturnType<typeof setTimeout> | null = null;
   let running: Promise<void> | null = null;
-  let isFlushRequested = false;
+  /** 보내는 중에 들어온 다음 요청. forced면 끝난 뒤 쉬는 시간과 상관없이 한 번 더 본다. */
+  let pendingRequest: 'none' | 'normal' | 'forced' = 'none';
+  /** 이 시각 전에는 새 이벤트·묶음 타이머로 전송을 시작하지 않는다(재시도까지 실패한 뒤 쉬는 시간). */
+  let cooldownUntil = 0;
+  /** 쉬는 시간을 시작한 계정. 다른 소비자로 바뀌면 그 소비자의 새 이벤트는 쉬지 않고 보낸다. */
+  let cooldownOwner: string | null = null;
+  /** reset 때 올린다. 이전 세대의 전송·대기는 결과를 반영하지 않고 끝난다. */
+  let generation = 0;
 
   function idsOf(events: readonly BehaviorEvent[]): Set<string> {
     return new Set(events.map((event) => event.id));
+  }
+
+  /** 재시도까지 실패한 뒤 쉬는 시간을 시작한다. Retry-After가 더 길면 그만큼 쉰다. */
+  function startCooldown(owner: string, error: ApiError) {
+    cooldownOwner = owner;
+    cooldownUntil = Date.now() + Math.max(STOP_COOLDOWN_MS, error.retryAfterMs ?? 0);
   }
 
   function handleFailure(
@@ -109,6 +131,7 @@ export function createEventTracker({
     }
     if (isRetryable(error) || error.status === UNAUTHORIZED_STATUS || error.status === null) {
       // 재시도까지 실패했거나, 토큰 갱신 뒤에도 401(세션 종료)이다. 큐에 두고 다음 계기에 다시 보낸다.
+      startCooldown(owner, error);
       console.warn('[events] 이벤트를 보내지 못해 임시 큐에 두었습니다.', error.code, batch.length);
       return 'stop';
     }
@@ -137,45 +160,65 @@ export function createEventTracker({
     return 'continue';
   }
 
-  async function sendBatch(owner: string, batch: readonly BehaviorEvent[]): Promise<BatchOutcome> {
+  async function sendBatch(
+    owner: string,
+    batch: readonly BehaviorEvent[],
+    runGeneration: number,
+  ): Promise<BatchOutcome> {
     for (let attempt = 0; ; attempt += 1) {
-      // 기다리는 사이 로그아웃·계정 전환이 있었으면 다른 계정 토큰으로 보내지 않는다. 큐에 그대로 둔다.
-      if (getConsumerId() !== owner) return 'stop';
+      // reset됐거나, 기다리는 사이 로그아웃·계정 전환이 있었으면 다른 계정 토큰으로 보내지 않는다. 큐에 그대로 둔다.
+      if (runGeneration !== generation || getConsumerId() !== owner) return 'stop';
       try {
         await send(batch);
+        if (runGeneration !== generation) return 'stop';
         store.remove(owner, idsOf(batch));
+        cooldownUntil = 0;
         return 'continue';
       } catch (caught) {
+        if (runGeneration !== generation) return 'stop';
         const error = toApiError(caught);
-        if (!isRetryable(error) || attempt >= RETRY_DELAYS_MS.length) {
+        const retryAfterMs = error.retryAfterMs ?? 0;
+        // 서버가 쉬는 시간보다 오래 기다리라고 하면 여기서 붙잡고 있지 않고 멈춘다(쉬는 시간이 그만큼 길어진다).
+        const isTooLongToWait = retryAfterMs > STOP_COOLDOWN_MS;
+        if (!isRetryable(error) || attempt >= RETRY_DELAYS_MS.length || isTooLongToWait) {
           return handleFailure(owner, batch, error);
         }
-        await wait(RETRY_DELAYS_MS[attempt]);
+        await wait(Math.max(RETRY_DELAYS_MS[attempt], retryAfterMs));
       }
     }
   }
 
-  async function drainQueue(): Promise<void> {
+  async function drainQueue(runGeneration: number): Promise<void> {
     for (;;) {
       const owner = getConsumerId();
-      if (!owner) return;
+      if (!owner || runGeneration !== generation) return;
       const batch = store.read(owner).slice(0, MAX_BATCH_SIZE);
       if (batch.length === 0) return;
-      if ((await sendBatch(owner, batch)) === 'stop') return;
+      if ((await sendBatch(owner, batch, runGeneration)) === 'stop') return;
     }
   }
 
-  function flush(): Promise<void> {
+  function isCoolingDown(): boolean {
+    return cooldownOwner === getConsumerId() && Date.now() < cooldownUntil;
+  }
+
+  /** forced는 쉬는 시간과 상관없이 보낸다(online·로그인·탭 숨김). 아니면 쉬는 시간에는 큐에만 둔다. */
+  function startFlush(isForced: boolean): Promise<void> {
     if (batchTimer !== null) {
       clearTimeout(batchTimer);
       batchTimer = null;
     }
     if (running) {
       // 보내는 중이면 끝난 뒤 한 번 더 큐를 본다(그사이 계정이 바뀌었거나 새 계기가 생겼을 수 있다).
-      isFlushRequested = true;
+      // 같은 이벤트를 두 요청으로 동시에 보내지 않도록 진행 중인 전송은 하나만 둔다.
+      if (isForced) pendingRequest = 'forced';
+      else if (pendingRequest === 'none') pendingRequest = 'normal';
       return running;
     }
-    running = drainQueue()
+    if (!isForced && isCoolingDown()) return Promise.resolve();
+
+    const runGeneration = generation;
+    const current: Promise<void> = drainQueue(runGeneration)
       .catch((error: unknown) => {
         console.warn(
           '[events] 이벤트 전송 중 예기치 못한 오류가 났습니다.',
@@ -183,20 +226,21 @@ export function createEventTracker({
         );
       })
       .finally(() => {
+        if (running !== current) return;
         running = null;
-        if (isFlushRequested) {
-          isFlushRequested = false;
-          void flush();
-        }
+        const request = pendingRequest;
+        pendingRequest = 'none';
+        if (request !== 'none') void startFlush(request === 'forced');
       });
-    return running;
+    running = current;
+    return current;
   }
 
   function scheduleFlush() {
-    if (batchTimer !== null) return;
+    if (batchTimer !== null || isCoolingDown()) return;
     batchTimer = setTimeout(() => {
       batchTimer = null;
-      void flush();
+      void startFlush(false);
     }, BATCH_DELAY_MS);
   }
 
@@ -206,13 +250,21 @@ export function createEventTracker({
         const owner = getConsumerId();
         if (!owner) return;
         store.append(owner, [createBehaviorEvent(eventType, productId, presentedPrice)]);
-        if (store.read(owner).length >= MAX_BATCH_SIZE) void flush();
+        if (store.read(owner).length >= MAX_BATCH_SIZE) void startFlush(false);
         else scheduleFlush();
       } catch (error) {
         // 이벤트를 남기지 못해도 화면은 계속 동작해야 한다.
         console.warn('[events] 이벤트를 기록하지 못했습니다.', (error as Error).name);
       }
     },
-    flush,
+    flush: () => startFlush(true),
+    reset() {
+      generation += 1;
+      if (batchTimer !== null) clearTimeout(batchTimer);
+      batchTimer = null;
+      running = null;
+      pendingRequest = 'none';
+      cooldownUntil = 0;
+    },
   };
 }
