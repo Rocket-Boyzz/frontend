@@ -9,6 +9,7 @@ import { clearQueriesOnSignOut } from './auth/clearQueriesOnSignOut';
 import { restoreSession } from './auth/restoreSession';
 import { sessionAuthSource } from './auth/session';
 import type { AuthSource } from './auth/types';
+import { startEventTracker } from './events/trackEvent';
 // 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)만 넣는다.
 // 굵기별 CSS는 글자 범위(unicode-range)별 조각으로 나뉘어 있어, 브라우저는 화면에 쓰인 글자의 조각만 받는다.
 import '@fontsource/noto-sans-kr/400.css';
@@ -69,6 +70,9 @@ async function loadDevRoutes(): Promise<ReactNode> {
 function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
   // 로그아웃·만료로 로그인 상태가 끝나면 조회 캐시를 비운다(ROC-32). 앱이 사는 동안 구독을 유지한다.
   clearQueriesOnSignOut(source, queryClient);
+  // 보내지 못한 행동 이벤트를 소비자 로그인·연결 복구·탭 닫힘 때 다시 보낸다(ROC-52).
+  // 큐 주인은 요청 토큰과 같은 실제 세션으로 정하므로 Mock 인증 공급자가 아니라 세션 상태를 구독한다.
+  startEventTracker();
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>

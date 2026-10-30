@@ -1,4 +1,4 @@
-import { AxiosError, isAxiosError } from 'axios';
+import { AxiosError, AxiosHeaders, type AxiosResponse, isAxiosError } from 'axios';
 
 /**
  * 서버 응답이 없거나 공통 오류 형식이 아닐 때 쓰는 클라이언트 전용 코드.
@@ -38,6 +38,8 @@ export interface ApiErrorInit {
   details?: ApiErrorDetails;
   /** 응답을 시간 안에 받지 못함. 코드는 NETWORK_ERROR 그대로이고, 다시 시도 여부를 정할 때만 쓴다(ROC-32). */
   isTimeout?: boolean;
+  /** 응답의 Retry-After를 밀리초로 바꾼 값(429·503). 행동 이벤트 재시도 대기에 쓴다(ROC-52). */
+  retryAfterMs?: number;
 }
 
 /**
@@ -50,6 +52,7 @@ export class ApiError extends Error {
   readonly requestId: string | null;
   readonly details?: ApiErrorDetails;
   readonly isTimeout: boolean;
+  readonly retryAfterMs?: number;
 
   constructor({
     status,
@@ -58,6 +61,7 @@ export class ApiError extends Error {
     requestId = null,
     details,
     isTimeout = false,
+    retryAfterMs,
   }: ApiErrorInit) {
     super(message);
     this.name = 'ApiError';
@@ -66,6 +70,7 @@ export class ApiError extends Error {
     this.requestId = requestId;
     this.details = details;
     this.isTimeout = isTimeout;
+    if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -84,7 +89,24 @@ function readDetails(value: unknown): ApiErrorDetails | undefined {
   return { ...rest, fields: fields.filter(isFieldError) };
 }
 
-function readErrorBody(status: number, data: unknown): ApiError | null {
+/** Retry-After(초 또는 HTTP 날짜)를 밀리초로 읽는다. 없거나 읽을 수 없으면 undefined. */
+function readRetryAfterMs(headers: AxiosResponse['headers'] | undefined): number | undefined {
+  if (!isRecord(headers)) return undefined;
+  // 응답 헤더는 AxiosHeaders이거나(실제 어댑터) 일반 객체다. 이름 대소문자와 상관없이 읽으려고 AxiosHeaders로 감싼다.
+  const value = new AxiosHeaders(headers as Record<string, string>).get('retry-after');
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (/^[0-9]+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const date = Date.parse(trimmed);
+  if (Number.isNaN(date)) return undefined;
+  return Math.max(0, date - Date.now());
+}
+
+function readErrorBody(
+  status: number,
+  data: unknown,
+  retryAfterMs: number | undefined,
+): ApiError | null {
   if (!isRecord(data) || !isRecord(data.error)) return null;
   const { code, message, requestId, details } = data.error;
   if (typeof code !== 'string' || typeof message !== 'string') return null;
@@ -94,6 +116,7 @@ function readErrorBody(status: number, data: unknown): ApiError | null {
     message,
     requestId: typeof requestId === 'string' ? requestId : null,
     details: readDetails(details),
+    retryAfterMs,
   });
 }
 
@@ -111,12 +134,14 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError({ status: null, code: CLIENT_ERROR_CODES.network, message: '', isTimeout });
   }
 
+  const retryAfterMs = readRetryAfterMs(response.headers);
   return (
-    readErrorBody(response.status, response.data) ??
+    readErrorBody(response.status, response.data, retryAfterMs) ??
     new ApiError({
       status: response.status,
       code: CLIENT_ERROR_CODES.unexpectedResponse,
       message: '',
+      retryAfterMs,
     })
   );
 }

@@ -1,8 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
-import { type ApiError, toApiError } from '../../api/apiError';
-import { createBehaviorEvent, sendBehaviorEvents } from '../../api/events';
+import type { ApiError } from '../../api/apiError';
 import { getProduct, isProductId, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
 import { createVirtualOrder, type VirtualOrder } from '../../api/virtualOrders';
 import { useAuth } from '../../auth/useAuth';
@@ -10,8 +9,10 @@ import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes
 import { toLoadError } from '../../components/shop/loadError';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
 import type { ProductDetail, ProductQuantitySelection } from '../../components/shop/productTypes';
+import { trackEvent } from '../../events/trackEvent';
 import { ROUTES } from '../../routes/paths';
 import { isSafeInternalPath } from '../../routes/postLoginPath';
+import { createUuidV4 } from '../../utils/uuid';
 import { ProductDetailPage } from './ProductDetailPage';
 import { productDetailQueryKey } from './productQueryKeys';
 
@@ -35,7 +36,7 @@ function readListPath(state: unknown): string {
 /**
  * 상세를 불러온 뒤 product_view 이벤트를 1건 보낸다(FR-025). 소비자만 보낸다(운영자는 403 CONSUMER_ONLY).
  * 상세 1회 진입당 1건이다. 상품이 바뀌면 화면이 새로 시작해(ProductDetailContainer의 key) 다시 1건 보낸다.
- * 실패는 화면을 멈추지 않고 오류 코드만 남긴다. 재시도·임시 큐는 ROC-52.
+ * 전송·재시도·임시 큐는 공통 모듈(trackEvent, ROC-52)이 맡고 화면은 기다리지 않는다.
  */
 function useProductViewEvent(product: ProductDetail | undefined, canSend: boolean) {
   // 이번 진입에서 보냈는지. StrictMode의 effect 이중 실행과 다시 조회(refetch)로 바뀐 product 객체에 다시 보내지 않는다.
@@ -44,11 +45,7 @@ function useProductViewEvent(product: ProductDetail | undefined, canSend: boolea
   useEffect(() => {
     if (!canSend || !product || hasSentRef.current) return;
     hasSentRef.current = true;
-    sendBehaviorEvents([createBehaviorEvent('product_view', product.id, product.price)]).catch(
-      (error: unknown) => {
-        console.warn('[events] product_view 이벤트를 보내지 못했습니다.', toApiError(error).code);
-      },
-    );
+    trackEvent('product_view', product.id, product.price);
   }, [canSend, product]);
 }
 
@@ -89,7 +86,7 @@ interface BuyNowOrderVariables {
  * - 구매 이벤트(virtual_purchase)는 보내지 않는다. 서버가 주문 저장과 같은 트랜잭션에서 기록한다(공통 ADR-028, 백엔드 ROC-117).
  */
 function useBuyNowOrder() {
-  // 지금 주문 시도의 키. 결제 모달을 열 때만 만든다(마운트 때 만들지 않아 crypto.randomUUID가 없는 환경에서도 상세는 열린다).
+  // 지금 주문 시도의 키. 결제 모달을 열 때만 만든다(마운트 때 만들지 않아 키를 만들 수 없는 환경에서도 상세는 열린다).
   const [attemptKey, setAttemptKey] = useState<string | null>(null);
   // 요청을 보낸 뒤 응답이 오기 전인지. isSubmitting prop은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 입력은 여기서 막는다.
   const inFlightRef = useRef(false);
@@ -111,7 +108,7 @@ function useBuyNowOrder() {
 
   /** 새 주문 시도를 시작한다(결제 모달 열기). */
   function startNewAttempt() {
-    setAttemptKey(crypto.randomUUID());
+    setAttemptKey(createUuidV4());
     inFlightRef.current = false;
     mutation.reset();
   }

@@ -11,10 +11,10 @@ import { apiClient } from '../api/client';
 
 /**
  * 가짜 서버가 돌려줄 응답. status가 400 이상이면 axios 오류로 거절한다.
- * delayMs가 있으면 그만큼 기다렸다가 응답한다. 'no-response'는 응답하지 않는다(요청을 취소하면 실제 axios처럼 CanceledError).
+ * delayMs가 있으면 그만큼 기다렸다가 응답한다. headers는 응답 헤더(Retry-After 등)다. 'no-response'는 응답하지 않는다(요청을 취소하면 실제 axios처럼 CanceledError).
  */
 export type MockApiReply =
-  | { status: number; data?: unknown; delayMs?: number }
+  | { status: number; data?: unknown; delayMs?: number; headers?: Record<string, string> }
   | 'network-error'
   | 'timeout'
   | 'no-response';
@@ -87,7 +87,7 @@ export function mockApi(handler: MockApiHandler) {
     const response: AxiosResponse = {
       status: reply.status,
       statusText: '',
-      headers: {},
+      headers: reply.headers ?? {},
       config,
       data: reply.data,
     };
