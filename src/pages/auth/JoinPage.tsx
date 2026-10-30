@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import {
   type AuthBackAction,
@@ -15,13 +15,21 @@ import {
   ProfileSaveErrorNotice,
 } from '../../components/consumer/ConsumerProfileFields';
 import type { AgeGroup, ConsumerProfile, Gender } from '../../components/consumer/consumerProfile';
-import { Button, buttonClassName } from '../../components/ui';
+import { Button, buttonClassName, TextField } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
 
 const SCREEN_ID = 'SCR-004';
 
-/** profile=추가 정보 입력(연령대·성별), welcome=가입 완료 환영 */
+/** profile=추가 정보 입력(닉네임·연령대·성별), welcome=가입 완료 환영 */
 export type JoinStep = 'profile' | 'welcome';
+
+/** 가입 완료로 보낼 값. 닉네임은 앞뒤 공백을 뺀 값이다. */
+export interface JoinProfileValues extends ConsumerProfile {
+  nickname: string;
+}
+
+/** 닉네임이 비었을 때 칸 아래 안내(Figma에 없음, 연령대·성별 미선택 안내 말투에 맞춤). */
+export const NICKNAME_MISSING_HINT = '닉네임을 입력해 주세요.';
 
 /** 가입 진행률. SCR-003 소셜 모의 인증이 1단계, 이 화면이 마지막 2단계다(Figma "2 / 2"). */
 const JOIN_STEP = { current: 2, total: 2 } as const;
@@ -32,8 +40,14 @@ const HOME_BACK: AuthBackAction = { label: '처음으로', to: ROUTES.landing.pa
 export interface JoinPageProps {
   /** 화면 단계. 저장 응답에 따라 바뀌므로 연동(ROC-29)이 정한다. 기본은 추가 정보 입력. */
   step?: JoinStep;
-  /** 닉네임. 있으면 제목을 "{닉네임} 님,"으로 시작한다. */
+  /** 닉네임. 있으면 제목을 "{닉네임} 님,"으로 시작한다. 환영 화면은 저장 응답의 닉네임을 넘긴다. */
   nickname?: string;
+  /** 닉네임 입력칸의 처음 값(미리보기 등). 처음 그릴 때만 읽는다. */
+  initialNickname?: string;
+  /** 닉네임 칸 아래 서버 오류(INVALID_INPUT의 nickname 필드, NICKNAME_TAKEN). */
+  nicknameError?: string;
+  /** 닉네임을 고칠 때마다 부른다. 연동이 지난 서버 오류를 지울 때 쓴다. */
+  onNicknameChange?: (nickname: string) => void;
   /**
    * 소셜 제공자에게서 받은 연령대·성별. 있으면 미리 골라 두고, 사용자가 바꿀 수 있다.
    * 받은 값이 5구간 목록에 없으면(isAgeGroup으로 확인) null로 넘겨 직접 고르게 한다.
@@ -41,22 +55,22 @@ export interface JoinPageProps {
    */
   initialAgeGroup?: AgeGroup | null;
   initialGender?: Gender | null;
-  /** 가입 완료. 연령대·성별을 모두 골랐을 때만 부른다(FR-001). 저장 요청은 ROC-29가 연결한다. */
-  onSubmit?: (profile: ConsumerProfile) => void;
-  /** 저장 요청 중. 버튼과 타일을 막는다(Figma에 없는 상태). */
+  /** 가입 완료. 닉네임(공백 제외)·연령대·성별을 모두 채웠을 때만 부른다(FR-001). */
+  onSubmit?: (values: JoinProfileValues) => void;
+  /** 저장 요청 중. 버튼·닉네임 칸·타일을 막는다(Figma에 없는 상태). */
   isSubmitting?: boolean;
   /** 저장 실패(서버 오류 message·requestId. 예: PROFILE_REQUIRED). Figma에 없는 상태라 오류 Notice로 보인다. */
   error?: ProfileRequestError;
   /**
    * 데스크톱 오른쪽 위 "← {label}"과 모바일 ←(입력 단계)의 동작. 한 값으로 두 곳을 함께 바꾼다.
    * 페이지 이동이면 { label, to }, 이동 전에 할 일이 있으면(로그아웃 등) { label, onClick }.
-   * 기본은 처음으로(/)지만, 로그인한 미완성 소비자는 / → GuestOnlyGuard → /home → /join으로 되돌아와 눌러도 그대로다.
-   * 실제 대상(로그아웃 후 처음으로, SCR-003 등)은 연동(ROC-29·30)이 정한다.
+   * 기본은 처음으로(/). 가입 진행 중(계정 없음) 소비자는 랜딩의 GuestOnlyGuard가 가입 진행을 지운다(ROC-27).
+   * 가입을 마친 뒤 환영 단계의 동작은 JoinContainer가 넘긴다(ROC-29).
    */
   back?: AuthBackAction;
   /**
    * 환영 화면 "장보기 시작하기". 버튼은 홈(/home)으로 가는 링크이고, 누를 때 이 콜백도 부른다.
-   * 인증 상태의 profileComplete 갱신 시점을 연동(ROC-29·30)이 정할 수 있게 열어 둔다.
+   * JoinContainer가 이때 로그인 상태(profileComplete)로 바꾼다(ROC-29).
    */
   onStartShopping?: () => void;
 }
@@ -112,18 +126,27 @@ function JoinDesktopProgress() {
 
 interface ProfileStepProps {
   nickname?: string;
+  nicknameInput: string;
+  onNicknameInputChange: (nickname: string) => void;
+  nicknameError?: string;
   ageGroup: AgeGroup | null;
   gender: Gender | null;
   onAgeGroupChange: (ageGroup: AgeGroup) => void;
   onGenderChange: (gender: Gender) => void;
-  onSubmit?: (profile: ConsumerProfile) => void;
+  onSubmit?: (values: JoinProfileValues) => void;
   isSubmitting: boolean;
   error?: ProfileRequestError;
 }
 
-/** 추가 정보 입력: 선택 완료 181:1809, 미선택 181:1871, 모바일 182:1794. */
+/**
+ * 추가 정보 입력: 선택 완료 181:1809, 미선택 181:1871, 모바일 182:1794.
+ * 닉네임 칸은 Figma에 없다(ROC-29 사용자 결정, 디자인 반영 요청 필요). 공통 TextField(Figma Field 30:54)로 연령대 위에 둔다.
+ */
 function ProfileStep({
   nickname,
+  nicknameInput,
+  onNicknameInputChange,
+  nicknameError,
   ageGroup,
   gender,
   onAgeGroupChange,
@@ -132,13 +155,19 @@ function ProfileStep({
   isSubmitting,
   error,
 }: ProfileStepProps) {
-  // 둘 다 골라야 가입이 끝난다(FR-001). Figma 미선택 프레임은 버튼을 비활성으로 둔다.
-  const isComplete = ageGroup !== null && gender !== null;
+  // 서버가 앞뒤 공백을 지우고 저장하므로, 공백뿐인 닉네임은 빈 값으로 본다.
+  const trimmedNickname = nicknameInput.trim();
+  // 모두 채워야 가입이 끝난다(FR-001). Figma 미선택 프레임은 버튼을 비활성으로 둔다.
+  const isComplete = trimmedNickname !== '' && ageGroup !== null && gender !== null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ageGroup || !gender || isSubmitting) return;
-    onSubmit?.({ ageGroup, gender });
+    if (!trimmedNickname || !ageGroup || !gender || isSubmitting) return;
+    onSubmit?.({ nickname: trimmedNickname, ageGroup, gender });
+  }
+
+  function handleNicknameChange(event: ChangeEvent<HTMLInputElement>) {
+    onNicknameInputChange(event.target.value);
   }
 
   return (
@@ -165,6 +194,17 @@ function ProfileStep({
         </p>
       </div>
       {error && <ProfileSaveErrorNotice error={error} />}
+      {/* 길이 상한은 두지 않는다. 백엔드에 길이·허용 문자 규칙이 없다(ROC-29). */}
+      <TextField
+        label="닉네임"
+        name="nickname"
+        autoComplete="nickname"
+        value={nicknameInput}
+        onChange={handleNicknameChange}
+        disabled={isSubmitting}
+        helperText={trimmedNickname ? undefined : NICKNAME_MISSING_HINT}
+        errorMessage={nicknameError}
+      />
       <ConsumerProfileFields
         ageGroup={ageGroup}
         gender={gender}
@@ -262,11 +302,14 @@ function WelcomeStep({ nickname, ageGroup, onStartShopping }: WelcomeStepProps) 
 
 /**
  * SCR-004 추가 정보 입력 v2와 가입 완료 환영(Figma "Consumer · 온보딩 v2" 183:1744).
- * 연령대·성별을 고르는 화면만 그린다. 저장 요청·서버 오류·인증 상태 갱신은 연동(ROC-29·30)이 props로 넘긴다.
+ * 닉네임을 입력하고 연령대·성별을 고르는 화면만 그린다. 저장 요청·서버 오류·인증 상태 갱신은 연동(JoinContainer, ROC-29)이 props로 넘긴다.
  */
 export function JoinPage({
   step = 'profile',
   nickname,
+  initialNickname = '',
+  nicknameError,
+  onNicknameChange,
   initialAgeGroup = null,
   initialGender = null,
   onSubmit,
@@ -276,6 +319,7 @@ export function JoinPage({
   onStartShopping,
 }: JoinPageProps) {
   // 환영 단계의 첫 안내 문구가 고른 연령대를 쓰므로 선택 값은 단계 밖(이 컴포넌트)에 둔다.
+  const [nicknameInput, setNicknameInput] = useState(initialNickname);
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(initialAgeGroup);
   const [gender, setGender] = useState<Gender | null>(initialGender);
 
@@ -311,6 +355,12 @@ export function JoinPage({
     >
       <ProfileStep
         nickname={nickname}
+        nicknameInput={nicknameInput}
+        onNicknameInputChange={(value) => {
+          setNicknameInput(value);
+          onNicknameChange?.(value);
+        }}
+        nicknameError={nicknameError}
         ageGroup={ageGroup}
         gender={gender}
         onAgeGroupChange={setAgeGroup}

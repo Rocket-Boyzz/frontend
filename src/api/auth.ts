@@ -1,6 +1,6 @@
 import type { SocialProvider } from '../components/auth/socialProviders';
 import { unexpectedResponseError } from './apiError';
-import { getJson, postJson } from './client';
+import { getJson, postJson, putJson } from './client';
 import {
   AUTH_LOGOUT_PATH,
   AUTH_REFRESH_PATH,
@@ -202,5 +202,50 @@ export function getMyConsumerProfile(
   return getJson('/consumers/me', parseConsumerProfile, {
     signal,
     ...(accessToken && { headers: { Authorization: `Bearer ${accessToken}` } }),
+  });
+}
+
+/** 신규 소비자 가입 완료 요청. 닉네임은 소비자가 직접 입력한다(NFR-007). */
+export interface ConsumerSignupRequest {
+  nickname: string;
+  /** 5구간 값(10대·20대·30대·40대·50대+). */
+  ageGroup: string;
+  /** 여·남. */
+  gender: string;
+}
+
+/** 가입 완료 응답. 이 응답과 refreshToken 쿠키로 소비자 로그인 상태가 된다. */
+export interface ConsumerSignupResponse {
+  accessToken: string;
+  tokenType: TokenType;
+  profileComplete: true;
+  consumer: ConsumerSummary;
+}
+
+function parseConsumerSignupResponse(data: unknown, status: number): ConsumerSignupResponse {
+  const summary = readSummary<ConsumerSummary>(data);
+  if (!summary || !isRecord(data) || !isNonEmptyString(data.accessToken)) {
+    throw unexpectedResponseError(status);
+  }
+  const { id, nickname, ageGroup, gender } = summary;
+  return {
+    accessToken: data.accessToken,
+    tokenType: 'Bearer',
+    profileComplete: true,
+    consumer: { id, nickname, ageGroup, gender },
+  };
+}
+
+/**
+ * 신규 소비자 가입 완료(PUT /consumers/me/profile, ROC-29).
+ * accessToken이 아니라 소셜 로그인에서 받은 signupToken(10분)을 Bearer로 직접 넣는다.
+ * Authorization을 직접 넣은 요청이라 401이어도 토큰 갱신·재시도를 하지 않는다(ROC-30).
+ */
+export function completeConsumerSignup(
+  signupToken: string,
+  body: ConsumerSignupRequest,
+): Promise<ConsumerSignupResponse> {
+  return putJson('/consumers/me/profile', body, parseConsumerSignupResponse, {
+    headers: { Authorization: `Bearer ${signupToken}` },
   });
 }

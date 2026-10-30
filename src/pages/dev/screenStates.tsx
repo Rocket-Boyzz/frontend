@@ -116,6 +116,7 @@ const KAKAO_CONSENT: SocialConsentProps = {
 /** SCR-004 선택 완료 예시(Figma 181:1809·182:1794: 20대·여성). */
 const JOIN_SELECTED: JoinPageProps = {
   nickname: '장보는곰',
+  initialNickname: '장보는곰',
   initialAgeGroup: '20대',
   initialGender: '여',
 };
@@ -233,6 +234,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         error={{ message: '연령대와 성별을 모두 골라 주세요.', requestId: 'req_7f3c21' }}
       />
     ),
+  },
+  {
+    id: 'join-nickname-error',
+    screenId: 'SCR-004',
+    title: '추가 정보 입력 · 닉네임 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => <JoinPage {...JOIN_SELECTED} nicknameError="이미 사용 중인 닉네임입니다." />,
   },
   {
     id: 'join-welcome',

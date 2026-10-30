@@ -55,6 +55,16 @@ export function postJson<T>(
   return requestJson({ ...config, method: 'POST', url: path, data: body }, parse);
 }
 
+/** JSON 본문으로 PUT한다. config로 헤더 등을 더 넘길 수 있다. */
+export function putJson<T>(
+  path: string,
+  body: unknown,
+  parse: (data: unknown, status: number) => T,
+  config: Omit<AxiosRequestConfig, 'method' | 'url' | 'data'> = {},
+): Promise<T> {
+  return requestJson({ ...config, method: 'PUT', url: path, data: body }, parse);
+}
+
 /** GET한다. config로 헤더 등을 더 넘길 수 있다. */
 export function getJson<T>(
   path: string,

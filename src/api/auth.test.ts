@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
 import {
+  completeConsumerSignup,
   getMyConsumerProfile,
   loginCompany,
   loginConsumerWithOAuth,
@@ -221,5 +222,61 @@ describe('토큰 갱신·로그아웃·내 정보 API (ROC-30)', () => {
     await expect(getMyConsumerProfile('a')).rejects.toMatchObject({
       code: CLIENT_ERROR_CODES.unexpectedResponse,
     });
+  });
+});
+
+describe('소비자 가입 완료 API (ROC-29)', () => {
+  const SIGNED_UP = {
+    id: 'u-1',
+    nickname: '장보는곰',
+    ageGroup: '20대',
+    gender: '여',
+    profileComplete: true,
+    accessToken: 'access-1',
+    tokenType: 'Bearer',
+  };
+
+  it('ROC-29: PUT /consumers/me/profile 로 닉네임·연령대·성별을 보내고 signupToken을 Bearer로 붙인다', async () => {
+    server = mockApi(() => ({ status: 200, data: SIGNED_UP }));
+
+    const response = await completeConsumerSignup('signup-1', {
+      nickname: '장보는곰',
+      ageGroup: '20대',
+      gender: '여',
+    });
+
+    expect(server.calls[0]).toMatchObject({
+      method: 'PUT',
+      url: '/consumers/me/profile',
+      body: { nickname: '장보는곰', ageGroup: '20대', gender: '여' },
+      withCredentials: true,
+    });
+    expect(server.calls[0].headers.get('Authorization')).toBe('Bearer signup-1');
+    expect(response).toEqual({
+      accessToken: 'access-1',
+      tokenType: 'Bearer',
+      profileComplete: true,
+      consumer: { id: 'u-1', nickname: '장보는곰', ageGroup: '20대', gender: '여' },
+    });
+  });
+
+  it('ROC-29: 응답에 accessToken이나 id가 없으면 UNEXPECTED_RESPONSE로 실패한다', async () => {
+    server = mockApi(() => ({ status: 200, data: { ...SIGNED_UP, accessToken: undefined } }));
+
+    await expect(
+      completeConsumerSignup('signup-1', { nickname: '곰', ageGroup: '20대', gender: '여' }),
+    ).rejects.toMatchObject({ code: CLIENT_ERROR_CODES.unexpectedResponse });
+  });
+
+  it('ROC-29: 가입용 토큰이 거절되면(401) 갱신·재시도 없이 그대로 실패한다', async () => {
+    server = mockApi(() => ({
+      status: 401,
+      data: errorBody('UNAUTHORIZED', '인증이 필요합니다.'),
+    }));
+
+    await expect(
+      completeConsumerSignup('expired', { nickname: '곰', ageGroup: '20대', gender: '여' }),
+    ).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+    expect(server.calls).toHaveLength(1);
   });
 });
