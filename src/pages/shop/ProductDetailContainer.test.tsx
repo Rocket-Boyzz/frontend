@@ -1,10 +1,20 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_LATER_MESSAGE } from '../../api/apiError';
+import App from '../../App';
+import { AuthProvider } from '../../auth/AuthProvider';
 import { createStaticAuthSource } from '../../auth/staticAuthSource';
 import type { AuthState } from '../../auth/types';
+import type { ProductDetail } from '../../components/shop/productTypes';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../../test/mockApi';
-import { renderWithRouteSource, TEST_AUTH_STATES } from '../../test/renderWithRoute';
+import {
+  createTestQueryClient,
+  renderWithRouteSource,
+  TEST_AUTH_STATES,
+} from '../../test/renderWithRoute';
+import { productDetailQueryKey } from './productQueryKeys';
 
 const PRODUCT_ID = '3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42';
 const DETAIL_PATH = `/shop/products/${PRODUCT_ID}`;
@@ -22,6 +32,17 @@ const DETAIL: MockApiReply = {
     description: '불향 가득한 마라 비빔면.\n4개입이에요.',
   },
 };
+/** 상세 응답을 화면 모양으로 옮긴 값(productType 없음). 캐시를 미리 채울 때 쓴다. */
+const PRODUCT_DETAIL: ProductDetail = {
+  id: PRODUCT_ID,
+  categoryId: 101,
+  name: '불맛 마라 비빔면',
+  price: 4500,
+  unitLabel: '130g×4',
+  imageUrl: '',
+  description: '불향 가득한 마라 비빔면.\n4개입이에요.',
+};
+const OTHER_PRODUCT_ID = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
 const ACCEPTED: MockApiReply = { status: 202, data: { saved: ['e-1'], duplicates: [] } };
 const NOT_FOUND: MockApiReply = {
   status: 404,
@@ -48,6 +69,33 @@ function eventCalls(calls: MockApiCall[]) {
 interface RenderOptions {
   isStrictMode?: boolean;
   locationState?: unknown;
+  queryClient?: QueryClient;
+}
+
+/** 다른 상품으로 옮겨 가는 상황을 만들려고 앱 안에서 주소를 바꾸는 버튼. */
+function NavigateButton({ to }: { to: string }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(to)}>
+      {`이동 ${to}`}
+    </button>
+  );
+}
+
+/** 같은 앱(같은 컨테이너 인스턴스)에서 상품 사이를 옮겨 다니며 그린다. */
+function renderNavigableDetail(paths: readonly string[]) {
+  return render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <AuthProvider source={createStaticAuthSource(TEST_AUTH_STATES.consumerComplete)}>
+        <MemoryRouter initialEntries={[paths[0]]}>
+          <App />
+          {paths.map((path) => (
+            <NavigateButton key={path} to={path} />
+          ))}
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
 }
 
 function renderDetail(
@@ -201,8 +249,11 @@ describe('product_view 조회 이벤트 (ROC-32, FR-025)', () => {
 
   it('ROC-32: StrictMode(effect 두 번 실행)에서도 상세 1회 진입에 이벤트는 1건만 보낸다', async () => {
     const { calls } = serve();
+    // 캐시에 상세가 이미 있으면 첫 마운트부터 product가 있어, StrictMode의 effect 이중 실행이 전송 effect에 걸린다.
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(productDetailQueryKey(PRODUCT_ID), PRODUCT_DETAIL);
 
-    renderDetail(TEST_AUTH_STATES.consumerComplete, { isStrictMode: true });
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { isStrictMode: true, queryClient });
 
     await findProductHeading();
     await waitFor(() => expect(eventCalls(calls)).toHaveLength(1));
@@ -256,5 +307,51 @@ describe('product_view 조회 이벤트 (ROC-32, FR-025)', () => {
     expect(screen.queryByText(RETRY_LATER_MESSAGE)).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(eventCalls(calls)).toHaveLength(1);
+  });
+});
+
+describe('ProductDetailContainer 검토 보완 (ROC-32)', () => {
+  it('ROC-32: 상품을 보는 중 다시 조회가 연결 실패로 끝나도 보던 상품을 그대로 둔다', async () => {
+    const queryClient = createTestQueryClient();
+    let shouldFail = false;
+    server = mockApi((call) => {
+      if (call.url === '/events') return ACCEPTED;
+      return shouldFail ? 'network-error' : DETAIL;
+    });
+
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { queryClient });
+    await findProductHeading();
+
+    shouldFail = true;
+    await act(() => queryClient.refetchQueries());
+    // 조회 결과 알림은 묶어서 늦게 반영되므로, 화면이 다시 그려질 시간을 둔다.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    expect(screen.getByRole('heading', { level: 1, name: '불맛 마라 비빔면' })).toBeInTheDocument();
+    expect(screen.queryByText(RETRY_LATER_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('ROC-32: A 상품 → 불러오지 못한 B 상품 → A 상품으로 다시 오면 A의 product_view 를 다시 1건 보낸다', async () => {
+    const otherPath = `/shop/products/${OTHER_PRODUCT_ID}`;
+    const { calls } = (server = mockApi((call) => {
+      if (call.url === '/events') return ACCEPTED;
+      return call.url.endsWith(OTHER_PRODUCT_ID) ? NOT_FOUND : DETAIL;
+    }));
+
+    renderNavigableDetail([DETAIL_PATH, otherPath]);
+    await findProductHeading();
+    await waitFor(() => expect(eventCalls(calls)).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('button', { name: `이동 ${otherPath}` }));
+    await screen.findByRole('heading', { level: 1, name: '판매가 끝난 상품이에요' });
+
+    fireEvent.click(screen.getByRole('button', { name: `이동 ${DETAIL_PATH}` }));
+    await findProductHeading();
+
+    await waitFor(() => expect(eventCalls(calls)).toHaveLength(2));
+    expect(eventCalls(calls).map((call) => call.body)).toEqual([
+      { events: [expect.objectContaining({ productId: PRODUCT_ID })] },
+      { events: [expect.objectContaining({ productId: PRODUCT_ID })] },
+    ]);
   });
 });
