@@ -4,7 +4,7 @@ import { postJson } from './client';
 /*
  * 행동 이벤트 API(백엔드 API 명세 §9, 공통 ADR-015·026, backend BehaviorEventController 기준).
  * 소비자만 보낼 수 있다(기업·운영자는 403 CONSUMER_ONLY). 기업·운영자 화면은 부르지 않는다.
- * 전송 실패 시 재시도·임시 큐·배치 모음은 ROC-52에서 이 모듈 위에 붙인다.
+ * 화면은 이 함수를 직접 부르지 않고 src/events/trackEvent(ROC-52: 묶음·재시도·임시 큐)를 쓴다.
  */
 
 export const EVENTS_PATH = '/events';
