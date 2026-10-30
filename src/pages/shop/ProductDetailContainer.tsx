@@ -12,6 +12,7 @@ import type { ProductDetail, ProductQuantitySelection } from '../../components/s
 import { trackEvent } from '../../events/trackEvent';
 import { ROUTES } from '../../routes/paths';
 import { isSafeInternalPath } from '../../routes/postLoginPath';
+import { createUuidV4 } from '../../utils/uuid';
 import { ProductDetailPage } from './ProductDetailPage';
 import { productDetailQueryKey } from './productQueryKeys';
 
@@ -85,7 +86,7 @@ interface BuyNowOrderVariables {
  * - 구매 이벤트(virtual_purchase)는 보내지 않는다. 서버가 주문 저장과 같은 트랜잭션에서 기록한다(공통 ADR-028, 백엔드 ROC-117).
  */
 function useBuyNowOrder() {
-  // 지금 주문 시도의 키. 결제 모달을 열 때만 만든다(마운트 때 만들지 않아 crypto.randomUUID가 없는 환경에서도 상세는 열린다).
+  // 지금 주문 시도의 키. 결제 모달을 열 때만 만든다(마운트 때 만들지 않아 키를 만들 수 없는 환경에서도 상세는 열린다).
   const [attemptKey, setAttemptKey] = useState<string | null>(null);
   // 요청을 보낸 뒤 응답이 오기 전인지. isSubmitting prop은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 입력은 여기서 막는다.
   const inFlightRef = useRef(false);
@@ -107,7 +108,7 @@ function useBuyNowOrder() {
 
   /** 새 주문 시도를 시작한다(결제 모달 열기). */
   function startNewAttempt() {
-    setAttemptKey(crypto.randomUUID());
+    setAttemptKey(createUuidV4());
     inFlightRef.current = false;
     mutation.reset();
   }

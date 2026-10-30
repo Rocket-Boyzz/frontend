@@ -1,4 +1,5 @@
 import { unexpectedResponseError } from './apiError';
+import { createUuidV4 } from '../utils/uuid';
 import { postJson } from './client';
 
 /*
@@ -56,7 +57,7 @@ export function createBehaviorEvent(
   presentedPrice: number,
 ): BehaviorEvent {
   return {
-    id: crypto.randomUUID(),
+    id: createUuidV4(),
     eventType,
     productId,
     presentedPrice,
