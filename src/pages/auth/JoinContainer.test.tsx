@@ -1,5 +1,9 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import App from '../../App';
+import { AuthProvider } from '../../auth/AuthProvider';
 import { RETRY_LATER_MESSAGE } from '../../api/apiError';
 import {
   clearSession,
@@ -9,7 +13,12 @@ import {
 } from '../../auth/session';
 import { readSignupToken, saveSignupToken } from '../../auth/signupToken';
 import { errorBody, mockApi, type MockApiReply } from '../../test/mockApi';
-import { LOCATION_TEST_ID, renderWithRouteSource } from '../../test/renderWithRoute';
+import { LocationProbe } from '../../test/LocationProbe';
+import {
+  createTestQueryClient,
+  LOCATION_TEST_ID,
+  renderWithRouteSource,
+} from '../../test/renderWithRoute';
 import { JOIN_MESSAGES } from './joinMessages';
 
 const JOIN_PATH = '/join';
@@ -278,6 +287,99 @@ describe('추가 정보 입력 가입 연동 (ROC-29)', () => {
 
       await waitFor(() => expectPathname('/home'));
       expect(getSession()).toMatchObject({ role: 'consumer', profileComplete: true });
+    });
+  });
+
+  describe('화면을 떠나는 다른 방법 (검토 지적)', () => {
+    const BROWSER_BACK = '테스트: 브라우저 뒤로 가기';
+    const CONSUMER_SIGNED_IN = { status: 'authenticated', role: 'consumer', profileComplete: true };
+
+    /** 브라우저 뒤로 가기처럼 history를 한 칸 되돌린다. */
+    function HistoryBackButton() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate(-1)}>
+          {BROWSER_BACK}
+        </button>
+      );
+    }
+
+    /** /join 앞에 다른 화면이 history에 있는 상태로 그린다. */
+    function renderJoinAfter(previousPath: string) {
+      startConsumerSignup('signup-1');
+      render(
+        <QueryClientProvider client={createTestQueryClient()}>
+          <AuthProvider source={sessionAuthSource}>
+            <MemoryRouter initialEntries={[previousPath, JOIN_PATH]} initialIndex={1}>
+              <App />
+              <LocationProbe />
+              <HistoryBackButton />
+            </MemoryRouter>
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+    }
+
+    it.each(['/login', '/'])(
+      'ROC-29: 환영 단계에서 브라우저 뒤로 가기로 %s 에 가도 소비자 로그인 상태가 된다',
+      async (previousPath) => {
+        replyWith({ status: 200, data: SIGNED_UP });
+        renderJoinAfter(previousPath);
+        fillProfile();
+        submit();
+        await screen.findByRole('link', { name: '장보기 시작하기' });
+
+        fireEvent.click(screen.getByRole('button', { name: BROWSER_BACK }));
+
+        await waitFor(() => expect(sessionAuthSource.getSnapshot()).toEqual(CONSUMER_SIGNED_IN));
+        expect(getSession()).toMatchObject({ accessToken: 'access-1' });
+        await waitFor(() => expectPathname('/home'));
+        expect(readSignupToken()).toBeNull();
+      },
+    );
+
+    it('ROC-29: StrictMode(effect 두 번 실행)에서도 가입 성공 뒤 환영 화면이 /join에 남는다', async () => {
+      replyWith({ status: 200, data: SIGNED_UP });
+      startConsumerSignup('signup-1');
+      renderWithRouteSource(JOIN_PATH, sessionAuthSource, { isStrictMode: true });
+      fillProfile();
+      submit();
+
+      await screen.findByRole('link', { name: '장보기 시작하기' });
+      expectPathname(JOIN_PATH);
+      // 환영 화면을 떠나기 전에는 로그인 상태로 바꾸지 않는다(바꾸면 JoinGuard가 /home으로 보낸다).
+      expect(getSession()).toBeNull();
+    });
+
+    it('ROC-29: 요청 중 처음으로로 떠난 뒤 401이 와도 /login으로 끌고 가지 않는다', async () => {
+      replyWith({
+        status: 401,
+        data: errorBody('UNAUTHORIZED', '인증이 필요합니다.'),
+        delayMs: 50,
+      });
+      renderJoin();
+      fillProfile();
+      submit();
+
+      fireEvent.click(screen.getAllByRole('link', { name: /처음으로/ })[0]);
+      expectPathname('/');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+      expectPathname('/');
+      expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' });
+      expect(profileCalls()).toHaveLength(1);
+    });
+
+    it('ROC-29: 요청 중 처음으로로 떠난 뒤 가입이 성공하면 소비자 로그인 상태가 된다', async () => {
+      replyWith({ status: 200, data: SIGNED_UP, delayMs: 50 });
+      renderJoin();
+      fillProfile();
+      submit();
+
+      fireEvent.click(screen.getAllByRole('link', { name: /처음으로/ })[0]);
+
+      await waitFor(() => expect(sessionAuthSource.getSnapshot()).toEqual(CONSUMER_SIGNED_IN));
+      await waitFor(() => expectPathname('/home'));
     });
   });
 });
