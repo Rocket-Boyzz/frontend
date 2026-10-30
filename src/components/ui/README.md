@@ -17,7 +17,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 1. Figma에 hover 토큰이 있으면 그 토큰: `primary` 바탕 → `primary-d`
 2. 흰 바탕(`surface`) 조작 요소 → 바탕을 `bg/sunken`(`bg-sunk`)으로
-3. 색이 채워졌는데 hover 토큰이 없는 조작 요소 → `action/ink`를 8% 겹치는 상태 레이어(`state-dim`, `src/index.css`)
+3. 색이 채워졌는데 hover 토큰이 없는 조작 요소 → `action/ink`를 8% 겹치는 상태 레이어(`state-dim`, `src/index.css`). 바탕이 그라데이션(`background-image`)이면 같은 요소에 걸 때 그라데이션을 덮어쓰므로 `::after` 층에 겁니다(`relative overflow-hidden after:pointer-events-none after:absolute after:inset-0 hover:after:state-dim`, [결제 모달 ADR](../../../docs/adr/2026-10-29-checkout-modal-decisions.md))
 4. 글자 링크 → 글자색을 한 단계 진하게(`text-sub` → `text-fg`, `text-fg2` → `text-fg`). 탭처럼 기본 글자가 `text-cap`이면 `text-sub`로 한 단계만 올립니다([보충 ADR](../../../docs/adr/2026-10-29-hover-rule-caption-tab.md)). 어두운 바탕(`ink` 등) 위 글자 링크는 바탕과 대비가 더 큰 쪽으로 한 단계 올립니다(`text-tint2` → `text-on-ink`, [보충 ADR](../../../docs/adr/2026-10-29-hover-rule-dark-background-link.md))
 5. 정보만 보여 주는 요소(Notice·Toast·Skeleton·Icon)에는 hover를 두지 않습니다. 그 안의 버튼은 Button 규칙을 따릅니다.
 6. 비활성 요소에는 hover를 걸지 않습니다(`not-disabled:hover:`·`enabled:hover:`). Button은 `aria-disabled="true"`도 비활성으로 봅니다(`not-disabled:not-aria-disabled:hover:`). 입력칸은 입력 중(포커스)에도 바탕을 바꾸지 않습니다.
@@ -32,6 +32,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | Checkbox 체크                  | 상자 `bg-primary` → `bg-primary-d` | 1    |
 | SelectTileGroup 고르지 않은 타일 | `bg-surface` → `bg-sunk`         | 2, 6 |
 | Modal 닫기 버튼                | 투명 → `bg-sunk`                   | 2    |
+| 가상 카드(SCR-009, 고르지 않음) | 그라데이션 + `::after` `state-dim`  | 3    |
 | 어두운 바탕 위 글자 링크       | `text-tint2` → `text-on-ink`       | 4    |
 | 탭(현재가 아닌 탭)             | `text-cap` → `text-sub`            | 4    |
 | Notice·Toast·Skeleton·Icon     | 없음                               | 5    |
@@ -131,6 +132,28 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 - 브라우저 `<dialog>`의 `showModal()`로 띄워 배경을 비활성으로 만들고, 닫으면 열기 전에 포커스가 있던 요소로 포커스를 돌려줍니다.
 - 열려 있는 동안 배경 스크롤을 막습니다.
+
+### ModalFrame — 패널 모양이 다른 모달
+
+위 동작(포커스 복귀·Esc·딤 클릭·배경 스크롤 막기)만 쓰고 흰 상자는 화면이 직접 그릴 때 씁니다(SCR-009 가상 주문·결제, SCR-010 가상 주문 완료처럼 크기가 다르거나 모바일에서 전체 화면 시트인 모달). 그리는 동안 열려 있으므로 `open`이 false면 부모가 그리지 않습니다.
+
+| props              | 설명                                                                            |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `onClose`          | Esc·딤 클릭·브라우저가 닫은 경우                                                |
+| `labelledBy`       | 모달 이름이 되는 제목의 id                                                      |
+| `describedBy`      | 모달 설명이 되는 요소의 id                                                      |
+| `isDismissible`    | false면 Esc·딤 클릭으로 닫지 않음(결제 처리 중). 기본 true                      |
+| `paddingClassName` | 화면 가장자리와 패널 사이 여백. 기본 `p-4`. 모바일 전체 화면 시트는 `p-0 xl:p-4` |
+| `children`         | 패널. 크기·모서리·그림자(`shadow-modal`)는 패널이 정함                          |
+
+```tsx
+<ModalFrame onClose={onClose} labelledBy={titleId} paddingClassName="p-0 xl:p-4">
+  <div className="flex h-full w-full flex-col bg-surface xl:h-auto xl:w-130 xl:rounded-md xl:shadow-modal">
+    <h2 id={titleId}>가상 주문·결제</h2>
+    …
+  </div>
+</ModalFrame>
+```
 
 ```tsx
 <ConfirmModal

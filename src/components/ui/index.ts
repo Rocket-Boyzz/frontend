@@ -12,7 +12,14 @@ export {
 export { Icon, type IconProps } from './Icon';
 export { ICON_NAMES, type IconName } from './iconSources';
 export { Logo, type LogoProps, type LogoVariant, SERVICE_NAME } from './Logo';
-export { ConfirmModal, type ConfirmModalProps, Modal, type ModalProps } from './Modal';
+export {
+  ConfirmModal,
+  type ConfirmModalProps,
+  Modal,
+  ModalFrame,
+  type ModalFrameProps,
+  type ModalProps,
+} from './Modal';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { QTY_STEPPER_MAX, QTY_STEPPER_MIN, QtyStepper, type QtyStepperProps } from './QtyStepper';
 export {

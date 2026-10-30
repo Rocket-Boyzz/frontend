@@ -75,6 +75,30 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(handleBuyNow).toHaveBeenLastCalledWith({ productId: 'p-squid', quantity: 2 });
   });
 
+  it('ROC-33: 바로 구매를 누르면 그 상품·수량으로 가상 주문·결제 모달이 열리고, 결제하기는 콜백으로 넘긴다', () => {
+    const handleSubmitBuyNow = vi.fn();
+    renderDetail({ onSubmitBuyNow: handleSubmitBuyNow });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: '수량 늘리기' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    const dialog = screen.getByRole('dialog', { name: '가상 주문·결제' });
+    expect(within(dialog).getByText('주문 상품 1종 · 2개')).toBeInTheDocument();
+    expect(within(dialog).getByText('버터풍미 오징어채 × 2')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /가상 결제임을 확인했습니다/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '9,800원 가상 결제하기' }));
+    expect(handleSubmitBuyNow).toHaveBeenCalledWith(
+      { productId: 'p-squid', quantity: 2 },
+      { paymentMethod: 'card', payLabel: '새벽카드' },
+    );
+
+    // 닫으면 상세 화면으로 돌아간다.
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('담기·구매를 할 수 없는 사용자(운영자)에게는 수량·담기·구매 영역을 숨긴다', () => {
     renderDetail({ canPurchase: false });
 

@@ -73,6 +73,17 @@
   --color-illust-gray: #c9cce0; /* 그림 속 상품 카드 */
   --color-start-from: #fff4e8; /* 시작 영역 그라데이션 시작 */
 
+  /*
+   * SCR-009 가상 카드(새벽·노을·한입카드, 128:1599·128:1602·128:1605) 그라데이션. Foundations 변수가 없어 프레임 값을 옮겼다.
+   * 왼쪽(from)에서 오른쪽(to)으로 칠한다. 카드 글자는 흰색(text/on-ink)이다.
+   */
+  --color-vcard-dawn-from: #1b2340;
+  --color-vcard-dawn-to: #3a3466;
+  --color-vcard-sunset-from: #e0703a;
+  --color-vcard-sunset-to: #9c4318;
+  --color-vcard-bite-from: #2b2b2b;
+  --color-vcard-bite-to: #5a5a5a;
+
   /* 소셜 로그인 브랜드 색. Figma Social Button(177:122) 설명대로 각 서비스 고유 색을 그대로 쓴다. */
   --color-kakao: #fee500;
   --color-kakao-ink: #191919;

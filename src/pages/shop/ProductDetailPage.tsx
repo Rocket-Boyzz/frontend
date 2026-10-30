@@ -1,6 +1,8 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import backIcon16 from '../../assets/shop/icon-back-16.svg';
+import { CheckoutModal } from '../../components/checkout/CheckoutModal';
+import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
@@ -53,8 +55,16 @@ export interface ProductDetailPageProps {
   canPurchase?: boolean;
   /** 장바구니 담기. 장바구니 저장과 cart_add 이벤트는 ROC-38. */
   onAddToCart?: (selection: ProductQuantitySelection) => void;
-  /** 바로 구매. 결제 모달은 ROC-33. */
+  /**
+   * '바로 구매'를 누를 때. 화면은 이와 함께 그 상품·수량으로 가상 주문·결제 모달(SCR-009)을 연다.
+   * 모달 안에서 결제하기를 누른 것은 onSubmitBuyNow로 따로 넘긴다.
+   */
   onBuyNow?: (selection: ProductQuantitySelection) => void;
+  /**
+   * 바로 구매 모달의 '가상 결제하기'(동의 후). 누를 때의 상품·수량과 고른 결제 수단을 넘긴다.
+   * 주문 요청(POST /virtual-orders, purchasePath 'direct')과 완료 모달 전환은 ROC-34.
+   */
+  onSubmitBuyNow?: (selection: ProductQuantitySelection, submission: CheckoutSubmission) => void;
   /** 모바일 상단 장바구니 아이콘. canPurchase가 false면 두지 않는다. 장바구니 모달은 ROC-37. */
   onOpenCart?: () => void;
 }
@@ -144,6 +154,7 @@ interface ProductBodyProps {
   canPurchase: boolean;
   onAddToCart?: (selection: ProductQuantitySelection) => void;
   onBuyNow?: (selection: ProductQuantitySelection) => void;
+  onSubmitBuyNow?: (selection: ProductQuantitySelection, submission: CheckoutSubmission) => void;
   onOpenCart?: () => void;
 }
 
@@ -156,13 +167,21 @@ function ProductBody({
   canPurchase,
   onAddToCart,
   onBuyNow,
+  onSubmitBuyNow,
   onOpenCart,
 }: ProductBodyProps) {
   const [quantity, setQuantity] = useState(QTY_STEPPER_MIN);
+  // 바로 구매 모달에 담은 수량. 모달이 열린 동안 뒤의 수량을 바꿔도 주문 내용은 누른 때 그대로다. null이면 닫힘.
+  const [buyNowQuantity, setBuyNowQuantity] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('description');
   const selection: ProductQuantitySelection = { productId: product.id, quantity };
   // 표시 가격 × 수량. 할인·반올림 없이 받은 가격으로만 계산한다(D11).
   const total = product.price * quantity;
+
+  function handleBuyNow() {
+    onBuyNow?.(selection);
+    setBuyNowQuantity(quantity);
+  }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -242,11 +261,7 @@ function ProductBody({
                   <Button className="min-w-0 flex-1" onClick={() => onAddToCart?.(selection)}>
                     장바구니 담기
                   </Button>
-                  <Button
-                    variant="point"
-                    className="min-w-0 flex-1"
-                    onClick={() => onBuyNow?.(selection)}
-                  >
+                  <Button variant="point" className="min-w-0 flex-1" onClick={handleBuyNow}>
                     바로 가상 구매
                   </Button>
                 </div>
@@ -337,15 +352,29 @@ function ProductBody({
             <Button className="min-w-0 flex-1" onClick={() => onAddToCart?.(selection)}>
               담기
             </Button>
-            <Button
-              variant="point"
-              className="min-w-0 flex-1"
-              onClick={() => onBuyNow?.(selection)}
-            >
+            <Button variant="point" className="min-w-0 flex-1" onClick={handleBuyNow}>
               바로 구매
             </Button>
           </div>
         </>
+      )}
+
+      {canPurchase && buyNowQuantity !== null && (
+        <CheckoutModal
+          open
+          items={[
+            {
+              productId: product.id,
+              productName: product.name,
+              price: product.price,
+              quantity: buyNowQuantity,
+            },
+          ]}
+          onClose={() => setBuyNowQuantity(null)}
+          onSubmit={(submission) =>
+            onSubmitBuyNow?.({ productId: product.id, quantity: buyNowQuantity }, submission)
+          }
+        />
       )}
     </>
   );
@@ -376,7 +405,8 @@ function DetailSkeleton() {
 /**
  * SCR-007 상품 상세 페이지(Figma 98:268 데스크톱, 102:1149 모바일 390). PoC 모달을 페이지로 바꿨다(D4).
  * 찜·옵션·브랜드·상품 유형 배지·구매 반응 탭은 두지 않는다(BR-014·D2·D21·D22). 가격은 고정 표시(D11).
- * 조회·product_view 이벤트(ROC-32), 담기(ROC-38), 바로 구매(ROC-33)는 props와 콜백으로 연결한다.
+ * 조회·product_view 이벤트(ROC-32), 담기(ROC-38)는 props와 콜백으로 연결한다.
+ * 바로 구매는 가상 주문·결제 모달(SCR-009, ROC-33)을 열고, 결제 요청·완료 전환은 ROC-34가 onSubmitBuyNow로 연결한다.
  */
 export function ProductDetailPage({
   product,
@@ -390,6 +420,7 @@ export function ProductDetailPage({
   canPurchase = true,
   onAddToCart,
   onBuyNow,
+  onSubmitBuyNow,
   onOpenCart,
 }: ProductDetailPageProps) {
   if (isLoading) {
@@ -451,6 +482,7 @@ export function ProductDetailPage({
         canPurchase={canPurchase}
         onAddToCart={onAddToCart}
         onBuyNow={onBuyNow}
+        onSubmitBuyNow={onSubmitBuyNow}
         onOpenCart={onOpenCart}
       />
     </main>
