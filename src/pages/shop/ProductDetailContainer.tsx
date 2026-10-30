@@ -1,12 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { type ApiError, toApiError } from '../../api/apiError';
 import { createBehaviorEvent, sendBehaviorEvents } from '../../api/events';
 import { getProduct, isProductId, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
+import { createVirtualOrder, type VirtualOrder } from '../../api/virtualOrders';
 import { useAuth } from '../../auth/useAuth';
+import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes';
 import { toLoadError } from '../../components/shop/loadError';
-import type { ProductDetail } from '../../components/shop/productTypes';
+import type { ProductDetail, ProductQuantitySelection } from '../../components/shop/productTypes';
 import { ROUTES } from '../../routes/paths';
 import { isSafeInternalPath } from '../../routes/postLoginPath';
 import { ProductDetailPage } from './ProductDetailPage';
@@ -49,6 +51,57 @@ function useProductViewEvent(product: ProductDetail | undefined, canSend: boolea
   }, [canSend, product]);
 }
 
+interface BuyNowOrderVariables {
+  selection: ProductQuantitySelection;
+  submission: CheckoutSubmission;
+  idempotencyKey: string;
+}
+
+/**
+ * 바로 구매 주문(POST /virtual-orders, purchasePath 'direct', ROC-34).
+ * - 주문은 다시 보내면 중복될 수 있어 자동으로 재시도하지 않는다(retry: false). 사용자가 결제하기를 다시 누를 때만 보낸다.
+ * - Idempotency-Key는 결제 모달을 연 한 번의 주문 시도마다 새로 만들고, 그 시도 안에서 실패 후 다시 누르면 같은 값을 쓴다.
+ * - 구매 이벤트(virtual_purchase)는 보내지 않는다. 서버가 주문 저장과 같은 트랜잭션에서 기록한다(공통 ADR-028, 백엔드 ROC-117).
+ */
+function useBuyNowOrder() {
+  // 지금 주문 시도의 키. 결제 모달을 열 때·완료 모달을 닫을 때 새로 만든다.
+  const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
+  const mutation = useMutation<VirtualOrder, ApiError, BuyNowOrderVariables>({
+    mutationFn: ({ selection, submission, idempotencyKey }) =>
+      createVirtualOrder(
+        {
+          purchasePath: 'direct',
+          items: [{ productId: selection.productId, quantity: selection.quantity }],
+          payLabel: submission.payLabel,
+        },
+        idempotencyKey,
+      ),
+    retry: false,
+  });
+  // TanStack Query는 결과 알림을 다음 틱에 묶어 보내 reset()이 바로 화면에 반영되지 않는다.
+  // 지난 시도의 오류·완료 주문이 새 모달에 잠깐이라도 보이지 않도록, 지금 시도의 키로 보낸 결과만 쓴다.
+  const isCurrentAttempt = mutation.variables?.idempotencyKey === attemptKey;
+
+  /** 새 주문 시도를 시작한다(결제 모달 열기, 완료 모달 닫기). */
+  function startNewAttempt() {
+    setAttemptKey(crypto.randomUUID());
+    mutation.reset();
+  }
+
+  function submit(selection: ProductQuantitySelection, submission: CheckoutSubmission) {
+    mutation.mutate({ selection, submission, idempotencyKey: attemptKey });
+  }
+
+  return {
+    startNewAttempt,
+    submit,
+    isSubmitting: isCurrentAttempt && mutation.isPending,
+    // 4xx는 서버 message, 연결 실패·5xx·시간 초과는 통일 문구(toLoadError → getApiErrorMessage).
+    error: isCurrentAttempt ? toLoadError(mutation.error) : undefined,
+    order: isCurrentAttempt ? mutation.data : undefined,
+  };
+}
+
 /** 상품 한 개의 상세 조회 화면. 상품마다 새로 시작하도록 key={productId}로 그린다. */
 function ProductDetailView({ productId }: { productId: string }) {
   const location = useLocation();
@@ -65,6 +118,7 @@ function ProductDetailView({ productId }: { productId: string }) {
   });
 
   useProductViewEvent(query.data, isConsumer);
+  const buyNow = useBuyNowOrder();
 
   // 다시 조회 중 상품이 내려갔으면(404) 보던 상품 대신 판매 종료 안내를 보인다.
   const isUnavailable = !isValidId || query.error?.code === PRODUCT_NOT_FOUND_CODE;
@@ -80,6 +134,12 @@ function ProductDetailView({ productId }: { productId: string }) {
       onRetry={() => void query.refetch()}
       isUnavailable={isUnavailable}
       canPurchase={isConsumer}
+      onBuyNow={buyNow.startNewAttempt}
+      onSubmitBuyNow={buyNow.submit}
+      isSubmittingBuyNow={buyNow.isSubmitting}
+      buyNowError={buyNow.error}
+      completedOrder={buyNow.order}
+      onCloseOrderComplete={buyNow.startNewAttempt}
     />
   );
 }
@@ -88,7 +148,7 @@ function ProductDetailView({ productId }: { productId: string }) {
  * SCR-007 상품 상세 조회 연동(ROC-32). GET /products/{productId}를 불러 ProductDetailPage에 넘긴다.
  * 404 PRODUCT_NOT_FOUND와 형식이 틀린 상품 id는 판매가 끝난 상품 안내, 그 밖의 실패는 다시 시도할 수 있는 오류 상태다.
  * 분류 이름(categoryName·categoryPath)은 GET /categories가 백엔드에 없어 넘기지 않는다.
- * 담기·바로 구매 요청은 ROC-38·34가 콜백으로 연결한다.
+ * 바로 구매 주문(ROC-34)은 이 컨테이너가 요청·상태를 갖고 화면에 넘긴다. 담기는 ROC-38이 콜백으로 연결한다.
  *
  * 같은 라우트 안에서 다른 상품으로 옮겨 가도(A → B → A) 진입마다 조회 이벤트를 보내도록 상품 id를 key로 둔다.
  */

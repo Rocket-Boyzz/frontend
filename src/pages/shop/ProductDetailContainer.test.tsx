@@ -8,9 +8,11 @@ import { AuthProvider } from '../../auth/AuthProvider';
 import { createStaticAuthSource } from '../../auth/staticAuthSource';
 import type { AuthState } from '../../auth/types';
 import type { ProductDetail } from '../../components/shop/productTypes';
+import { ROUTES } from '../../routes/paths';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../../test/mockApi';
 import {
   createTestQueryClient,
+  LOCATION_TEST_ID,
   renderWithRouteSource,
   TEST_AUTH_STATES,
 } from '../../test/renderWithRoute';
@@ -368,5 +370,187 @@ describe('ProductDetailContainer 검토 보완 (ROC-32)', () => {
       { events: [expect.objectContaining({ productId: PRODUCT_ID })] },
       { events: [expect.objectContaining({ productId: PRODUCT_ID })] },
     ]);
+  });
+});
+
+describe('바로 구매 주문 연동 (ROC-34)', () => {
+  const ORDER_ID = '6a1f0c2d-3b4e-4f5a-8b6c-7d8e9f0a1b2c';
+  const CREATED: MockApiReply = {
+    status: 201,
+    data: {
+      id: ORDER_ID,
+      orderNo: 'VO-20261030-0001',
+      purchasePath: 'direct',
+      totalAmount: 9000,
+      payLabel: '새벽카드',
+      items: [
+        {
+          productId: PRODUCT_ID,
+          productName: '불맛 마라 비빔면',
+          presentedPrice: 4500,
+          quantity: 2,
+        },
+      ],
+      createdAt: '2026-10-30T01:02:03.456Z',
+    },
+  };
+
+  function orderCalls(calls: MockApiCall[]) {
+    return calls.filter((call) => call.url === '/virtual-orders');
+  }
+
+  /** 상세 → 수량 2 → 바로 구매 → 동의 → 결제하기까지 누른다. */
+  async function submitBuyNow({ isFirstOpen = true } = {}) {
+    if (isFirstOpen) {
+      await findProductHeading();
+      fireEvent.click(screen.getAllByRole('button', { name: '수량 늘리기' })[0]);
+    }
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+    const dialog = screen.getByRole('dialog', { name: '가상 주문·결제' });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /가상 결제임을 확인했습니다/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '9,000원 가상 결제하기' }));
+  }
+
+  function serveOrder(orderReply: () => MockApiReply) {
+    server = mockApi((call) => {
+      if (call.url === '/events') return ACCEPTED;
+      if (call.url === '/virtual-orders') return orderReply();
+      return DETAIL;
+    });
+    return server;
+  }
+
+  it('ROC-34: 결제하기를 누르면 POST /virtual-orders 에 direct·상품 id·수량·결제 수단 이름과 Idempotency-Key를 보내고, 성공하면 완료 모달에 주문번호와 실제 지출 0원을 보인다', async () => {
+    const { calls } = serveOrder(() => CREATED);
+
+    renderDetail();
+    await submitBuyNow();
+
+    const complete = await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    expect(within(complete).getByText('VO-20261030-0001')).toBeInTheDocument();
+    expect(within(complete).getByText('새벽카드 (가상)')).toBeInTheDocument();
+    expect(within(complete).getByText('9,000원')).toBeInTheDocument();
+    expect(within(complete).getByText('실제로 나간 돈')).toBeInTheDocument();
+    expect(within(complete).getByText('0원')).toBeInTheDocument();
+    expect(within(complete).getByText('실제로 결제되거나 배송되지 않아요.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '가상 주문·결제' })).not.toBeInTheDocument();
+
+    const [call] = orderCalls(calls);
+    expect(call.method).toBe('POST');
+    expect(call.body).toEqual({
+      purchasePath: 'direct',
+      items: [{ productId: PRODUCT_ID, quantity: 2 }],
+      payLabel: '새벽카드',
+    });
+    expect(call.headers.get('Idempotency-Key')).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it('ROC-34: 요청 중에는 처리 중 단계를 보이고 닫을 수 없다', async () => {
+    serveOrder(() => ({ ...CREATED, delayMs: 50 }) as MockApiReply);
+
+    renderDetail();
+    await submitBuyNow();
+
+    const processing = await screen.findByRole('dialog', { name: '가상 결제 진행 중' });
+    expect(within(processing).queryByRole('button', { name: '닫기' })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' }),
+    ).toBeInTheDocument();
+  });
+
+  it('ROC-34: 실패하면 결제 모달로 돌아와 서버 문구·요청 ID를 보이고, 다시 누르면 같은 Idempotency-Key로 보낸다', async () => {
+    let shouldFail = true;
+    const { calls } = serveOrder(() => {
+      if (!shouldFail) return CREATED;
+      shouldFail = false;
+      return { status: 400, data: errorBody('PRODUCT_NOT_LISTED', '진열 중이 아닌 상품입니다.') };
+    });
+
+    renderDetail();
+    await submitBuyNow();
+
+    const dialog = await screen.findByRole('dialog', { name: '가상 주문·결제' });
+    expect(await within(dialog).findByText('진열 중이 아닌 상품입니다.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/req_test/)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '9,000원 가상 결제하기' }));
+    expect(
+      await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' }),
+    ).toBeInTheDocument();
+
+    const [first, second] = orderCalls(calls);
+    expect(second.headers.get('Idempotency-Key')).toBe(first.headers.get('Idempotency-Key'));
+  });
+
+  it('ROC-34: 연결 실패·5xx는 통일된 다시 시도 문구를 보이고 주문을 다시 보내지 않는다(재시도 없음)', async () => {
+    const { calls } = serveOrder(() => ({
+      status: 500,
+      data: errorBody('INTERNAL_ERROR', '내부 오류 상세'),
+    }));
+
+    renderDetail();
+    await submitBuyNow();
+
+    const dialog = await screen.findByRole('dialog', { name: '가상 주문·결제' });
+    expect(await within(dialog).findByText(RETRY_LATER_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText('내부 오류 상세')).not.toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(orderCalls(calls)).toHaveLength(1);
+  });
+
+  it('ROC-34: 결제 모달을 닫았다 다시 열면 이전 오류는 사라지고 새 Idempotency-Key로 보낸다', async () => {
+    let shouldFail = true;
+    const { calls } = serveOrder(() => {
+      if (!shouldFail) return CREATED;
+      shouldFail = false;
+      return 'network-error';
+    });
+
+    renderDetail();
+    await submitBuyNow();
+    const dialog = await screen.findByRole('dialog', { name: '가상 주문·결제' });
+    await within(dialog).findByText(RETRY_LATER_MESSAGE);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    await submitBuyNow({ isFirstOpen: false });
+    expect(screen.queryByText(RETRY_LATER_MESSAGE)).not.toBeInTheDocument();
+    await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+
+    const [first, second] = orderCalls(calls);
+    expect(second.headers.get('Idempotency-Key')).not.toBe(first.headers.get('Idempotency-Key'));
+  });
+
+  it('ROC-34: 완료 모달의 쇼핑 계속하기를 누르면 모달이 닫히고 상세 화면으로 돌아간다', async () => {
+    serveOrder(() => CREATED);
+
+    renderDetail();
+    await submitBuyNow();
+    const complete = await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    expect(within(complete).getByRole('link', { name: /주문 내역/ })).toHaveAttribute(
+      'href',
+      ROUTES.myPage.path,
+    );
+
+    fireEvent.click(within(complete).getByRole('button', { name: '쇼핑 계속하기' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '불맛 마라 비빔면' })).toBeInTheDocument();
+    expect(screen.getByTestId(LOCATION_TEST_ID)).toHaveTextContent(DETAIL_PATH);
+  });
+
+  it('ROC-34: 브라우저는 virtual_purchase 이벤트를 보내지 않는다(서버가 주문과 함께 기록)', async () => {
+    const { calls } = serveOrder(() => CREATED);
+
+    renderDetail();
+    await submitBuyNow();
+    await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const eventTypes = eventCalls(calls).flatMap((call) =>
+      (call.body as { events: { eventType: string }[] }).events.map((event) => event.eventType),
+    );
+    expect(eventTypes).toEqual(['product_view']);
   });
 });
