@@ -40,7 +40,8 @@ function readSummary(value: unknown): ProductSummary | null {
     !isRecord(value) ||
     !isNonEmptyString(value.id) ||
     typeof value.name !== 'string' ||
-    typeof value.price !== 'number' ||
+    // 금액은 원 단위 정수(api-convention). 화면 가격이 곧 이벤트 presentedPrice라 소수·NaN을 받지 않는다.
+    !Number.isInteger(value.price) ||
     typeof value.unitLabel !== 'string' ||
     typeof value.categoryId !== 'number'
   ) {
@@ -51,7 +52,8 @@ function readSummary(value: unknown): ProductSummary | null {
   return {
     id: value.id,
     name: value.name,
-    price: value.price,
+    // Number.isInteger는 타입을 좁히지 않아 위에서 확인한 값을 숫자로 적는다.
+    price: value.price as number,
     unitLabel: value.unitLabel,
     imageUrl,
     categoryId: value.categoryId,

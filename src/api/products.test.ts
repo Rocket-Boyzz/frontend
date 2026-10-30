@@ -116,3 +116,19 @@ describe('장보기 상품 상세 API (ROC-32)', () => {
     });
   });
 });
+
+describe('가격 형식 확인 (ROC-32 검토)', () => {
+  it.each([4500.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'ROC-32: price가 원 단위 정수가 아니면(%s) UNEXPECTED_RESPONSE로 실패한다',
+    async (price) => {
+      server = mockApi(() => ({
+        status: 200,
+        data: { items: [{ ...ITEM, price }], nextCursor: null },
+      }));
+
+      await expect(getProducts()).rejects.toMatchObject({
+        code: CLIENT_ERROR_CODES.unexpectedResponse,
+      });
+    },
+  );
+});
