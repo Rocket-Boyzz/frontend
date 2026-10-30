@@ -2,5 +2,8 @@ node_modules
 dist
 coverage
 .env
+# 지금은 .env 하나만 쓴다. 예전 안내대로 만든 .env.local 등이 실수로 커밋되지 않게 함께 막아 둔다.
+.env.local
+.env.*.local
 *.log
 .DS_Store
