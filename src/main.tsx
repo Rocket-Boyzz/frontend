@@ -2,6 +2,7 @@ import React, { type ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { shouldRetryQuery } from './api/queryRetry';
 import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
 import { clearQueriesOnSignOut } from './auth/clearQueriesOnSignOut';
@@ -14,7 +15,8 @@ import '@fontsource/noto-sans-kr/400.css';
 import '@fontsource/noto-sans-kr/700.css';
 import './index.css';
 
-const queryClient = new QueryClient();
+// 4xx는 다시 보내지 않고 연결 실패·5xx만 제한해 다시 보낸다(ROC-32). 기본값(3회)이면 404 상품도 몇 초 뒤에야 안내가 나온다.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: shouldRetryQuery } } });
 
 interface AuthSetup {
   source: AuthSource;
