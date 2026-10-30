@@ -3,8 +3,12 @@ import {
   getVitestCucumberConfiguration,
   setVitestCucumberConfiguration,
 } from '@amiceli/vitest-cucumber';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// findBy·waitFor 기본 대기(1초)는 전체 테스트를 병렬로 돌릴 때 앱 라우트를 처음 그리는 테스트가 넘길 때가 있어
+// 간헐적으로 실패했다(ROC-34 검토에서 1~2초 측정). 실제로 기다리는 시간은 그대로이고 상한만 3초로 늘린다.
+configure({ asyncUtilTimeout: 3000 });
 
 // Vitest 전역(globals)을 켜지 않았으므로 Testing Library의 자동 정리가 동작하지 않는다.
 // .feature.spec 파일은 vitest-cucumber가 단계(Given·When·Then)마다 테스트를 따로 돌린다.

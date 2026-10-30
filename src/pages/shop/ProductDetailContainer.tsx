@@ -1,12 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { type ApiError, toApiError } from '../../api/apiError';
 import { createBehaviorEvent, sendBehaviorEvents } from '../../api/events';
 import { getProduct, isProductId, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
+import { createVirtualOrder, type VirtualOrder } from '../../api/virtualOrders';
 import { useAuth } from '../../auth/useAuth';
+import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes';
 import { toLoadError } from '../../components/shop/loadError';
-import type { ProductDetail } from '../../components/shop/productTypes';
+import type { LoadError } from '../../components/shop/LoadErrorNotice';
+import type { ProductDetail, ProductQuantitySelection } from '../../components/shop/productTypes';
 import { ROUTES } from '../../routes/paths';
 import { isSafeInternalPath } from '../../routes/postLoginPath';
 import { ProductDetailPage } from './ProductDetailPage';
@@ -49,6 +52,101 @@ function useProductViewEvent(product: ProductDetail | undefined, canSend: boolea
   }, [canSend, product]);
 }
 
+/**
+ * 주문 결과를 알 수 없을 때(응답을 받지 못함: 시간 초과·연결 끊김, 또는 게이트웨이 502·503·504) 보이는 문구.
+ * 서버가 주문을 이미 저장했을 수 있어 "다시 시도"만 권하면 같은 주문이 두 번 생길 수 있다(ROC-34 브라우저 확인에서 실제로 발생).
+ * 백엔드가 Idempotency-Key를 읽기 전(ROC-126)까지의 완화책이다.
+ */
+export const ORDER_RESULT_UNKNOWN_MESSAGE =
+  '주문 결과를 확인하지 못했어요. 주문이 이미 접수됐을 수 있으니 주문 내역을 확인한 뒤 다시 시도해 주세요.';
+
+const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/** 주문 결과를 알 수 없는 실패인지. 응답을 받은 4xx·500은 주문이 저장되지 않았다고 본다. */
+function isOrderResultUnknown(error: ApiError): boolean {
+  return error.status === null || GATEWAY_STATUSES.has(error.status);
+}
+
+function toOrderError(error: ApiError | null): LoadError | undefined {
+  if (!error) return undefined;
+  if (!isOrderResultUnknown(error)) return toLoadError(error);
+  return {
+    message: ORDER_RESULT_UNKNOWN_MESSAGE,
+    ...(error.requestId && { requestId: error.requestId }),
+  };
+}
+
+interface BuyNowOrderVariables {
+  selection: ProductQuantitySelection;
+  submission: CheckoutSubmission;
+  idempotencyKey: string;
+}
+
+/**
+ * 바로 구매 주문(POST /virtual-orders, purchasePath 'direct', ROC-34).
+ * - 주문은 다시 보내면 중복될 수 있어 자동으로 재시도하지 않는다(retry: false). 사용자가 결제하기를 다시 누를 때만 보낸다.
+ * - Idempotency-Key는 결제 모달을 연 한 번의 주문 시도마다 새로 만들고, 그 시도 안에서 실패 후 다시 누르면 같은 값을 쓴다.
+ * - 구매 이벤트(virtual_purchase)는 보내지 않는다. 서버가 주문 저장과 같은 트랜잭션에서 기록한다(공통 ADR-028, 백엔드 ROC-117).
+ */
+function useBuyNowOrder() {
+  // 지금 주문 시도의 키. 결제 모달을 열 때만 만든다(마운트 때 만들지 않아 crypto.randomUUID가 없는 환경에서도 상세는 열린다).
+  const [attemptKey, setAttemptKey] = useState<string | null>(null);
+  // 요청을 보낸 뒤 응답이 오기 전인지. isSubmitting prop은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 입력은 여기서 막는다.
+  const inFlightRef = useRef(false);
+  const mutation = useMutation<VirtualOrder, ApiError, BuyNowOrderVariables>({
+    mutationFn: ({ selection, submission, idempotencyKey }) =>
+      createVirtualOrder(
+        {
+          purchasePath: 'direct',
+          items: [{ productId: selection.productId, quantity: selection.quantity }],
+          payLabel: submission.payLabel,
+        },
+        idempotencyKey,
+      ),
+    retry: false,
+  });
+  // TanStack Query는 결과 알림을 다음 틱에 묶어 보내 reset()이 바로 화면에 반영되지 않는다.
+  // 지난 시도의 오류·완료 주문이 새 모달에 잠깐이라도 보이지 않도록, 지금 시도의 키로 보낸 결과만 쓴다.
+  const isCurrentAttempt = attemptKey !== null && mutation.variables?.idempotencyKey === attemptKey;
+
+  /** 새 주문 시도를 시작한다(결제 모달 열기). */
+  function startNewAttempt() {
+    setAttemptKey(crypto.randomUUID());
+    inFlightRef.current = false;
+    mutation.reset();
+  }
+
+  /** 완료 모달을 닫는다. 다음 바로 구매가 새 시도를 시작하므로 키를 비워 둔다. */
+  function finishAttempt() {
+    setAttemptKey(null);
+    inFlightRef.current = false;
+    mutation.reset();
+  }
+
+  function submit(selection: ProductQuantitySelection, submission: CheckoutSubmission) {
+    if (!attemptKey || inFlightRef.current) return;
+    inFlightRef.current = true;
+    mutation.mutate(
+      { selection, submission, idempotencyKey: attemptKey },
+      {
+        onSettled: () => {
+          inFlightRef.current = false;
+        },
+      },
+    );
+  }
+
+  return {
+    startNewAttempt,
+    finishAttempt,
+    submit,
+    isSubmitting: isCurrentAttempt && mutation.isPending,
+    // 4xx는 서버 message, 응답을 받은 500은 통일 문구, 결과를 알 수 없는 실패는 주문 내역 확인 안내.
+    error: isCurrentAttempt ? toOrderError(mutation.error) : undefined,
+    order: isCurrentAttempt ? mutation.data : undefined,
+  };
+}
+
 /** 상품 한 개의 상세 조회 화면. 상품마다 새로 시작하도록 key={productId}로 그린다. */
 function ProductDetailView({ productId }: { productId: string }) {
   const location = useLocation();
@@ -65,6 +163,7 @@ function ProductDetailView({ productId }: { productId: string }) {
   });
 
   useProductViewEvent(query.data, isConsumer);
+  const buyNow = useBuyNowOrder();
 
   // 다시 조회 중 상품이 내려갔으면(404) 보던 상품 대신 판매 종료 안내를 보인다.
   const isUnavailable = !isValidId || query.error?.code === PRODUCT_NOT_FOUND_CODE;
@@ -80,6 +179,12 @@ function ProductDetailView({ productId }: { productId: string }) {
       onRetry={() => void query.refetch()}
       isUnavailable={isUnavailable}
       canPurchase={isConsumer}
+      onBuyNow={buyNow.startNewAttempt}
+      onSubmitBuyNow={buyNow.submit}
+      isSubmittingBuyNow={buyNow.isSubmitting}
+      buyNowError={buyNow.error}
+      completedOrder={buyNow.order}
+      onCloseOrderComplete={buyNow.finishAttempt}
     />
   );
 }
@@ -88,7 +193,7 @@ function ProductDetailView({ productId }: { productId: string }) {
  * SCR-007 상품 상세 조회 연동(ROC-32). GET /products/{productId}를 불러 ProductDetailPage에 넘긴다.
  * 404 PRODUCT_NOT_FOUND와 형식이 틀린 상품 id는 판매가 끝난 상품 안내, 그 밖의 실패는 다시 시도할 수 있는 오류 상태다.
  * 분류 이름(categoryName·categoryPath)은 GET /categories가 백엔드에 없어 넘기지 않는다.
- * 담기·바로 구매 요청은 ROC-38·34가 콜백으로 연결한다.
+ * 바로 구매 주문(ROC-34)은 이 컨테이너가 요청·상태를 갖고 화면에 넘긴다. 담기는 ROC-38이 콜백으로 연결한다.
  *
  * 같은 라우트 안에서 다른 상품으로 옮겨 가도(A → B → A) 진입마다 조회 이벤트를 보내도록 상품 id를 key로 둔다.
  */

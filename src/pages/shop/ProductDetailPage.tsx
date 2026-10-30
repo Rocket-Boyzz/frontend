@@ -2,7 +2,12 @@ import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import backIcon16 from '../../assets/shop/icon-back-16.svg';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
-import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes';
+import type {
+  CheckoutError,
+  CheckoutSubmission,
+  CompletedOrder,
+} from '../../components/checkout/checkoutTypes';
+import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
@@ -62,9 +67,17 @@ export interface ProductDetailPageProps {
   onBuyNow?: (selection: ProductQuantitySelection) => void;
   /**
    * 바로 구매 모달의 '가상 결제하기'(동의 후). 누를 때의 상품·수량과 고른 결제 수단을 넘긴다.
-   * 주문 요청(POST /virtual-orders, purchasePath 'direct')과 완료 모달 전환은 ROC-34.
+   * 주문 요청(POST /virtual-orders, purchasePath 'direct')은 부르는 쪽이 한다(ROC-34).
    */
   onSubmitBuyNow?: (selection: ProductQuantitySelection, submission: CheckoutSubmission) => void;
+  /** 바로 구매 주문 요청 중. 결제 모달이 처리 중 단계로 바뀌고 닫을 수 없다(ROC-34). */
+  isSubmittingBuyNow?: boolean;
+  /** 바로 구매 주문 실패. 결제 모달에 문구·요청 ID를 보이고 다시 누를 수 있다(ROC-34). */
+  buyNowError?: CheckoutError;
+  /** 바로 구매로 만든 주문. 있으면 결제 모달 대신 가상 주문 완료 모달(SCR-010)을 보인다(ROC-34). */
+  completedOrder?: CompletedOrder;
+  /** 완료 모달의 '쇼핑 계속하기'·닫기. 화면은 결제 모달도 닫고 상세로 돌아간다. 부르는 쪽은 completedOrder를 비운다. */
+  onCloseOrderComplete?: () => void;
   /** 모바일 상단 장바구니 아이콘. canPurchase가 false면 두지 않는다. 장바구니 모달은 ROC-37. */
   onOpenCart?: () => void;
 }
@@ -155,6 +168,10 @@ interface ProductBodyProps {
   onAddToCart?: (selection: ProductQuantitySelection) => void;
   onBuyNow?: (selection: ProductQuantitySelection) => void;
   onSubmitBuyNow?: (selection: ProductQuantitySelection, submission: CheckoutSubmission) => void;
+  isSubmittingBuyNow: boolean;
+  buyNowError?: CheckoutError;
+  completedOrder?: CompletedOrder;
+  onCloseOrderComplete?: () => void;
   onOpenCart?: () => void;
 }
 
@@ -168,6 +185,10 @@ function ProductBody({
   onAddToCart,
   onBuyNow,
   onSubmitBuyNow,
+  isSubmittingBuyNow,
+  buyNowError,
+  completedOrder,
+  onCloseOrderComplete,
   onOpenCart,
 }: ProductBodyProps) {
   const [quantity, setQuantity] = useState(QTY_STEPPER_MIN);
@@ -181,6 +202,11 @@ function ProductBody({
   function handleBuyNow() {
     onBuyNow?.(selection);
     setBuyNowQuantity(quantity);
+  }
+
+  function handleCloseOrderComplete() {
+    setBuyNowQuantity(null);
+    onCloseOrderComplete?.();
   }
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -359,7 +385,8 @@ function ProductBody({
         </>
       )}
 
-      {canPurchase && buyNowQuantity !== null && (
+      {/* 주문이 끝나면 결제 모달 대신 완료 모달을 띄운다. */}
+      {canPurchase && buyNowQuantity !== null && !completedOrder && (
         <CheckoutModal
           open
           items={[
@@ -374,7 +401,13 @@ function ProductBody({
           onSubmit={(submission) =>
             onSubmitBuyNow?.({ productId: product.id, quantity: buyNowQuantity }, submission)
           }
+          isSubmitting={isSubmittingBuyNow}
+          submitError={buyNowError}
         />
+      )}
+      {/* 가격 평가(FR-028 Should)는 저장 위치가 정해지지 않아 priceRatingItems를 넘기지 않는다(영역 없음). */}
+      {canPurchase && completedOrder && (
+        <OrderCompleteModal open order={completedOrder} onClose={handleCloseOrderComplete} />
       )}
     </>
   );
@@ -406,7 +439,8 @@ function DetailSkeleton() {
  * SCR-007 상품 상세 페이지(Figma 98:268 데스크톱, 102:1149 모바일 390). PoC 모달을 페이지로 바꿨다(D4).
  * 찜·옵션·브랜드·상품 유형 배지·구매 반응 탭은 두지 않는다(BR-014·D2·D21·D22). 가격은 고정 표시(D11).
  * 조회·product_view 이벤트(ROC-32), 담기(ROC-38)는 props와 콜백으로 연결한다.
- * 바로 구매는 가상 주문·결제 모달(SCR-009, ROC-33)을 열고, 결제 요청·완료 전환은 ROC-34가 onSubmitBuyNow로 연결한다.
+ * 바로 구매는 가상 주문·결제 모달(SCR-009, ROC-33)을 연다. 결제 요청은 onSubmitBuyNow로 넘기고,
+ * 요청 중·실패·완료 주문은 isSubmittingBuyNow·buyNowError·completedOrder로 받아 결제·완료 모달(SCR-010)에 보인다(ROC-34).
  */
 export function ProductDetailPage({
   product,
@@ -421,6 +455,10 @@ export function ProductDetailPage({
   onAddToCart,
   onBuyNow,
   onSubmitBuyNow,
+  isSubmittingBuyNow = false,
+  buyNowError,
+  completedOrder,
+  onCloseOrderComplete,
   onOpenCart,
 }: ProductDetailPageProps) {
   if (isLoading) {
@@ -483,6 +521,10 @@ export function ProductDetailPage({
         onAddToCart={onAddToCart}
         onBuyNow={onBuyNow}
         onSubmitBuyNow={onSubmitBuyNow}
+        isSubmittingBuyNow={isSubmittingBuyNow}
+        buyNowError={buyNowError}
+        completedOrder={completedOrder}
+        onCloseOrderComplete={onCloseOrderComplete}
         onOpenCart={onOpenCart}
       />
     </main>

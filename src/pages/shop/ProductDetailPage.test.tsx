@@ -1,4 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductDetail } from '../../components/shop/productTypes';
 import { renderInRouter } from '../../test/renderInRouter';
@@ -22,6 +24,15 @@ function renderDetail(props: Partial<Parameters<typeof ProductDetailPage>[0]> = 
       categoryPath={['가공식품', '과자/떡/베이커리', '스낵']}
       {...props}
     />,
+  );
+}
+
+/** rerender로 props를 바꿀 때 쓴다. renderInRouter와 같은 라우터 안에 그려 화면 상태가 이어진다. */
+function inRouter(props: ComponentProps<typeof ProductDetailPage>) {
+  return (
+    <MemoryRouter>
+      <ProductDetailPage {...props} />
+    </MemoryRouter>
   );
 }
 
@@ -97,6 +108,59 @@ describe('ProductDetailPage(SCR-007)', () => {
     // 닫으면 상세 화면으로 돌아간다.
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('ROC-34: 결제 요청 중(isSubmittingBuyNow)이면 결제 모달이 처리 중 단계로 바뀐다', () => {
+    const { rerender } = renderDetail();
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    rerender(inRouter({ product: PRODUCT, isSubmittingBuyNow: true }));
+
+    expect(screen.getByRole('dialog', { name: '가상 결제 진행 중' })).toBeInTheDocument();
+  });
+
+  it('ROC-34: 결제 실패(buyNowError)는 결제 모달 안에 서버 문구와 요청 ID를 보이고 다시 누를 수 있다', () => {
+    const handleSubmitBuyNow = vi.fn();
+    renderDetail({
+      onSubmitBuyNow: handleSubmitBuyNow,
+      buyNowError: { message: '진열 중이 아닌 상품입니다.', requestId: 'req_1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    const dialog = screen.getByRole('dialog', { name: '가상 주문·결제' });
+    expect(within(dialog).getByText('진열 중이 아닌 상품입니다.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/req_1/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /가상 결제임을 확인했습니다/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '4,900원 가상 결제하기' }));
+    expect(handleSubmitBuyNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-34: 완료 주문(completedOrder)이 오면 결제 모달 대신 완료 모달을 보이고, 쇼핑 계속하기는 상세로 돌아간다', () => {
+    const handleCloseOrderComplete = vi.fn();
+    const { rerender } = renderDetail();
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    rerender(
+      inRouter({
+        product: PRODUCT,
+        completedOrder: { orderNo: 'VO-1', payLabel: '새벽카드', totalAmount: 4900 },
+        onCloseOrderComplete: handleCloseOrderComplete,
+      }),
+    );
+
+    expect(screen.queryByRole('dialog', { name: '가상 주문·결제' })).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    expect(within(dialog).getByText('VO-1')).toBeInTheDocument();
+    // 가격 평가 저장 위치가 정해지지 않아(FR-028 Should) 영역을 두지 않는다.
+    expect(within(dialog).queryByText(/가격 평가/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '쇼핑 계속하기' }));
+    expect(handleCloseOrderComplete).toHaveBeenCalledTimes(1);
+
+    // 부르는 쪽이 완료 주문을 비우면 모달이 모두 닫히고 결제 모달도 다시 열리지 않는다.
+    rerender(inRouter({ product: PRODUCT }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: PRODUCT.name })).toBeInTheDocument();
   });
 
   it('담기·구매를 할 수 없는 사용자(운영자)에게는 수량·담기·구매 영역을 숨긴다', () => {
