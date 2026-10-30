@@ -21,7 +21,7 @@ function typeNickname(value: string) {
 }
 
 describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
-  it('ROC-28 — 연령대 5구간과 성별 2개를 고른다(NFR-007·ADR-018)', () => {
+  it('ROC-28·29 — 연령대 5구간과 성별 2개를 고른다(NFR-007·ADR-018)', () => {
     renderInRouter(<JoinPage nickname="장보는곰" />);
 
     expect(
@@ -62,7 +62,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
     expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
   });
 
-  it('ROC-28 — 모두 채우면 가입 완료로 보낼 값(닉네임·연령대·여/남)을 넘긴다', () => {
+  it('ROC-28·29 — 모두 채우면 가입 완료로 보낼 값(닉네임·연령대·여/남)을 넘긴다', () => {
     const handleSubmit = vi.fn();
     renderInRouter(<JoinPage onSubmit={handleSubmit} />);
 
@@ -78,7 +78,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
     });
   });
 
-  it('ROC-28 — 처음 값(미리보기 등)은 미리 채워 두고, 바꿀 수 있다', () => {
+  it('ROC-28·29 — 처음 값(미리보기 등)은 미리 채워 두고, 바꿀 수 있다', () => {
     const handleSubmit = vi.fn();
     renderInRouter(
       <JoinPage
@@ -102,7 +102,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
     });
   });
 
-  it('ROC-28 — 처리 중이면 버튼·닉네임 칸·타일을 막고 aria-busy를 둔다', () => {
+  it('ROC-28·29 — 처리 중이면 버튼·닉네임 칸·타일을 막고 aria-busy를 둔다', () => {
     renderInRouter(
       <JoinPage
         initialNickname="장보는곰"
