@@ -1,8 +1,14 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_LATER_MESSAGE } from '../../api/apiError';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../../test/mockApi';
-import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
+import { createStaticAuthSource } from '../../auth/staticAuthSource';
+import {
+  createTestQueryClient,
+  renderWithRoute,
+  renderWithRouteSource,
+  TEST_AUTH_STATES,
+} from '../../test/renderWithRoute';
 
 function item(id: string, name: string) {
   return {
@@ -33,6 +39,7 @@ let server: ReturnType<typeof mockApi> | undefined;
 afterEach(() => {
   server?.restore();
   server = undefined;
+  vi.restoreAllMocks();
 });
 
 function describeCalls(calls: MockApiCall[]) {
@@ -121,5 +128,55 @@ describe('ShopContainer(SCR-006) 목록 조회 연동 (ROC-32)', () => {
 
     expect(await screen.findByText(RETRY_LATER_MESSAGE)).toBeInTheDocument();
     await waitFor(() => expect(server?.calls).toHaveLength(1));
+  });
+});
+
+describe('ShopContainer 받은 목록 유지 (ROC-32 검토)', () => {
+  it('ROC-32: 더 보기가 실패해도 받은 목록을 그대로 두고, 더 보기 버튼을 다시 눌러 다시 불러온다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let shouldFailNext = true;
+    server = mockApi((call) => {
+      if (!call.url.includes('cursor=c-2')) return FIRST_PAGE;
+      if (shouldFailNext) {
+        shouldFailNext = false;
+        return 'network-error';
+      }
+      return SECOND_PAGE;
+    });
+
+    renderShop();
+    fireEvent.click(await screen.findByRole('button', { name: '상품 더 보기' }));
+
+    await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('link', { name: /불맛 마라 비빔면/ })).toBeInTheDocument();
+    expect(screen.queryByText(RETRY_LATER_MESSAGE)).not.toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('button', { name: '상품 더 보기' }));
+
+    expect(await screen.findByRole('link', { name: /버터풍미 오징어채/ })).toBeInTheDocument();
+    expect(describeCalls(server.calls)).toEqual([
+      'GET /products',
+      'GET /products?cursor=c-2',
+      'GET /products?cursor=c-2',
+    ]);
+  });
+
+  it('ROC-32: 목록을 받은 뒤 다시 조회가 실패해도 오류 화면으로 바꾸지 않는다', async () => {
+    const queryClient = createTestQueryClient();
+    let shouldFail = false;
+    server = mockApi(() => (shouldFail ? 'network-error' : FIRST_PAGE));
+
+    renderWithRouteSource('/shop', createStaticAuthSource(TEST_AUTH_STATES.consumerComplete), {
+      queryClient,
+    });
+    await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
+
+    shouldFail = true;
+    await act(() => queryClient.refetchQueries());
+    // 조회 결과 알림은 묶어서 늦게 반영되므로, 화면이 다시 그려질 시간을 둔다.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    expect(screen.getByRole('link', { name: /불맛 마라 비빔면/ })).toBeInTheDocument();
+    expect(screen.queryByText(RETRY_LATER_MESSAGE)).not.toBeInTheDocument();
   });
 });

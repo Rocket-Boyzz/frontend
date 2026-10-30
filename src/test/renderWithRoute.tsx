@@ -20,7 +20,7 @@ export const TEST_AUTH_STATES = {
 } as const satisfies Record<string, AuthState>;
 
 /** 테스트마다 새로 만드는 QueryClient. 실패한 요청을 다시 시도하지 않아 오류 상태를 바로 확인한다. */
-function createTestQueryClient() {
+export function createTestQueryClient() {
   return new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -31,16 +31,22 @@ interface RenderWithRouteOptions {
   isStrictMode?: boolean;
   /** 처음 주소의 라우터 상태(다른 화면이 navigate로 넘긴 state). */
   locationState?: unknown;
+  /** 캐시를 미리 채우거나 다시 조회를 일으킬 때 넘긴다. 없으면 새로 만든다. */
+  queryClient?: QueryClient;
 }
 
 /** 주어진 주소와 인증 공급자로 앱 라우트를 그린다. */
 export function renderWithRouteSource(
   path: string,
   source: AuthSource,
-  { isStrictMode = false, locationState }: RenderWithRouteOptions = {},
+  {
+    isStrictMode = false,
+    locationState,
+    queryClient = createTestQueryClient(),
+  }: RenderWithRouteOptions = {},
 ) {
   const tree = (
-    <QueryClientProvider client={createTestQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <AuthProvider source={source}>
         <MemoryRouter initialEntries={[{ ...parsePath(path), state: locationState }]}>
           <App />
