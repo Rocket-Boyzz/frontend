@@ -3,6 +3,11 @@ export type SocialProvider = 'kakao' | 'naver' | 'google';
 
 export const SOCIAL_PROVIDERS: readonly SocialProvider[] = ['kakao', 'naver', 'google'];
 
+/** 주소 파라미터처럼 바깥에서 온 값이 지원하는 제공자인지 확인한다. */
+export function isSocialProvider(value: unknown): value is SocialProvider {
+  return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
+}
+
 export interface SocialProviderMeta {
   /** 화면에 보이는 이름. */
   name: string;

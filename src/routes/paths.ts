@@ -22,6 +22,12 @@ export const ROUTES = {
     screenName: '소비자 로그인',
     source: 'poc',
   },
+  consumerLoginCallback: {
+    path: '/oauth/callback/:provider',
+    screenId: 'SCR-002',
+    screenName: '소셜 로그인 처리',
+    source: 'proposed',
+  },
   join: {
     path: '/join',
     screenId: 'SCR-004',

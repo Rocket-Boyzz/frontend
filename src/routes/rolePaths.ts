@@ -24,7 +24,24 @@ export const ROLE_LOGIN_PATH: Record<Role, string> = {
   operator: ROUTES.adminLogin.path,
 };
 
+/**
+ * 로그아웃한 뒤 가는 화면(ROC-30). 소비자·기업은 랜딩, 운영자는 운영자 로그인(ROC-21 접근 제어 ADR).
+ * 운영자 로그인은 랜딩에 진입 경로가 없어서 운영자를 랜딩으로 보내지 않는다.
+ */
+export const ROLE_LOGOUT_PATH: Record<Role, string> = {
+  consumer: ROUTES.landing.path,
+  company: ROUTES.landing.path,
+  operator: ROUTES.adminLogin.path,
+};
+
 /** 로그인 화면으로 보낼 때 함께 넘기는 상태. 로그인 후 원래 화면으로 돌아갈 때 쓴다. */
 export interface LoginRedirectState {
   from: Location;
+  /** 토큰 갱신이 거절돼 로그아웃됐을 때 로그인 화면에 보여 줄 서버 문구(정지·탈퇴 계정, ROC-30). */
+  signOutMessage?: string;
+}
+
+/** 로그아웃해 로그아웃 후 화면(랜딩·운영자 로그인)으로 갈 때 넘기는 상태. "로그아웃했어요" Toast를 띄운다(ROC-30). */
+export interface LoggedOutState {
+  loggedOut: true;
 }
