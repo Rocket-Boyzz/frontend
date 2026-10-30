@@ -30,4 +30,13 @@ describe('QtyStepper', () => {
     expect(screen.getByRole('button', { name: '수량 늘리기' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '수량 줄이기' })).toBeEnabled();
   });
+
+  it('ROC-37 줄이기 버튼 이름을 바꿀 수 있다(장바구니에서 0으로 줄여 빼기)', () => {
+    render(
+      <QtyStepper value={1} onChange={() => {}} min={0} decreaseLabel="감자칩 장바구니에서 빼기" />,
+    );
+
+    expect(screen.getByRole('button', { name: '감자칩 장바구니에서 빼기' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: '수량 줄이기' })).not.toBeInTheDocument();
+  });
 });

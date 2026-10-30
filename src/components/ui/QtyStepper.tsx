@@ -9,6 +9,11 @@ export interface QtyStepperProps {
   onChange: (nextValue: number) => void;
   /** 화면 읽기 프로그램이 읽는 묶음 이름. 예: "수량" */
   label?: string;
+  /**
+   * 줄이기 버튼 이름. 기본은 "{label} 줄이기".
+   * 장바구니처럼 수량 1에서 줄이면 항목이 빠지는 곳은 그 동작을 이름으로 알린다(예: "감자칩 장바구니에서 빼기").
+   */
+  decreaseLabel?: string;
   min?: number;
   max?: number;
   disabled?: boolean;
@@ -30,6 +35,7 @@ export function QtyStepper({
   value,
   onChange,
   label = '수량',
+  decreaseLabel = `${label} 줄이기`,
   min = QTY_STEPPER_MIN,
   max = QTY_STEPPER_MAX,
   disabled = false,
@@ -46,7 +52,7 @@ export function QtyStepper({
     >
       <button
         type="button"
-        aria-label={`${label} 줄이기`}
+        aria-label={decreaseLabel}
         disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
         className={STEP_BUTTON_CLASS}
