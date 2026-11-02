@@ -133,6 +133,12 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     );
   });
 
+  it('ROC-55: 핵심 지표 카드 아래에 기간별 추이를 그린다', () => {
+    renderDashboard();
+    expect(screen.getByRole('region', { name: '기간별 추이' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '주별 가상 구매 전환율' })).toBeInTheDocument();
+  });
+
   it('일별이면 비교 기준이 "마지막 날 vs 전날"이고 변화량이 바뀐다', () => {
     renderDashboard({ unit: 'day', metrics: mockProductMetrics(PRODUCT.id, ALL, 'day') });
     expect(card('가상 구매 전환율').getByText('+3.9%p')).toBeInTheDocument();
