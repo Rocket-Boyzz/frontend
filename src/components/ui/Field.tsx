@@ -24,6 +24,11 @@ interface FieldBaseProps {
    * 예: 로그인 실패에서 아이디 칸도 오류로 표시하고 문구는 비밀번호 칸 아래에만 둔다(aria-describedby로 그 문구를 연결).
    */
   isInvalid?: boolean;
+  /**
+   * 레이블 줄을 화면에서 숨기고 화면 읽기 프로그램에만 남긴다.
+   * 레이블을 칸 위가 아닌 다른 모양(제목 + 버튼 줄 등)으로 화면이 직접 그릴 때 쓴다(SCR-019 상품 상세 설명).
+   */
+  isLabelHidden?: boolean;
   /** 바깥 여백·너비 같은 배치용 클래스. 감싸는 요소에 붙는다. */
   className?: string;
 }
@@ -104,6 +109,7 @@ function FieldFrame({
   hint,
   helperText,
   errorMessage,
+  isLabelHidden,
   className,
   a11y,
   children,
@@ -112,7 +118,7 @@ function FieldFrame({
 
   return (
     <div className={cx('flex w-full flex-col gap-1.5', className)}>
-      <div className="flex flex-wrap items-center gap-1">
+      <div className={isLabelHidden ? 'sr-only' : 'flex flex-wrap items-center gap-1'}>
         <label htmlFor={a11y.controlId} className="text-body-sm-strong text-fg">
           {label}
           {required && (
@@ -141,8 +147,21 @@ function FieldFrame({
 }
 
 function pickBaseProps<T extends FieldBaseProps>(props: T) {
-  const { label, required, hint, helperText, errorMessage, isInvalid, className, ...rest } = props;
-  return { base: { label, required, hint, helperText, errorMessage, isInvalid, className }, rest };
+  const {
+    label,
+    required,
+    hint,
+    helperText,
+    errorMessage,
+    isInvalid,
+    isLabelHidden,
+    className,
+    ...rest
+  } = props;
+  return {
+    base: { label, required, hint, helperText, errorMessage, isInvalid, isLabelHidden, className },
+    rest,
+  };
 }
 
 /** 한 줄 입력(Figma Type=Input). */
@@ -179,6 +198,8 @@ export function SelectField(props: SelectFieldProps) {
           className={cx(
             CONTROL_CLASS,
             'h-11 appearance-none pr-9.5',
+            // 아무것도 고르지 않은 값(value="")이면 Figma 자리표시 글자처럼 text/caption으로 보인다. 펼친 목록은 기본 글자색.
+            "has-[option[value='']:checked]:text-cap [&>option]:text-fg",
             hasError(base) ? BORDER_ERROR : BORDER_DEFAULT,
           )}
         >
