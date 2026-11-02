@@ -484,7 +484,53 @@ function MetricsSkeletonBody() {
           </div>
         ))}
       </div>
+      <TrendPanelSkeleton />
+      <div className="grid gap-5 xl:grid-cols-2 xl:gap-4">
+        <SegmentPanelSkeleton />
+        <SegmentPanelSkeleton />
+      </div>
     </>
+  );
+}
+
+const PANEL_SKELETON_CLASS =
+  'flex flex-col gap-3 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5';
+
+/** 기간별 추이 자리(Figma 200:4267). 제목·설명·범례 막대와 주별 막대 3개 */
+function TrendPanelSkeleton() {
+  return (
+    <div className={PANEL_SKELETON_CLASS}>
+      <div className="flex justify-between">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-3 w-24 max-xl:hidden" />
+      </div>
+      <Skeleton className="h-3 w-full xl:w-3/5" />
+      <Skeleton className="h-3 w-40 max-xl:hidden" />
+      <div className="flex h-36 items-end justify-around px-4 xl:h-80 xl:px-15">
+        {[0.9, 0.8, 0.65].map((ratio) => (
+          <div key={ratio} className="w-10 xl:w-14" style={{ height: `${ratio * 100}%` }}>
+            <Skeleton className="size-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 고객군 반응·연령대×성별 표 자리(Figma 200:4267) */
+function SegmentPanelSkeleton() {
+  return (
+    <div className={PANEL_SKELETON_CLASS}>
+      <Skeleton className="h-4 w-40" />
+      <Skeleton className="h-3 w-full" />
+      {Array.from({ length: 7 }, (_, index) => (
+        <div key={index} className="flex items-center gap-3">
+          <Skeleton className="h-3 w-10" />
+          <Skeleton className="h-2 flex-1" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      ))}
+    </div>
   );
 }
 
