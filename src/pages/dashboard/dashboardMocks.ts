@@ -1,3 +1,4 @@
+import { periodOptions, toSeoulDate } from './dashboardPeriods';
 import { AGE_GROUPS, crossGroup, GENDERS, SMALL_SAMPLE_MIN_VIEWERS } from './dashboardGroups';
 import type {
   CompanyProduct,
@@ -45,12 +46,14 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
   },
 ];
 
-/** 기간 선택지. 운영 기간 안에서 전체·최근 2주·최근 1주(Asia/Seoul 날짜). */
-export const MOCK_DASHBOARD_PERIODS: readonly DashboardPeriod[] = [
-  { id: 'all', from: '2026-10-05', to: '2026-10-25' },
-  { id: 'last-2-weeks', from: '2026-10-12', to: '2026-10-25' },
-  { id: 'last-week', from: '2026-10-19', to: '2026-10-25' },
-];
+/** 목 기준 '오늘'(Asia/Seoul). 운영 기간 끝으로 쓴다. 목 상품에는 내린 날이 없어 숨김 상품도 오늘까지다. */
+export const MOCK_TODAY = '2026-10-25';
+
+/** 첫 상품(10/05 진열)의 기간 선택지: 전체·최근 2주·최근 1주 */
+export const MOCK_DASHBOARD_PERIODS: readonly DashboardPeriod[] = periodOptions(
+  MOCK_COMPANY_PRODUCTS[0].listedAt,
+  MOCK_TODAY,
+);
 
 interface MockBase {
   uniqueViewers: number;
@@ -204,11 +207,6 @@ function addDays(date: string, days: number): string {
   return new Date(time + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** 진열일(Asia/Seoul 날짜) */
-function listedDate(listedAt: string): string {
-  return new Date(Date.parse(listedAt) + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
 /** 그 날이 속한 주의 월요일 */
 function mondayOf(date: string): string {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -310,7 +308,7 @@ export function mockProductMetrics(
     unit,
     period,
     { viewers: base.uniqueViewers / SOURCE_VIEWERS, buyers: base.uniqueBuyers / SOURCE_BUYERS },
-    listedDate(product?.listedAt ?? ''),
+    toSeoulDate(product?.listedAt ?? ''),
   );
   const segments = mockSegments({
     viewers: (base.uniqueViewers / SOURCE_VIEWERS) * scale,

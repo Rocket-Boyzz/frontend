@@ -111,4 +111,22 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     const forest = within(screen.getByRole('group', { name: '고객군별 반응 · 연령대 · 성별' }));
     expect(forest.getByText('48.1% · 27명')).toBeInTheDocument();
   });
+
+  it('기간 선택지는 고른 상품의 운영 기간 안이고, 상품을 바꾸면 그 상품의 운영 기간 전체로 돌아간다', async () => {
+    renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+    const period = () => screen.getByLabelText<HTMLSelectElement>('기간');
+    fireEvent.change(period(), { target: { value: 'last-week' } });
+    expect(period().value).toBe('last-week');
+
+    fireEvent.change(screen.getByLabelText('상품'), {
+      target: { value: MOCK_COMPANY_PRODUCTS[1].id },
+    });
+    expect(period().value).toBe('all');
+    expect(
+      within(period())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['2026-10-12 ~ 2026-10-25', '2026-10-19 ~ 2026-10-25']);
+  });
 });
