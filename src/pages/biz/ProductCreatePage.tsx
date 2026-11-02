@@ -12,11 +12,21 @@ import {
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { PriceReference } from './PriceReference';
+import { ProductDraftPreview } from './ProductDraftPreview';
+import { ProductImageField } from './ProductImageField';
+import {
+  IMAGE_MISSING_MESSAGE,
+  IMAGE_UPLOADING_MESSAGE,
+  type ImageSelectionError,
+  validateImageFile,
+} from './productImageRules';
 import { priceStatsSummary } from './priceReferenceText';
 import {
   buildErrorSummary,
   EMPTY_PRODUCT_CREATE_VALUES,
   type ImageIssue,
+  parseKeywords,
+  parsePrice,
   forbiddenWordMessage,
   isProductCreateEmpty,
   PRODUCT_CREATE_FIELD_ORDER,
@@ -52,6 +62,13 @@ function imageIssueOf(image: ProductImageState): ImageIssue | undefined {
   return image.status === 'uploading' ? 'uploading' : 'missing';
 }
 
+/** 미리보기에 쓸 이미지 주소. 업로드 중에도 고른 파일을 바로 보여 준다. */
+function imagePreviewUrl(image: ProductImageState): string | undefined {
+  if (image.status === 'uploading') return image.selected.previewUrl;
+  if (image.status === 'uploaded') return image.selected.previewUrl ?? image.image.url;
+  return undefined;
+}
+
 export interface ProductCreatePageProps {
   /** GET /categories 목록(평평한 목록). 불러오는 중·실패면 비워 둔다. */
   categories?: readonly CategoryItem[];
@@ -72,9 +89,15 @@ export interface ProductCreatePageProps {
   initialValues?: Partial<ProductCreateValues>;
   /** 처음부터 최종 미리보기를 누른 상태로 그린다(입력 오류 상태 미리보기). */
   initialHasSubmitAttempt?: boolean;
-  /** 대표 이미지 상태(useProductImageUpload). 업로드 영역은 ROC-45 화면 커밋에서 붙인다. */
+  /** 대표 이미지 상태(useProductImageUpload). */
   image?: ProductImageState;
-  /** 오른쪽 열(데스크톱). 실시간 미리보기(ROC-45)·설명 초안 에이전트(ROC-42)가 들어갈 자리. */
+  /** 형식·크기 검사를 통과한 파일만 넘긴다. */
+  onSelectImage?: (file: File) => void;
+  onRemoveImage?: () => void;
+  onRetryImageUpload?: () => void;
+  /** 처음부터 형식·크기 위반을 보인다(상태 미리보기용). */
+  initialImageSelectionError?: ImageSelectionError;
+  /** 실시간 미리보기 아래 자리(데스크톱 오른쪽 열). 설명 초안 에이전트(ROC-42)가 들어갈 자리. */
   aside?: ReactNode;
 }
 
@@ -150,7 +173,8 @@ function CreateSteps() {
 
 /**
  * SCR-019 상품 페이지 작성 · 바로 만들기(1차 분석 없이 시작). Figma 193:3440(데스크톱)·53:1312(모바일 구성)·50:537(입력 오류).
- * 왼쪽 입력 카드(상품 정보·가격 참고·상세 설명)만 그린다. 대표 이미지(ROC-45/46)와 오른쪽 미리보기·에이전트(ROC-42/45)는 빠져 있다.
+ * 왼쪽 입력 카드(상품 정보·가격 참고·상세 설명·대표 이미지)와 오른쪽 실시간 미리보기(ROC-45)를 그린다.
+ * 설명 초안 에이전트(ROC-41/42)는 aside 자리에 들어간다.
  */
 export function ProductCreatePage({
   categories,
@@ -165,6 +189,10 @@ export function ProductCreatePage({
   initialValues,
   initialHasSubmitAttempt = false,
   image = EMPTY_IMAGE,
+  onSelectImage,
+  onRemoveImage,
+  onRetryImageUpload,
+  initialImageSelectionError,
   aside,
 }: ProductCreatePageProps) {
   const [values, setValues] = useState<ProductCreateValues>({
@@ -172,12 +200,17 @@ export function ProductCreatePage({
     ...initialValues,
   });
   const [hasSubmitAttempt, setHasSubmitAttempt] = useState(initialHasSubmitAttempt);
+  const [imageSelectionError, setImageSelectionError] = useState<ImageSelectionError | null>(
+    initialImageSelectionError ?? null,
+  );
   const baseId = useId();
   const fieldId = (field: ProductCreateFieldName) => `${baseId}-${field}`;
   const priceReferenceId = `${baseId}-price-reference`;
   const unitLabelHelpId = `${baseId}-unit-label-help`;
   const infoHeadingId = `${baseId}-info-heading`;
   const descriptionHeadingId = `${baseId}-description-heading`;
+  const imageHeadingId = `${baseId}-image-heading`;
+  const imageFieldId = `${baseId}-image`;
 
   const allCategories = categories ?? [];
   const topCategory =
@@ -209,6 +242,19 @@ export function ProductCreatePage({
     forbiddenHits,
     imageIssue,
   });
+  const imageRequiredMessage =
+    imageIssue === 'uploading'
+      ? IMAGE_UPLOADING_MESSAGE
+      : imageIssue === 'missing'
+        ? IMAGE_MISSING_MESSAGE
+        : undefined;
+  const isFormEmpty = isProductCreateEmpty(values) && image.status === 'empty';
+  const midCategoryName = midCategories.find(
+    (item) => String(item.id) === values.midCategoryId,
+  )?.name;
+  const subCategoryName = subCategories.find(
+    (item) => String(item.id) === values.subCategoryId,
+  )?.name;
 
   function fieldError(field: ProductCreateFieldName): string | undefined {
     if (validationErrors[field]) return validationErrors[field];
@@ -244,6 +290,17 @@ export function ProductCreatePage({
     onSubCategoryChange?.(subCategoryId ? Number(subCategoryId) : null);
   }
 
+  function handleImageFile(file: File) {
+    const error = validateImageFile(file);
+    setImageSelectionError(error);
+    if (!error) onSelectImage?.(file);
+  }
+
+  function handleRemoveImage() {
+    setImageSelectionError(null);
+    onRemoveImage?.();
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setHasSubmitAttempt(true);
@@ -253,7 +310,10 @@ export function ProductCreatePage({
       document.getElementById(fieldId(firstErrorField))?.focus();
       return;
     }
-    if (image.status !== 'uploaded') return;
+    if (image.status !== 'uploaded') {
+      document.getElementById(imageFieldId)?.focus();
+      return;
+    }
     const draft = toProductDraftInput(values, image.image.id);
     if (draft) onRequestPreview?.(draft);
   }
@@ -286,7 +346,8 @@ export function ProductCreatePage({
           noValidate
           onSubmit={handleSubmit}
           aria-label="상품 정보 입력"
-          className="flex min-w-0 flex-col gap-4 xl:flex-1 xl:rounded-md xl:border xl:border-line xl:bg-surface xl:p-5"
+          // 모바일은 칸 묶음 카드·미리보기 카드·버튼이 한 열에 이어지도록 form을 contents로 둔다(53:1322).
+          className="max-xl:contents xl:flex xl:min-w-0 xl:flex-1 xl:flex-col xl:gap-4 xl:rounded-md xl:border xl:border-line xl:bg-surface xl:p-5"
         >
           <h2 className="text-h3 text-fg max-xl:hidden">
             상품 페이지에 들어갈 정보를 입력해 주세요
@@ -453,17 +514,33 @@ export function ProductCreatePage({
             />
           </section>
 
-          {/* 대표 이미지 영역은 ROC-45/46에서 이 자리(상세 설명 아래)에 넣는다. */}
+          {/*
+            대표 이미지(Figma 193:3475·53:1409). "AI 이미지 생성 (예시)"는 사용자 결정으로 숨겼고(FR-020 Should, API 없음),
+            "이미지 업로드" 칩 하나만 남으면 고를 것이 없어 탭 줄을 두지 않았다(모바일 53:1409에도 탭이 없다).
+          */}
+          <section
+            aria-labelledby={imageHeadingId}
+            className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
+          >
+            <h2 id={imageHeadingId} className="text-panel text-fg xl:text-body-sm-strong">
+              대표 이미지<span aria-hidden="true"> *</span>
+            </h2>
+            <ProductImageField
+              id={imageFieldId}
+              state={image}
+              selectionError={imageSelectionError}
+              requiredMessage={imageRequiredMessage}
+              onFile={handleImageFile}
+              onRemove={handleRemoveImage}
+              onRetry={onRetryImageUpload}
+            />
+          </section>
 
-          <div className="flex gap-2">
+          {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
+          <div className="flex gap-2 max-xl:order-1">
             {/* 임시 저장은 서버에 두지 않는다(ADR-005). 브라우저 저장은 ROC-44에서 연결한다. */}
             <Button className="min-w-0 flex-1">임시 저장</Button>
-            <Button
-              type="submit"
-              variant="point"
-              className="min-w-0 flex-1"
-              disabled={isProductCreateEmpty(values)}
-            >
+            <Button type="submit" variant="point" className="min-w-0 flex-1" disabled={isFormEmpty}>
               <span>
                 최종 미리보기<span aria-hidden="true"> →</span>
               </span>
@@ -471,7 +548,20 @@ export function ProductCreatePage({
           </div>
         </form>
 
-        <div className="hidden xl:flex xl:w-110 xl:shrink-0 xl:flex-col xl:gap-4">{aside}</div>
+        <div className="flex flex-col gap-4 xl:w-110 xl:shrink-0">
+          <ProductDraftPreview
+            imageUrl={imagePreviewUrl(image)}
+            midCategoryName={midCategoryName}
+            subCategoryName={subCategoryName}
+            name={values.name}
+            price={parsePrice(values.price)}
+            unitLabel={values.unitLabel}
+            description={values.description}
+            keywords={parseKeywords(values.keywords)}
+            isEmpty={isFormEmpty}
+          />
+          {aside}
+        </div>
       </div>
     </main>
   );

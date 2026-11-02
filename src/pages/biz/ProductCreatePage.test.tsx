@@ -319,6 +319,157 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     });
   });
 
+  describe('ROC-45 대표 이미지', () => {
+    function chooseFile(file: File) {
+      fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [file] } });
+    }
+
+    it('선택 전에는 끌어 놓기 안내와 백엔드 기준 형식·크기 안내를 보이고 AI 이미지 생성은 없다', () => {
+      renderPage();
+      const dropzone = screen.getByRole('button', {
+        name: /대표 이미지를 끌어 놓거나 선택해 주세요/,
+      });
+      expect(dropzone).toHaveTextContent(
+        'JPG·PNG·WebP · 최대 5MB · 1:1 권장 · 브랜드명·로고가 보이지 않는 이미지',
+      );
+      expect(screen.queryByRole('button', { name: /AI 이미지 생성/ })).not.toBeInTheDocument();
+    });
+
+    it('허용하지 않는 형식이면 사유를 보이고 파일을 적용하지 않는다', () => {
+      const onSelectImage = vi.fn();
+      renderPage({ onSelectImage });
+      chooseFile(new File(['gif'], 'a.gif', { type: 'image/gif' }));
+
+      expect(onSelectImage).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'JPG·PNG·WebP 이미지만 올릴 수 있어요. 다른 이미지를 선택해 주세요.',
+      );
+      expect(screen.getByRole('button', { name: /이미지를 올리지 못했어요/ })).toBeInTheDocument();
+    });
+
+    it('5MB를 넘으면 최대 크기를 안내하고 파일을 적용하지 않는다', () => {
+      const onSelectImage = vi.fn();
+      renderPage({ onSelectImage });
+      const big = new File(['x'], 'big.png', { type: 'image/png' });
+      Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 });
+      chooseFile(big);
+
+      expect(onSelectImage).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '이미지는 최대 5MB까지 올릴 수 있어요. 다른 이미지를 선택해 주세요.',
+      );
+    });
+
+    it('올바른 파일을 고르거나 끌어 놓으면 넘긴다', () => {
+      const onSelectImage = vi.fn();
+      renderPage({ onSelectImage });
+      const png = new File(['png'], 'butter_squid.png', { type: 'image/png' });
+      chooseFile(png);
+      expect(onSelectImage).toHaveBeenLastCalledWith(png);
+
+      const webp = new File(['webp'], 'b.webp', { type: 'image/webp' });
+      fireEvent.drop(screen.getByRole('button', { name: /대표 이미지를 끌어 놓거나/ }), {
+        dataTransfer: { files: [webp] },
+      });
+      expect(onSelectImage).toHaveBeenLastCalledWith(webp);
+    });
+
+    it('올린 이미지는 썸네일·파일 이름·크기와 변경·제거를 보인다', () => {
+      const onRemoveImage = vi.fn();
+      renderPage({ image: UPLOADED_IMAGE, onRemoveImage });
+      expect(screen.getByText('butter_squid.png')).toBeInTheDocument();
+      expect(screen.getByText('2.1MB')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '변경' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '제거' }));
+      expect(onRemoveImage).toHaveBeenCalledOnce();
+    });
+
+    it('올리는 중이면 진행 중임을 알린다', () => {
+      renderPage({ image: { status: 'uploading', selected: UPLOADED_IMAGE.selected } });
+      expect(screen.getByText('2.1MB · 올리는 중이에요')).toBeInTheDocument();
+    });
+
+    it('업로드에 실패하면 실패 사유와 다시 시도를 보인다', () => {
+      const onRetryImageUpload = vi.fn();
+      renderPage({
+        image: {
+          status: 'failed',
+          selected: UPLOADED_IMAGE.selected,
+          error: { requestId: 'req_7f3c21' },
+        },
+        onRetryImageUpload,
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '이미지를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+      );
+      expect(screen.getByText('요청 ID')).toBeInTheDocument();
+      expect(screen.getByText('req_7f3c21')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+      expect(onRetryImageUpload).toHaveBeenCalledOnce();
+    });
+
+    it('대표 이미지 없이 최종 미리보기를 누르면 누락 오류를 보인다(Figma 50:537)', () => {
+      renderPage({ initialValues: { name: '컵밥' } });
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      expect(
+        screen.getByText('대표 이미지가 없으면 진열 요청을 할 수 없어요. 이미지를 올려 주세요.'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe('ROC-45 실시간 미리보기', () => {
+    function preview() {
+      return within(screen.getByRole('region', { name: /미리보기/ }));
+    }
+
+    it('비어 있으면 자리표시를 보인다(Figma 193:3440)', () => {
+      renderPage();
+      expect(preview().getByText('가공식품 > 중분류 > 소분류')).toBeInTheDocument();
+      expect(preview().getByText('상품명을 입력해 주세요')).toBeInTheDocument();
+      expect(preview().getByText('테스트 가격')).toBeInTheDocument();
+      expect(preview().getByText('상품 설명을 입력하면 여기에 보여요.')).toBeInTheDocument();
+      expect(preview().getByText('대표 이미지 1:1')).toBeInTheDocument();
+      expect(preview().queryByText(/검색 키워드/)).not.toBeInTheDocument();
+    });
+
+    it('입력한 값을 바로 상품 페이지 모양으로 보여 주고 핵심 특징은 넣지 않는다', () => {
+      renderPage({ image: UPLOADED_IMAGE });
+      fill(/상품명/, '버터풍미 오징어채');
+      fill(/중분류/, '10');
+      fill(/소분류/, '101');
+      fill(/테스트 가격/, '4,900');
+      fill(/용량/, '200g · 1개');
+      fill(/검색 키워드/, '오징어채, 버터');
+      fill(/핵심 특징/, '버터 풍미 / 오징어 90%');
+      fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
+        target: { value: '고소한 오징어채.' },
+      });
+
+      expect(preview().getByText('가공식품 > 과자/떡/베이커리 > 스낵')).toBeInTheDocument();
+      expect(preview().getByText('버터풍미 오징어채')).toBeInTheDocument();
+      expect(preview().getByText('4,900원')).toBeInTheDocument();
+      expect(preview().getByText('200g · 1개')).toBeInTheDocument();
+      expect(preview().getByText('고소한 오징어채.')).toBeInTheDocument();
+      expect(preview().getByText('검색 키워드: 오징어채, 버터')).toBeInTheDocument();
+      expect(preview().getByRole('img')).toHaveAttribute('src', 'blob:butter-squid');
+      expect(preview().queryByText(/버터 풍미 \/ 오징어 90%/)).not.toBeInTheDocument();
+    });
+
+    it('다른 칸을 채웠는데 가격이 비면 "테스트 가격 미입력"으로 보인다(Figma 50:537)', () => {
+      renderPage({ initialValues: { name: '버터풍미 오징어채' } });
+      expect(preview().getByText('테스트 가격 미입력')).toBeInTheDocument();
+    });
+
+    it('승인 전 비공개 안내를 보인다', () => {
+      renderPage();
+      expect(
+        preview().getByText(
+          '최종 확정과 운영자 승인 전까지 상품은 공개되지 않아요. 장보기에는 브랜드명 없이 진열돼요.',
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
   // jsdom은 CSS를 적용하지 않아, 모바일(xl 미만)·데스크톱 전용 요소는 클래스로 확인한다. 실제 모양은 브라우저에서 비교했다.
   describe('모바일 문구(Figma 53:1312)', () => {
     it('가격 참고 정상 문구는 모바일에서 짧은 형식, 데스크톱에서 전체 형식으로 보인다', () => {
