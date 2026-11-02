@@ -58,6 +58,7 @@ const MIME_LABEL: Record<string, string> = {
 const BYTES_PER_KB = 1024;
 const BYTES_PER_MB = 1024 * 1024;
 
+// TODO: ROC-45 병합 후 productImageRules의 formatByteSize와 합침
 function formatByteSize(bytes: number): string {
   if (bytes >= BYTES_PER_MB) return `${Math.round((bytes / BYTES_PER_MB) * 10) / 10}MB`;
   return `${Math.max(1, Math.ceil(bytes / BYTES_PER_KB))}KB`;
@@ -110,7 +111,7 @@ const HIT_FIELD_LABEL: Record<string, string> = {
   keyFeatures: '핵심 특징',
   unitLabel: '용량·구성',
   // ADR-033 전 응답에 남아 있는 필드. ROC-172 뒤에는 오지 않는다.
-  companyDescription: '기업 설명',
+  companyDescription: '기업 설명', // TODO(ROC-51, ROC-172): ADR-033 반영 후 삭제
 };
 
 export function hitFieldLabel(field: string): string {

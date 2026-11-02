@@ -15,9 +15,6 @@ export const MOCK_REVIEW_CATEGORY_PATHS: Readonly<Record<number, string>> = {
   102: '가공식품 > 과자/떡/베이커리 > 쿠키',
 };
 
-/** 상태별 건수(BE ROC-176 예시 모양). */
-export const MOCK_REVIEW_COUNTS: ReviewCounts = { pending: 2, approved: 3, rejected: 1 };
-
 const GAON = { id: '1f0e8c52-0000-4000-8000-000000000001', name: '가온식품' };
 const BAREUN = { id: '1f0e8c52-0000-4000-8000-000000000002', name: '바른식탁' };
 const ONEUL = { id: '1f0e8c52-0000-4000-8000-000000000003', name: '오늘제과' };
@@ -171,3 +168,10 @@ export const MOCK_REVIEW_LIST: readonly ReviewListItem[] = MOCK_REVIEW_DETAILS.m
   status: detail.status,
   submittedAt: detail.submittedAt,
 })).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+
+/** 상태별 건수(BE ROC-176 예시 모양). 목록 목데이터에서 세어 목록과 숫자가 맞게 한다. */
+export const MOCK_REVIEW_COUNTS: ReviewCounts = {
+  pending: MOCK_REVIEW_LIST.filter((item) => item.status === 'pending').length,
+  approved: MOCK_REVIEW_LIST.filter((item) => item.status === 'approved').length,
+  rejected: MOCK_REVIEW_LIST.filter((item) => item.status === 'rejected').length,
+};
