@@ -76,6 +76,12 @@ describe('ROC-50 SCR-026 진열 요청 상세 검토', () => {
     expect(preview.queryByText(/가온식품/)).not.toBeInTheDocument();
   });
 
+  it('대표 이미지 주소가 없거나 불러오지 못하면 자리표시를 보인다(Figma 143:198)', () => {
+    renderDetail();
+    const preview = within(screen.getByRole('region', { name: '장보기에 보일 모습' }));
+    expect(preview.getByText('대표 이미지 1:1')).toBeInTheDocument();
+  });
+
   it('자동 검사 결과: 금지어가 걸리면 걸린 표현과 칸을 보인다', () => {
     renderDetail({
       detail: {

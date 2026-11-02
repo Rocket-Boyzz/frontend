@@ -248,19 +248,24 @@ export function ReviewListPage({
         className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-5"
       >
         <div className="flex items-end gap-3">
-          <SelectField
-            label="상태"
-            className="w-50"
-            value={statusFilter}
-            onChange={(event) => onStatusFilterChange(event.target.value as ReviewStatusFilter)}
-          >
-            <option value="all">전체 상태</option>
-            {FILTER_OPTIONS.map((status) => (
-              <option key={status} value={status}>
-                {REVIEW_FILTER_LABEL[status]}
-              </option>
-            ))}
-          </SelectField>
+          {/*
+            필터 칸 폭 200(Figma 142:114). 공통 Field 바깥 틀이 w-full이라 className으로는 덮이지 않아
+            감싸는 칸이 폭을 정한다.
+          */}
+          <div data-filter="status" className="w-50 shrink-0">
+            <SelectField
+              label="상태"
+              value={statusFilter}
+              onChange={(event) => onStatusFilterChange(event.target.value as ReviewStatusFilter)}
+            >
+              <option value="all">전체 상태</option>
+              {FILTER_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {REVIEW_FILTER_LABEL[status]}
+                </option>
+              ))}
+            </SelectField>
+          </div>
         </div>
         {renderList()}
       </section>

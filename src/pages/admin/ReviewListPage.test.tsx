@@ -60,6 +60,13 @@ describe('ROC-50 SCR-025 진열 요청 목록', () => {
     expect(within(rows[2]).getByText('반려')).toBeInTheDocument();
   });
 
+  // jsdom은 레이아웃을 계산하지 않아 너비는 클래스로 확인한다. 공통 Field 바깥 틀은 w-full이라 감싸는 칸이 너비를 정한다.
+  it('상태 필터 칸은 Figma 142:114처럼 폭 200이다', () => {
+    renderList();
+    const field = screen.getByLabelText('상태').closest('[data-filter="status"]');
+    expect(field).toHaveClass('w-50');
+  });
+
   it('상태 필터는 전체·승인 대기·승인·반려이고 기업 필터는 없다', () => {
     const onStatusFilterChange = vi.fn();
     renderList({ onStatusFilterChange });
