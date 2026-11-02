@@ -60,9 +60,9 @@ describe('ROC-55 SCR-023 기간별 추이(FR-035)', () => {
     expect(first.getByText('23.8~42.2%')).toBeInTheDocument();
   });
 
-  it('차트 영역은 키보드로 포커스할 수 있다(NFR-012)', () => {
+  it('그림 묶음은 할 일이 없어 Tab으로 멈추지 않는다(수치는 표로 읽는다)', () => {
     render(<TrendPanel metrics={weekly()} unit="week" />);
-    expect(screen.getByRole('group', { name: '기간별 추이' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('group', { name: '기간별 추이' })).not.toHaveAttribute('tabindex');
   });
 
   it('일별: 날짜 이름 "10/5", 조회자 30명 미만 칸은 빈 원과 "표본 적음"으로 구분한다(BR-009)', () => {

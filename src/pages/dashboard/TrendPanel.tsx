@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useId } from 'react';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { cx } from '../../components/ui/classNames';
 import {
   barCountAxis,
   columnCenter,
@@ -186,12 +186,7 @@ function TrendChartPanel({ rows, unit, baseline }: PanelBodyProps) {
         )}
         <span className="whitespace-nowrap">빈 원 = 조회자 30명 미만</span>
       </div>
-      <div
-        role="group"
-        aria-labelledby={titleId}
-        tabIndex={0}
-        className={cx('rounded-sm', FOCUS_RING)}
-      >
+      <div role="group" aria-labelledby={titleId}>
         <TrendPlot rows={rows} unit={unit} baseline={baseline} />
         <TrendTable rows={rows} unit={unit} />
       </div>

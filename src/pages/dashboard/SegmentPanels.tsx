@@ -134,12 +134,7 @@ function ForestPanel({ ageRows, genderRows, overall }: RowsProps & { overall: Ra
         점은 전환율, 선은 95% 구간, 세로 점선은 전체 전환율. 회색은 조회자 30명 미만(표본
         적음)입니다.
       </p>
-      <div
-        role="group"
-        aria-labelledby={titleId}
-        tabIndex={0}
-        className={cx('rounded-sm', FOCUS_RING)}
-      >
+      <div role="group" aria-labelledby={titleId}>
         <div
           aria-hidden="true"
           data-testid="forest-plot"

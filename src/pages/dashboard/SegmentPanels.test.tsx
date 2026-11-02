@@ -68,10 +68,13 @@ describe('ROC-55 SCR-023 고객군별 반응(FR-036)', () => {
     expect(
       within(forest().getByRole('row', { name: /^10대/ })).getByText('표본 적음'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: '고객군별 반응 · 연령대 · 성별' })).toHaveAttribute(
-      'tabindex',
-      '0',
-    );
+    // 그림 묶음은 Tab으로 멈추지 않는다. 가로 스크롤 표는 스크롤하려고 포커스를 받는다.
+    expect(
+      screen.getByRole('group', { name: '고객군별 반응 · 연령대 · 성별' }),
+    ).not.toHaveAttribute('tabindex');
+    expect(
+      screen.getByRole('group', { name: '누가 샀나 · 연령대 × 성별 구매 전환' }),
+    ).toHaveAttribute('tabindex', '0');
   });
 
   it('연령대×성별 표: n=조회자 수, 소표본은 "표본 적음", 핵심 타깃 후보 칸을 알린다(Figma 117:2123)', () => {
