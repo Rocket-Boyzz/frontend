@@ -519,6 +519,24 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       ).toBeInTheDocument();
     });
 
+    // jsdom은 CSS를 적용하지 않아 모바일(xl 미만) 전용 숨김은 클래스로 확인한다.
+    it('ROC-174: 완료 단계 모바일은 Figma 171:3525처럼 상단 링크·제목·단계 표시를 숨기고 h1은 남긴다', () => {
+      goToComplete();
+      expect(screen.getByRole('link', { name: '기업 관리자 페이지' })).toHaveClass('max-xl:hidden');
+      expect(screen.getByRole('list', { name: '진행 단계' })).toHaveClass('max-xl:hidden');
+      const h1 = screen.getByRole('heading', { level: 1, name: '상품 생성 도우미' });
+      expect(h1).toHaveClass('max-xl:sr-only');
+    });
+
+    it('ROC-174: 입력·최종 미리보기 단계 모바일에서는 상단 제목·단계 표시를 그대로 보인다', () => {
+      renderPage();
+      expect(screen.getByRole('link', { name: '기업 관리자 페이지' })).not.toHaveClass(
+        'max-xl:hidden',
+      );
+      expect(screen.getByRole('list', { name: '진행 단계' })).not.toHaveClass('max-xl:hidden');
+      expect(screen.getByRole('heading', { level: 1 })).not.toHaveClass('max-xl:sr-only');
+    });
+
     it('ROC-174: 진열 요청이 실패하면(ROC-49가 넘기는 Promise 거부) 최종 미리보기에 머문다', async () => {
       goToComplete({ onSubmit: () => Promise.reject(new Error('409')) });
       await Promise.resolve();

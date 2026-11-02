@@ -179,9 +179,9 @@ function RouteTabs() {
  * 단계 표시. 데스크톱은 세 단계를 같은 너비로, 모바일은 현재 단계만 "1/3 · " 앞말과 함께 보인다(53:1325).
  * 끝난 단계는 Figma Step Done(51:995) 모양(ok-tint 바탕에 체크, 글자 text/caption)이다.
  */
-function CreateSteps({ currentIndex }: { currentIndex: number }) {
+function CreateSteps({ currentIndex, className }: { currentIndex: number; className?: string }) {
   return (
-    <ol aria-label="진행 단계" className="flex gap-2">
+    <ol aria-label="진행 단계" className={cx('flex gap-2', className)}>
       {STEPS.map((label, index) => {
         const isCurrent = index === currentIndex;
         const isDone = index < currentIndex;
@@ -433,6 +433,12 @@ export function ProductCreatePage({
     );
   }
 
+  /*
+   * 사용자 결정(ROC-43): 모바일은 Figma 우선. SCR-021 모바일(171:3525)은 완료 카드만 있어,
+   * 완료 단계에서는 xl 미만에서 상단 링크·제목·단계 표시를 숨긴다. 데스크톱(171:3376)은 그대로다.
+   */
+  const isCompleteMobileCardOnly = step === 'complete';
+
   /** 새 상품 만들기: 입력·대표 이미지·검사 상태를 비우고 상품 정보 입력으로 돌아간다(바로 만들기 경로). */
   function handleNewProduct() {
     setValues(EMPTY_PRODUCT_CREATE_VALUES);
@@ -447,25 +453,38 @@ export function ProductCreatePage({
   return (
     <main
       data-screen-id={SCREEN_ID[step]}
-      className="mx-auto flex w-full max-w-360 flex-col gap-4 px-4 pt-5 pb-6 xl:gap-5 xl:px-36 xl:pt-8 xl:pb-12"
+      className={cx(
+        'mx-auto flex w-full max-w-360 flex-col gap-4 px-4 pt-5 pb-6 xl:gap-5 xl:px-36 xl:pt-8 xl:pb-12',
+        // SCR-021 모바일(171:3535)은 완료 카드가 위 16px부터 시작한다.
+        isCompleteMobileCardOnly && 'max-xl:pt-4',
+      )}
     >
       <Link
         to={ROUTES.bizAdmin.path}
         className={cx(
           'self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm',
+          isCompleteMobileCardOnly && 'max-xl:hidden',
           FOCUS_RING,
         )}
       >
         <span aria-hidden="true">← </span>기업 관리자 페이지
       </Link>
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-h2 text-fg xl:text-h1">상품 생성 도우미</h1>
+        {/* 완료 단계 모바일은 제목을 화면에서만 숨겨 페이지 h1은 남긴다. */}
+        <h1
+          className={cx('text-h2 text-fg xl:text-h1', isCompleteMobileCardOnly && 'max-xl:sr-only')}
+        >
+          상품 생성 도우미
+        </h1>
         <p className="text-body text-sub max-xl:hidden">
           한 줄 아이디어를 분석하고, 테스트할 상품 페이지까지 만들어 보세요.
         </p>
       </div>
       <RouteTabs />
-      <CreateSteps currentIndex={STEP_INDEX[step]} />
+      <CreateSteps
+        currentIndex={STEP_INDEX[step]}
+        className={isCompleteMobileCardOnly ? 'max-xl:hidden' : undefined}
+      />
 
       {step === 'complete' ? (
         <ProductSubmitComplete
