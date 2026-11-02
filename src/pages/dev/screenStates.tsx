@@ -845,6 +845,56 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizCreateImageScreen({ image: DEV_UPLOAD_FAILED, onRetryImageUpload: noop }),
   },
   {
+    id: 'biz-final',
+    screenId: 'SCR-020',
+    title: '최종 미리보기·기업 확인 · 기본(확인 동의 체크, 모바일은 53:1451)',
+    figmaNodes: ['51:962', '53:1451'],
+    render: () =>
+      bizCreateImageScreen({
+        image: DEV_UPLOADED_IMAGE,
+        initialStep: 'final',
+        initialIsAgreed: true,
+      }),
+  },
+  {
+    id: 'biz-final-check-failed',
+    screenId: 'SCR-020',
+    title: '최종 미리보기·기업 확인 · 검사 미통과(금지어)',
+    figmaNodes: ['51:1061'],
+    render: () =>
+      bizCreateImageScreen({
+        image: DEV_UPLOADED_IMAGE,
+        initialStep: 'final',
+        productCheck: {
+          result: 'fail',
+          hits: [{ text: '비비고', field: 'description', start: 0, end: 3 }],
+          checkedAt: '2026-11-02T00:00:00Z',
+        },
+      }),
+  },
+  {
+    id: 'biz-final-before-agree',
+    screenId: 'SCR-020',
+    title: '최종 미리보기·기업 확인 · 확인 동의 전',
+    figmaNodes: ['51:1169'],
+    render: () => bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'final' }),
+  },
+  {
+    id: 'biz-final-check-pending',
+    screenId: 'SCR-020',
+    title: '최종 미리보기·기업 확인 · 금지어 검사 결과 없음(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'final', productCheck: null }),
+  },
+  {
+    id: 'biz-complete',
+    screenId: 'SCR-021',
+    title: '진열 요청 완료 · 기본(모바일은 171:3525, 단계 3 완료가 현재)',
+    figmaNodes: ['171:3376', '171:3525'],
+    render: () => bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'complete' }),
+  },
+  {
     id: 'admin-login',
     screenId: 'SCR-024',
     title: '운영자 로그인 · 기본',

@@ -31,7 +31,8 @@ import {
   subjectParticle,
   validateRejectReason,
 } from './reviewFormat';
-import type { ProductCheck, ReviewDetail } from './reviewTypes';
+import type { ProductCheck } from '../../api/productCheck';
+import type { ReviewDetail } from './reviewTypes';
 
 const SCREEN_ID = 'SCR-026';
 const LOAD_ERROR_MESSAGE = '진열 요청을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';

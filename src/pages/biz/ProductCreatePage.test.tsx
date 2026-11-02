@@ -443,6 +443,136 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     });
   });
 
+  describe('ROC-174 SCR-019 → SCR-020 흐름', () => {
+    function fillAll() {
+      fill(/상품명/, '버터풍미 오징어채');
+      fill(/중분류/, '10');
+      fill(/소분류/, '101');
+      fill(/테스트 가격/, '4,900');
+      fill(/용량/, '200g · 1개');
+      fill(/검색 키워드/, '오징어채, 버터');
+      fill(/핵심 특징/, '버터 풍미');
+      fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
+        target: { value: '고소한 오징어채.' },
+      });
+    }
+
+    it('검사를 통과하면 같은 화면에서 2단계 최종 미리보기로 넘어간다', () => {
+      renderPage({ image: UPLOADED_IMAGE });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+
+      expect(
+        screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('최종 미리보기');
+      expect(screen.queryByLabelText(/상품명/)).not.toBeInTheDocument();
+    });
+
+    it('수정을 누르면 입력값과 이미지를 그대로 둔 채 상품 정보 입력으로 돌아간다', () => {
+      renderPage({ image: UPLOADED_IMAGE });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      fireEvent.click(screen.getByRole('button', { name: '수정' }));
+
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
+        '2차 · 상품 정보 입력',
+      );
+      expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+      expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,900');
+      expect(screen.getByLabelText(/소분류/)).toHaveValue('101');
+      expect(screen.getByText('butter_squid.png')).toBeInTheDocument();
+      // 돌아오면 누른 곳(최종 미리보기 버튼)으로 포커스를 돌려준다.
+      expect(screen.getByRole('button', { name: '최종 미리보기' })).toHaveFocus();
+    });
+
+    it('동의하고 확정하면 서버 값 규칙으로 바꾼 입력을 넘긴다(실제 요청은 ROC-49)', () => {
+      const onSubmit = vi.fn();
+      renderPage({ image: UPLOADED_IMAGE, onSubmit });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: '상품 정보와 테스트 가격을 확인했어요.' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '확정 및 진열 요청' }));
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '버터풍미 오징어채', price: 4900, categoryId: 101 }),
+      );
+    });
+
+    function goToComplete(props: Partial<ProductCreatePageProps> = {}) {
+      renderPage({ image: UPLOADED_IMAGE, ...props });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: '상품 정보와 테스트 가격을 확인했어요.' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '확정 및 진열 요청' }));
+    }
+
+    it('ROC-174: 진열 요청이 접수되면 3단계 완료(SCR-021)로 넘어간다(목 성공)', () => {
+      goToComplete();
+      expect(screen.getByRole('heading', { name: '진열 요청을 보냈어요' })).toHaveFocus();
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('완료');
+      expect(
+        screen.getByText('가공식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개'),
+      ).toBeInTheDocument();
+    });
+
+    // jsdom은 CSS를 적용하지 않아 모바일(xl 미만) 전용 숨김은 클래스로 확인한다.
+    it('ROC-174: 완료 단계 모바일은 Figma 171:3525처럼 상단 링크·제목·단계 표시를 숨기고 h1은 남긴다', () => {
+      goToComplete();
+      expect(screen.getByRole('link', { name: '기업 관리자 페이지' })).toHaveClass('max-xl:hidden');
+      expect(screen.getByRole('list', { name: '진행 단계' })).toHaveClass('max-xl:hidden');
+      const h1 = screen.getByRole('heading', { level: 1, name: '상품 생성 도우미' });
+      expect(h1).toHaveClass('max-xl:sr-only');
+    });
+
+    it('ROC-174: 입력·최종 미리보기 단계 모바일에서는 상단 제목·단계 표시를 그대로 보인다', () => {
+      renderPage();
+      expect(screen.getByRole('link', { name: '기업 관리자 페이지' })).not.toHaveClass(
+        'max-xl:hidden',
+      );
+      expect(screen.getByRole('list', { name: '진행 단계' })).not.toHaveClass('max-xl:hidden');
+      expect(screen.getByRole('heading', { level: 1 })).not.toHaveClass('max-xl:sr-only');
+    });
+
+    it('ROC-174: 진열 요청이 실패하면(ROC-49가 넘기는 Promise 거부) 최종 미리보기에 머문다', async () => {
+      goToComplete({ onSubmit: () => Promise.reject(new Error('409')) });
+      await Promise.resolve();
+      expect(
+        screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+      ).toBeInTheDocument();
+    });
+
+    it('ROC-174: 새 상품 만들기를 누르면 입력과 대표 이미지를 비운 상품 정보 입력으로 돌아간다', () => {
+      const onRemoveImage = vi.fn();
+      const onSubCategoryChange = vi.fn();
+      goToComplete({ onRemoveImage, onSubCategoryChange });
+      fireEvent.click(screen.getByRole('button', { name: '새 상품 만들기' }));
+
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
+        '2차 · 상품 정보 입력',
+      );
+      expect(screen.getByLabelText(/상품명/)).toHaveValue('');
+      expect(screen.getByLabelText(/상품명/)).toHaveFocus();
+      expect(screen.getByLabelText(/중분류/)).toHaveValue('');
+      expect(onRemoveImage).toHaveBeenCalledOnce();
+      expect(onSubCategoryChange).toHaveBeenLastCalledWith(null);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('금지어 목 상태가 있으면 최종 미리보기의 금지어 검사가 미통과다', () => {
+      renderPage({
+        image: UPLOADED_IMAGE,
+        forbiddenHits: [{ field: 'description', words: ['비비고'] }],
+      });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      expect(screen.getByText('최신 수정본 금지어 검사 미통과')).toBeInTheDocument();
+    });
+  });
+
   describe('ROC-45 실시간 미리보기', () => {
     function preview() {
       return within(screen.getByRole('region', { name: /미리보기/ }));
