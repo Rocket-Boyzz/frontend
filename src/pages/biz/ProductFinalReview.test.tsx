@@ -100,6 +100,20 @@ describe('ROC-174 SCR-020 최종 미리보기·기업 확인', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('금지어 검사 결과가 아직 없으면 그 상태를 안내하고 보낼 수 없다', () => {
+    const onSubmit = vi.fn();
+    renderReview({ onSubmit, productCheck: null, initialIsAgreed: true });
+    expect(checks().getByText('최신 수정본 금지어 검사 전')).toBeInTheDocument();
+    expect(
+      screen.getByText('금지어 검사 결과가 아직 없어요. 잠시 후 다시 확인해 주세요.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/검사를 통과하지 못해/)).not.toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: '확정 및 진열 요청' });
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(submit);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('필수 정보나 대표 이미지가 없으면 그 줄을 미통과로 보인다', () => {
     renderReview({ isRequiredFilled: false, hasImage: false });
     expect(checks().getByText('필수 상품 정보 미입력')).toBeInTheDocument();

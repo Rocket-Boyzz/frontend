@@ -17,6 +17,8 @@ import type { ProductCheck } from '../../api/productCheck';
 const AGREE_LABEL = '상품 정보와 테스트 가격을 확인했어요.';
 const FAILED_NOTICE =
   '검사를 통과하지 못해 진열 요청을 보낼 수 없어요. ‘← 수정’에서 고치면 입력 내용은 그대로 유지돼요.';
+/** 금지어 검사 결과가 아직 없을 때(Figma에 없는 상태). 고칠 것이 아니라 기다릴 일이라 수정 안내와 나눴다. */
+const PENDING_NOTICE = '금지어 검사 결과가 아직 없어요. 잠시 후 다시 확인해 주세요.';
 const AGREE_NOTICE = '상품 정보와 테스트 가격 확인에 체크해야 진열 요청을 보낼 수 있어요.';
 /** 모바일(53:1510)은 뒷문장만 보인다. 뒷문장은 요구사항의 승인 후 진열 안내와 같은 뜻이다. */
 const FLOW_NOTICE_LEAD =
@@ -65,7 +67,6 @@ function bannedWordItem(check: ProductCheck | null) {
     return {
       state: 'pending' as const,
       label: '최신 수정본 금지어 검사 전',
-      detail: '검사 결과가 아직 없어요. 잠시 후 다시 확인해 주세요.',
     };
   }
   if (check.result === 'pass') {
@@ -121,7 +122,9 @@ export function ProductFinalReview({
     previewHeadingRef.current?.focus();
   }, []);
   const banned = bannedWordItem(productCheck);
-  const isChecksPassed = isRequiredFilled && hasImage && banned.state === 'pass';
+  const hasFailedCheck = !isRequiredFilled || !hasImage || banned.state === 'fail';
+  const isCheckPending = !hasFailedCheck && banned.state === 'pending';
+  const isChecksPassed = !hasFailedCheck && !isCheckPending;
   const canSubmit = isChecksPassed && isAgreed && !isSubmitting;
 
   function handleSubmit() {
@@ -187,8 +190,10 @@ export function ProductFinalReview({
             onChange={(event) => setIsAgreed(event.target.checked)}
             disabled={isSubmitting}
           />
-          {!isChecksPassed ? (
+          {hasFailedCheck ? (
             <Notice tone="error">{FAILED_NOTICE}</Notice>
+          ) : isCheckPending ? (
+            <Notice tone="warn">{PENDING_NOTICE}</Notice>
           ) : !isAgreed ? (
             <Notice tone="warn">{AGREE_NOTICE}</Notice>
           ) : (
