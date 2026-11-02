@@ -104,3 +104,37 @@ export interface ForbiddenHit {
   field: ProductCreateFieldName;
   words: string[];
 }
+
+/**
+ * POST /api/v1/product-images 201 응답(backend ADR 2026-10-29-product-image-upload, 확정).
+ * id는 수정본 저장의 mainProductImageId다.
+ */
+export interface ProductImageResponse {
+  id: string;
+  imageType: 'upload';
+  mimeType: string;
+  byteSize: number;
+  url: string;
+  /** ISO 8601 UTC */
+  createdAt: string;
+}
+
+/** 고른 파일. 로컬 미리보기 주소(URL.createObjectURL)는 바꾸거나 지울 때 해제한다(useProductImageUpload). */
+export interface SelectedProductImage {
+  name: string;
+  byteSize: number;
+  /** 브라우저 로컬 미리보기 주소. 없으면 업로드 응답 url을 쓴다. */
+  previewUrl?: string;
+  /** 다시 시도할 때 다시 보낼 원본 파일. 상태 미리보기에는 없다. */
+  file?: File;
+}
+
+/**
+ * 대표 이미지 상태. 서버에 올라간(uploaded) 이미지만 유효한 대표 이미지다.
+ * 형식·크기 위반은 파일을 적용하지 않으므로 이 상태가 아니라 화면이 따로 표시한다.
+ */
+export type ProductImageState =
+  | { status: 'empty' }
+  | { status: 'uploading'; selected: SelectedProductImage }
+  | { status: 'uploaded'; selected: SelectedProductImage; image: ProductImageResponse }
+  | { status: 'failed'; selected: SelectedProductImage; error: LoadError };
