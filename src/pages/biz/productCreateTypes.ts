@@ -140,18 +140,3 @@ export type ProductImageState =
   | { status: 'uploading'; selected: SelectedProductImage }
   | { status: 'uploaded'; selected: SelectedProductImage; image: ProductImageResponse }
   | { status: 'failed'; selected: SelectedProductImage; error: LoadError };
-
-/** 문구 검사에서 걸린 표현(backend ContentHit). field는 name·description 등, 키워드는 keywords[0]처럼 위치가 붙는다. */
-export interface ProductCheckHit {
-  text: string;
-  field: string;
-}
-
-/**
- * 최신 수정본 문구 검사(backend productCheck { result, hits }). 걸린 표현이 없으면 pass.
- * ROC-174는 목 상태로 보이고, 실제 결과는 수정본 저장(ROC-46)·진열 요청(ROC-49) 연동에서 받는다.
- */
-export interface ProductCheckResult {
-  result: 'pass' | 'fail';
-  hits: ProductCheckHit[];
-}

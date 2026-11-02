@@ -8,7 +8,7 @@ import { Button, Checkbox, Notice } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import iconCheck from '../../components/ui/icons/notice-check.svg';
 import iconX from '../../components/ui/icons/notice-x.svg';
-import type { ProductCheckResult } from './productCreateTypes';
+import type { ProductCheck } from '../../api/productCheck';
 
 /*
  * 문구는 Figma SCR-020(51:962 기본·51:1061 검사 미통과·51:1169 확인 동의 전·53:1451 모바일)에서 옮겼다.
@@ -59,7 +59,7 @@ function CheckItem({
   );
 }
 
-function bannedWordItem(check: ProductCheckResult | null) {
+function bannedWordItem(check: ProductCheck | null) {
   if (!check) {
     // Figma에 없는 상태. 검사 결과가 아직 없으면 보낼 수 없다.
     return {
@@ -87,7 +87,7 @@ export interface ProductFinalReviewProps {
   /** 대표 이미지를 서버에 올렸는지. */
   hasImage: boolean;
   /** 최신 수정본 문구 검사. 없으면 검사 전. */
-  productCheck: ProductCheckResult | null;
+  productCheck: ProductCheck | null;
   /** "← 수정": 입력값을 그대로 둔 채 상품 정보 입력(SCR-019)으로 돌아간다. */
   onEdit: () => void;
   /** "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다. 실제 요청은 ROC-49. */

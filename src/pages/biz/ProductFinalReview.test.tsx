@@ -14,7 +14,7 @@ const PROPS: ProductFinalReviewProps = {
   },
   isRequiredFilled: true,
   hasImage: true,
-  productCheck: { result: 'pass', hits: [] },
+  productCheck: { result: 'pass', hits: [], checkedAt: '2026-11-02T00:00:00Z' },
   onEdit: () => {},
   onSubmit: () => {},
 };
@@ -78,7 +78,11 @@ describe('ROC-174 SCR-020 최종 미리보기·기업 확인', () => {
     const onSubmit = vi.fn();
     renderReview({
       onSubmit,
-      productCheck: { result: 'fail', hits: [{ text: '비비고', field: 'description' }] },
+      productCheck: {
+        result: 'fail',
+        hits: [{ text: '비비고', field: 'description', start: 0, end: 3 }],
+        checkedAt: '2026-11-02T00:00:00Z',
+      },
     });
     expect(checks().getByText('최신 수정본 금지어 검사 미통과')).toBeInTheDocument();
     expect(

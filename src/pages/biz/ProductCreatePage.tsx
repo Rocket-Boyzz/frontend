@@ -12,6 +12,7 @@ import {
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import stepCheckIcon from '../../assets/checkout/step-check.svg';
+import type { ContentHit, ProductCheck } from '../../api/productCheck';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { PriceReference } from './PriceReference';
 import { ProductFinalReview } from './ProductFinalReview';
@@ -44,7 +45,6 @@ import type {
   PriceReferenceState,
   ProductCreateFieldName,
   ProductDraftInput,
-  ProductCheckResult,
   ProductImageState,
 } from './productCreateTypes';
 
@@ -62,6 +62,24 @@ export type ProductCreateStep = 'edit' | 'final';
 const STEP_INDEX: Record<ProductCreateStep, number> = { edit: 0, final: 1 };
 
 const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
+
+/**
+ * forbiddenHits(SCR-019 금지어 목 상태)를 backend productCheck 모양으로 바꾼다. 걸린 단어가 없으면 통과.
+ * start·end는 해당 칸 값에서 찾은 위치다(못 찾으면 0). 실제 결과는 수정본 저장(ROC-46)에서 받는다.
+ */
+function mockProductCheck(
+  forbiddenHits: readonly ForbiddenHit[],
+  values: ProductCreateValues,
+  checkedAt: string,
+): ProductCheck {
+  const hits: ContentHit[] = forbiddenHits.flatMap((hit) =>
+    hit.words.map((word) => {
+      const start = Math.max(0, values[hit.field].indexOf(word));
+      return { text: word, field: hit.field, start, end: start + word.length };
+    }),
+  );
+  return { result: hits.length > 0 ? 'fail' : 'pass', hits, checkedAt };
+}
 
 /** 서버에 올라간 이미지만 유효하다. 없거나 실패면 missing, 올리는 중이면 uploading. */
 function imageIssueOf(image: ProductImageState): ImageIssue | undefined {
@@ -110,7 +128,7 @@ export interface ProductCreatePageProps {
    * 최신 수정본 문구 검사 결과. 없으면 forbiddenHits(목 상태)에서 만든다: 걸린 표현이 없으면 통과.
    * 실제 결과는 수정본 저장(ROC-46) 응답으로 받는다.
    */
-  productCheck?: ProductCheckResult | null;
+  productCheck?: ProductCheck | null;
   /** 상태 미리보기용 처음 단계와 SCR-020 확인 동의. */
   initialStep?: ProductCreateStep;
   initialIsAgreed?: boolean;
@@ -225,6 +243,8 @@ export function ProductCreatePage({
   aside,
 }: ProductCreatePageProps) {
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
+  // 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장(ROC-46) 응답의 checkedAt이다.
+  const [mockCheckedAt] = useState(() => new Date().toISOString());
   const [values, setValues] = useState<ProductCreateValues>({
     ...EMPTY_PRODUCT_CREATE_VALUES,
     ...initialValues,
@@ -358,17 +378,10 @@ export function ProductCreatePage({
   const finalDraft =
     image.status === 'uploaded' ? toProductDraftInput(values, image.image.id) : null;
   const isRequiredFilled = Object.keys(validateProductCreate(values)).length === 0;
-  const finalProductCheck: ProductCheckResult | null =
+  const finalProductCheck: ProductCheck | null =
     productCheck !== undefined
       ? productCheck
-      : forbiddenByField.size > 0
-        ? {
-            result: 'fail',
-            hits: forbiddenHits.flatMap((hit) =>
-              hit.words.map((word) => ({ text: word, field: hit.field })),
-            ),
-          }
-        : { result: 'pass', hits: [] };
+      : mockProductCheck(forbiddenHits, values, mockCheckedAt);
 
   function handleFinalSubmit() {
     if (finalDraft) onSubmit?.(finalDraft);

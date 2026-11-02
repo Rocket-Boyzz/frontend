@@ -865,7 +865,11 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizCreateImageScreen({
         image: DEV_UPLOADED_IMAGE,
         initialStep: 'final',
-        productCheck: { result: 'fail', hits: [{ text: '비비고', field: 'description' }] },
+        productCheck: {
+          result: 'fail',
+          hits: [{ text: '비비고', field: 'description', start: 0, end: 3 }],
+          checkedAt: '2026-11-02T00:00:00Z',
+        },
       }),
   },
   {
