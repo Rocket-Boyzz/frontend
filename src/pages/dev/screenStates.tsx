@@ -888,6 +888,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'final', productCheck: null }),
   },
   {
+    id: 'biz-complete',
+    screenId: 'SCR-021',
+    title: '진열 요청 완료 · 기본(모바일은 171:3525, 단계 3 완료가 현재)',
+    figmaNodes: ['171:3376', '171:3525'],
+    render: () => bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'complete' }),
+  },
+  {
     id: 'admin-login',
     screenId: 'SCR-024',
     title: '운영자 로그인 · 기본',
