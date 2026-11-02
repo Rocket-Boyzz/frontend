@@ -134,6 +134,12 @@ function withParticle(word: string, withFinal: string, withoutFinal: string): st
   return `${word}${hasFinalConsonant(word) ? withFinal : withoutFinal}`;
 }
 
+/**
+ * 요약의 칸 목록 구분자. Figma 50:537은 가운뎃점(·)이지만, 칸 이름 '용량·구성'에도 가운뎃점이 있어
+ * 두 칸처럼 읽히므로 쉼표를 쓴다.
+ */
+const LABEL_SEPARATOR = ', ';
+
 interface ErrorSummaryInput {
   errors: ProductCreateErrors;
   values: ProductCreateValues;
@@ -159,10 +165,12 @@ export function buildErrorSummary({
 
   const parts: string[] = [];
   if (emptyLabels.length > 0) {
-    parts.push(`${withParticle(emptyLabels.join('·'), '이', '가')} 비어 있어요.`);
+    parts.push(`${withParticle(emptyLabels.join(LABEL_SEPARATOR), '이', '가')} 비어 있어요.`);
   }
   if (invalidLabels.length > 0) {
-    parts.push(`${withParticle(invalidLabels.join('·'), '을', '를')} 다시 확인해 주세요.`);
+    parts.push(
+      `${withParticle(invalidLabels.join(LABEL_SEPARATOR), '을', '를')} 다시 확인해 주세요.`,
+    );
   }
   for (const hit of forbiddenHits) {
     if (hit.words.length === 0) continue;
