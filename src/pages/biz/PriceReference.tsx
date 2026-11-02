@@ -39,18 +39,28 @@ export function PriceReference({ id, state, onRetry }: PriceReferenceProps) {
   switch (state.status) {
     case 'loading':
       // Figma에 없는 상태. 도움말 한 줄(Caption, 줄 높이 18px)에 맞춘 Skeleton.
+      // 입력칸의 aria-describedby가 로딩 중에도 이 id를 가리키므로 같은 id로 감싼다(읽히는 내용은 로딩 안내).
       return (
-        <SkeletonGroup label={PRICE_REFERENCE_LOADING_LABEL} className="py-0.75">
-          <Skeleton className="h-3 w-full" />
-        </SkeletonGroup>
+        <div id={id}>
+          <SkeletonGroup label={PRICE_REFERENCE_LOADING_LABEL} className="py-0.75">
+            <Skeleton className="h-3 w-full" />
+          </SkeletonGroup>
+        </div>
       );
     case 'error':
-      // Figma에 없는 상태. 다시 시도 버튼은 공통 Button(default, S).
+      // Figma에 없는 상태. 오류는 Notice(error)처럼 role="alert"로 알리고 요청 ID를 함께 보인다.
+      // 다시 시도 버튼은 공통 Button(default, S).
       return (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p id={id} className="text-caption text-cap">
-            {state.error.message || PRICE_REFERENCE_ERROR_TEXT}
-          </p>
+          <div id={id} role="alert" className="text-caption text-cap">
+            <p>{state.error.message || PRICE_REFERENCE_ERROR_TEXT}</p>
+            {state.error.requestId && (
+              <dl className="flex flex-wrap gap-1">
+                <dt>요청 ID</dt>
+                <dd className="break-all">{state.error.requestId}</dd>
+              </dl>
+            )}
+          </div>
           {onRetry && (
             <Button size="sm" onClick={onRetry} aria-describedby={id}>
               다시 시도

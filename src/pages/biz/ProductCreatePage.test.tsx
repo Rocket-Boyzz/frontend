@@ -161,6 +161,10 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     it('불러오는 중에는 로딩 상태를 알린다', () => {
       renderPage({ priceReference: { status: 'loading' } });
       expect(screen.getByRole('status')).toHaveTextContent('가격 참고를 불러오는 중');
+      // 가격 입력칸의 aria-describedby가 가리키는 요소가 로딩 중에도 있어야 한다.
+      expect(screen.getByLabelText(/테스트 가격/)).toHaveAccessibleDescription(
+        '가격 참고를 불러오는 중',
+      );
     });
 
     it('정상이면 평균·범위·비교 상품 수·비교 기준·갱신 시점을 보이고 테스트 가격은 채우지 않는다', () => {
@@ -193,8 +197,14 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
 
     it('조회 오류면 다시 시도할 수 있다', () => {
       const onRetryPriceReference = vi.fn();
-      renderPage({ priceReference: { status: 'error', error: {} }, onRetryPriceReference });
-      expect(screen.getByText('가격 참고를 불러오지 못했어요.')).toBeInTheDocument();
+      renderPage({
+        priceReference: { status: 'error', error: { requestId: 'req_7f3c21' } },
+        onRetryPriceReference,
+      });
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent('가격 참고를 불러오지 못했어요.');
+      expect(within(alert).getByText('요청 ID')).toBeInTheDocument();
+      expect(within(alert).getByText('req_7f3c21')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
       expect(onRetryPriceReference).toHaveBeenCalledOnce();
     });
@@ -216,7 +226,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
 
       expect(onRequestPreview).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '진열 요청 전에 확인해 주세요: 중분류·테스트 가격·소분류·용량·구성·핵심 특징·상세 설명이 비어 있어요.',
+        '진열 요청 전에 확인해 주세요: 중분류, 테스트 가격, 소분류, 용량·구성, 핵심 특징, 상세 설명이 비어 있어요.',
       );
       expect(screen.getByLabelText(/테스트 가격/)).toHaveAccessibleDescription(
         expect.stringContaining(PRODUCT_CREATE_MESSAGES.price),
