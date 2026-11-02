@@ -13,6 +13,11 @@ describe('ROC-55 고객군 순서·소표본 기준(지표 정의 4·5절)', () 
     expect(isSmallTrendPoint({ uniqueViewers: 30 })).toBe(false);
   });
 
+  it('추이 칸에 서버 판정(smallSample)이 있으면 그 값을 쓴다', () => {
+    expect(isSmallTrendPoint({ uniqueViewers: 10, smallSample: false })).toBe(false);
+    expect(isSmallTrendPoint({ uniqueViewers: 80, smallSample: true })).toBe(true);
+  });
+
   it('응답에 없는 고객군은 조회자 0명·전환율 없음·소표본 칸으로 채운다', () => {
     expect(segmentOf([], '50대+')).toEqual({
       group: '50대+',

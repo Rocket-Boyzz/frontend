@@ -19,9 +19,15 @@ export function crossGroup(age: AgeGroup, gender: Gender): string {
 /** 고유 조회자가 이보다 적으면 소표본(30명은 소표본 아님, BR-009·지표 정의 5.1) */
 export const SMALL_SAMPLE_MIN_VIEWERS = 30;
 
-/** 추이 칸은 응답에 소표본 표시가 없어 조회자 수로 판단한다(Figma "빈 원 = 조회자 30명 미만"). */
-export function isSmallTrendPoint(point: Pick<TrendPoint, 'uniqueViewers'>): boolean {
-  return point.uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS;
+/**
+ * 추이 칸 소표본 여부(Figma "빈 원 = 조회자 30명 미만"). 응답에 smallSample이 있으면 그 값을 쓰고,
+ * 없을 때만 화면 상수(30명 미만)로 판단한다.
+ * TODO: trend[].smallSample 서버 판정 필드 요청(지표 문서 8절). 받으면 화면 판단을 지운다.
+ */
+export function isSmallTrendPoint(
+  point: Pick<TrendPoint, 'uniqueViewers'> & Partial<Pick<TrendPoint, 'smallSample'>>,
+): boolean {
+  return point.smallSample ?? point.uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS;
 }
 
 /** 순서를 고정해 고객군을 찾는다. 응답에 없으면 조회자 0명 칸으로 채운다. */

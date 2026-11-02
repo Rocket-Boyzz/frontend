@@ -40,6 +40,8 @@ export interface TrendPoint {
   conversionRate: Ratio | null;
   /** 기간 경계에 일부만 걸친 주에서 센 날 수(선택). 화면 표시는 정하지 않았다. */
   days?: number;
+  /** 고유 조회자 30명 미만 서버 판정(선택, 지표 문서 8절에 요청). 없으면 화면이 조회자 수로 판단한다. */
+  smallSample?: boolean;
 }
 
 /**
