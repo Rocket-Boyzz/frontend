@@ -1,3 +1,4 @@
+import { hasFinalConsonant } from '../../utils/koreanParticle';
 import type { ReviewImage, ReviewStatus } from './reviewTypes';
 
 /*
@@ -97,16 +98,9 @@ export const REJECT_REASON_MESSAGES: Record<RejectReasonError, string> = {
   tooLong: `반려 사유는 ${REJECT_REASON_MAX_LENGTH}자 이내로 입력해 주세요.`,
 };
 
-const HANGUL_START = 0xac00;
-const HANGUL_END = 0xd7a3;
-const JONGSEONG_COUNT = 28;
-
 /** 주격 조사 이/가. 마지막 글자 받침으로 고른다(한글이 아니면 받침 없음). */
 export function subjectParticle(word: string): '이' | '가' {
-  const code = word.charCodeAt(word.length - 1);
-  const hasFinal =
-    code >= HANGUL_START && code <= HANGUL_END && (code - HANGUL_START) % JONGSEONG_COUNT !== 0;
-  return hasFinal ? '이' : '가';
+  return hasFinalConsonant(word) ? '이' : '가';
 }
 
 /** 문구 검사 field 이름 → 화면 칸 이름. 키워드는 keywords[0]처럼 위치가 붙어 온다. */
