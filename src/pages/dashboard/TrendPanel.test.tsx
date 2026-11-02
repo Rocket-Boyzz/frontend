@@ -101,6 +101,39 @@ describe('ROC-55 SCR-023 기간별 추이(FR-035)', () => {
     expect(list.getByText('17.6% · 표본 적음 17명')).toBeInTheDocument();
   });
 
+  it('주별 최댓값이 74명이어도 축 끝을 올려 막대와 "74명"이 그림 안에 있다', () => {
+    const metrics = weekly();
+    const trend = metrics.trend.map((point, index) =>
+      index === 0 ? { ...point, uniqueViewers: 74 } : { ...point, uniqueViewers: 40 },
+    );
+    render(<TrendPanel metrics={{ ...metrics, trend }} unit="week" />);
+    const plot = within(chart().getByTestId('trend-plot'));
+    expect(plot.getByText('100')).toBeInTheDocument();
+    // 0명 y=160, 100명 y=30 → 74명 막대 위 y=63.8, 글자는 그 18px 위
+    expect(parseFloat(plot.getByText('74명').style.top)).toBeCloseTo(160 - 74 * 1.3 - 18);
+  });
+
+  it('일별 칸이 많으면 x축 글자를 건너뛰어 겹치지 않게 한다(45일 → 하나 걸러)', () => {
+    const metrics = daily();
+    const start = Date.parse('2026-09-11T00:00:00Z');
+    const trend = Array.from({ length: 45 }, (_, index) => ({
+      ...metrics.trend[0],
+      period: new Date(start + index * 86400000).toISOString().slice(0, 10),
+    }));
+    render(
+      <TrendPanel
+        metrics={{ ...metrics, trend, proposed: { ...metrics.proposed, trendIntervals: [] } }}
+        unit="day"
+      />,
+    );
+    const plot = within(chart().getByTestId('trend-plot'));
+    expect(plot.getByText('9/11')).toBeInTheDocument();
+    expect(plot.queryByText('9/12')).not.toBeInTheDocument();
+    expect(plot.getByText('9/13')).toBeInTheDocument();
+    // 수치 표에는 모든 날짜가 있다
+    expect(chart().getAllByRole('row')).toHaveLength(46);
+  });
+
   it('추이 칸이 없으면 패널을 그리지 않는다(빈 상태는 ROC-57)', () => {
     const empty: ProductMetrics = { ...weekly(), trend: [] };
     const { container } = render(<TrendPanel metrics={empty} unit="week" />);

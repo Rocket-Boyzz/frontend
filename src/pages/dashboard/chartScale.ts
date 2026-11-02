@@ -21,23 +21,49 @@ function ticksOf(max: number, step: number): number[] {
   return Array.from({ length: count + 1 }, (_, index) => tidy(index * step));
 }
 
-/**
- * 조회자·구매자 막대 축. 가장 큰 값을 눈금 간격으로 반올림한 값이 축 끝이다(주별 96→100, 일별 23→20).
- * 반올림이라 가장 큰 막대가 축 끝보다 조금 높을 수 있다(Figma 일별처럼 위쪽 여백에 들어간다).
- */
-export function barCountAxis(maxCount: number, step: number): Axis {
-  const max = Math.max(1, Math.round(maxCount / step)) * step;
-  return { max, ticks: ticksOf(max, step) };
+/** value 이상인 가장 작은 1·2·5×10ⁿ */
+function niceStep(value: number): number {
+  const power = 10 ** Math.floor(Math.log10(value));
+  const nice = [1, 2, 5, 10].find((factor) => factor * power >= value - 1e-9) ?? 10;
+  return nice * power;
 }
 
 /**
- * 추이 전환율 축. 눈금 4칸, 간격은 10%p 단위로 가장 높은 점이 들어가게 고른다(32.3%→0~40%, 52.9%→0~80%).
- * 95% 구간은 축 밖으로 조금 나갈 수 있다(Figma 1주차 위끝 42.2%).
+ * 조회자·구매자 막대 축(사람 수).
+ * - 눈금 간격: 최댓값의 1/3 이상인 가장 작은 1·2·5×10ⁿ(최소 1명) → 눈금 2~4개
+ * - 축 끝: 최댓값을 간격으로 반올림. 가장 큰 막대가 축 끝을 넘어 위 여유(headroomPx)까지 넘치면 올림.
+ * Figma 결과와 같다: 주별 96명 → 0·50·100, 일별 23명 → 0·10·20(3명 넘침 14px < 여유 54px).
+ * 올림만 쓰면 일별 23명이 0~30이 되어 Figma 124:2492(0~20)와 달라진다.
+ * @param heightPx 0부터 축 끝까지 막대 높이(px)
+ * @param headroomPx 축 끝 위로 막대가 넘쳐도 되는 높이(px)
+ */
+export function barCountAxis(maxCount: number, heightPx: number, headroomPx: number): Axis {
+  const value = Math.max(0, maxCount);
+  const step = Math.max(1, niceStep(Math.max(value, 1) / 3));
+  let max = Math.max(1, Math.round(value / step)) * step;
+  if (((value - max) / max) * heightPx > headroomPx) max = Math.ceil(value / step) * step;
+  return { max, ticks: ticksOf(max, step) };
+}
+
+/** 추이 전환율 눈금 간격 후보(%p). 4칸이라 축 끝은 40·80·100% */
+const RATE_STEPS = [10, 20, 25];
+
+/**
+ * 추이 전환율 축. 눈금 4칸, 간격은 10·20·25%p 중 가장 높은 점이 들어가는 가장 작은 값(32.3%→0~40%, 52.9%→0~80%,
+ * 85%·100%→0~100%). 축 끝은 100%를 넘지 않는다. 95% 구간은 축 밖으로 조금 나갈 수 있다(Figma 1주차 위끝 42.2%).
  */
 export function trendRateAxis(maxRate: number): Axis {
-  const stepPercent = Math.max(10, Math.ceil((maxRate * 100) / 4 / 10 - 1e-9) * 10);
+  const percent = maxRate * 100;
+  const stepPercent =
+    RATE_STEPS.find((step) => step * 4 >= percent - 1e-9) ?? RATE_STEPS[RATE_STEPS.length - 1];
   const step = stepPercent / 100;
   return { max: tidy(step * 4), ticks: ticksOf(step * 4, step) };
+}
+
+/** x축 글자를 몇 칸마다 보일지. 칸 너비(Figma px)가 minSpacing보다 좁으면 건너뛴다(겹치지 않게). */
+export function labelEvery(count: number, left: number, right: number, minSpacing: number): number {
+  if (count <= 0) return 1;
+  return Math.max(1, Math.ceil(minSpacing / ((right - left) / count) - 1e-9));
 }
 
 /** 고객군 전환율 축. 20%p 간격, 95% 구간 위끝이 들어가게(50.9%→0~60%), 최소 0~40%. */

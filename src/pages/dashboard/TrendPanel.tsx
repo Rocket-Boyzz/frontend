@@ -3,6 +3,7 @@ import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import {
   barCountAxis,
   columnCenter,
+  labelEvery,
   mobileRateRange,
   percentOf,
   scaleLinear,
@@ -41,7 +42,10 @@ interface UnitLayout {
   /** 조회자 막대 0명 y·눈금 끝 y */
   barBase: number;
   barTop: number;
-  countStep: number;
+  /** 축 끝 위로 막대가 넘쳐도 되는 높이. 주별은 막대 위 숫자(18px) 자리를 뺀다. */
+  headroom: number;
+  /** x축 글자 하나에 필요한 칸 너비(이보다 좁으면 건너뜀) */
+  labelSpacing: number;
   /** "가상 구매 전환율" 글자 y */
   rateTitleTop: number;
   /** 전환율 0% y·눈금 끝 y */
@@ -58,7 +62,8 @@ const LAYOUT: Record<TrendUnit, UnitLayout> = {
     height: 380,
     barBase: 160,
     barTop: 30,
-    countStep: 50,
+    headroom: 12,
+    labelSpacing: 76,
     rateTitleTop: 178,
     rateBottom: 330,
     rateTop: 210,
@@ -70,7 +75,8 @@ const LAYOUT: Record<TrendUnit, UnitLayout> = {
     height: 410,
     barBase: 150,
     barTop: 54,
-    countStep: 10,
+    headroom: 54,
+    labelSpacing: 40,
     rateTitleTop: 168,
     rateBottom: 360,
     rateTop: 210,
@@ -214,8 +220,12 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
   const count = rows.length;
   const countAxis = barCountAxis(
     Math.max(...rows.map((row) => row.point.uniqueViewers)),
-    layout.countStep,
+    layout.barBase - layout.barTop,
+    layout.headroom,
   );
+  // 칸이 좁으면 x축 글자·막대 위 숫자·점 옆 값을 건너뛴다(수치 표에는 모두 있다).
+  const every = labelEvery(count, PLOT_LEFT, layout.right, layout.labelSpacing);
+  const showLabel = (index: number) => index % every === 0;
   const rateAxis = trendRateAxis(Math.max(0, ...rows.map((row) => row.point.conversionRate ?? 0)));
   const countY = (value: number) =>
     scaleLinear(value, countAxis.max, layout.barBase, layout.barTop);
@@ -279,7 +289,7 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
               className="absolute bg-primary"
               style={{ left, width, top: buyersTop, height: layout.barBase - buyersTop }}
             />
-            {unit === 'week' && (
+            {unit === 'week' && showLabel(index) && (
               <span
                 className="absolute -translate-x-1/2 text-caption whitespace-nowrap text-sub"
                 style={{ left: x(centerX(index)), top: viewersTop - 18 }}
@@ -387,7 +397,7 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
                 }}
               />
             )}
-            {unit === 'week' && rate !== null && (
+            {unit === 'week' && rate !== null && showLabel(index) && (
               <span
                 className="absolute text-body-sm-strong whitespace-nowrap text-fg"
                 style={{ left: x(center + 10), top: rateY(rate) - 9 }}
@@ -395,16 +405,18 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
                 {formatRate(rate)}
               </span>
             )}
-            <span
-              className={cx(
-                'absolute -translate-x-1/2 whitespace-nowrap',
-                unit === 'week' ? 'text-body-sm text-fg' : 'text-caption text-cap',
-              )}
-              style={{ left: x(center), top: layout.xLabelTop }}
-            >
-              {row.label}
-            </span>
-            {row.subLabel && (
+            {showLabel(index) && (
+              <span
+                className={cx(
+                  'absolute -translate-x-1/2 whitespace-nowrap',
+                  unit === 'week' ? 'text-body-sm text-fg' : 'text-caption text-cap',
+                )}
+                style={{ left: x(center), top: layout.xLabelTop }}
+              >
+                {row.label}
+              </span>
+            )}
+            {row.subLabel && showLabel(index) && (
               <span
                 className="absolute -translate-x-1/2 text-caption whitespace-nowrap text-cap"
                 style={{ left: x(center), top: layout.xLabelTop + 18 }}
