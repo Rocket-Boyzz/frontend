@@ -460,6 +460,13 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       expect(preview().getByText('테스트 가격 미입력')).toBeInTheDocument();
     });
 
+    it('대표 이미지를 불러오지 못하면 공통 ProductImage처럼 이미지를 빼고 자리표시를 보인다', () => {
+      renderPage({ image: UPLOADED_IMAGE });
+      fireEvent.error(preview().getByRole('img', { name: '대표 이미지' }));
+      expect(preview().queryByRole('img')).not.toBeInTheDocument();
+      expect(preview().getByText('대표 이미지 1:1')).toBeInTheDocument();
+    });
+
     it('승인 전 비공개 안내를 보인다', () => {
       renderPage();
       expect(

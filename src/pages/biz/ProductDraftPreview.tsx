@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { formatPrice } from '../../components/shop/formatPrice';
+import { ProductImage } from '../../components/shop/ProductImage';
 import { Notice } from '../../components/ui';
 
 /** 대분류는 '가공식품' 고정(SCR-019). */
@@ -75,17 +76,18 @@ export function ProductDraftPreview({
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="aspect-square w-full overflow-hidden rounded-md bg-thumb">
-          {imageUrl ? (
-            <img src={imageUrl} alt="대표 이미지" className="size-full object-cover" />
-          ) : (
-            // Figma 193:3489 대표 이미지 자리(Image/Product Placeholder L)
-            <div className="flex size-full flex-col items-center justify-center gap-2 bg-sunk">
+        {/* 공통 ProductImage(1:1, 바탕 bg/sunken). 이미지가 없거나 불러오지 못하면 Figma 193:3489 자리표시를 보인다. */}
+        <ProductImage
+          imageUrl={imageUrl ?? ''}
+          alt="대표 이미지"
+          className="w-full"
+          placeholder={
+            <div className="flex size-full flex-col items-center justify-center gap-2">
               <p className="text-h2 text-fg2">이미지</p>
               <p className="text-caption text-cap">대표 이미지 1:1</p>
             </div>
-          )}
-        </div>
+          }
+        />
         <p className="text-caption text-cap">{categoryPath}</p>
         <p className="text-h3 break-words text-fg">{name.trim() || PLACEHOLDER.name}</p>
         <div className="flex flex-wrap items-baseline gap-x-2">
