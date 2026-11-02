@@ -87,3 +87,13 @@ describe('TextareaField', () => {
     expect(textarea).toHaveAccessibleDescription('상품 소개를 입력해 주세요.');
   });
 });
+
+describe('레이블 숨김(isLabelHidden)', () => {
+  it('ROC-43: 레이블 줄은 화면에서 숨기고 입력칸 이름으로는 남긴다', () => {
+    render(<TextareaField label="상품 상세 설명" isLabelHidden required />);
+
+    const textarea = screen.getByRole('textbox', { name: '상품 상세 설명' });
+    expect(textarea).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByText('상품 상세 설명').closest('div')).toHaveClass('sr-only');
+  });
+});

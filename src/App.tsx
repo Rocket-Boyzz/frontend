@@ -8,6 +8,7 @@ import { ConsumerLoginContainer } from './pages/auth/ConsumerLoginContainer';
 import { JoinContainer } from './pages/auth/JoinContainer';
 import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
 import { LandingContainer } from './pages/landing/LandingContainer';
+import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProductDetailContainer } from './pages/shop/ProductDetailContainer';
@@ -85,10 +86,8 @@ export default function App({ devRoutes }: AppProps) {
             </PlaceholderPage>
           }
         />
-        <Route
-          path={ROUTES.bizCreate.path}
-          element={<PlaceholderPage screen={ROUTES.bizCreate} />}
-        />
+        {/* 상품 생성 도우미는 SCR-019 바로 만들기 입력 화면부터 목데이터로 그린다(ROC-43). API 연동은 ROC-44. */}
+        <Route path={ROUTES.bizCreate.path} element={<ProductCreateContainer />} />
         <Route
           path={ROUTES.bizProductEdit.path}
           element={<PlaceholderPage screen={ROUTES.bizProductEdit} />}
