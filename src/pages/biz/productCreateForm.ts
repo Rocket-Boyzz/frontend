@@ -1,3 +1,4 @@
+import { withParticle } from '../../utils/koreanParticle';
 import type { ForbiddenHit, ProductCreateFieldName, ProductDraftInput } from './productCreateTypes';
 
 /*
@@ -121,21 +122,6 @@ export function toProductDraftInput(
     description: values.description.trim(),
     mainProductImageId,
   };
-}
-
-const HANGUL_START = 0xac00;
-const HANGUL_END = 0xd7a3;
-const JONGSEONG_COUNT = 28;
-
-/** 마지막 글자에 받침이 있는지. 한글이 아니면 받침 없음으로 본다. */
-function hasFinalConsonant(word: string): boolean {
-  const code = word.charCodeAt(word.length - 1);
-  if (code < HANGUL_START || code > HANGUL_END) return false;
-  return (code - HANGUL_START) % JONGSEONG_COUNT !== 0;
-}
-
-function withParticle(word: string, withFinal: string, withoutFinal: string): string {
-  return `${word}${hasFinalConsonant(word) ? withFinal : withoutFinal}`;
 }
 
 /**

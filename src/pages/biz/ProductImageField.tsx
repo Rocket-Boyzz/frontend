@@ -3,9 +3,9 @@ import iconImage from '../../assets/biz/icon-image-28.svg';
 import iconImageError from '../../assets/biz/icon-image-error-28.svg';
 import { Button } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { formatByteSize } from '../../utils/formatByteSize';
 import type { ProductImageState } from './productCreateTypes';
 import {
-  formatByteSize,
   IMAGE_ACCEPT,
   IMAGE_GUIDE_TEXT,
   IMAGE_UPLOAD_FAILED_MESSAGE,

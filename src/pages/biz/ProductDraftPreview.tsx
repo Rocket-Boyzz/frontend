@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { formatPrice } from '../../components/shop/formatPrice';
-import { ProductImage } from '../../components/shop/ProductImage';
+import { ProductPagePreview } from '../../components/shop/ProductPagePreview';
 import { Notice } from '../../components/ui';
 
 /** 대분류는 '가공식품' 고정(SCR-019). */
@@ -39,7 +39,8 @@ export interface ProductDraftPreviewProps {
 }
 
 /**
- * 실시간 미리보기(Figma preview 50:506 · Product Preview 30:82). 입력값을 장보기 상품 페이지 모양으로 바로 보여 준다(FR-019).
+ * 실시간 미리보기 카드(Figma preview 50:506). 본문은 공통 ProductPagePreview(Product Preview 30:82)이고,
+ * 이 컴포넌트는 카드 틀(제목·캡션·비공개 안내)과 판매자 작성 중 자리표시 문구만 정한다. 입력값이 바로 반영된다(FR-019).
  * 브랜드명은 보이지 않고(BR-003), 핵심 특징은 넣지 않는다(Figma에 없음, 소비자 노출 미정).
  * 모바일(53:1419)은 제목이 "미리보기"이고 캡션·비공개 안내가 없다.
  */
@@ -75,35 +76,16 @@ export function ProductDraftPreview({
         <p className="shrink-0 text-caption text-cap max-xl:hidden">장보기 상품 페이지</p>
       </div>
 
-      <div className="flex flex-col gap-2">
-        {/* 공통 ProductImage(1:1, 바탕 bg/sunken). 이미지가 없거나 불러오지 못하면 Figma 193:3489 자리표시를 보인다. */}
-        <ProductImage
-          imageUrl={imageUrl ?? ''}
-          alt="대표 이미지"
-          className="w-full"
-          placeholder={
-            <div className="flex size-full flex-col items-center justify-center gap-2">
-              <p className="text-h2 text-fg2">이미지</p>
-              <p className="text-caption text-cap">대표 이미지 1:1</p>
-            </div>
-          }
-        />
-        <p className="text-caption text-cap">{categoryPath}</p>
-        <p className="text-h3 break-words text-fg">{name.trim() || PLACEHOLDER.name}</p>
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <p className="text-price text-fg">{priceText}</p>
-          <p className="text-caption text-cap">{unitLabel.trim() || PLACEHOLDER.unitLabel}</p>
-        </div>
-        <div className="flex flex-col gap-1 py-2">
-          <p className="text-body-sm-strong text-sub">상품 소개</p>
-          <p className="text-body-sm break-words whitespace-pre-line text-fg">
-            {description.trim() || PLACEHOLDER.description}
-          </p>
-        </div>
-        {keywords.length > 0 && (
-          <p className="text-caption text-cap">검색 키워드: {keywords.join(', ')}</p>
-        )}
-      </div>
+      {/* 상품 페이지 본문은 공통 ProductPagePreview(Figma 30:82). 비어 있는 칸만 자리표시 문구로 바꿔 넘긴다. */}
+      <ProductPagePreview
+        imageUrl={imageUrl ?? ''}
+        categoryPath={categoryPath}
+        name={name.trim() || PLACEHOLDER.name}
+        priceText={priceText}
+        unitLabel={unitLabel.trim() || PLACEHOLDER.unitLabel}
+        description={description.trim() || PLACEHOLDER.description}
+        keywords={keywords}
+      />
 
       <Notice className="max-xl:hidden">{PRIVATE_NOTICE}</Notice>
     </section>

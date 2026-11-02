@@ -290,7 +290,8 @@ describe('허용된 역할의 화면 표시', () => {
     ['기업', company, '/biz/create', ROUTES.bizCreate.screenName, '기업 메뉴'],
     ['기업', company, '/biz/products/1/edit', ROUTES.bizProductEdit.screenName, '기업 메뉴'],
     ['운영자', operator, '/admin', ROUTES.adminHome.screenName, '운영자 메뉴'],
-    ['운영자', operator, '/admin/requests/1', ROUTES.adminRequest.screenName, '운영자 메뉴'],
+    // 목데이터(ROC-50)에 없는 요청이라 상세 대신 '찾을 수 없음' 안내가 운영자 레이아웃 안에 보인다.
+    ['운영자', operator, '/admin/requests/1', '진열 요청을 찾을 수 없어요', '운영자 메뉴'],
     ['운영자', operator, '/shop', ROUTES.shop.screenName, '운영자 메뉴'],
     [
       '운영자',
