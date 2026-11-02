@@ -97,3 +97,18 @@ describe('레이블 숨김(isLabelHidden)', () => {
     expect(screen.getByText('상품 상세 설명').closest('div')).toHaveClass('sr-only');
   });
 });
+
+describe('좁은 화면에서만 레이블 숨김(labelHiddenBelow)', () => {
+  it('ROC-53: xl 미만에서만 레이블 줄을 화면에서 숨기고 입력칸 이름으로는 남긴다', () => {
+    render(
+      <SelectField label="기간" labelHiddenBelow="xl">
+        <option value="all">전체</option>
+      </SelectField>,
+    );
+
+    expect(screen.getByRole('combobox', { name: '기간' })).toBeInTheDocument();
+    const labelRow = screen.getByText('기간').closest('div');
+    expect(labelRow).toHaveClass('max-xl:sr-only');
+    expect(labelRow).not.toHaveClass('sr-only');
+  });
+});

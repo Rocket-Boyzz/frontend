@@ -23,7 +23,14 @@ import {
   MOCK_REVIEW_DETAILS,
   MOCK_REVIEW_LIST,
 } from '../admin/reviewMocks';
+import { BizAdminPage } from '../biz/BizAdminPage';
 import { ProductCreatePage, type ProductCreatePageProps } from '../biz/ProductCreatePage';
+import { DemandDashboard, type DemandDashboardProps } from '../dashboard/DemandDashboard';
+import {
+  MOCK_COMPANY_PRODUCTS,
+  MOCK_DASHBOARD_PERIODS,
+  mockProductMetrics,
+} from '../dashboard/dashboardMocks';
 import type {
   PriceStatsOk,
   ProductImageState,
@@ -213,6 +220,35 @@ const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
     onRemoveImage: noop,
     ...props,
   });
+
+/*
+ * SCR-023 수요 검증 대시보드(ROC-53). 기업 레이아웃의 /biz/admin 대시보드 탭 안에 그린다. 숫자는 목데이터(Figma 예시 값).
+ * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ */
+const [DEV_DASHBOARD_PRODUCT, DEV_DASHBOARD_PARTIAL_PRODUCT] = MOCK_COMPANY_PRODUCTS;
+const [DEV_DASHBOARD_PERIOD] = MOCK_DASHBOARD_PERIODS;
+const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
+  const productId = props.selectedProductId ?? DEV_DASHBOARD_PRODUCT.id;
+  const unit = props.unit ?? 'week';
+  return (
+    <BusinessLayout onLogout={noop}>
+      <BizAdminPage companyName="가온식품" tab="dashboard" onTabChange={noop}>
+        <DemandDashboard
+          products={MOCK_COMPANY_PRODUCTS}
+          selectedProductId={productId}
+          onProductChange={noop}
+          periods={MOCK_DASHBOARD_PERIODS}
+          selectedPeriodId={DEV_DASHBOARD_PERIOD.id}
+          onPeriodChange={noop}
+          unit={unit}
+          onUnitChange={noop}
+          metrics={mockProductMetrics(productId, DEV_DASHBOARD_PERIOD, unit)}
+          {...props}
+        />
+      </BizAdminPage>
+    </BusinessLayout>
+  );
+};
 
 /*
  * SCR-025·026 운영자 진열 심사(ROC-50). 운영자 레이아웃 안에 그린다. 데스크톱 전용(Guide D26).
@@ -893,6 +929,57 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '진열 요청 완료 · 기본(모바일은 171:3525, 단계 3 완료가 현재)',
     figmaNodes: ['171:3376', '171:3525'],
     render: () => bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'complete' }),
+  },
+  {
+    id: 'biz-dashboard',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 주별(모바일은 123:2363, 추이 차트 아래는 ROC-55)',
+    figmaNodes: ['116:1935', '123:2363'],
+    render: () => bizDashboardScreen(),
+  },
+  {
+    id: 'biz-dashboard-daily',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 일별',
+    figmaNodes: ['124:2441'],
+    render: () => bizDashboardScreen({ unit: 'day' }),
+  },
+  {
+    id: 'biz-dashboard-loading',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 처음 불러오는 중(제목·탭은 실제 글자)',
+    figmaNodes: ['200:4267'],
+    render: () => bizDashboardScreen({ metrics: undefined, isLoading: true }),
+  },
+  {
+    id: 'biz-dashboard-metrics-loading',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 조건 변경 후 지표만 불러오는 중(조건 선택 유지, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizDashboardScreen({ unit: 'day', metrics: undefined, isMetricsLoading: true }),
+  },
+  {
+    id: 'biz-dashboard-error',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizDashboardScreen({ metrics: undefined, error: DEV_LOAD_ERROR, onRetry: noop }),
+  },
+  {
+    id: 'biz-dashboard-empty',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 진열한 상품 없음(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({ products: [], selectedProductId: undefined, metrics: undefined }),
+  },
+  {
+    id: 'biz-dashboard-partial',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 응답에 없는 지표 카드 빠짐(가격 위치·한 줄 요약 없음, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizDashboardScreen({ selectedProductId: DEV_DASHBOARD_PARTIAL_PRODUCT.id }),
   },
   {
     id: 'admin-login',

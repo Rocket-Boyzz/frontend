@@ -29,6 +29,11 @@ interface FieldBaseProps {
    * 레이블을 칸 위가 아닌 다른 모양(제목 + 버튼 줄 등)으로 화면이 직접 그릴 때 쓴다(SCR-019 상품 상세 설명).
    */
   isLabelHidden?: boolean;
+  /**
+   * 이 너비보다 좁은 화면에서만 레이블 줄을 숨기고 화면 읽기 프로그램에 남긴다.
+   * 데스크톱은 칸 위에 레이블이 있고 모바일 Figma에는 없을 때 쓴다(SCR-023 상품·기간 선택).
+   */
+  labelHiddenBelow?: 'xl';
   /** 바깥 여백·너비 같은 배치용 클래스. 감싸는 요소에 붙는다. */
   className?: string;
 }
@@ -110,6 +115,7 @@ function FieldFrame({
   helperText,
   errorMessage,
   isLabelHidden,
+  labelHiddenBelow,
   className,
   a11y,
   children,
@@ -118,7 +124,13 @@ function FieldFrame({
 
   return (
     <div className={cx('flex w-full flex-col gap-1.5', className)}>
-      <div className={isLabelHidden ? 'sr-only' : 'flex flex-wrap items-center gap-1'}>
+      <div
+        className={
+          isLabelHidden
+            ? 'sr-only'
+            : cx('flex flex-wrap items-center gap-1', labelHiddenBelow === 'xl' && 'max-xl:sr-only')
+        }
+      >
         <label htmlFor={a11y.controlId} className="text-body-sm-strong text-fg">
           {label}
           {required && (
@@ -155,11 +167,22 @@ function pickBaseProps<T extends FieldBaseProps>(props: T) {
     errorMessage,
     isInvalid,
     isLabelHidden,
+    labelHiddenBelow,
     className,
     ...rest
   } = props;
   return {
-    base: { label, required, hint, helperText, errorMessage, isInvalid, isLabelHidden, className },
+    base: {
+      label,
+      required,
+      hint,
+      helperText,
+      errorMessage,
+      isInvalid,
+      isLabelHidden,
+      labelHiddenBelow,
+      className,
+    },
     rest,
   };
 }

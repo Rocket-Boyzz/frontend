@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import type { Role } from './auth/types';
 import { AdminLoginContainer } from './pages/auth/AdminLoginContainer';
 import { BizLoginContainer } from './pages/auth/BizLoginContainer';
@@ -12,6 +12,7 @@ import { ReviewDetailContainer } from './pages/admin/ReviewDetailContainer';
 import { ReviewListContainer } from './pages/admin/ReviewListContainer';
 import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { BizAdminContainer } from './pages/biz/BizAdminContainer';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ProductDetailContainer } from './pages/shop/ProductDetailContainer';
 import { ShopContainer } from './pages/shop/ShopContainer';
@@ -78,16 +79,8 @@ export default function App({ devRoutes }: AppProps) {
       </Route>
 
       <Route element={<RoleGuard group="business" allowedRoles={COMPANY_ONLY} />}>
-        <Route
-          path={ROUTES.bizAdmin.path}
-          element={
-            <PlaceholderPage screen={ROUTES.bizAdmin}>
-              <Link to={ROUTES.bizCreate.path} className="text-fg2 underline hover:text-fg">
-                상품 생성 도우미
-              </Link>
-            </PlaceholderPage>
-          }
-        />
+        {/* SCR-016·023 탭 화면. 수요 검증 대시보드 탭은 목데이터로 그린다(ROC-53). */}
+        <Route path={ROUTES.bizAdmin.path} element={<BizAdminContainer />} />
         {/* 상품 생성 도우미는 SCR-019 바로 만들기 입력 화면부터 목데이터로 그린다(ROC-43). API 연동은 ROC-44. */}
         <Route path={ROUTES.bizCreate.path} element={<ProductCreateContainer />} />
         <Route
