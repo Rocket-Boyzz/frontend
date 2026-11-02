@@ -3,7 +3,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { PRODUCT_CREATE_MESSAGES } from './productCreateForm';
 import { ProductCreatePage, type ProductCreatePageProps } from './ProductCreatePage';
-import type { CategoryItem, PriceStatsOk } from './productCreateTypes';
+import type { CategoryItem, PriceStatsOk, ProductImageState } from './productCreateTypes';
+
+const UPLOADED_IMAGE = {
+  status: 'uploaded',
+  selected: { name: 'butter_squid.png', byteSize: 2_202_009, previewUrl: 'blob:butter-squid' },
+  image: {
+    id: '6f1c2a10-0000-4000-8000-000000000001',
+    imageType: 'upload',
+    mimeType: 'image/png',
+    byteSize: 2_202_009,
+    url: 'https://images.example/product-images/6f1c2a10.png',
+    createdAt: '2026-11-02T00:00:00Z',
+  },
+} as const satisfies ProductImageState;
 
 const CATEGORIES: CategoryItem[] = [
   {
@@ -226,7 +239,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
 
       expect(onRequestPreview).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '진열 요청 전에 확인해 주세요: 중분류, 테스트 가격, 소분류, 용량·구성, 핵심 특징, 상세 설명이 비어 있어요.',
+        '진열 요청 전에 확인해 주세요: 중분류, 테스트 가격, 소분류, 용량·구성, 핵심 특징, 상세 설명, 대표 이미지가 비어 있어요.',
       );
       expect(screen.getByLabelText(/테스트 가격/)).toHaveAccessibleDescription(
         expect.stringContaining(PRODUCT_CREATE_MESSAGES.price),
@@ -279,7 +292,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
 
     it('모두 올바르면 서버 값 규칙으로 바꾼 입력을 넘긴다', () => {
       const onRequestPreview = vi.fn();
-      renderPage({ onRequestPreview });
+      renderPage({ onRequestPreview, image: UPLOADED_IMAGE });
 
       fill(/상품명/, ' 버터풍미 오징어채 ');
       fill(/중분류/, '10');
@@ -301,6 +314,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
         unitLabel: '200g · 1개',
         keyFeatures: '버터 풍미',
         description: '고소한 오징어채.',
+        mainProductImageId: UPLOADED_IMAGE.image.id,
       });
     });
   });

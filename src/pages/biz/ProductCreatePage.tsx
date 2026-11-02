@@ -16,6 +16,7 @@ import { priceStatsSummary } from './priceReferenceText';
 import {
   buildErrorSummary,
   EMPTY_PRODUCT_CREATE_VALUES,
+  type ImageIssue,
   forbiddenWordMessage,
   isProductCreateEmpty,
   PRODUCT_CREATE_FIELD_ORDER,
@@ -30,6 +31,7 @@ import type {
   PriceReferenceState,
   ProductCreateFieldName,
   ProductDraftInput,
+  ProductImageState,
 } from './productCreateTypes';
 
 const SCREEN_ID = 'SCR-019';
@@ -41,6 +43,14 @@ const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 
 /** 단계 표시(Figma Step 29:67). 바로 만들기 경로는 1단계가 현재다(193:3450). */
 const STEPS = ['2차 · 상품 정보 입력', '최종 미리보기', '완료'] as const;
 const CURRENT_STEP_INDEX = 0;
+
+const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
+
+/** 서버에 올라간 이미지만 유효하다. 없거나 실패면 missing, 올리는 중이면 uploading. */
+function imageIssueOf(image: ProductImageState): ImageIssue | undefined {
+  if (image.status === 'uploaded') return undefined;
+  return image.status === 'uploading' ? 'uploading' : 'missing';
+}
 
 export interface ProductCreatePageProps {
   /** GET /categories 목록(평평한 목록). 불러오는 중·실패면 비워 둔다. */
@@ -62,6 +72,8 @@ export interface ProductCreatePageProps {
   initialValues?: Partial<ProductCreateValues>;
   /** 처음부터 최종 미리보기를 누른 상태로 그린다(입력 오류 상태 미리보기). */
   initialHasSubmitAttempt?: boolean;
+  /** 대표 이미지 상태(useProductImageUpload). 업로드 영역은 ROC-45 화면 커밋에서 붙인다. */
+  image?: ProductImageState;
   /** 오른쪽 열(데스크톱). 실시간 미리보기(ROC-45)·설명 초안 에이전트(ROC-42)가 들어갈 자리. */
   aside?: ReactNode;
 }
@@ -152,6 +164,7 @@ export function ProductCreatePage({
   onRequestPreview,
   initialValues,
   initialHasSubmitAttempt = false,
+  image = EMPTY_IMAGE,
   aside,
 }: ProductCreatePageProps) {
   const [values, setValues] = useState<ProductCreateValues>({
@@ -189,7 +202,13 @@ export function ProductCreatePage({
   const forbiddenByField = new Map(
     forbiddenHits.filter((hit) => hit.words.length > 0).map((hit) => [hit.field, hit.words]),
   );
-  const errorSummary = buildErrorSummary({ errors: validationErrors, values, forbiddenHits });
+  const imageIssue = hasSubmitAttempt ? imageIssueOf(image) : undefined;
+  const errorSummary = buildErrorSummary({
+    errors: validationErrors,
+    values,
+    forbiddenHits,
+    imageIssue,
+  });
 
   function fieldError(field: ProductCreateFieldName): string | undefined {
     if (validationErrors[field]) return validationErrors[field];
@@ -234,7 +253,8 @@ export function ProductCreatePage({
       document.getElementById(fieldId(firstErrorField))?.focus();
       return;
     }
-    const draft = toProductDraftInput(values);
+    if (image.status !== 'uploaded') return;
+    const draft = toProductDraftInput(values, image.image.id);
     if (draft) onRequestPreview?.(draft);
   }
 

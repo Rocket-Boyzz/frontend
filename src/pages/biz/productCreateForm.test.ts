@@ -99,7 +99,7 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
   });
 
   it('검사를 통과한 값을 서버 값 규칙(앞뒤 공백 제거, 원 단위 정수, 키워드 목록)으로 바꾼다', () => {
-    expect(toProductDraftInput(FILLED)).toEqual({
+    expect(toProductDraftInput(FILLED, 'img-1')).toEqual({
       name: '버터풍미 오징어채',
       categoryId: 101,
       price: 4900,
@@ -107,6 +107,7 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
       unitLabel: '200g · 1개',
       keyFeatures: '버터 풍미 / 부드러운 식감',
       description: '고소한 버터풍미 오징어채.',
+      mainProductImageId: 'img-1',
     });
   });
 
@@ -143,6 +144,21 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
         }),
       ).toBe(
         '진열 요청 전에 확인해 주세요: 상세 설명에 금지어 1개(비비고)가 있어요. 입력한 내용은 그대로 남아 있어요.',
+      );
+    });
+
+    it('ROC-45: 대표 이미지가 없으면 비어 있는 칸 끝에, 올리는 중이면 따로 알린다(Figma 50:537)', () => {
+      expect(
+        buildErrorSummary({
+          errors: { price: PRODUCT_CREATE_MESSAGES.price },
+          values: { ...FILLED, price: '' },
+          imageIssue: 'missing',
+        }),
+      ).toBe(
+        '진열 요청 전에 확인해 주세요: 테스트 가격, 대표 이미지가 비어 있어요. 입력한 내용은 그대로 남아 있어요.',
+      );
+      expect(buildErrorSummary({ errors: {}, values: FILLED, imageIssue: 'uploading' })).toBe(
+        '진열 요청 전에 확인해 주세요: 대표 이미지를 올리는 중이에요. 입력한 내용은 그대로 남아 있어요.',
       );
     });
 

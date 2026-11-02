@@ -83,6 +83,8 @@ export interface ProductDraftInput {
   unitLabel: string;
   keyFeatures: string;
   description: string;
+  /** 대표 이미지 id(POST /product-images 응답 id). 수정본의 mainProductImageId로 쓴다(backend ADR product-image-upload). */
+  mainProductImageId: string;
 }
 
 /** 입력 칸 이름. 오류·금지어 표시에 쓴다. */
