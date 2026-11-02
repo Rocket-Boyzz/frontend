@@ -14,6 +14,15 @@ import type { SocialConsentProps } from '../auth/SocialConsent';
 import { BusinessLayout } from '../../layouts/BusinessLayout';
 import { ConsumerLayout } from '../../layouts/ConsumerLayout';
 import { MOCK_CATEGORIES, MOCK_PRICE_STATS } from '../biz/productCreateMocks';
+import { OperatorLayout } from '../../layouts/OperatorLayout';
+import { ReviewDetailPage, type ReviewDetailPageProps } from '../admin/ReviewDetailPage';
+import { ReviewListPage, type ReviewListPageProps } from '../admin/ReviewListPage';
+import {
+  MOCK_REVIEW_CATEGORY_PATHS,
+  MOCK_REVIEW_COUNTS,
+  MOCK_REVIEW_DETAILS,
+  MOCK_REVIEW_LIST,
+} from '../admin/reviewMocks';
 import { ProductCreatePage, type ProductCreatePageProps } from '../biz/ProductCreatePage';
 import type {
   PriceStatsOk,
@@ -204,6 +213,37 @@ const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
     onRemoveImage: noop,
     ...props,
   });
+
+/*
+ * SCR-025·026 운영자 진열 심사(ROC-50). 운영자 레이아웃 안에 그린다. 데스크톱 전용(Guide D26).
+ * 헤더는 기존 OperatorLayout(AppHeader 임시 구조)이라 Figma Header/Admin과 다르다(헤더 퍼블리싱은 이 작업 범위 밖).
+ */
+const adminListScreen = (props: Partial<ReviewListPageProps> = {}) => (
+  <OperatorLayout onLogout={noop}>
+    <ReviewListPage
+      counts={MOCK_REVIEW_COUNTS}
+      items={MOCK_REVIEW_LIST}
+      statusFilter="all"
+      onStatusFilterChange={noop}
+      {...props}
+    />
+  </OperatorLayout>
+);
+const [DEV_REVIEW_PENDING, , DEV_REVIEW_BANNED_WORD, DEV_REVIEW_REJECTED] = MOCK_REVIEW_DETAILS;
+const adminDetailScreen = (props: Partial<ReviewDetailPageProps> = {}) => {
+  const detail = props.detail ?? DEV_REVIEW_PENDING;
+  return (
+    <OperatorLayout onLogout={noop}>
+      <ReviewDetailPage
+        detail={detail}
+        categoryPath={MOCK_REVIEW_CATEGORY_PATHS[detail.revision.categoryId]}
+        onApprove={noop}
+        onReject={noop}
+        {...props}
+      />
+    </OperatorLayout>
+  );
+};
 
 export const SCREEN_STATES: readonly ScreenState[] = [
   {
@@ -824,5 +864,131 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '운영자 로그인 · 로그아웃 후',
     figmaNodes: ['201:661'],
     render: () => <AdminLoginPage showLoggedOutToast />,
+  },
+  {
+    id: 'admin-review-list',
+    screenId: 'SCR-025',
+    title: '진열 요청 목록 · 기본(기업·요청 구분 필터, 분류·요청 구분 열, 탭 제외)',
+    figmaNodes: ['142:65'],
+    render: () => adminListScreen(),
+  },
+  {
+    id: 'admin-review-list-empty',
+    screenId: 'SCR-025',
+    title: '진열 요청 목록 · 검토할 요청 없음',
+    figmaNodes: ['142:232'],
+    render: () => adminListScreen({ counts: { pending: 0, approved: 0, rejected: 0 }, items: [] }),
+  },
+  {
+    id: 'admin-review-list-filter-empty',
+    screenId: 'SCR-025',
+    title: '진열 요청 목록 · 필터 결과 없음(반려)',
+    figmaNodes: ['201:722'],
+    render: () => adminListScreen({ statusFilter: 'rejected', items: [] }),
+  },
+  {
+    id: 'admin-review-list-approved',
+    screenId: 'SCR-025',
+    title: '진열 요청 목록 · 승인 처리 후 복귀(알림)',
+    figmaNodes: ['201:807'],
+    render: () =>
+      adminListScreen({
+        toastMessage: '‘매콤 닭가슴살 컵밥’ 진열을 승인했어요 · 장보기에 바로 보여요',
+      }),
+  },
+  {
+    id: 'admin-review-list-loading',
+    screenId: 'SCR-025',
+    title: '진열 요청 목록 · 불러오는 중(제목은 그대로, 건수 카드 없이 표 자리표시)',
+    figmaNodes: ['201:973'],
+    render: () => adminListScreen({ counts: undefined, items: undefined, isLoading: true }),
+  },
+  {
+    id: 'admin-review-list-error',
+    screenId: 'SCR-025',
+    title: '진열 요청 목록 · 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => adminListScreen({ items: undefined, error: DEV_LOAD_ERROR, onRetry: noop }),
+  },
+  {
+    id: 'admin-review-list-has-more',
+    screenId: 'SCR-025',
+    title: '진열 요청 목록 · 다음 페이지 있음(Figma에 없음)',
+    figmaNodes: [],
+    render: () => adminListScreen({ hasMore: true, onLoadMore: noop }),
+  },
+  {
+    id: 'admin-review-detail',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 신규 요청',
+    figmaNodes: ['143:166'],
+    render: () => adminDetailScreen(),
+  },
+  {
+    id: 'admin-review-detail-reason-missing',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 반려 사유 미입력',
+    figmaNodes: ['143:273'],
+    render: () => adminDetailScreen({ initialHasClearedReason: true }),
+  },
+  {
+    id: 'admin-review-detail-approve-confirm',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 진열 승인 확인(모달)',
+    figmaNodes: ['143:380'],
+    render: () => adminDetailScreen({ initialIsConfirmOpen: true }),
+  },
+  {
+    id: 'admin-review-detail-banned-word',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 금지어 검사 확인 필요(Figma에 없음, Check Item Fail 모양)',
+    figmaNodes: [],
+    render: () => adminDetailScreen({ detail: DEV_REVIEW_BANNED_WORD }),
+  },
+  {
+    id: 'admin-review-detail-no-check',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 검사 기록 없음(Figma에 없음, Check Item Pending 모양)',
+    figmaNodes: [],
+    render: () =>
+      adminDetailScreen({ detail: { ...DEV_REVIEW_PENDING, latestProductCheck: null } }),
+  },
+  {
+    id: 'admin-review-detail-rejected',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 반려된 재요청 보기(Figma에 없음)',
+    figmaNodes: [],
+    render: () => adminDetailScreen({ detail: DEV_REVIEW_REJECTED }),
+  },
+  {
+    id: 'admin-review-detail-decision-error',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 처리 실패(이미 심사 끝남, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      adminDetailScreen({
+        decisionError: { message: '이미 심사가 끝난 진열 요청입니다.', requestId: 'req_7f3c21' },
+      }),
+  },
+  {
+    id: 'admin-review-detail-loading',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => adminDetailScreen({ isLoading: true }),
+  },
+  {
+    id: 'admin-review-detail-not-found',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 없는 요청(Figma에 없음)',
+    figmaNodes: [],
+    render: () => adminDetailScreen({ isNotFound: true }),
+  },
+  {
+    id: 'admin-review-detail-error',
+    screenId: 'SCR-026',
+    title: '진열 요청 상세 · 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => adminDetailScreen({ isLoading: false, error: DEV_LOAD_ERROR, onRetry: noop }),
   },
 ];
