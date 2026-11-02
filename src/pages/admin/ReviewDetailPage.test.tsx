@@ -92,6 +92,11 @@ describe('ROC-50 SCR-026 진열 요청 상세 검토', () => {
     expect(checks.getByText('‘비비고’(상품 상세 설명)')).toBeInTheDocument();
   });
 
+  it('필수 정보 검사는 테스트 가격이 100원 이상 정수인지 본다(상품 정보 입력 규칙과 같음)', () => {
+    renderDetail({ detail: { ...DETAIL, revision: { ...DETAIL.revision, price: 50 } } });
+    expect(screen.getByText('비어 있는 항목: 테스트 가격')).toBeInTheDocument();
+  });
+
   it('자동 검사 기록이 없으면 그렇다고 알린다', () => {
     renderDetail({ detail: { ...DETAIL, latestProductCheck: null } });
     expect(screen.getByText('검사 기록이 없어요. 내용을 직접 확인해 주세요.')).toBeInTheDocument();

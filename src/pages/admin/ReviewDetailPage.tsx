@@ -19,6 +19,7 @@ import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import iconCheck from '../../components/ui/icons/notice-check.svg';
 import iconX from '../../components/ui/icons/notice-x.svg';
 import { ROUTES } from '../../routes/paths';
+import { PRICE_MIN } from '../biz/productCreateForm';
 import {
   formatImageInfo,
   formatReviewDateTime,
@@ -114,7 +115,8 @@ function missingFields(detail: ReviewDetail): string[] {
   const { revision } = detail;
   const fields: Array<[string, boolean]> = [
     ['상품명', Boolean(revision.name.trim())],
-    ['테스트 가격', revision.price > 0],
+    // 상품 정보 입력(SCR-019)과 같은 규칙: 원 단위 정수, 100원 이상.
+    ['테스트 가격', Number.isSafeInteger(revision.price) && revision.price >= PRICE_MIN],
     ['용량·구성', Boolean(revision.unitLabel.trim())],
     ['핵심 특징', Boolean(revision.keyFeatures.trim())],
     ['상품 상세 설명', Boolean(revision.description.trim())],
