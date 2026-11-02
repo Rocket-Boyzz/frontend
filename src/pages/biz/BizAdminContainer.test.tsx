@@ -25,6 +25,16 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     expect(tabs().getByRole('button', { name: 'AI 인사이트' })).toBeInTheDocument();
   });
 
+  it('모바일은 위쪽 여백 16·요소 간격 14, 탭 줄은 줄바꿈 대신 가로 스크롤(Figma 123:2363)', () => {
+    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
+    expect(screen.getByRole('main')).toHaveClass('pt-4', 'gap-3.5', 'xl:pt-8', 'xl:gap-5');
+    expect(screen.getByRole('group', { name: '기업 관리자 메뉴' })).toHaveClass(
+      'overflow-x-auto',
+      'scrollbar-none',
+      'xl:flex-wrap',
+    );
+  });
+
   it('?tab=dashboard면 수요 검증 대시보드(SCR-023)를 보인다', () => {
     renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
     expect(screen.getByRole('main')).toHaveAttribute('data-screen-id', 'SCR-023');

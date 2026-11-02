@@ -25,6 +25,11 @@ export function formatInterval({ lower, upper }: { lower: Ratio; upper: Ratio })
   return `95% 구간 ${formatRate(lower)} ~ ${formatRate(upper)}`;
 }
 
+/** 모바일 "95% 27.2~39.7%"(Figma 123:2363) */
+export function formatIntervalShort({ lower, upper }: { lower: Ratio; upper: Ratio }): string {
+  return `95% ${oneDecimal(lower * 100)}~${oneDecimal(upper * 100)}%`;
+}
+
 function signed(value: number, text: string): string {
   if (value > 0) return `+${text}`;
   if (value < 0) return `${MINUS}${text}`;

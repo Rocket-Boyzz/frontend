@@ -24,7 +24,7 @@ export function BizAdminPage({ companyName, tab, onTabChange, children }: BizAdm
   return (
     <main
       data-screen-id={screenId}
-      className="mx-auto flex w-full max-w-360 flex-col gap-4 px-4 pt-5 pb-6 xl:gap-5 xl:px-36 xl:pt-8 xl:pb-16"
+      className="mx-auto flex w-full max-w-360 flex-col gap-3.5 px-4 pt-4 pb-6 xl:gap-5 xl:px-36 xl:pt-8 xl:pb-16"
     >
       <div className="flex flex-col gap-1">
         <h1 className="text-h2 text-fg xl:text-h1">{ROUTES.bizAdmin.screenName}</h1>
@@ -32,7 +32,11 @@ export function BizAdminPage({ companyName, tab, onTabChange, children }: BizAdm
           {owner} 등록한 상품과 그 데이터만 보입니다. 다른 기업의 정보는 볼 수 없습니다.
         </p>
       </div>
-      <div role="group" aria-label="기업 관리자 메뉴" className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="기업 관리자 메뉴"
+        className="scrollbar-none flex gap-2 overflow-x-auto xl:flex-wrap xl:overflow-visible"
+      >
         {BIZ_ADMIN_TABS.map((item) => (
           <TabChip key={item.tab} selected={item.tab === tab} onClick={() => onTabChange(item.tab)}>
             {item.label}

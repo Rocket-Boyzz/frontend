@@ -116,6 +116,23 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(label('기존 비빔면 평균 대비')).not.toHaveClass('xl:whitespace-nowrap');
   });
 
+  it('모바일 짧은 문구·크기는 Figma 123:2363을 따른다', () => {
+    renderDashboard();
+    expect(card('가상 구매 전환율').getByText('95% 27.2~39.7%')).toBeInTheDocument();
+    expect(card('기존 비빔면 평균 대비').getByText('기존 22.0%')).toBeInTheDocument();
+    expect(
+      card('가격 위치 (카테고리 평균 대비)').getByText('범위 3,900~5,200'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '불향 마라 비빔면' })).toHaveClass(
+      'text-body-strong',
+      'xl:text-h3',
+    );
+    expect(screen.getByRole('group', { name: '가상 구매 전환율' }).parentElement).toHaveClass(
+      'gap-2.5',
+      'xl:gap-3',
+    );
+  });
+
   it('일별이면 비교 기준이 "마지막 날 vs 전날"이고 변화량이 바뀐다', () => {
     renderDashboard({ unit: 'day', metrics: mockProductMetrics(PRODUCT.id, ALL, 'day') });
     expect(card('가상 구매 전환율').getByText('+3.9%p')).toBeInTheDocument();

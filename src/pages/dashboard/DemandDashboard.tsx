@@ -20,6 +20,7 @@ import {
   formatCount,
   formatCountDelta,
   formatInterval,
+  formatIntervalShort,
   formatPeriod,
   formatPointDelta,
   formatRate,
@@ -153,7 +154,7 @@ function ProductBar({
           className="size-16 shrink-0"
         />
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-h3 break-keep text-fg">{product.name}</h2>
+          <h2 className="text-body-strong break-keep text-fg xl:text-h3">{product.name}</h2>
           <p className="text-body-sm text-sub max-xl:hidden">{meta}</p>
           <p className="text-body-sm text-sub xl:hidden">{shortMeta}</p>
         </div>
@@ -288,7 +289,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
     value: formatRate(conversionRate),
     line1: interval && {
       long: formatInterval(interval),
-      short: `95% ${formatRate(interval.lower)}~${formatRate(interval.upper)}`,
+      short: formatIntervalShort(interval),
     },
     line2: compareLine(unit, formatPointDelta(conversionRate, previous.conversionRate)),
   });
@@ -337,7 +338,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       value: formatRatioTimes(baseline.ratio),
       line1: {
         long: `기존 평균 ${formatRate(baseline.conversionRate)}`,
-        short: `기준 ${formatRate(baseline.conversionRate)}`,
+        short: `기존 ${formatRate(baseline.conversionRate)}`,
       },
       line2: (
         <>
@@ -369,7 +370,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
 /** 핵심 지표 카드 줄(Figma 116:2005). 데스크톱은 한 줄 6장, 모바일은 2열(123:2363). */
 function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUnit }) {
   return (
-    <div className="grid grid-cols-2 gap-3 xl:flex">
+    <div className="grid grid-cols-2 gap-2.5 xl:flex xl:gap-3">
       {buildCards(metrics, unit).map((card) => (
         <div
           key={card.key}
@@ -444,7 +445,7 @@ function DashboardSkeleton() {
         </div>
       </div>
       <Skeleton className="h-3.5 w-full" />
-      <div className="grid grid-cols-2 gap-3 xl:flex">
+      <div className="grid grid-cols-2 gap-2.5 xl:flex xl:gap-3">
         {Array.from({ length: 6 }, (_, index) => (
           <div
             key={index}

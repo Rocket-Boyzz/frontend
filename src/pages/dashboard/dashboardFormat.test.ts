@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCountDelta,
   formatInterval,
+  formatIntervalShort,
   formatPeriod,
   formatPeriodShort,
   formatPointDelta,
@@ -24,6 +25,7 @@ describe('ROC-53 대시보드 숫자 표기(Figma 116:2005·124:2466)', () => {
 
   it('95% 구간을 "95% 구간 27.2% ~ 39.7%"로 보인다', () => {
     expect(formatInterval({ lower: 0.272, upper: 0.397 })).toBe('95% 구간 27.2% ~ 39.7%');
+    expect(formatIntervalShort({ lower: 0.272, upper: 0.397 })).toBe('95% 27.2~39.7%');
   });
 
   it('%p 변화량은 부호를 붙이고 감소는 유니코드 빼기(−)를 쓴다', () => {
