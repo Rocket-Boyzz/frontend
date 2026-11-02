@@ -1,0 +1,443 @@
+import { type ChangeEvent, type FormEvent, type ReactNode, useId, useState } from 'react';
+import { Link } from 'react-router';
+import { LoadErrorNotice, type LoadError } from '../../components/shop/LoadErrorNotice';
+import {
+  Button,
+  Notice,
+  SelectField,
+  TabChip,
+  TextareaField,
+  TextField,
+} from '../../components/ui';
+import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { ROUTES } from '../../routes/paths';
+import { PriceReference } from './PriceReference';
+import { priceStatsSummary } from './priceReferenceText';
+import {
+  buildErrorSummary,
+  EMPTY_PRODUCT_CREATE_VALUES,
+  forbiddenWordMessage,
+  isProductCreateEmpty,
+  PRODUCT_CREATE_FIELD_ORDER,
+  type ProductCreateErrors,
+  type ProductCreateValues,
+  toProductDraftInput,
+  validateProductCreate,
+} from './productCreateForm';
+import type {
+  CategoryItem,
+  ForbiddenHit,
+  PriceReferenceState,
+  ProductCreateFieldName,
+  ProductDraftInput,
+} from './productCreateTypes';
+
+const SCREEN_ID = 'SCR-019';
+
+/** 대분류는 '가공식품' 하나로 고정한다(Figma 중분류 보조 설명). */
+const FIXED_TOP_CATEGORY_NAME = '가공식품';
+const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+/** 단계 표시(Figma Step 29:67). 바로 만들기 경로는 1단계가 현재다(193:3450). */
+const STEPS = ['2차 · 상품 정보 입력', '최종 미리보기', '완료'] as const;
+const CURRENT_STEP_INDEX = 0;
+
+export interface ProductCreatePageProps {
+  /** GET /categories 목록(평평한 목록). 불러오는 중·실패면 비워 둔다. */
+  categories?: readonly CategoryItem[];
+  isCategoryLoading?: boolean;
+  /** 분류 목록 조회 실패(Figma에 없는 상태). */
+  categoryLoadError?: LoadError;
+  onRetryCategories?: () => void;
+  /** 고른 소분류의 가격 참고 상태. */
+  priceReference: PriceReferenceState;
+  onRetryPriceReference?: () => void;
+  /** 소분류를 고르거나(id) 지우면(null) 알린다. 가격 참고 조회에 쓴다. */
+  onSubCategoryChange?: (categoryId: number | null) => void;
+  /** 서버 금지어 검사 결과(ROC-44 연동). 해당 칸에 표시한다. */
+  forbiddenHits?: readonly ForbiddenHit[];
+  /** 최종 미리보기. 필수값·형식 검사를 통과했을 때만 부른다(다음 단계 연결은 후속 작업). */
+  onRequestPreview?: (draft: ProductDraftInput) => void;
+  /** 처음 채워 둘 값(상태 미리보기·1차 분석 결과 채우기용). */
+  initialValues?: Partial<ProductCreateValues>;
+  /** 처음부터 최종 미리보기를 누른 상태로 그린다(입력 오류 상태 미리보기). */
+  initialHasSubmitAttempt?: boolean;
+  /** 오른쪽 열(데스크톱). 실시간 미리보기(ROC-45)·설명 초안 에이전트(ROC-42)가 들어갈 자리. */
+  aside?: ReactNode;
+}
+
+function sortByOrder(items: CategoryItem[]): CategoryItem[] {
+  return items.sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+function categoryOptionLabel(category: CategoryItem): string {
+  return category.isOpen ? category.name : `${category.name} (준비 중)`;
+}
+
+function CategoryOptions({ items }: { items: readonly CategoryItem[] }) {
+  return items.map((category) => (
+    <option key={category.id} value={category.id} disabled={!category.isOpen}>
+      {categoryOptionLabel(category)}
+    </option>
+  ));
+}
+
+/** 시작 방식 탭. 1차(아이디어 사전 분석) 흐름은 ROC-41에서 연결한다. 모바일 프레임(53:1312)에는 없다. */
+function RouteTabs() {
+  return (
+    <div role="group" aria-label="시작 방식" className="hidden gap-2 xl:flex">
+      <TabChip selected={false}>1차 · 아이디어 사전 분석</TabChip>
+      <TabChip selected>2차 · 상품 페이지 바로 만들기</TabChip>
+    </div>
+  );
+}
+
+/** 단계 표시. 데스크톱은 세 단계를 같은 너비로, 모바일은 현재 단계만 "1/3 · " 앞말과 함께 보인다(53:1325). */
+function CreateSteps() {
+  return (
+    <ol aria-label="진행 단계" className="flex gap-2">
+      {STEPS.map((label, index) => {
+        const isCurrent = index === CURRENT_STEP_INDEX;
+        return (
+          <li
+            key={label}
+            aria-current={isCurrent ? 'step' : undefined}
+            className={cx(
+              'flex items-center gap-2 xl:min-w-0 xl:flex-1',
+              !isCurrent && 'max-xl:hidden',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cx(
+                'flex size-6.5 shrink-0 items-center justify-center rounded-full text-caption',
+                isCurrent ? 'bg-primary text-on-primary' : 'bg-sunk2 text-sub',
+              )}
+            >
+              {index + 1}
+            </span>
+            <span
+              className={cx(
+                'whitespace-nowrap',
+                isCurrent ? 'text-body-sm-strong text-fg' : 'text-body-sm text-cap',
+              )}
+            >
+              {isCurrent && (
+                <span className="xl:hidden">
+                  {index + 1}/{STEPS.length} ·{' '}
+                </span>
+              )}
+              {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * SCR-019 상품 페이지 작성 · 바로 만들기(1차 분석 없이 시작). Figma 193:3440(데스크톱)·53:1312(모바일 구성)·50:537(입력 오류).
+ * 왼쪽 입력 카드(상품 정보·가격 참고·상세 설명)만 그린다. 대표 이미지(ROC-45/46)와 오른쪽 미리보기·에이전트(ROC-42/45)는 빠져 있다.
+ */
+export function ProductCreatePage({
+  categories,
+  isCategoryLoading = false,
+  categoryLoadError,
+  onRetryCategories,
+  priceReference,
+  onRetryPriceReference,
+  onSubCategoryChange,
+  forbiddenHits = [],
+  onRequestPreview,
+  initialValues,
+  initialHasSubmitAttempt = false,
+  aside,
+}: ProductCreatePageProps) {
+  const [values, setValues] = useState<ProductCreateValues>({
+    ...EMPTY_PRODUCT_CREATE_VALUES,
+    ...initialValues,
+  });
+  const [hasSubmitAttempt, setHasSubmitAttempt] = useState(initialHasSubmitAttempt);
+  const baseId = useId();
+  const fieldId = (field: ProductCreateFieldName) => `${baseId}-${field}`;
+  const priceReferenceId = `${baseId}-price-reference`;
+  const infoHeadingId = `${baseId}-info-heading`;
+  const descriptionHeadingId = `${baseId}-description-heading`;
+
+  const allCategories = categories ?? [];
+  const topCategory =
+    allCategories.find((item) => item.depth === 1 && item.name === FIXED_TOP_CATEGORY_NAME) ??
+    allCategories.find((item) => item.depth === 1);
+  const midCategories = sortByOrder(
+    allCategories.filter((item) => item.depth === 2 && item.parentCategoryId === topCategory?.id),
+  );
+  const subCategories = values.midCategoryId
+    ? sortByOrder(
+        allCategories.filter(
+          (item) => item.depth === 3 && item.parentCategoryId === Number(values.midCategoryId),
+        ),
+      )
+    : [];
+  const isCategoryUnavailable = isCategoryLoading || Boolean(categoryLoadError);
+
+  // 오류는 최종 미리보기를 누른 뒤부터 보이고, 값을 고치면 바로 다시 계산한다(입력은 그대로 둔다).
+  const validationErrors: ProductCreateErrors = hasSubmitAttempt
+    ? validateProductCreate(values)
+    : {};
+  const forbiddenByField = new Map(
+    forbiddenHits.filter((hit) => hit.words.length > 0).map((hit) => [hit.field, hit.words]),
+  );
+  const errorSummary = buildErrorSummary({ errors: validationErrors, values, forbiddenHits });
+
+  function fieldError(field: ProductCreateFieldName): string | undefined {
+    if (validationErrors[field]) return validationErrors[field];
+    const words = forbiddenByField.get(field);
+    return words ? forbiddenWordMessage(words) : undefined;
+  }
+
+  // 가격 참고가 있으면 가격 오류 문구에 평균·범위를 함께 쓰고 아래 가격 참고 줄은 숨긴다(Figma 50:537).
+  const priceError = fieldError('price');
+  const isPriceErrorWithStats = Boolean(priceError) && priceReference.status === 'ok';
+  const priceErrorMessage =
+    priceError && priceReference.status === 'ok'
+      ? `${priceError} 가격 참고: ${priceStatsSummary(priceReference.stats)}`
+      : priceError;
+
+  function updateField(field: ProductCreateFieldName) {
+    return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      const { value } = event.target;
+      setValues((previous) => ({ ...previous, [field]: value }));
+    };
+  }
+
+  function handleMidCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
+    const midCategoryId = event.target.value;
+    setValues((previous) => ({ ...previous, midCategoryId, subCategoryId: '' }));
+    onSubCategoryChange?.(null);
+  }
+
+  function handleSubCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
+    const subCategoryId = event.target.value;
+    setValues((previous) => ({ ...previous, subCategoryId }));
+    onSubCategoryChange?.(subCategoryId ? Number(subCategoryId) : null);
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setHasSubmitAttempt(true);
+    const errors = validateProductCreate(values);
+    const firstErrorField = PRODUCT_CREATE_FIELD_ORDER.find((field) => errors[field]);
+    if (firstErrorField) {
+      document.getElementById(fieldId(firstErrorField))?.focus();
+      return;
+    }
+    const draft = toProductDraftInput(values);
+    if (draft) onRequestPreview?.(draft);
+  }
+
+  return (
+    <main
+      data-screen-id={SCREEN_ID}
+      className="mx-auto flex w-full max-w-360 flex-col gap-4 px-4 pt-5 pb-6 xl:gap-5 xl:px-36 xl:pt-8 xl:pb-12"
+    >
+      <Link
+        to={ROUTES.bizAdmin.path}
+        className={cx(
+          'self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm',
+          FOCUS_RING,
+        )}
+      >
+        <span aria-hidden="true">← </span>기업 관리자 페이지
+      </Link>
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-h2 text-fg xl:text-h1">상품 생성 도우미</h1>
+        <p className="text-body text-sub max-xl:hidden">
+          한 줄 아이디어를 분석하고, 테스트할 상품 페이지까지 만들어 보세요.
+        </p>
+      </div>
+      <RouteTabs />
+      <CreateSteps />
+
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          aria-label="상품 정보 입력"
+          className="flex min-w-0 flex-col gap-4 xl:flex-1 xl:rounded-md xl:border xl:border-line xl:bg-surface xl:p-5"
+        >
+          <h2 className="text-h3 text-fg max-xl:hidden">
+            상품 페이지에 들어갈 정보를 입력해 주세요
+          </h2>
+          {errorSummary && <Notice tone="error">{errorSummary}</Notice>}
+          <Notice>
+            1차 분석 없이 바로 작성합니다. 상품 정보와 테스트 가격을 직접 입력해 주세요.
+          </Notice>
+
+          {/* 모바일은 칸 묶음마다 카드(53:1331), 데스크톱은 한 카드 안에 이어서 놓는다(xl:contents). */}
+          <section
+            aria-labelledby={infoHeadingId}
+            className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:contents"
+          >
+            <h2 id={infoHeadingId} className="text-panel text-fg xl:hidden">
+              상품 정보
+            </h2>
+            <TextField
+              id={fieldId('name')}
+              label="상품명"
+              required
+              placeholder="예: 매콤 닭가슴살 컵밥"
+              value={values.name}
+              onChange={updateField('name')}
+              errorMessage={fieldError('name')}
+            />
+            {categoryLoadError && (
+              <LoadErrorNotice
+                error={{
+                  ...categoryLoadError,
+                  message: categoryLoadError.message || CATEGORY_LOAD_ERROR,
+                }}
+                onRetry={onRetryCategories}
+              />
+            )}
+            <div className="flex flex-col gap-3 xl:flex-row">
+              <SelectField
+                id={fieldId('midCategoryId')}
+                className="min-w-0 xl:flex-1"
+                label="중분류"
+                required
+                hint="네이버 쇼핑 분류 · 대분류 ‘가공식품’ 고정"
+                value={values.midCategoryId}
+                onChange={handleMidCategoryChange}
+                disabled={isCategoryUnavailable}
+                aria-busy={isCategoryLoading || undefined}
+                errorMessage={fieldError('midCategoryId')}
+              >
+                <option value="">중분류 선택</option>
+                <CategoryOptions items={midCategories} />
+              </SelectField>
+              <div className="flex min-w-0 flex-col gap-1.5 xl:flex-1">
+                <TextField
+                  id={fieldId('price')}
+                  label="테스트 가격 (원)"
+                  required
+                  inputMode="numeric"
+                  placeholder="예: 3900"
+                  value={values.price}
+                  onChange={updateField('price')}
+                  errorMessage={priceErrorMessage}
+                  aria-describedby={isPriceErrorWithStats ? undefined : priceReferenceId}
+                />
+                {!isPriceErrorWithStats && (
+                  <PriceReference
+                    id={priceReferenceId}
+                    state={priceReference}
+                    onRetry={onRetryPriceReference}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 xl:flex-row">
+              <SelectField
+                id={fieldId('subCategoryId')}
+                className="min-w-0 xl:flex-1"
+                label="소분류"
+                required
+                hint="필수 · 세분류가 있으면 함께 선택"
+                value={values.subCategoryId}
+                onChange={handleSubCategoryChange}
+                disabled={isCategoryUnavailable}
+                errorMessage={fieldError('subCategoryId')}
+              >
+                <option value="">소분류 선택</option>
+                <CategoryOptions items={subCategories} />
+              </SelectField>
+              <TextField
+                id={fieldId('keywords')}
+                className="min-w-0 xl:flex-1"
+                label="검색 키워드"
+                hint="선택 · 쉼표로 구분, 최대 10개"
+                placeholder="쉼표로 구분 · 예: 닭가슴살, 컵밥"
+                value={values.keywords}
+                onChange={updateField('keywords')}
+                errorMessage={fieldError('keywords')}
+              />
+            </div>
+            <p className="text-caption text-cap">
+              분류는 네이버 쇼핑 카테고리를 그대로 씁니다 · 고른 분류 코드로 트렌드·가격 참고를
+              조회해요.
+            </p>
+            <TextField
+              id={fieldId('unitLabel')}
+              label="용량 · 구성"
+              required
+              placeholder="예: 250g · 1개"
+              helperText="낱개 상품만 등록할 수 있어요. 맛·색상 옵션은 받지 않아요."
+              value={values.unitLabel}
+              onChange={updateField('unitLabel')}
+              errorMessage={fieldError('unitLabel')}
+            />
+            <TextareaField
+              id={fieldId('keyFeatures')}
+              label="핵심 특징"
+              required
+              placeholder="예: 간편 조리 / 닭가슴살 사용 / 매콤한 맛"
+              value={values.keyFeatures}
+              onChange={updateField('keyFeatures')}
+              errorMessage={fieldError('keyFeatures')}
+            />
+          </section>
+
+          <section
+            aria-labelledby={descriptionHeadingId}
+            className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
+          >
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+              <h2
+                id={descriptionHeadingId}
+                className="text-panel text-fg xl:min-w-0 xl:flex-1 xl:text-body-sm-strong"
+              >
+                상품 상세 설명<span aria-hidden="true"> *</span>
+              </h2>
+              {/* 설명 초안 만들기(소개문 초안 에이전트)는 ROC-42에서 연결한다. 지금은 자리만 둔다. */}
+              <Button size="sm" className="w-full xl:w-auto">
+                <span>
+                  <span aria-hidden="true">✧ </span>설명 초안 만들기
+                </span>
+              </Button>
+            </div>
+            <TextareaField
+              id={fieldId('description')}
+              label="상품 상세 설명"
+              isLabelHidden
+              required
+              placeholder="직접 쓰거나 ‘설명 초안 만들기’로 초안을 받아 보세요."
+              value={values.description}
+              onChange={updateField('description')}
+              errorMessage={fieldError('description')}
+            />
+          </section>
+
+          {/* 대표 이미지 영역은 ROC-45/46에서 이 자리(상세 설명 아래)에 넣는다. */}
+
+          <div className="flex gap-2">
+            {/* 임시 저장은 서버에 두지 않는다(ADR-005). 브라우저 저장은 ROC-44에서 연결한다. */}
+            <Button className="min-w-0 flex-1">임시 저장</Button>
+            <Button
+              type="submit"
+              variant="point"
+              className="min-w-0 flex-1"
+              disabled={isProductCreateEmpty(values)}
+            >
+              <span>
+                최종 미리보기<span aria-hidden="true"> →</span>
+              </span>
+            </Button>
+          </div>
+        </form>
+
+        <div className="hidden xl:flex xl:w-110 xl:shrink-0 xl:flex-col xl:gap-4">{aside}</div>
+      </div>
+    </main>
+  );
+}
