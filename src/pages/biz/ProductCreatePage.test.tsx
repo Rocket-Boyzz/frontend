@@ -482,6 +482,8 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,900');
       expect(screen.getByLabelText(/소분류/)).toHaveValue('101');
       expect(screen.getByText('butter_squid.png')).toBeInTheDocument();
+      // 돌아오면 누른 곳(최종 미리보기 버튼)으로 포커스를 돌려준다.
+      expect(screen.getByRole('button', { name: '최종 미리보기' })).toHaveFocus();
     });
 
     it('동의하고 확정하면 서버 값 규칙으로 바꾼 입력을 넘긴다(실제 요청은 ROC-49)', () => {

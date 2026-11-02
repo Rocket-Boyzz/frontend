@@ -1,4 +1,12 @@
-import { type ChangeEvent, type FormEvent, type ReactNode, useId, useState } from 'react';
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import { LoadErrorNotice, type LoadError } from '../../components/shop/LoadErrorNotice';
 import {
@@ -263,6 +271,20 @@ export function ProductCreatePage({
   const descriptionHeadingId = `${baseId}-description-heading`;
   const imageHeadingId = `${baseId}-image-heading`;
   const imageFieldId = `${baseId}-image`;
+  const previewButtonId = `${baseId}-preview-button`;
+  // SCR-020에서 '← 수정'으로 돌아왔는지. 돌아오면 누른 곳(최종 미리보기 버튼)으로 포커스를 돌려준다.
+  const shouldFocusPreviewButtonRef = useRef(false);
+
+  useEffect(() => {
+    if (step !== 'edit' || !shouldFocusPreviewButtonRef.current) return;
+    shouldFocusPreviewButtonRef.current = false;
+    document.getElementById(previewButtonId)?.focus();
+  }, [step, previewButtonId]);
+
+  function handleEdit() {
+    shouldFocusPreviewButtonRef.current = true;
+    setStep('edit');
+  }
 
   const allCategories = categories ?? [];
   const topCategory =
@@ -426,7 +448,7 @@ export function ProductCreatePage({
           isRequiredFilled={isRequiredFilled}
           hasImage={image.status === 'uploaded'}
           productCheck={finalProductCheck}
-          onEdit={() => setStep('edit')}
+          onEdit={handleEdit}
           onSubmit={handleFinalSubmit}
           initialIsAgreed={initialIsAgreed}
         />
@@ -632,6 +654,7 @@ export function ProductCreatePage({
               {/* 임시 저장은 서버에 두지 않는다(ADR-005). 브라우저 저장은 ROC-44에서 연결한다. */}
               <Button className="min-w-0 flex-1">임시 저장</Button>
               <Button
+                id={previewButtonId}
                 type="submit"
                 variant="point"
                 className="min-w-0 flex-1"
