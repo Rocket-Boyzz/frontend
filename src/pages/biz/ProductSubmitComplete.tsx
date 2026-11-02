@@ -7,8 +7,11 @@ import { ROUTES } from '../../routes/paths';
 
 /** 요구사항 §8 원문(진열 요청 성공 안내). */
 const APPROVAL_NOTICE = '운영자 승인 후 장보기에 진열됩니다.';
-/** Figma 171:3467 뒷문장. 모바일(171:3540)에는 없다. */
-const RESULT_NOTICE = ' 결과는 관리자 페이지와 알림으로 알려 드려요.';
+/**
+ * 데스크톱 뒷문장(Figma 171:3467 자리). 모바일(171:3540)에는 없다.
+ * MVP에 알림 기능이 없어 Figma의 "…와 알림으로 알려 드려요"에서 알림을 뺐다(사용자 결정).
+ */
+const RESULT_NOTICE = ' 결과는 관리자 페이지에서 확인할 수 있어요.';
 
 export interface SubmittedProductSummary {
   imageUrl: string;

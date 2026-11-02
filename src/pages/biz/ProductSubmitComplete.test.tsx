@@ -22,6 +22,9 @@ describe('ROC-174 SCR-021 진열 요청 완료', () => {
     const heading = screen.getByRole('heading', { name: '진열 요청을 보냈어요' });
     expect(heading).toHaveFocus();
     expect(screen.getByText(/운영자 승인 후 장보기에 진열됩니다\./)).toBeInTheDocument();
+    // MVP에 알림 기능이 없어 '알림' 안내는 하지 않는다(사용자 결정).
+    expect(screen.getByText(/결과는 관리자 페이지에서 확인할 수 있어요\./)).toBeInTheDocument();
+    expect(screen.queryByText(/알림/)).not.toBeInTheDocument();
   });
 
   it('요청 상품 요약과 승인 대기 상태를 보인다', () => {
