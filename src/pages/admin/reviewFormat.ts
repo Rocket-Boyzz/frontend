@@ -1,3 +1,4 @@
+import { formatByteSize } from '../../utils/formatByteSize';
 import { hasFinalConsonant } from '../../utils/koreanParticle';
 import type { ReviewImage, ReviewStatus } from './reviewTypes';
 
@@ -54,15 +55,6 @@ const MIME_LABEL: Record<string, string> = {
   'image/png': 'PNG',
   'image/webp': 'WebP',
 };
-
-const BYTES_PER_KB = 1024;
-const BYTES_PER_MB = 1024 * 1024;
-
-// TODO: ROC-45 병합 후 productImageRules의 formatByteSize와 합침
-function formatByteSize(bytes: number): string {
-  if (bytes >= BYTES_PER_MB) return `${Math.round((bytes / BYTES_PER_MB) * 10) / 10}MB`;
-  return `${Math.max(1, Math.ceil(bytes / BYTES_PER_KB))}KB`;
-}
 
 /** "JPG · 1.8MB". 백엔드는 가로·세로(px)를 저장하지 않아 형식·크기만 보인다(2026-11-02 결정). */
 export function formatImageInfo(image: Pick<ReviewImage, 'mimeType' | 'byteSize'>): string {

@@ -325,7 +325,7 @@ function DetailBody({
           imageUrl={detail.mainProductImage.url}
           categoryPath={categoryPath}
           name={revision.name}
-          price={revision.price}
+          priceText={formatPrice(revision.price)}
           unitLabel={revision.unitLabel}
           description={revision.description}
           keywords={revision.keywords}

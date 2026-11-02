@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatByteSize,
   IMAGE_MAX_BYTES,
   imageSelectionErrorMessage,
   validateImageFile,
@@ -36,14 +35,5 @@ describe('ROC-45 대표 이미지 선택 규칙', () => {
     expect(imageSelectionErrorMessage('size')).toBe(
       '이미지는 최대 5MB까지 올릴 수 있어요. 다른 이미지를 선택해 주세요.',
     );
-  });
-
-  it.each([
-    [2_202_009, '2.1MB'],
-    [5 * 1024 * 1024, '5MB'],
-    [512 * 1024, '512KB'],
-    [300, '1KB'],
-  ])('%d 바이트를 %s 로 보인다', (bytes, text) => {
-    expect(formatByteSize(bytes)).toBe(text);
   });
 });

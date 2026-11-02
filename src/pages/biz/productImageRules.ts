@@ -46,15 +46,3 @@ export function validateImageFile(file: FileLike): ImageSelectionError | null {
 export function imageSelectionErrorMessage(error: ImageSelectionError): string {
   return SELECTION_ERROR_MESSAGES[error];
 }
-
-const BYTES_PER_KB = 1024;
-const BYTES_PER_MB = 1024 * 1024;
-
-/** 2.1MB · 512KB. 1MB 미만은 KB로 올림해 보인다. */
-export function formatByteSize(bytes: number): string {
-  if (bytes >= BYTES_PER_MB) {
-    const mb = Math.round((bytes / BYTES_PER_MB) * 10) / 10;
-    return `${mb}MB`;
-  }
-  return `${Math.max(1, Math.ceil(bytes / BYTES_PER_KB))}KB`;
-}
