@@ -11,7 +11,11 @@ import { BizSignupPage } from '../auth/BizSignupPage';
 import { ConsumerLoginPage } from '../auth/ConsumerLoginPage';
 import { JoinPage, type JoinPageProps } from '../auth/JoinPage';
 import type { SocialConsentProps } from '../auth/SocialConsent';
+import { BusinessLayout } from '../../layouts/BusinessLayout';
 import { ConsumerLayout } from '../../layouts/ConsumerLayout';
+import { MOCK_CATEGORIES, MOCK_PRICE_STATS } from '../biz/productCreateMocks';
+import { ProductCreatePage, type ProductCreatePageProps } from '../biz/ProductCreatePage';
+import type { PriceStatsOk } from '../biz/productCreateTypes';
 import { LandingPage } from '../landing/LandingPage';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
@@ -130,6 +134,37 @@ const PROFILE_EDIT_DEFAULT: ProfileEditPageProps = {
   initialAgeGroup: '20대',
   initialGender: '여',
   header: DEV_CONSUMER_HEADER,
+};
+
+/*
+ * SCR-019 상품 페이지 작성(바로 만들기, ROC-43). 기업 레이아웃 안에 그린다.
+ * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다(헤더 퍼블리싱은 이 작업 범위 밖).
+ */
+const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
+  <BusinessLayout onLogout={noop}>
+    <ProductCreatePage
+      categories={MOCK_CATEGORIES.items}
+      priceReference={{ status: 'idle' }}
+      {...props}
+    />
+  </BusinessLayout>
+);
+
+/** Figma 50:347 예시 값(스낵 · 평균 4,350원 · 범위 1,500~8,900원 · 비교 상품 12개). */
+const DEV_SNACK_STATS = MOCK_PRICE_STATS[101] as PriceStatsOk;
+/** Figma 50:347·50:537 입력 값. */
+const BIZ_CREATE_FILLED: ProductCreatePageProps['initialValues'] = {
+  name: '버터풍미 오징어채',
+  midCategoryId: '10',
+  subCategoryId: '101',
+  price: '4,900',
+  keywords: '오징어채, 버터',
+  unitLabel: '200g · 1개',
+  keyFeatures: '버터 풍미 / 부드러운 식감 / 오징어 90%',
+  description: '고소한 버터풍미로 더욱 맛있는 부드러운 오징어채.\n간편하게 즐기는 영양 간식입니다.',
+};
+const BIZ_CREATE_FILLED_PRICE: Partial<ProductCreatePageProps> = {
+  initialValues: BIZ_CREATE_FILLED,
 };
 
 export const SCREEN_STATES: readonly ScreenState[] = [
@@ -597,6 +632,101 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '기업 회원가입 · 가입 완료',
     figmaNodes: ['188:3629', '189:3465'],
     render: () => <BizSignupPage step="complete" verifiedCompany={VERIFIED_COMPANY} />,
+  },
+  {
+    id: 'biz-create',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 바로 만들기 · 기본(가격 참고 미선택)',
+    figmaNodes: ['193:3440'],
+    render: () => bizCreateScreen(),
+  },
+  {
+    id: 'biz-create-filled',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 값 채움 + 가격 참고 정상(입력 칸은 50:347 참고)',
+    figmaNodes: ['50:347', '53:1312'],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+      }),
+  },
+  {
+    id: 'biz-create-price-loading',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 가격 참고 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({ ...BIZ_CREATE_FILLED_PRICE, priceReference: { status: 'loading' } }),
+  },
+  {
+    id: 'biz-create-price-insufficient',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 가격 참고 표본 부족(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        priceReference: { status: 'insufficient', sampleCount: 2 },
+      }),
+  },
+  {
+    id: 'biz-create-price-not-found',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 가격 참고 통계 없음(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({ ...BIZ_CREATE_FILLED_PRICE, priceReference: { status: 'not-found' } }),
+  },
+  {
+    id: 'biz-create-price-error',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 가격 참고 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        priceReference: { status: 'error', error: DEV_LOAD_ERROR },
+        onRetryPriceReference: noop,
+      }),
+  },
+  {
+    id: 'biz-create-error',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 입력 오류(필수값·금지어, 이미지는 ROC-45)',
+    figmaNodes: ['50:537'],
+    render: () =>
+      bizCreateScreen({
+        initialValues: {
+          ...BIZ_CREATE_FILLED,
+          price: '',
+          subCategoryId: '',
+          description:
+            '비비고 스타일의 고소한 버터풍미 오징어채.\n간편하게 즐기는 영양 간식입니다.',
+        },
+        initialHasSubmitAttempt: true,
+        forbiddenHits: [{ field: 'description', words: ['비비고'] }],
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+      }),
+  },
+  {
+    id: 'biz-create-categories-loading',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 분류 목록 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizCreateScreen({ categories: undefined, isCategoryLoading: true }),
+  },
+  {
+    id: 'biz-create-categories-error',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 분류 목록 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({
+        categories: undefined,
+        categoryLoadError: DEV_LOAD_ERROR,
+        onRetryCategories: noop,
+      }),
   },
   {
     id: 'admin-login',
