@@ -500,6 +500,50 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       );
     });
 
+    function goToComplete(props: Partial<ProductCreatePageProps> = {}) {
+      renderPage({ image: UPLOADED_IMAGE, ...props });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: '상품 정보와 테스트 가격을 확인했어요.' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '확정 및 진열 요청' }));
+    }
+
+    it('ROC-174: 진열 요청이 접수되면 3단계 완료(SCR-021)로 넘어간다(목 성공)', () => {
+      goToComplete();
+      expect(screen.getByRole('heading', { name: '진열 요청을 보냈어요' })).toHaveFocus();
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('완료');
+      expect(
+        screen.getByText('가공식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개'),
+      ).toBeInTheDocument();
+    });
+
+    it('ROC-174: 진열 요청이 실패하면(ROC-49가 넘기는 Promise 거부) 최종 미리보기에 머문다', async () => {
+      goToComplete({ onSubmit: () => Promise.reject(new Error('409')) });
+      await Promise.resolve();
+      expect(
+        screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+      ).toBeInTheDocument();
+    });
+
+    it('ROC-174: 새 상품 만들기를 누르면 입력과 대표 이미지를 비운 상품 정보 입력으로 돌아간다', () => {
+      const onRemoveImage = vi.fn();
+      const onSubCategoryChange = vi.fn();
+      goToComplete({ onRemoveImage, onSubCategoryChange });
+      fireEvent.click(screen.getByRole('button', { name: '새 상품 만들기' }));
+
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
+        '2차 · 상품 정보 입력',
+      );
+      expect(screen.getByLabelText(/상품명/)).toHaveValue('');
+      expect(screen.getByLabelText(/상품명/)).toHaveFocus();
+      expect(screen.getByLabelText(/중분류/)).toHaveValue('');
+      expect(onRemoveImage).toHaveBeenCalledOnce();
+      expect(onSubCategoryChange).toHaveBeenLastCalledWith(null);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
     it('금지어 목 상태가 있으면 최종 미리보기의 금지어 검사가 미통과다', () => {
       renderPage({
         image: UPLOADED_IMAGE,

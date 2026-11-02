@@ -24,6 +24,7 @@ import type { ContentHit, ProductCheck } from '../../api/productCheck';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { PriceReference } from './PriceReference';
 import { ProductFinalReview } from './ProductFinalReview';
+import { ProductSubmitComplete } from './ProductSubmitComplete';
 import { ProductDraftPreview } from './ProductDraftPreview';
 import { ProductImageField } from './ProductImageField';
 import {
@@ -57,7 +58,11 @@ import type {
 } from './productCreateTypes';
 
 /** 같은 주소(/biz/create) 안의 단계별 화면 ID. */
-const SCREEN_ID: Record<'edit' | 'final', string> = { edit: 'SCR-019', final: 'SCR-020' };
+const SCREEN_ID: Record<'edit' | 'final' | 'complete', string> = {
+  edit: 'SCR-019',
+  final: 'SCR-020',
+  complete: 'SCR-021',
+};
 
 /** 대분류는 '가공식품' 하나로 고정한다(Figma 중분류 보조 설명). */
 const FIXED_TOP_CATEGORY_NAME = '가공식품';
@@ -66,8 +71,8 @@ const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 
 /** 단계 표시(Figma Step 29:67). 바로 만들기 경로는 1단계가 현재다(193:3450). */
 const STEPS = ['2차 · 상품 정보 입력', '최종 미리보기', '완료'] as const;
 /** 이 화면의 단계. edit = SCR-019 상품 정보 입력, final = SCR-020 최종 미리보기·기업 확인. */
-export type ProductCreateStep = 'edit' | 'final';
-const STEP_INDEX: Record<ProductCreateStep, number> = { edit: 0, final: 1 };
+export type ProductCreateStep = 'edit' | 'final' | 'complete';
+const STEP_INDEX: Record<ProductCreateStep, number> = { edit: 0, final: 1, complete: 2 };
 
 const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
 
@@ -131,7 +136,7 @@ export interface ProductCreatePageProps {
   /** 처음부터 형식·크기 위반을 보인다(상태 미리보기용). */
   initialImageSelectionError?: ImageSelectionError;
   /** SCR-020 "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다. 실제 요청(POST …/submit)은 ROC-49. */
-  onSubmit?: (draft: ProductDraftInput) => void;
+  onSubmit?: (draft: ProductDraftInput) => Promise<void> | void;
   /**
    * 최신 수정본 문구 검사 결과. 없으면 forbiddenHits(목 상태)에서 만든다: 걸린 표현이 없으면 통과.
    * 실제 결과는 수정본 저장(ROC-46) 응답으로 받는다.
@@ -272,17 +277,20 @@ export function ProductCreatePage({
   const imageHeadingId = `${baseId}-image-heading`;
   const imageFieldId = `${baseId}-image`;
   const previewButtonId = `${baseId}-preview-button`;
-  // SCR-020에서 '← 수정'으로 돌아왔는지. 돌아오면 누른 곳(최종 미리보기 버튼)으로 포커스를 돌려준다.
-  const shouldFocusPreviewButtonRef = useRef(false);
+  /*
+   * 상품 정보 입력(SCR-019)으로 돌아온 뒤 포커스를 옮길 곳.
+   * '← 수정'(SCR-020)은 누른 곳인 최종 미리보기 버튼, '새 상품 만들기'(SCR-021)는 첫 칸인 상품명.
+   */
+  const focusOnEditRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (step !== 'edit' || !shouldFocusPreviewButtonRef.current) return;
-    shouldFocusPreviewButtonRef.current = false;
-    document.getElementById(previewButtonId)?.focus();
-  }, [step, previewButtonId]);
+    if (step !== 'edit' || !focusOnEditRef.current) return;
+    document.getElementById(focusOnEditRef.current)?.focus();
+    focusOnEditRef.current = null;
+  }, [step]);
 
   function handleEdit() {
-    shouldFocusPreviewButtonRef.current = true;
+    focusOnEditRef.current = previewButtonId;
     setStep('edit');
   }
 
@@ -405,8 +413,35 @@ export function ProductCreatePage({
       ? productCheck
       : mockProductCheck(forbiddenHits, values, mockCheckedAt);
 
+  /*
+   * 확정 및 진열 요청. 지금은 목 성공으로 바로 완료(SCR-021)로 넘어간다.
+   * ROC-49가 onSubmit에서 실제 요청(POST …/submit)을 Promise로 돌려주면 성공한 뒤에만 넘어가고,
+   * 실패(409 등)면 최종 미리보기에 머문다. 실패 표시는 ROC-49에서 붙인다.
+   */
   function handleFinalSubmit() {
-    if (finalDraft) onSubmit?.(finalDraft);
+    if (!finalDraft) return;
+    const result = onSubmit?.(finalDraft);
+    if (!result) {
+      setStep('complete');
+      return;
+    }
+    result.then(
+      () => setStep('complete'),
+      (error: unknown) => {
+        console.warn('[product-create] 진열 요청이 실패해 최종 미리보기에 머뭅니다.', error);
+      },
+    );
+  }
+
+  /** 새 상품 만들기: 입력·대표 이미지·검사 상태를 비우고 상품 정보 입력으로 돌아간다(바로 만들기 경로). */
+  function handleNewProduct() {
+    setValues(EMPTY_PRODUCT_CREATE_VALUES);
+    setHasSubmitAttempt(false);
+    setImageSelectionError(null);
+    onRemoveImage?.();
+    onSubCategoryChange?.(null);
+    focusOnEditRef.current = fieldId('name');
+    setStep('edit');
   }
 
   return (
@@ -432,7 +467,22 @@ export function ProductCreatePage({
       <RouteTabs />
       <CreateSteps currentIndex={STEP_INDEX[step]} />
 
-      {step === 'final' ? (
+      {step === 'complete' ? (
+        <ProductSubmitComplete
+          summary={{
+            imageUrl: imagePreviewUrl(image) ?? '',
+            name: values.name.trim(),
+            metaText: [
+              ['가공식품', midCategoryName, subCategoryName].filter(Boolean).join(' > '),
+              finalDraft ? formatPrice(finalDraft.price) : '',
+              values.unitLabel.trim(),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          }}
+          onNewProduct={handleNewProduct}
+        />
+      ) : step === 'final' ? (
         <ProductFinalReview
           preview={{
             imageUrl: imagePreviewUrl(image) ?? '',
