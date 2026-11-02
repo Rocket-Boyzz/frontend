@@ -1,0 +1,155 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { renderInRouter } from '../../test/renderInRouter';
+import {
+  MOCK_COMPANY_PRODUCTS,
+  MOCK_DASHBOARD_PERIODS,
+  mockProductMetrics,
+} from './dashboardMocks';
+import { DemandDashboard, type DemandDashboardProps } from './DemandDashboard';
+
+const [PRODUCT] = MOCK_COMPANY_PRODUCTS;
+const [ALL] = MOCK_DASHBOARD_PERIODS;
+
+function renderDashboard(props: Partial<DemandDashboardProps> = {}) {
+  return renderInRouter(
+    <DemandDashboard
+      products={MOCK_COMPANY_PRODUCTS}
+      selectedProductId={PRODUCT.id}
+      onProductChange={() => {}}
+      periods={MOCK_DASHBOARD_PERIODS}
+      selectedPeriodId={ALL.id}
+      onPeriodChange={() => {}}
+      unit="week"
+      onUnitChange={() => {}}
+      metrics={mockProductMetrics(PRODUCT.id, ALL, 'week')}
+      {...props}
+    />,
+  );
+}
+
+function card(label: string) {
+  return within(screen.getByRole('group', { name: label }));
+}
+
+describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () => {
+  it('상품 요약에 이름·분류·테스트 가격·진열 상태를 보인다', () => {
+    renderDashboard();
+    expect(screen.getByRole('heading', { name: '불향 마라 비빔면' })).toBeInTheDocument();
+    expect(
+      screen.getByText('가공식품 > 라면/면류 > 비빔면 · 테스트 가격 4,900원 · 진열 중'),
+    ).toBeInTheDocument();
+  });
+
+  it('상품·기간·추이 단위를 바꾸면 알린다', () => {
+    const onProductChange = vi.fn();
+    const onPeriodChange = vi.fn();
+    const onUnitChange = vi.fn();
+    renderDashboard({ onProductChange, onPeriodChange, onUnitChange });
+
+    fireEvent.change(screen.getByLabelText('상품'), {
+      target: { value: MOCK_COMPANY_PRODUCTS[1].id },
+    });
+    expect(onProductChange).toHaveBeenCalledWith(MOCK_COMPANY_PRODUCTS[1].id);
+
+    const period = screen.getByLabelText('기간');
+    expect(
+      within(period).getByRole('option', { name: '2026-10-05 ~ 2026-10-25' }),
+    ).toBeInTheDocument();
+    fireEvent.change(period, { target: { value: 'last-week' } });
+    expect(onPeriodChange).toHaveBeenCalledWith('last-week');
+
+    const unit = within(screen.getByRole('group', { name: '추이 단위' }));
+    expect(unit.getByRole('button', { name: '주별' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(unit.getByRole('button', { name: '일별' }));
+    expect(onUnitChange).toHaveBeenCalledWith('day');
+  });
+
+  it('한 줄 요약을 강조와 함께 보인다(서버/AI 결론 자리)', () => {
+    renderDashboard();
+    const summary = screen.getByText(/가 가상 구매해 비빔면 기존 상품 평균의/);
+    expect(summary).toHaveTextContent(
+      '조회자 214명 중 33.2%가 가상 구매해 비빔면 기존 상품 평균의 1.51배 반응을 보였고 20대 여성에서 가장 강했지만, 주별 전환율은 32.3%에서 22.9%로 매주 낮아졌습니다.',
+    );
+    expect(within(summary).getByText('1.51배').tagName).toBe('STRONG');
+  });
+
+  it('핵심 지표 카드 6장을 Figma 표기대로 보인다(주별)', () => {
+    renderDashboard();
+    expect(card('가상 구매 전환율').getByText('33.2%')).toBeInTheDocument();
+    expect(card('가상 구매 전환율').getByText('95% 구간 27.2% ~ 39.7%')).toBeInTheDocument();
+    expect(card('가상 구매 전환율').getByText('−5.1%p')).toBeInTheDocument();
+    expect(card('가상 구매 전환율').getAllByText('최근 주 vs 직전 주').length).toBeGreaterThan(0);
+    expect(card('가상 구매자').getByText('71명')).toBeInTheDocument();
+    expect(card('가상 구매자').getByText('가상 구매 81건')).toBeInTheDocument();
+    expect(card('가상 구매자').getByText('−8명')).toBeInTheDocument();
+    expect(card('조회한 사람 (표본 수)').getByText('214명')).toBeInTheDocument();
+    expect(
+      card('조회한 사람 (표본 수)').getByText('표본 판정 가능 (100명 이상)'),
+    ).toBeInTheDocument();
+    expect(card('노출 대비 조회율').getByText('27.4%')).toBeInTheDocument();
+    expect(card('노출 대비 조회율').getByText('노출된 사람 780명')).toBeInTheDocument();
+    expect(card('기존 비빔면 평균 대비').getByText('1.51배')).toBeInTheDocument();
+    expect(card('기존 비빔면 평균 대비').getByText('기존 평균 22.0%')).toBeInTheDocument();
+    expect(card('기존 비빔면 평균 대비').getByText('높음')).toBeInTheDocument();
+    expect(card('가격 위치 (카테고리 평균 대비)').getByText('+9.4%')).toBeInTheDocument();
+    expect(card('가격 위치 (카테고리 평균 대비)').getByText('평균 4,480원')).toBeInTheDocument();
+    expect(
+      card('가격 위치 (카테고리 평균 대비)').getByText('참고 범위 3,900 ~ 5,200원'),
+    ).toBeInTheDocument();
+  });
+
+  it('일별이면 비교 기준이 "마지막 날 vs 전날"이고 변화량이 바뀐다', () => {
+    renderDashboard({ unit: 'day', metrics: mockProductMetrics(PRODUCT.id, ALL, 'day') });
+    expect(card('가상 구매 전환율').getByText('+3.9%p')).toBeInTheDocument();
+    expect(card('가상 구매 전환율').getAllByText('마지막 날 vs 전날').length).toBeGreaterThan(0);
+    expect(card('가상 구매자').getByText('+2명')).toBeInTheDocument();
+  });
+
+  it('응답에 없는 ADR-029 필드의 카드는 그리지 않는다', () => {
+    const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
+    renderDashboard({ metrics: { ...metrics, proposed: undefined } });
+    expect(
+      screen.getAllByRole('group', { name: /./ }).map((g) => g.getAttribute('aria-label')),
+    ).toEqual(expect.arrayContaining(['가상 구매 전환율', '가상 구매자', '조회한 사람 (표본 수)']));
+    expect(screen.queryByRole('group', { name: '노출 대비 조회율' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /평균 대비$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/가 가상 구매해/)).not.toBeInTheDocument();
+  });
+
+  it('조회자가 0명이면 전환율은 "—"다', () => {
+    const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
+    renderDashboard({
+      metrics: {
+        ...metrics,
+        core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0 },
+        conversionRate: null,
+        proposed: undefined,
+      },
+    });
+    expect(card('가상 구매 전환율').getByText('—')).toBeInTheDocument();
+  });
+
+  it('불러오는 중에는 자리표시를 보인다(Figma 200:4267)', () => {
+    renderDashboard({ metrics: undefined, isLoading: true });
+    expect(screen.getByRole('status')).toHaveTextContent('대시보드를 불러오는 중');
+  });
+
+  it('조회 오류면 다시 시도할 수 있다', () => {
+    const onRetry = vi.fn();
+    renderDashboard({ metrics: undefined, error: {}, onRetry });
+    expect(screen.getByRole('alert')).toHaveTextContent('대시보드를 불러오지 못했어요.');
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('진열한 상품이 없으면 안내와 상품 만들기 링크를 보인다', () => {
+    renderDashboard({ products: [], selectedProductId: undefined, metrics: undefined });
+    expect(screen.getByRole('heading', { name: '아직 진열된 상품이 없어요' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '상품 생성 도우미로 가기' })).toHaveAttribute(
+      'href',
+      '/biz/create',
+    );
+  });
+});
