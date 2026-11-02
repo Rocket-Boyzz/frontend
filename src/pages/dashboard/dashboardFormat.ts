@@ -1,3 +1,4 @@
+import { formatPrice } from '../../components/shop/formatPrice';
 import type { DashboardPeriod, Ratio, TrendUnit } from './dashboardTypes';
 
 /*
@@ -63,8 +64,14 @@ export function formatCount(count: number, unit = '명'): string {
   return `${NUMBER.format(count)}${unit}`;
 }
 
-export function formatWon(price: number): string {
-  return `${NUMBER.format(price)}원`;
+/** 참고 가격 범위 "3,900 ~ 5,200원" */
+export function formatPriceRange(low: number, high: number): string {
+  return `${NUMBER.format(low)} ~ ${formatPrice(high)}`;
+}
+
+/** 모바일 참고 가격 범위 "3,900~5,200"(Figma 123:2363) */
+export function formatPriceRangeShort(low: number, high: number): string {
+  return `${NUMBER.format(low)}~${NUMBER.format(high)}`;
 }
 
 export type DeltaTone = 'up' | 'down' | 'flat';

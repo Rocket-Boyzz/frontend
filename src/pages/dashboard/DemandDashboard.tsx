@@ -2,6 +2,7 @@ import { type ReactNode, useId } from 'react';
 import { Link } from 'react-router';
 import { EmptyState } from '../../components/shop/EmptyState';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import { formatPrice } from '../../components/shop/formatPrice';
 import { ProductImage } from '../../components/shop/ProductImage';
 import {
   buttonClassName,
@@ -24,7 +25,8 @@ import {
   formatRate,
   formatRatioTimes,
   formatSignedPercent,
-  formatWon,
+  formatPriceRange,
+  formatPriceRangeShort,
 } from './dashboardFormat';
 import type {
   CompanyProduct,
@@ -133,7 +135,7 @@ function ProductBar({
   onUnitChange,
 }: DemandDashboardProps & { product: CompanyProduct }) {
   const unitLabelId = useId();
-  const price = formatWon(product.price);
+  const price = formatPrice(product.price);
   const status = STATUS_LABEL[product.status];
   const category = product.categoryPath;
   // 모바일은 대분류를 빼고 "테스트 가격"도 뺀다(Figma 123:2363).
@@ -163,7 +165,7 @@ function ProductBar({
             label="상품"
             value={product.id}
             onChange={(event) => onProductChange(event.target.value)}
-            className="max-xl:[&>div:first-child]:sr-only"
+            labelHiddenBelow="xl"
           >
             {products.map((item) => (
               <option key={item.id} value={item.id}>
@@ -177,7 +179,7 @@ function ProductBar({
             label="기간"
             value={selectedPeriodId}
             onChange={(event) => onPeriodChange(event.target.value)}
-            className="max-xl:[&>div:first-child]:sr-only"
+            labelHiddenBelow="xl"
           >
             {periods.map((period) => (
               <option key={period.id} value={period.id}>
@@ -347,17 +349,16 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   }
   if (proposed.pricePosition) {
     const price = proposed.pricePosition;
-    const number = new Intl.NumberFormat('ko-KR');
     cards.push({
       key: 'price',
       label: '가격 위치 (카테고리 평균 대비)',
       shortLabel: '가격 위치',
       value: formatSignedPercent(price.diffRate),
-      line1: { long: `평균 ${formatWon(price.averagePrice)}` },
+      line1: { long: `평균 ${formatPrice(price.averagePrice)}` },
       line2: (
         <Responsive
-          long={`참고 범위 ${number.format(price.refLowPrice)} ~ ${formatWon(price.refHighPrice)}`}
-          short={`범위 ${number.format(price.refLowPrice)}~${number.format(price.refHighPrice)}`}
+          long={`참고 범위 ${formatPriceRange(price.refLowPrice, price.refHighPrice)}`}
+          short={`범위 ${formatPriceRangeShort(price.refLowPrice, price.refHighPrice)}`}
         />
       ),
     });

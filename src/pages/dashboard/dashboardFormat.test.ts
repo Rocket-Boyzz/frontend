@@ -5,6 +5,8 @@ import {
   formatPeriod,
   formatPeriodShort,
   formatPointDelta,
+  formatPriceRange,
+  formatPriceRangeShort,
   formatRate,
   formatRatioTimes,
   formatSignedPercent,
@@ -57,5 +59,10 @@ describe('ROC-53 대시보드 숫자 표기(Figma 116:2005·124:2466)', () => {
   it('기간은 데스크톱 "2026-10-05 ~ 2026-10-25", 모바일 "10/05 ~ 10/25"', () => {
     expect(formatPeriod({ from: '2026-10-05', to: '2026-10-25' })).toBe('2026-10-05 ~ 2026-10-25');
     expect(formatPeriodShort({ from: '2026-10-05', to: '2026-10-25' })).toBe('10/05 ~ 10/25');
+  });
+
+  it('가격 범위는 데스크톱 "3,900 ~ 5,200원", 모바일 "3,900~5,200"', () => {
+    expect(formatPriceRange(3900, 5200)).toBe('3,900 ~ 5,200원');
+    expect(formatPriceRangeShort(3900, 5200)).toBe('3,900~5,200');
   });
 });
