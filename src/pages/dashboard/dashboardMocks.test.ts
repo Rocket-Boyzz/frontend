@@ -62,4 +62,20 @@ describe('ROC-55 목 추이·고객군(Figma 예시 숫자)', () => {
     });
     expect(proposed?.keyTargetGroups).toEqual(['20대', '20대·여']);
   });
+
+  it('연령대×성별 전환율이 Figma 표(사용자 결정 기준, 소수 첫째 자리)와 같다', () => {
+    const { ageGroupGender } = mockProductMetrics(FIRST.id, ALL, 'week')!.segments;
+    expect(ageGroupGender.map((item) => [item.group, item.rate])).toEqual([
+      ['10대·여', 0.3],
+      ['10대·남', 0.25],
+      ['20대·여', 0.542],
+      ['20대·남', 0.324],
+      ['30대·여', 0.333],
+      ['30대·남', 0.25],
+      ['40대·여', 0.222],
+      ['40대·남', 0.25],
+      ['50대+·여', 0.083],
+      ['50대+·남', 0.3],
+    ]);
+  });
 });
