@@ -25,21 +25,35 @@ export interface CompanyProduct {
 /** 추이 단위. 날짜·주 경계는 Asia/Seoul, 주는 월요일 시작. */
 export type TrendUnit = 'day' | 'week';
 
+/**
+ * 추이 한 칸(일 또는 주). 칸마다 따로 센 고유 수라 칸을 더해 기간 전체 값으로 쓰지 않는다(지표 정의 3.4).
+ * uniqueBuyers는 "그 칸에서 처음 조회한 뒤 7일 안에 구매한 조회자"라 core의 구매자와 뜻이 다르다.
+ */
 export interface TrendPoint {
-  /** 구간 시작일 YYYY-MM-DD */
-  from: string;
-  to: string;
+  /** 칸 시작일 YYYY-MM-DD(Asia/Seoul). 주별이면 월요일. 형식은 §10 확인 필요 */
+  period: string;
+  views: number;
+  purchases: number;
   uniqueViewers: number;
   uniqueBuyers: number;
-  conversionRate: number | null;
+  /** 고유 조회자 0명이면 null */
+  conversionRate: Ratio | null;
+  /** 기간 경계에 일부만 걸친 주에서 센 날 수(선택). 화면 표시는 정하지 않았다. */
+  days?: number;
 }
 
-/** 고객군 한 칸. 연령대는 5구간(ADR-027). 차트는 ROC-55. */
+/**
+ * 고객군 한 칸(지표 정의 4절). 순서·칸 수가 고정이고 조회자 0명 고객군도 빠지지 않는다
+ * (uniqueViewers 0, rate null, smallSample true). 상품 전체에 데이터가 없을 때만 빈 배열이다.
+ */
 export interface SegmentMetric {
-  key: string;
+  /** 연령대 "10대"~"50대+", 성별 "여"·"남", 연령대×성별 "30대·여" */
+  group: string;
   uniqueViewers: number;
   uniqueBuyers: number;
-  conversionRate: number | null;
+  rate: Ratio | null;
+  /** 고유 조회자 30명 미만(30명은 소표본 아님) */
+  smallSample: boolean;
 }
 
 /**
@@ -106,6 +120,12 @@ export interface ProposedDashboardMetrics {
   };
   /** 한 줄 요약(서버/AI 결론 자리) */
   summary?: SummarySegment[];
+  /** 추이 각 칸의 전환율 윌슨 95% 구간(ROC-55). period로 trend와 짝짓는다. */
+  trendIntervals?: { period: string; lower: Ratio; upper: Ratio }[];
+  /** 연령대·성별 고객군의 전환율 윌슨 95% 구간(ROC-55). group으로 segments와 짝짓는다. */
+  segmentIntervals?: { group: string; lower: Ratio; upper: Ratio }[];
+  /** 핵심 타깃 후보 고객군 group(예: "20대", "20대·여"). 소표본 고객군은 들어가지 않는다. */
+  keyTargetGroups?: string[];
 }
 
 /** BE-API §10 GET /company/products/{productId}/metrics?from&to&unit 응답 + ADR-029 제안 필드. */
@@ -113,8 +133,15 @@ export interface ProductMetrics {
   productId: string;
   range: { from: string; to: string; unit: TrendUnit; timezone: string };
   collection: { listedAt: string; basis: string };
-  core: { views: number; purchases: number; uniqueViewers: number; uniqueBuyers: number };
-  /** 고유 조회자가 0명이면 null(표시 미정 ROC-157, 화면은 "—") */
+  core: {
+    views: number;
+    purchases: number;
+    uniqueViewers: number;
+    uniqueBuyers: number;
+    /** 상품 전체가 소표본인지(선택). 표시는 ROC-57 */
+    smallSample?: boolean;
+  };
+  /** 고유 조회자가 0명이면 null(화면은 "-", 뜻 "조회자 없음" — 지표 정의 2.2) */
   conversionRate: Ratio | null;
   trend: TrendPoint[];
   segments: {

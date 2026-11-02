@@ -13,6 +13,7 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { RateText } from './RateText';
 import {
   compareLabel,
   compareShortLabel,
@@ -268,7 +269,7 @@ interface MetricCardDef {
    * Figma 레이블 폭 148에 "가격 위치 (카테고리 평균 대비)"가 약 147.7px로 꼭 맞아, 브라우저 반올림으로 두 줄이 되면 카드 6장이 함께 높아진다.
    */
   isLabelWrappable?: boolean;
-  value: string;
+  value: ReactNode;
   line1?: { long: string; short?: string };
   line2?: ReactNode;
 }
@@ -295,7 +296,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   cards.push({
     key: 'conversion',
     label: '가상 구매 전환율',
-    value: formatRate(conversionRate),
+    value: <RateText rate={conversionRate} />,
     line1: interval && {
       long: formatInterval(interval),
       short: formatIntervalShort(interval),
@@ -329,7 +330,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
     cards.push({
       key: 'view-rate',
       label: '노출 대비 조회율',
-      value: formatRate(impression.viewRate),
+      value: <RateText rate={impression.viewRate} />,
       line1: {
         long: `노출된 사람 ${formatCount(impression.uniqueViewers)}`,
         short: `노출 ${formatCount(impression.uniqueViewers)}`,

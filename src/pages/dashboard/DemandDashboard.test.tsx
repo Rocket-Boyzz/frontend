@@ -152,7 +152,7 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(screen.queryByText(/가 가상 구매해/)).not.toBeInTheDocument();
   });
 
-  it('조회자가 0명이면 전환율은 "—"다', () => {
+  it('조회자가 0명이면 전환율은 "-"이고, 뜻("조회자 없음")을 툴팁·화면 읽기 프로그램에 알린다(지표 정의 2.2)', () => {
     const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
     renderDashboard({
       metrics: {
@@ -162,7 +162,10 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
         proposed: undefined,
       },
     });
-    expect(card('가상 구매 전환율').getByText('—')).toBeInTheDocument();
+    const empty = card('가상 구매 전환율').getByText('-');
+    expect(empty).toHaveAttribute('aria-hidden', 'true');
+    expect(empty.parentElement).toHaveAttribute('title', '조회자 없음');
+    expect(card('가상 구매 전환율').getByText('조회자 없음')).toHaveClass('sr-only');
   });
 
   it('상품 목록을 처음 불러오는 중에는 전체 자리표시를 보인다(Figma 200:4267)', () => {
