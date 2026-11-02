@@ -414,6 +414,32 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       expect(
         screen.getByText('대표 이미지가 없으면 진열 요청을 할 수 없어요. 이미지를 올려 주세요.'),
       ).toBeInTheDocument();
+      // 포커스를 받는 업로드 버튼이 누락 문구를 설명으로 읽고 오류 상태를 알린다.
+      const dropzone = screen.getByRole('button', { name: /대표 이미지를 끌어 놓거나/ });
+      expect(dropzone).toHaveAttribute('aria-invalid', 'true');
+      expect(dropzone).toHaveAccessibleDescription(
+        '대표 이미지가 없으면 진열 요청을 할 수 없어요. 이미지를 올려 주세요.',
+      );
+    });
+
+    it('같은 형식 오류가 연달아 나도 다시 알린다', () => {
+      renderPage();
+      chooseFile(new File(['gif'], 'a.gif', { type: 'image/gif' }));
+      const firstAlert = screen.getByRole('alert');
+      chooseFile(new File(['gif'], 'b.gif', { type: 'image/gif' }));
+      const secondAlert = screen.getByRole('alert');
+      expect(secondAlert).toHaveTextContent('JPG·PNG·WebP 이미지만 올릴 수 있어요.');
+      expect(secondAlert).not.toBe(firstAlert);
+    });
+
+    it('올린 이미지가 있는데 바꾼 파일이 오류면 변경 버튼이 그 사유를 설명으로 읽는다', () => {
+      renderPage({ image: UPLOADED_IMAGE });
+      chooseFile(new File(['gif'], 'a.gif', { type: 'image/gif' }));
+      const change = screen.getByRole('button', { name: '변경' });
+      expect(change).toHaveAttribute('aria-invalid', 'true');
+      expect(change).toHaveAccessibleDescription(
+        'JPG·PNG·WebP 이미지만 올릴 수 있어요. 다른 이미지를 선택해 주세요.',
+      );
     });
   });
 

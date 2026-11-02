@@ -31,6 +31,10 @@ export interface ProductImageFieldProps {
   selectionError: ImageSelectionError | null;
   /** 최종 미리보기 검사에서 대표 이미지 문제를 보일 문구(Figma 50:537). */
   requiredMessage?: string;
+  /**
+   * 파일을 고를 때마다 바뀌는 값. 같은 형식·크기 오류가 연달아 나도 알림 영역을 새로 그려 다시 읽히게 한다.
+   */
+  selectionAttempt?: number;
   /** 고른 파일을 넘긴다. 형식·크기 검사는 부르는 쪽이 한다. */
   onFile: (file: File) => void;
   onRemove?: () => void;
@@ -46,6 +50,7 @@ export function ProductImageField({
   state,
   selectionError,
   requiredMessage,
+  selectionAttempt = 0,
   onFile,
   onRemove,
   onRetry,
@@ -58,6 +63,15 @@ export function ProductImageField({
     : isFailed
       ? state.error.message || IMAGE_UPLOAD_FAILED_MESSAGE
       : undefined;
+  // 포커스를 받는 버튼(끌어 놓기 상자·변경)에 오류 문구를 설명으로 연결한다.
+  // 끌어 놓기 상자의 오류 사유는 버튼 글자에 들어 있어 따로 연결하지 않는다.
+  const errorId = `${id}-error`;
+  const requiredId = `${id}-required`;
+  const describedBy =
+    [hasFile && errorMessage ? errorId : null, requiredMessage ? requiredId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const isInvalid = errorMessage || requiredMessage ? true : undefined;
 
   function openPicker() {
     inputRef.current?.click();
@@ -123,6 +137,8 @@ export function ProductImageField({
             id={id}
             type="button"
             onClick={openPicker}
+            aria-describedby={describedBy}
+            aria-invalid={isInvalid}
             className={cx(TEXT_BUTTON_CLASS, 'text-fg2 hover:text-fg')}
           >
             변경
@@ -136,6 +152,8 @@ export function ProductImageField({
           id={id}
           type="button"
           onClick={openPicker}
+          aria-describedby={describedBy}
+          aria-invalid={isInvalid}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           className={cx(
@@ -156,9 +174,13 @@ export function ProductImageField({
         </button>
       )}
       {/* 파일이 있는 채로 다른 파일이 형식·크기에 걸리면 지금 이미지는 두고 사유만 아래에 보인다. */}
-      {hasFile && errorMessage && <p className="text-caption text-err">{errorMessage}</p>}
+      {hasFile && errorMessage && (
+        <p id={errorId} className="text-caption text-err">
+          {errorMessage}
+        </p>
+      )}
       {errorMessage && (
-        <p role="alert" className="sr-only">
+        <p key={selectionAttempt} role="alert" className="sr-only">
           {errorMessage}
         </p>
       )}
@@ -178,7 +200,11 @@ export function ProductImageField({
           )}
         </div>
       )}
-      {requiredMessage && <p className="text-caption text-err">{requiredMessage}</p>}
+      {requiredMessage && (
+        <p id={requiredId} className="text-caption text-err">
+          {requiredMessage}
+        </p>
+      )}
     </div>
   );
 }

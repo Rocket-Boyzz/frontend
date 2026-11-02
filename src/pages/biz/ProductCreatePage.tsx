@@ -203,6 +203,8 @@ export function ProductCreatePage({
   const [imageSelectionError, setImageSelectionError] = useState<ImageSelectionError | null>(
     initialImageSelectionError ?? null,
   );
+  // 같은 오류가 연달아 나도 다시 알리도록 파일을 고를 때마다 늘린다(ProductImageField 알림 영역 key).
+  const [imageSelectionAttempt, setImageSelectionAttempt] = useState(0);
   const baseId = useId();
   const fieldId = (field: ProductCreateFieldName) => `${baseId}-${field}`;
   const priceReferenceId = `${baseId}-price-reference`;
@@ -293,6 +295,7 @@ export function ProductCreatePage({
   function handleImageFile(file: File) {
     const error = validateImageFile(file);
     setImageSelectionError(error);
+    setImageSelectionAttempt((attempt) => attempt + 1);
     if (!error) onSelectImage?.(file);
   }
 
@@ -530,6 +533,7 @@ export function ProductCreatePage({
               state={image}
               selectionError={imageSelectionError}
               requiredMessage={imageRequiredMessage}
+              selectionAttempt={imageSelectionAttempt}
               onFile={handleImageFile}
               onRemove={handleRemoveImage}
               onRetry={onRetryImageUpload}
