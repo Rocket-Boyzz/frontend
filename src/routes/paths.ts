@@ -80,7 +80,12 @@ export const ROUTES = {
     screenName: '상품 수정',
     source: 'proposed',
   },
-  adminHome: { path: '/admin', screenId: 'SCR-025', screenName: '운영자 페이지', source: 'figma' },
+  adminHome: {
+    path: '/admin',
+    screenId: 'SCR-025',
+    screenName: '서비스 운영자 페이지',
+    source: 'figma',
+  },
   adminRequest: {
     path: '/admin/requests/:requestId',
     screenId: 'SCR-026',

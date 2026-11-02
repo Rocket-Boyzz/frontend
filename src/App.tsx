@@ -8,6 +8,8 @@ import { ConsumerLoginContainer } from './pages/auth/ConsumerLoginContainer';
 import { JoinContainer } from './pages/auth/JoinContainer';
 import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
 import { LandingContainer } from './pages/landing/LandingContainer';
+import { ReviewDetailContainer } from './pages/admin/ReviewDetailContainer';
+import { ReviewListContainer } from './pages/admin/ReviewListContainer';
 import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -95,14 +97,9 @@ export default function App({ devRoutes }: AppProps) {
       </Route>
 
       <Route element={<RoleGuard group="operator" allowedRoles={OPERATOR_ONLY} />}>
-        <Route
-          path={ROUTES.adminHome.path}
-          element={<PlaceholderPage screen={ROUTES.adminHome} />}
-        />
-        <Route
-          path={ROUTES.adminRequest.path}
-          element={<PlaceholderPage screen={ROUTES.adminRequest} />}
-        />
+        {/* 진열 요청 목록·상세 검토는 목데이터로 그린다(ROC-50). API 연동은 ROC-51. */}
+        <Route path={ROUTES.adminHome.path} element={<ReviewListContainer />} />
+        <Route path={ROUTES.adminRequest.path} element={<ReviewDetailContainer />} />
       </Route>
 
       {devRoutes}
