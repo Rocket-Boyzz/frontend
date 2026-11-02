@@ -98,15 +98,26 @@ describe('ROC-50 SCR-026 진열 요청 상세 검토', () => {
   });
 
   describe('반려', () => {
-    it('사유가 비었으면 반려 버튼을 누를 수 없고, 썼다가 지우면 사유 입력을 안내한다(Figma 143:273)', () => {
+    it('사유가 비었으면 반려하지 않고, 반려를 누르면 사유 입력을 안내한다(Figma 143:273)', () => {
       const onReject = vi.fn();
       renderDetail({ onReject });
       const reject = screen.getByRole('button', { name: '반려' });
+      const field = screen.getByLabelText(/반려 사유/);
       expect(reject).toHaveAttribute('aria-disabled', 'true');
+      expect(field).not.toHaveAttribute('aria-invalid');
+
       fireEvent.click(reject);
       expect(onReject).not.toHaveBeenCalled();
+      expect(reject).toHaveAttribute('aria-disabled', 'true');
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(field).toHaveAccessibleDescription(
+        expect.stringContaining('반려 사유를 입력해 주세요. 기업 관리자 페이지에 그대로 보여요.'),
+      );
+    });
+
+    it('사유를 썼다가 모두 지워도 사유 입력을 안내한다', () => {
+      renderDetail();
       const field = screen.getByLabelText(/반려 사유/);
-      expect(field).not.toHaveAttribute('aria-invalid');
       fireEvent.change(field, { target: { value: '효' } });
       fireEvent.change(field, { target: { value: '' } });
       expect(field).toHaveAccessibleDescription(

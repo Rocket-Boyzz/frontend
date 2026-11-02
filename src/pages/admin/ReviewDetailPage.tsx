@@ -60,7 +60,7 @@ export interface ReviewDetailPageProps {
   decisionError?: LoadError;
   /** 상태 미리보기용 처음 값. */
   initialReason?: string;
-  initialHasClearedReason?: boolean;
+  initialShowRequiredError?: boolean;
   initialIsConfirmOpen?: boolean;
 }
 
@@ -194,7 +194,7 @@ interface DecisionPanelProps {
   isSubmitting: boolean;
   decisionError?: LoadError;
   initialReason: string;
-  initialHasClearedReason: boolean;
+  initialShowRequiredError: boolean;
   initialIsConfirmOpen: boolean;
 }
 
@@ -206,30 +206,37 @@ function DecisionPanel({
   isSubmitting,
   decisionError,
   initialReason,
-  initialHasClearedReason,
+  initialShowRequiredError,
   initialIsConfirmOpen,
 }: DecisionPanelProps) {
   const headingId = useId();
   const [reason, setReason] = useState(initialReason);
-  // 사유를 썼다가 모두 지운 적이 있는지. 반려 버튼은 빈 사유일 때 눌리지 않아(aria-disabled),
-  // Figma 143:273 "반려 사유 미입력" 오류는 썼다가 지웠을 때 보인다.
-  const [hasClearedReason, setHasClearedReason] = useState(initialHasClearedReason);
+  // 빈 사유 오류(Figma 143:273)를 보일지. 빈 사유로 반려를 눌렀거나, 썼다가 모두 지웠을 때 켠다.
+  const [shouldShowRequired, setShouldShowRequired] = useState(initialShowRequiredError);
   const [isConfirmOpen, setIsConfirmOpen] = useState(initialIsConfirmOpen);
   const reasonError = validateRejectReason(reason);
   const visibleError =
-    reasonError === 'tooLong' || (reasonError === 'required' && hasClearedReason)
+    reasonError === 'tooLong' || (reasonError === 'required' && shouldShowRequired)
       ? REJECT_REASON_MESSAGES[reasonError]
       : undefined;
   const isRejectBlocked = reasonError !== null || isSubmitting;
 
   function handleReasonChange(next: string) {
-    if (reasonLength(reason) > 0 && reasonLength(next) === 0) setHasClearedReason(true);
+    if (reasonLength(reason) > 0 && reasonLength(next) === 0) setShouldShowRequired(true);
     setReason(next);
   }
 
   function handleReject() {
     if (isRejectBlocked) return;
     onReject(reason.trim());
+  }
+
+  /*
+   * 공통 Button은 aria-disabled면 onClick을 부르지 않는다. 막힌 반려 버튼을 눌러도(마우스·Enter·Space 모두 click)
+   * 오류 표시는 켜야 해서 캡처 단계에서 받는다. 서버 호출(onReject)은 하지 않는다.
+   */
+  function handleRejectClickCapture() {
+    if (reasonError === 'required') setShouldShowRequired(true);
   }
 
   function handleConfirmApprove() {
@@ -263,7 +270,12 @@ function DecisionPanel({
       />
       <div className="flex gap-2">
         {/* 빈 사유·500자 초과면 반려할 수 없다(backend ADR 권장). aria-disabled라 포커스는 남는다. */}
-        <Button className="min-w-0 flex-1" aria-disabled={isRejectBlocked} onClick={handleReject}>
+        <Button
+          className="min-w-0 flex-1"
+          aria-disabled={isRejectBlocked}
+          onClickCapture={handleRejectClickCapture}
+          onClick={handleReject}
+        >
           반려
         </Button>
         <Button
@@ -374,7 +386,7 @@ export function ReviewDetailPage({
   isSubmitting = false,
   decisionError,
   initialReason = '',
-  initialHasClearedReason = false,
+  initialShowRequiredError = false,
   initialIsConfirmOpen = false,
 }: ReviewDetailPageProps) {
   if (isNotFound) {
@@ -436,7 +448,7 @@ export function ReviewDetailPage({
                 isSubmitting={isSubmitting}
                 decisionError={decisionError}
                 initialReason={initialReason}
-                initialHasClearedReason={initialHasClearedReason}
+                initialShowRequiredError={initialShowRequiredError}
                 initialIsConfirmOpen={initialIsConfirmOpen}
               />
             ) : (

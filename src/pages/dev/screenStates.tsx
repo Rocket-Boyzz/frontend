@@ -929,7 +929,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-026',
     title: '진열 요청 상세 · 반려 사유 미입력',
     figmaNodes: ['143:273'],
-    render: () => adminDetailScreen({ initialHasClearedReason: true }),
+    render: () => adminDetailScreen({ initialShowRequiredError: true }),
   },
   {
     id: 'admin-review-detail-approve-confirm',
