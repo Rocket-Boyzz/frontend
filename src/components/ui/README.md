@@ -73,6 +73,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | `errorMessage` | 값이 있으면 오류 상태(빨간 테두리·문구). `aria-invalid`·`aria-describedby`로 연결      |
 | `isInvalid`    | 문구 없이 오류 상태(빨간 테두리·`aria-invalid`)만. 문구를 다른 칸 아래 한 곳에만 둘 때 |
 | `isLabelHidden` | 레이블 줄을 화면에서 숨기고 입력칸 이름으로만 남김. 레이블을 화면이 다른 모양(제목 + 버튼 줄 등)으로 직접 그릴 때(SCR-019 상품 상세 설명) |
+| `labelHiddenBelow` | `'xl'`이면 xl보다 좁은 화면에서만 레이블 줄을 숨기고 입력칸 이름으로 남김. 데스크톱만 칸 위 레이블이 있을 때(SCR-023 상품·기간 선택) |
 | `className`    | 감싸는 요소에 붙는 배치용 클래스                                                       |
 
 그 밖의 `<input>`·`<select>`·`<textarea>` 속성(`value`, `onChange`, `placeholder`, `disabled`, `id` 등)은 입력칸에 전달됩니다. `SelectField`는 `<option>`을 children으로 받습니다. 값이 빈 문자열인 옵션(`<option value="">선택</option>`)을 고른 동안에는 Figma 자리표시 글자처럼 `text-cap`으로 보입니다.
