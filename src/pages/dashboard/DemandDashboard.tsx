@@ -14,6 +14,7 @@ import {
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { RateText } from './RateText';
+import { SegmentPanels } from './SegmentPanels';
 import { TrendPanel } from './TrendPanel';
 import {
   compareLabel,
@@ -130,6 +131,7 @@ export function DemandDashboard(props: DemandDashboardProps) {
             {metrics.proposed?.summary && <Takeaway segments={metrics.proposed.summary} />}
             <MetricCards metrics={metrics} unit={props.unit} />
             <TrendPanel metrics={metrics} unit={props.unit} />
+            <SegmentPanels metrics={metrics} />
           </>
         )
       )}

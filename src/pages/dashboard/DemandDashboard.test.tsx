@@ -139,6 +139,14 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(screen.getByRole('region', { name: '주별 가상 구매 전환율' })).toBeInTheDocument();
   });
 
+  it('ROC-55: 추이 아래에 고객군 반응과 연령대×성별 표를 2열로 그린다', () => {
+    renderDashboard();
+    const forest = screen.getByRole('region', { name: '고객군별 반응 · 연령대 · 성별' });
+    const cross = screen.getByRole('region', { name: '누가 샀나 · 연령대 × 성별 구매 전환' });
+    expect(forest.parentElement).toBe(cross.parentElement);
+    expect(forest.parentElement).toHaveClass('xl:grid-cols-2');
+  });
+
   it('일별이면 비교 기준이 "마지막 날 vs 전날"이고 변화량이 바뀐다', () => {
     renderDashboard({ unit: 'day', metrics: mockProductMetrics(PRODUCT.id, ALL, 'day') });
     expect(card('가상 구매 전환율').getByText('+3.9%p')).toBeInTheDocument();
