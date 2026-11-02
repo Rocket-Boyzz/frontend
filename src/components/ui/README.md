@@ -68,7 +68,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | -------------- | -------------------------------------------------------------------------------------- |
 | `label`        | 필수. 화면 레이블이자 입력칸 이름                                                      |
 | `required`     | 빨간 `*`와 `aria-required`. 브라우저 기본 검증 말풍선은 띄우지 않으므로 화면에서 검증  |
-| `hint`         | 레이블 옆 보조 설명                                                                    |
+| `hint`         | 레이블 옆 보조 설명. 화면 너비별로 문구가 다르면 요소(ReactNode)로 넘김                |
 | `helperText`   | 입력칸 아래 도움말. 화면 너비별로 문구가 다르면 요소(ReactNode)로 넘김                 |
 | `errorMessage` | 값이 있으면 오류 상태(빨간 테두리·문구). `aria-invalid`·`aria-describedby`로 연결      |
 | `isInvalid`    | 문구 없이 오류 상태(빨간 테두리·`aria-invalid`)만. 문구를 다른 칸 아래 한 곳에만 둘 때 |

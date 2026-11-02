@@ -162,6 +162,7 @@ export function ProductCreatePage({
   const baseId = useId();
   const fieldId = (field: ProductCreateFieldName) => `${baseId}-${field}`;
   const priceReferenceId = `${baseId}-price-reference`;
+  const unitLabelHelpId = `${baseId}-unit-label-help`;
   const infoHeadingId = `${baseId}-info-heading`;
   const descriptionHeadingId = `${baseId}-description-heading`;
 
@@ -197,6 +198,7 @@ export function ProductCreatePage({
   }
 
   // 가격 참고가 있으면 가격 오류 문구에 평균·범위를 함께 쓰고 아래 가격 참고 줄은 숨긴다(Figma 50:537).
+  const unitLabelError = fieldError('unitLabel');
   const priceError = fieldError('price');
   const isPriceErrorWithStats = Boolean(priceError) && priceReference.status === 'ok';
   const priceErrorMessage =
@@ -356,27 +358,40 @@ export function ProductCreatePage({
                 id={fieldId('keywords')}
                 className="min-w-0 xl:flex-1"
                 label="검색 키워드"
-                hint="선택 · 쉼표로 구분, 최대 10개"
+                hint={
+                  <>
+                    선택 <span className="max-xl:hidden">· 쉼표로 구분, 최대 10개</span>
+                  </>
+                }
                 placeholder="쉼표로 구분 · 예: 닭가슴살, 컵밥"
                 value={values.keywords}
                 onChange={updateField('keywords')}
                 errorMessage={fieldError('keywords')}
               />
             </div>
-            <p className="text-caption text-cap">
+            {/* 사용자 결정: 모바일은 Figma 우선, 데스크톱은 FR-007 전체 문구. 모바일(53:1312)에는 분류 안내·낱개 도움말이 없다. */}
+            <p className="text-caption text-cap max-xl:hidden">
               분류는 네이버 쇼핑 카테고리를 그대로 씁니다 · 고른 분류 코드로 트렌드·가격 참고를
               조회해요.
             </p>
-            <TextField
-              id={fieldId('unitLabel')}
-              label="용량 · 구성"
-              required
-              placeholder="예: 250g · 1개"
-              helperText="낱개 상품만 등록할 수 있어요. 맛·색상 옵션은 받지 않아요."
-              value={values.unitLabel}
-              onChange={updateField('unitLabel')}
-              errorMessage={fieldError('unitLabel')}
-            />
+            {/* 낱개 도움말은 모바일에서 숨기므로 Field 도움말 대신 따로 두고 입력칸 설명으로 연결한다(오류가 있으면 오류 문구가 대신 보인다). */}
+            <div className="flex flex-col gap-1.5">
+              <TextField
+                id={fieldId('unitLabel')}
+                label="용량 · 구성"
+                required
+                placeholder="예: 250g · 1개"
+                value={values.unitLabel}
+                onChange={updateField('unitLabel')}
+                errorMessage={unitLabelError}
+                aria-describedby={unitLabelError ? undefined : unitLabelHelpId}
+              />
+              {!unitLabelError && (
+                <p id={unitLabelHelpId} className="text-caption text-cap max-xl:hidden">
+                  낱개 상품만 등록할 수 있어요. 맛·색상 옵션은 받지 않아요.
+                </p>
+              )}
+            </div>
             <TextareaField
               id={fieldId('keyFeatures')}
               label="핵심 특징"

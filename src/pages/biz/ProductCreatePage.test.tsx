@@ -305,6 +305,40 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     });
   });
 
+  // jsdom은 CSS를 적용하지 않아, 모바일(xl 미만)·데스크톱 전용 요소는 클래스로 확인한다. 실제 모양은 브라우저에서 비교했다.
+  describe('모바일 문구(Figma 53:1312)', () => {
+    it('가격 참고 정상 문구는 모바일에서 짧은 형식, 데스크톱에서 전체 형식으로 보인다', () => {
+      renderPage({ priceReference: { status: 'ok', stats: STATS } });
+      expect(screen.getByText('가격 참고: 평균 4,350원 · 범위 1,500~8,900원 · 12개')).toHaveClass(
+        'xl:hidden',
+      );
+      expect(
+        screen.getByText(
+          '가격 참고(같은 소분류 기준): 평균 4,350원 · 범위 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
+        ),
+      ).toHaveClass('max-xl:hidden');
+    });
+
+    it('분류 안내 문구와 낱개 상품 도움말은 모바일에서 숨긴다', () => {
+      renderPage();
+      expect(screen.getByText(/^분류는 네이버 쇼핑 카테고리를 그대로 씁니다/)).toHaveClass(
+        'max-xl:hidden',
+      );
+      const singleItemHelp = screen.getByText(
+        '낱개 상품만 등록할 수 있어요. 맛·색상 옵션은 받지 않아요.',
+      );
+      expect(singleItemHelp).toHaveClass('max-xl:hidden');
+      expect(screen.getByLabelText(/용량/)).toHaveAccessibleDescription(
+        '낱개 상품만 등록할 수 있어요. 맛·색상 옵션은 받지 않아요.',
+      );
+    });
+
+    it('검색 키워드 보조 설명은 모바일에서 "선택"만 보인다', () => {
+      renderPage();
+      expect(screen.getByText('· 쉼표로 구분, 최대 10개')).toHaveClass('max-xl:hidden');
+    });
+  });
+
   describe('분류 목록 조회 상태', () => {
     it('불러오는 중에는 분류 선택을 막는다', () => {
       renderPage({ categories: undefined, isCategoryLoading: true });

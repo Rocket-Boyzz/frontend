@@ -14,7 +14,7 @@ interface FieldBaseProps {
   /** 필수 표시(*)와 aria-required. 브라우저 기본 검증 말풍선은 띄우지 않는다. */
   required?: boolean;
   /** 레이블 옆 보조 설명(Figma hint). */
-  hint?: string;
+  hint?: ReactNode;
   /** 입력칸 아래 도움말. 오류가 있으면 오류 문구가 대신 보인다. 화면 너비별로 문구가 다르면 요소로 넘길 수 있다. */
   helperText?: ReactNode;
   /** 오류 문구. 값이 있으면 오류 상태가 되고, 입력칸과 aria-invalid·aria-describedby로 연결된다. */

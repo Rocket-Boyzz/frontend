@@ -5,18 +5,20 @@ import {
   PRICE_REFERENCE_IDLE_TEXT,
   PRICE_REFERENCE_LOADING_LABEL,
   PRICE_REFERENCE_NOT_FOUND_TEXT,
+  priceStatsShortText,
   priceStatsText,
 } from './priceReferenceText';
 import type { PriceReferenceState } from './productCreateTypes';
 
-type TextState = Exclude<PriceReferenceState, { status: 'loading' } | { status: 'error' }>;
+type TextState = Exclude<
+  PriceReferenceState,
+  { status: 'loading' } | { status: 'error' } | { status: 'ok' }
+>;
 
 function referenceText(state: TextState): string {
   switch (state.status) {
     case 'idle':
       return PRICE_REFERENCE_IDLE_TEXT;
-    case 'ok':
-      return priceStatsText(state.stats);
     case 'insufficient':
       return insufficientText(state.sampleCount);
     case 'not-found':
@@ -67,6 +69,14 @@ export function PriceReference({ id, state, onRetry }: PriceReferenceProps) {
             </Button>
           )}
         </div>
+      );
+    case 'ok':
+      // 사용자 결정: 모바일은 Figma 우선(53:1312 짧은 문구), 데스크톱은 FR-007 전체 문구(비교 기준·갱신 시점).
+      return (
+        <p id={id} className="text-caption text-cap">
+          <span className="xl:hidden">{priceStatsShortText(state.stats)}</span>
+          <span className="max-xl:hidden">{priceStatsText(state.stats)}</span>
+        </p>
       );
     default:
       return (

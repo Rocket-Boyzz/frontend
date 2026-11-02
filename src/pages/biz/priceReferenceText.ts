@@ -37,6 +37,11 @@ export function priceStatsText(stats: PriceStatsOk): string {
   return `가격 참고(같은 소분류 기준): ${priceStatsSummary(stats)} · 비교 상품 ${stats.sampleCount}개 · 갱신 ${computedDate}`;
 }
 
+/** 모바일 문구(Figma 53:1312): "가격 참고: 평균 4,350원 · 범위 1,500~8,900원 · 12개". */
+export function priceStatsShortText(stats: PriceStatsOk): string {
+  return `가격 참고: ${priceStatsSummary(stats)} · ${stats.sampleCount}개`;
+}
+
 export function insufficientText(sampleCount: number): string {
   return `같은 소분류 상품이 ${sampleCount}개뿐이라 가격 참고를 계산할 수 없어요. 테스트 가격은 직접 정해 주세요.`;
 }
