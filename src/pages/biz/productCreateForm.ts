@@ -103,8 +103,11 @@ export function isProductCreateEmpty(values: ProductCreateValues): boolean {
   return Object.values(values).every((value) => !value.trim());
 }
 
-/** 검사를 통과한 값만 넘긴다. 통과하지 못하면 null. */
-export function toProductDraftInput(values: ProductCreateValues): ProductDraftInput | null {
+/** 검사를 통과한 값과 올린 대표 이미지 id만 넘긴다. 통과하지 못하면 null. */
+export function toProductDraftInput(
+  values: ProductCreateValues,
+  mainProductImageId: string,
+): ProductDraftInput | null {
   const price = parsePrice(values.price);
   const categoryId = Number(values.subCategoryId);
   if (price === null || !Number.isInteger(categoryId) || categoryId <= 0) return null;
@@ -116,6 +119,7 @@ export function toProductDraftInput(values: ProductCreateValues): ProductDraftIn
     unitLabel: values.unitLabel.trim(),
     keyFeatures: values.keyFeatures.trim(),
     description: values.description.trim(),
+    mainProductImageId,
   };
 }
 
@@ -140,10 +144,19 @@ function withParticle(word: string, withFinal: string, withoutFinal: string): st
  */
 const LABEL_SEPARATOR = ', ';
 
+/**
+ * 대표 이미지 문제(ROC-45). missing은 유효한(서버에 올라간) 이미지가 없음, uploading은 아직 올리는 중.
+ */
+export type ImageIssue = 'missing' | 'uploading';
+
+/** 요약에서 대표 이미지 칸 이름. 화면 순서대로 다른 칸 뒤에 둔다. */
+const IMAGE_SUMMARY_LABEL = '대표 이미지';
+
 interface ErrorSummaryInput {
   errors: ProductCreateErrors;
   values: ProductCreateValues;
   forbiddenHits?: readonly ForbiddenHit[];
+  imageIssue?: ImageIssue;
 }
 
 /**
@@ -154,6 +167,7 @@ export function buildErrorSummary({
   errors,
   values,
   forbiddenHits = [],
+  imageIssue,
 }: ErrorSummaryInput): string | undefined {
   const emptyLabels: string[] = [];
   const invalidLabels: string[] = [];
@@ -162,6 +176,7 @@ export function buildErrorSummary({
     const target = values[field].trim() ? invalidLabels : emptyLabels;
     target.push(SUMMARY_LABELS[field]);
   }
+  if (imageIssue === 'missing') emptyLabels.push(IMAGE_SUMMARY_LABEL);
 
   const parts: string[] = [];
   if (emptyLabels.length > 0) {
@@ -172,6 +187,7 @@ export function buildErrorSummary({
       `${withParticle(invalidLabels.join(LABEL_SEPARATOR), '을', '를')} 다시 확인해 주세요.`,
     );
   }
+  if (imageIssue === 'uploading') parts.push(`${IMAGE_SUMMARY_LABEL}를 올리는 중이에요.`);
   for (const hit of forbiddenHits) {
     if (hit.words.length === 0) continue;
     parts.push(

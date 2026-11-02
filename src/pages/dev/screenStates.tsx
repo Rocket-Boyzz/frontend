@@ -15,7 +15,12 @@ import { BusinessLayout } from '../../layouts/BusinessLayout';
 import { ConsumerLayout } from '../../layouts/ConsumerLayout';
 import { MOCK_CATEGORIES, MOCK_PRICE_STATS } from '../biz/productCreateMocks';
 import { ProductCreatePage, type ProductCreatePageProps } from '../biz/ProductCreatePage';
-import type { PriceStatsOk } from '../biz/productCreateTypes';
+import type {
+  PriceStatsOk,
+  ProductImageState,
+  SelectedProductImage,
+} from '../biz/productCreateTypes';
+import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
@@ -163,9 +168,42 @@ const BIZ_CREATE_FILLED: ProductCreatePageProps['initialValues'] = {
   keyFeatures: '버터 풍미 / 부드러운 식감 / 오징어 90%',
   description: '고소한 버터풍미로 더욱 맛있는 부드러운 오징어채.\n간편하게 즐기는 영양 간식입니다.',
 };
+/** Figma Upload Box Filled(30:61) 예시 파일. 이미지는 Figma Image/Product Default(47:22)와 같은 개발용 사진이다. */
+const DEV_SELECTED_IMAGE: SelectedProductImage = {
+  name: 'butter_squid.png',
+  byteSize: 2_202_009,
+  previewUrl: devProductImage,
+};
+const DEV_UPLOADED_IMAGE: ProductImageState = {
+  status: 'uploaded',
+  selected: DEV_SELECTED_IMAGE,
+  image: {
+    id: '6f1c2a10-0000-4000-8000-000000000001',
+    imageType: 'upload',
+    mimeType: 'image/png',
+    byteSize: DEV_SELECTED_IMAGE.byteSize,
+    url: devProductImage,
+    createdAt: '2026-11-02T00:00:00Z',
+  },
+};
+/** 업로드 실패(502 UPLOAD_FAILED). 서버 message가 없는 예시라 화면 기본 문구가 보인다. */
+const DEV_UPLOAD_FAILED: ProductImageState = {
+  status: 'failed',
+  selected: DEV_SELECTED_IMAGE,
+  error: { requestId: 'req_7f3c21' },
+};
 const BIZ_CREATE_FILLED_PRICE: Partial<ProductCreatePageProps> = {
   initialValues: BIZ_CREATE_FILLED,
+  image: DEV_UPLOADED_IMAGE,
 };
+/** 대표 이미지 상태 미리보기용. 상품 정보는 채우고 이미지만 바꾼다. */
+const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
+  bizCreateScreen({
+    initialValues: BIZ_CREATE_FILLED,
+    priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+    onRemoveImage: noop,
+    ...props,
+  });
 
 export const SCREEN_STATES: readonly ScreenState[] = [
   {
@@ -643,7 +681,8 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-create-filled',
     screenId: 'SCR-019',
-    title: '상품 페이지 작성 · 값 채움 + 가격 참고 정상(입력 칸은 50:347 참고)',
+    title:
+      '상품 페이지 작성 · 값·대표 이미지 채움 + 가격 참고 정상 + 미리보기(입력 칸은 50:347 참고)',
     figmaNodes: ['50:347', '53:1312'],
     render: () =>
       bizCreateScreen({
@@ -693,7 +732,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-create-error',
     screenId: 'SCR-019',
-    title: '상품 페이지 작성 · 입력 오류(필수값·금지어, 이미지는 ROC-45)',
+    title: '상품 페이지 작성 · 입력 오류(필수값·이미지 누락·금지어)',
     figmaNodes: ['50:537'],
     render: () =>
       bizCreateScreen({
@@ -727,6 +766,43 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         categoryLoadError: DEV_LOAD_ERROR,
         onRetryCategories: noop,
       }),
+  },
+  {
+    id: 'biz-create-image-uploading',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 올리는 중(Figma에 없음, Filled 모양)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateImageScreen({ image: { status: 'uploading', selected: DEV_SELECTED_IMAGE } }),
+  },
+  {
+    id: 'biz-create-image-type-error',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 형식 오류(Upload Box Error 30:71 모양)',
+    figmaNodes: ['30:71'],
+    render: () => bizCreateImageScreen({ initialImageSelectionError: 'type' }),
+  },
+  {
+    id: 'biz-create-image-size-error',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 크기 오류(Upload Box Error 30:71 모양)',
+    figmaNodes: ['30:71'],
+    render: () => bizCreateImageScreen({ initialImageSelectionError: 'size' }),
+  },
+  {
+    id: 'biz-create-image-replace-error',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 올린 이미지가 있는데 바꾼 파일이 형식 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialImageSelectionError: 'type' }),
+  },
+  {
+    id: 'biz-create-image-upload-failed',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 업로드 실패(Upload Box Error 30:71 모양 + 다시 시도)',
+    figmaNodes: ['30:71'],
+    render: () => bizCreateImageScreen({ image: DEV_UPLOAD_FAILED, onRetryImageUpload: noop }),
   },
   {
     id: 'admin-login',

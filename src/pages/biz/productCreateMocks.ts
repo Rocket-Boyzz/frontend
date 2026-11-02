@@ -1,4 +1,9 @@
-import type { CategoriesResponse, PriceStatsResponse } from './productCreateTypes';
+import { createUuidV4 } from '../../utils/uuid';
+import type {
+  CategoriesResponse,
+  PriceStatsResponse,
+  ProductImageResponse,
+} from './productCreateTypes';
 
 /*
  * ROC-43 목데이터. API를 부르지 않고 화면만 그리기 위한 값이며, ROC-44에서 실제 조회로 바꾸고 이 파일을 지운다.
@@ -123,3 +128,26 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     computedAt: '2026-10-20T00:00:00Z',
   },
 };
+
+/** 목 업로드가 끝나기까지 시간. 업로드 중 상태를 화면에서 볼 수 있게 짧게 기다린다. */
+const MOCK_UPLOAD_DELAY_MS = 600;
+
+/**
+ * POST /api/v1/product-images 목(ROC-45). 항상 성공하고 201 응답 모양을 돌려준다. ROC-46에서 실제 업로드로 바꾼다.
+ * 실패(502 UPLOAD_FAILED) 모양은 화면 상태 미리보기(/__dev/screens)에서 본다.
+ * url은 비워 두고 화면은 로컬 미리보기 주소를 쓴다.
+ */
+export function mockUploadProductImage(file: File): Promise<ProductImageResponse> {
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({
+        id: createUuidV4(),
+        imageType: 'upload',
+        mimeType: file.type,
+        byteSize: file.size,
+        url: '',
+        createdAt: new Date().toISOString(),
+      });
+    }, MOCK_UPLOAD_DELAY_MS);
+  });
+}
