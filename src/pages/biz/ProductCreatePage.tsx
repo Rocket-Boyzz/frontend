@@ -11,7 +11,10 @@ import {
 } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import stepCheckIcon from '../../assets/checkout/step-check.svg';
+import { formatPrice } from '../../components/shop/formatPrice';
 import { PriceReference } from './PriceReference';
+import { ProductFinalReview } from './ProductFinalReview';
 import { ProductDraftPreview } from './ProductDraftPreview';
 import { ProductImageField } from './ProductImageField';
 import {
@@ -41,10 +44,12 @@ import type {
   PriceReferenceState,
   ProductCreateFieldName,
   ProductDraftInput,
+  ProductCheckResult,
   ProductImageState,
 } from './productCreateTypes';
 
-const SCREEN_ID = 'SCR-019';
+/** 같은 주소(/biz/create) 안의 단계별 화면 ID. */
+const SCREEN_ID: Record<'edit' | 'final', string> = { edit: 'SCR-019', final: 'SCR-020' };
 
 /** 대분류는 '가공식품' 하나로 고정한다(Figma 중분류 보조 설명). */
 const FIXED_TOP_CATEGORY_NAME = '가공식품';
@@ -52,7 +57,9 @@ const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 
 
 /** 단계 표시(Figma Step 29:67). 바로 만들기 경로는 1단계가 현재다(193:3450). */
 const STEPS = ['2차 · 상품 정보 입력', '최종 미리보기', '완료'] as const;
-const CURRENT_STEP_INDEX = 0;
+/** 이 화면의 단계. edit = SCR-019 상품 정보 입력, final = SCR-020 최종 미리보기·기업 확인. */
+export type ProductCreateStep = 'edit' | 'final';
+const STEP_INDEX: Record<ProductCreateStep, number> = { edit: 0, final: 1 };
 
 const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
 
@@ -97,6 +104,16 @@ export interface ProductCreatePageProps {
   onRetryImageUpload?: () => void;
   /** 처음부터 형식·크기 위반을 보인다(상태 미리보기용). */
   initialImageSelectionError?: ImageSelectionError;
+  /** SCR-020 "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다. 실제 요청(POST …/submit)은 ROC-49. */
+  onSubmit?: (draft: ProductDraftInput) => void;
+  /**
+   * 최신 수정본 문구 검사 결과. 없으면 forbiddenHits(목 상태)에서 만든다: 걸린 표현이 없으면 통과.
+   * 실제 결과는 수정본 저장(ROC-46) 응답으로 받는다.
+   */
+  productCheck?: ProductCheckResult | null;
+  /** 상태 미리보기용 처음 단계와 SCR-020 확인 동의. */
+  initialStep?: ProductCreateStep;
+  initialIsAgreed?: boolean;
   /** 실시간 미리보기 아래 자리(데스크톱 오른쪽 열). 설명 초안 에이전트(ROC-42)가 들어갈 자리. */
   aside?: ReactNode;
 }
@@ -127,12 +144,16 @@ function RouteTabs() {
   );
 }
 
-/** 단계 표시. 데스크톱은 세 단계를 같은 너비로, 모바일은 현재 단계만 "1/3 · " 앞말과 함께 보인다(53:1325). */
-function CreateSteps() {
+/**
+ * 단계 표시. 데스크톱은 세 단계를 같은 너비로, 모바일은 현재 단계만 "1/3 · " 앞말과 함께 보인다(53:1325).
+ * 끝난 단계는 Figma Step Done(51:995) 모양(ok-tint 바탕에 체크, 글자 text/caption)이다.
+ */
+function CreateSteps({ currentIndex }: { currentIndex: number }) {
   return (
     <ol aria-label="진행 단계" className="flex gap-2">
       {STEPS.map((label, index) => {
-        const isCurrent = index === CURRENT_STEP_INDEX;
+        const isCurrent = index === currentIndex;
+        const isDone = index < currentIndex;
         return (
           <li
             key={label}
@@ -146,10 +167,14 @@ function CreateSteps() {
               aria-hidden="true"
               className={cx(
                 'flex size-6.5 shrink-0 items-center justify-center rounded-full text-caption',
-                isCurrent ? 'bg-primary text-on-primary' : 'bg-sunk2 text-sub',
+                isCurrent
+                  ? 'bg-primary text-on-primary'
+                  : isDone
+                    ? 'bg-ok-tint'
+                    : 'bg-sunk2 text-sub',
               )}
             >
-              {index + 1}
+              {isDone ? <img src={stepCheckIcon} alt="" width={14} height={14} /> : index + 1}
             </span>
             <span
               className={cx(
@@ -193,8 +218,13 @@ export function ProductCreatePage({
   onRemoveImage,
   onRetryImageUpload,
   initialImageSelectionError,
+  onSubmit,
+  productCheck,
+  initialStep = 'edit',
+  initialIsAgreed = false,
   aside,
 }: ProductCreatePageProps) {
+  const [step, setStep] = useState<ProductCreateStep>(initialStep);
   const [values, setValues] = useState<ProductCreateValues>({
     ...EMPTY_PRODUCT_CREATE_VALUES,
     ...initialValues,
@@ -318,12 +348,35 @@ export function ProductCreatePage({
       return;
     }
     const draft = toProductDraftInput(values, image.image.id);
-    if (draft) onRequestPreview?.(draft);
+    if (!draft) return;
+    onRequestPreview?.(draft);
+    // 수정본 저장(ROC-46) 전이라 화면 단계만 바꾼다. 입력값·이미지 상태는 이 화면이 그대로 들고 있다.
+    setStep('final');
+  }
+
+  // SCR-020 검사·미리보기 값. 입력값 기준으로 판정한다(ROC-174).
+  const finalDraft =
+    image.status === 'uploaded' ? toProductDraftInput(values, image.image.id) : null;
+  const isRequiredFilled = Object.keys(validateProductCreate(values)).length === 0;
+  const finalProductCheck: ProductCheckResult | null =
+    productCheck !== undefined
+      ? productCheck
+      : forbiddenByField.size > 0
+        ? {
+            result: 'fail',
+            hits: forbiddenHits.flatMap((hit) =>
+              hit.words.map((word) => ({ text: word, field: hit.field })),
+            ),
+          }
+        : { result: 'pass', hits: [] };
+
+  function handleFinalSubmit() {
+    if (finalDraft) onSubmit?.(finalDraft);
   }
 
   return (
     <main
-      data-screen-id={SCREEN_ID}
+      data-screen-id={SCREEN_ID[step]}
       className="mx-auto flex w-full max-w-360 flex-col gap-4 px-4 pt-5 pb-6 xl:gap-5 xl:px-36 xl:pt-8 xl:pb-12"
     >
       <Link
@@ -342,231 +395,258 @@ export function ProductCreatePage({
         </p>
       </div>
       <RouteTabs />
-      <CreateSteps />
+      <CreateSteps currentIndex={STEP_INDEX[step]} />
 
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-        <form
-          noValidate
-          onSubmit={handleSubmit}
-          aria-label="상품 정보 입력"
-          // 모바일은 칸 묶음 카드·미리보기 카드·버튼이 한 열에 이어지도록 form을 contents로 둔다(53:1322).
-          className="max-xl:contents xl:flex xl:min-w-0 xl:flex-1 xl:flex-col xl:gap-4 xl:rounded-md xl:border xl:border-line xl:bg-surface xl:p-5"
-        >
-          <h2 className="text-h3 text-fg max-xl:hidden">
-            상품 페이지에 들어갈 정보를 입력해 주세요
-          </h2>
-          {errorSummary && <Notice tone="error">{errorSummary}</Notice>}
-          <Notice>
-            1차 분석 없이 바로 작성합니다. 상품 정보와 테스트 가격을 직접 입력해 주세요.
-          </Notice>
-
-          {/* 모바일은 칸 묶음마다 카드(53:1331), 데스크톱은 한 카드 안에 이어서 놓는다(xl:contents). */}
-          <section
-            aria-labelledby={infoHeadingId}
-            className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:contents"
+      {step === 'final' ? (
+        <ProductFinalReview
+          preview={{
+            imageUrl: imagePreviewUrl(image) ?? '',
+            categoryPath: ['가공식품', midCategoryName, subCategoryName]
+              .filter(Boolean)
+              .join(' > '),
+            name: values.name.trim(),
+            priceText: finalDraft ? formatPrice(finalDraft.price) : '',
+            unitLabel: values.unitLabel.trim(),
+            description: values.description.trim(),
+            keywords: parseKeywords(values.keywords),
+          }}
+          isRequiredFilled={isRequiredFilled}
+          hasImage={image.status === 'uploaded'}
+          productCheck={finalProductCheck}
+          onEdit={() => setStep('edit')}
+          onSubmit={handleFinalSubmit}
+          initialIsAgreed={initialIsAgreed}
+        />
+      ) : (
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+          <form
+            noValidate
+            onSubmit={handleSubmit}
+            aria-label="상품 정보 입력"
+            // 모바일은 칸 묶음 카드·미리보기 카드·버튼이 한 열에 이어지도록 form을 contents로 둔다(53:1322).
+            className="max-xl:contents xl:flex xl:min-w-0 xl:flex-1 xl:flex-col xl:gap-4 xl:rounded-md xl:border xl:border-line xl:bg-surface xl:p-5"
           >
-            <h2 id={infoHeadingId} className="text-panel text-fg xl:hidden">
-              상품 정보
+            <h2 className="text-h3 text-fg max-xl:hidden">
+              상품 페이지에 들어갈 정보를 입력해 주세요
             </h2>
-            <TextField
-              id={fieldId('name')}
-              label="상품명"
-              required
-              placeholder="예: 매콤 닭가슴살 컵밥"
-              value={values.name}
-              onChange={updateField('name')}
-              errorMessage={fieldError('name')}
-            />
-            {categoryLoadError && (
-              <LoadErrorNotice
-                error={{
-                  ...categoryLoadError,
-                  message: categoryLoadError.message || CATEGORY_LOAD_ERROR,
-                }}
-                onRetry={onRetryCategories}
-              />
-            )}
-            <div className="flex flex-col gap-3 xl:flex-row">
-              <SelectField
-                id={fieldId('midCategoryId')}
-                className="min-w-0 xl:flex-1"
-                label="중분류"
+            {errorSummary && <Notice tone="error">{errorSummary}</Notice>}
+            <Notice>
+              1차 분석 없이 바로 작성합니다. 상품 정보와 테스트 가격을 직접 입력해 주세요.
+            </Notice>
+
+            {/* 모바일은 칸 묶음마다 카드(53:1331), 데스크톱은 한 카드 안에 이어서 놓는다(xl:contents). */}
+            <section
+              aria-labelledby={infoHeadingId}
+              className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:contents"
+            >
+              <h2 id={infoHeadingId} className="text-panel text-fg xl:hidden">
+                상품 정보
+              </h2>
+              <TextField
+                id={fieldId('name')}
+                label="상품명"
                 required
-                hint="네이버 쇼핑 분류 · 대분류 ‘가공식품’ 고정"
-                value={values.midCategoryId}
-                onChange={handleMidCategoryChange}
-                disabled={isCategoryUnavailable}
-                aria-busy={isCategoryLoading || undefined}
-                errorMessage={fieldError('midCategoryId')}
-              >
-                <option value="">중분류 선택</option>
-                <CategoryOptions items={midCategories} />
-              </SelectField>
-              <div className="flex min-w-0 flex-col gap-1.5 xl:flex-1">
-                <TextField
-                  id={fieldId('price')}
-                  label="테스트 가격 (원)"
-                  required
-                  inputMode="numeric"
-                  placeholder="예: 3900"
-                  value={values.price}
-                  onChange={updateField('price')}
-                  errorMessage={priceErrorMessage}
-                  aria-describedby={isPriceErrorWithStats ? undefined : priceReferenceId}
+                placeholder="예: 매콤 닭가슴살 컵밥"
+                value={values.name}
+                onChange={updateField('name')}
+                errorMessage={fieldError('name')}
+              />
+              {categoryLoadError && (
+                <LoadErrorNotice
+                  error={{
+                    ...categoryLoadError,
+                    message: categoryLoadError.message || CATEGORY_LOAD_ERROR,
+                  }}
+                  onRetry={onRetryCategories}
                 />
-                {!isPriceErrorWithStats && (
-                  <PriceReference
-                    id={priceReferenceId}
-                    state={priceReference}
-                    onRetry={onRetryPriceReference}
+              )}
+              <div className="flex flex-col gap-3 xl:flex-row">
+                <SelectField
+                  id={fieldId('midCategoryId')}
+                  className="min-w-0 xl:flex-1"
+                  label="중분류"
+                  required
+                  hint="네이버 쇼핑 분류 · 대분류 ‘가공식품’ 고정"
+                  value={values.midCategoryId}
+                  onChange={handleMidCategoryChange}
+                  disabled={isCategoryUnavailable}
+                  aria-busy={isCategoryLoading || undefined}
+                  errorMessage={fieldError('midCategoryId')}
+                >
+                  <option value="">중분류 선택</option>
+                  <CategoryOptions items={midCategories} />
+                </SelectField>
+                <div className="flex min-w-0 flex-col gap-1.5 xl:flex-1">
+                  <TextField
+                    id={fieldId('price')}
+                    label="테스트 가격 (원)"
+                    required
+                    inputMode="numeric"
+                    placeholder="예: 3900"
+                    value={values.price}
+                    onChange={updateField('price')}
+                    errorMessage={priceErrorMessage}
+                    aria-describedby={isPriceErrorWithStats ? undefined : priceReferenceId}
                   />
+                  {!isPriceErrorWithStats && (
+                    <PriceReference
+                      id={priceReferenceId}
+                      state={priceReference}
+                      onRetry={onRetryPriceReference}
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-col gap-3 xl:flex-row">
+                <SelectField
+                  id={fieldId('subCategoryId')}
+                  className="min-w-0 xl:flex-1"
+                  label="소분류"
+                  required
+                  hint="필수 · 세분류가 있으면 함께 선택"
+                  value={values.subCategoryId}
+                  onChange={handleSubCategoryChange}
+                  disabled={isCategoryUnavailable}
+                  errorMessage={fieldError('subCategoryId')}
+                >
+                  <option value="">소분류 선택</option>
+                  <CategoryOptions items={subCategories} />
+                </SelectField>
+                <TextField
+                  id={fieldId('keywords')}
+                  className="min-w-0 xl:flex-1"
+                  label="검색 키워드"
+                  hint={
+                    <>
+                      선택 <span className="max-xl:hidden">· 쉼표로 구분, 최대 10개</span>
+                    </>
+                  }
+                  placeholder="쉼표로 구분 · 예: 닭가슴살, 컵밥"
+                  value={values.keywords}
+                  onChange={updateField('keywords')}
+                  errorMessage={fieldError('keywords')}
+                />
+              </div>
+              {/* 사용자 결정: 모바일은 Figma 우선, 데스크톱은 FR-007 전체 문구. 모바일(53:1312)에는 분류 안내·낱개 도움말이 없다. */}
+              <p className="text-caption text-cap max-xl:hidden">
+                분류는 네이버 쇼핑 카테고리를 그대로 씁니다 · 고른 분류 코드로 트렌드·가격 참고를
+                조회해요.
+              </p>
+              {/* 낱개 도움말은 모바일에서 숨기므로 Field 도움말 대신 따로 두고 입력칸 설명으로 연결한다(오류가 있으면 오류 문구가 대신 보인다). */}
+              <div className="flex flex-col gap-1.5">
+                <TextField
+                  id={fieldId('unitLabel')}
+                  label="용량 · 구성"
+                  required
+                  placeholder="예: 250g · 1개"
+                  value={values.unitLabel}
+                  onChange={updateField('unitLabel')}
+                  errorMessage={unitLabelError}
+                  aria-describedby={unitLabelError ? undefined : unitLabelHelpId}
+                />
+                {!unitLabelError && (
+                  <p id={unitLabelHelpId} className="text-caption text-cap max-xl:hidden">
+                    낱개 상품만 등록할 수 있어요. 맛·색상 옵션은 받지 않아요.
+                  </p>
                 )}
               </div>
-            </div>
-            <div className="flex flex-col gap-3 xl:flex-row">
-              <SelectField
-                id={fieldId('subCategoryId')}
-                className="min-w-0 xl:flex-1"
-                label="소분류"
+              <TextareaField
+                id={fieldId('keyFeatures')}
+                label="핵심 특징"
                 required
-                hint="필수 · 세분류가 있으면 함께 선택"
-                value={values.subCategoryId}
-                onChange={handleSubCategoryChange}
-                disabled={isCategoryUnavailable}
-                errorMessage={fieldError('subCategoryId')}
-              >
-                <option value="">소분류 선택</option>
-                <CategoryOptions items={subCategories} />
-              </SelectField>
-              <TextField
-                id={fieldId('keywords')}
-                className="min-w-0 xl:flex-1"
-                label="검색 키워드"
-                hint={
-                  <>
-                    선택 <span className="max-xl:hidden">· 쉼표로 구분, 최대 10개</span>
-                  </>
-                }
-                placeholder="쉼표로 구분 · 예: 닭가슴살, 컵밥"
-                value={values.keywords}
-                onChange={updateField('keywords')}
-                errorMessage={fieldError('keywords')}
+                placeholder="예: 간편 조리 / 닭가슴살 사용 / 매콤한 맛"
+                value={values.keyFeatures}
+                onChange={updateField('keyFeatures')}
+                errorMessage={fieldError('keyFeatures')}
               />
-            </div>
-            {/* 사용자 결정: 모바일은 Figma 우선, 데스크톱은 FR-007 전체 문구. 모바일(53:1312)에는 분류 안내·낱개 도움말이 없다. */}
-            <p className="text-caption text-cap max-xl:hidden">
-              분류는 네이버 쇼핑 카테고리를 그대로 씁니다 · 고른 분류 코드로 트렌드·가격 참고를
-              조회해요.
-            </p>
-            {/* 낱개 도움말은 모바일에서 숨기므로 Field 도움말 대신 따로 두고 입력칸 설명으로 연결한다(오류가 있으면 오류 문구가 대신 보인다). */}
-            <div className="flex flex-col gap-1.5">
-              <TextField
-                id={fieldId('unitLabel')}
-                label="용량 · 구성"
+            </section>
+
+            <section
+              aria-labelledby={descriptionHeadingId}
+              className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
+            >
+              <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+                <h2
+                  id={descriptionHeadingId}
+                  className="text-panel text-fg xl:min-w-0 xl:flex-1 xl:text-body-sm-strong"
+                >
+                  상품 상세 설명<span aria-hidden="true"> *</span>
+                </h2>
+                {/* 설명 초안 만들기(소개문 초안 에이전트)는 ROC-42에서 연결한다. 지금은 자리만 둔다. */}
+                <Button size="sm" className="w-full xl:w-auto">
+                  <span>
+                    <span aria-hidden="true">✧ </span>설명 초안 만들기
+                  </span>
+                </Button>
+              </div>
+              <TextareaField
+                id={fieldId('description')}
+                label="상품 상세 설명"
+                isLabelHidden
                 required
-                placeholder="예: 250g · 1개"
-                value={values.unitLabel}
-                onChange={updateField('unitLabel')}
-                errorMessage={unitLabelError}
-                aria-describedby={unitLabelError ? undefined : unitLabelHelpId}
+                placeholder="직접 쓰거나 ‘설명 초안 만들기’로 초안을 받아 보세요."
+                value={values.description}
+                onChange={updateField('description')}
+                errorMessage={fieldError('description')}
               />
-              {!unitLabelError && (
-                <p id={unitLabelHelpId} className="text-caption text-cap max-xl:hidden">
-                  낱개 상품만 등록할 수 있어요. 맛·색상 옵션은 받지 않아요.
-                </p>
-              )}
-            </div>
-            <TextareaField
-              id={fieldId('keyFeatures')}
-              label="핵심 특징"
-              required
-              placeholder="예: 간편 조리 / 닭가슴살 사용 / 매콤한 맛"
-              value={values.keyFeatures}
-              onChange={updateField('keyFeatures')}
-              errorMessage={fieldError('keyFeatures')}
-            />
-          </section>
+            </section>
 
-          <section
-            aria-labelledby={descriptionHeadingId}
-            className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
-          >
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-              <h2
-                id={descriptionHeadingId}
-                className="text-panel text-fg xl:min-w-0 xl:flex-1 xl:text-body-sm-strong"
-              >
-                상품 상세 설명<span aria-hidden="true"> *</span>
-              </h2>
-              {/* 설명 초안 만들기(소개문 초안 에이전트)는 ROC-42에서 연결한다. 지금은 자리만 둔다. */}
-              <Button size="sm" className="w-full xl:w-auto">
-                <span>
-                  <span aria-hidden="true">✧ </span>설명 초안 만들기
-                </span>
-              </Button>
-            </div>
-            <TextareaField
-              id={fieldId('description')}
-              label="상품 상세 설명"
-              isLabelHidden
-              required
-              placeholder="직접 쓰거나 ‘설명 초안 만들기’로 초안을 받아 보세요."
-              value={values.description}
-              onChange={updateField('description')}
-              errorMessage={fieldError('description')}
-            />
-          </section>
-
-          {/*
+            {/*
             대표 이미지(Figma 193:3475·53:1409). "AI 이미지 생성 (예시)"는 사용자 결정으로 숨겼고(FR-020 Should, API 없음),
             "이미지 업로드" 칩 하나만 남으면 고를 것이 없어 탭 줄을 두지 않았다(모바일 53:1409에도 탭이 없다).
           */}
-          <section
-            aria-labelledby={imageHeadingId}
-            className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
-          >
-            <h2 id={imageHeadingId} className="text-panel text-fg xl:text-body-sm-strong">
-              대표 이미지<span aria-hidden="true"> *</span>
-            </h2>
-            <ProductImageField
-              id={imageFieldId}
-              state={image}
-              selectionError={imageSelectionError}
-              requiredMessage={imageRequiredMessage}
-              selectionAttempt={imageSelectionAttempt}
-              onFile={handleImageFile}
-              onRemove={handleRemoveImage}
-              onRetry={onRetryImageUpload}
+            <section
+              aria-labelledby={imageHeadingId}
+              className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
+            >
+              <h2 id={imageHeadingId} className="text-panel text-fg xl:text-body-sm-strong">
+                대표 이미지<span aria-hidden="true"> *</span>
+              </h2>
+              <ProductImageField
+                id={imageFieldId}
+                state={image}
+                selectionError={imageSelectionError}
+                requiredMessage={imageRequiredMessage}
+                selectionAttempt={imageSelectionAttempt}
+                onFile={handleImageFile}
+                onRemove={handleRemoveImage}
+                onRetry={onRetryImageUpload}
+              />
+            </section>
+
+            {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
+            <div className="flex gap-2 max-xl:order-1">
+              {/* 임시 저장은 서버에 두지 않는다(ADR-005). 브라우저 저장은 ROC-44에서 연결한다. */}
+              <Button className="min-w-0 flex-1">임시 저장</Button>
+              <Button
+                type="submit"
+                variant="point"
+                className="min-w-0 flex-1"
+                disabled={isFormEmpty}
+              >
+                <span>
+                  최종 미리보기<span aria-hidden="true"> →</span>
+                </span>
+              </Button>
+            </div>
+          </form>
+
+          <div className="flex flex-col gap-4 xl:w-110 xl:shrink-0">
+            <ProductDraftPreview
+              imageUrl={imagePreviewUrl(image)}
+              midCategoryName={midCategoryName}
+              subCategoryName={subCategoryName}
+              name={values.name}
+              price={parsePrice(values.price)}
+              unitLabel={values.unitLabel}
+              description={values.description}
+              keywords={parseKeywords(values.keywords)}
+              isEmpty={isFormEmpty}
             />
-          </section>
-
-          {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
-          <div className="flex gap-2 max-xl:order-1">
-            {/* 임시 저장은 서버에 두지 않는다(ADR-005). 브라우저 저장은 ROC-44에서 연결한다. */}
-            <Button className="min-w-0 flex-1">임시 저장</Button>
-            <Button type="submit" variant="point" className="min-w-0 flex-1" disabled={isFormEmpty}>
-              <span>
-                최종 미리보기<span aria-hidden="true"> →</span>
-              </span>
-            </Button>
+            {aside}
           </div>
-        </form>
-
-        <div className="flex flex-col gap-4 xl:w-110 xl:shrink-0">
-          <ProductDraftPreview
-            imageUrl={imagePreviewUrl(image)}
-            midCategoryName={midCategoryName}
-            subCategoryName={subCategoryName}
-            name={values.name}
-            price={parsePrice(values.price)}
-            unitLabel={values.unitLabel}
-            description={values.description}
-            keywords={parseKeywords(values.keywords)}
-            isEmpty={isFormEmpty}
-          />
-          {aside}
         </div>
-      </div>
+      )}
     </main>
   );
 }

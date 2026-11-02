@@ -48,3 +48,33 @@ describe('ROC-45 대표 이미지 목 업로드', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-preview');
   });
 });
+
+describe('ROC-174 /biz/create 단계 흐름(SCR-019 → 020 → 수정 → 019)', () => {
+  it('최종 미리보기로 갔다가 수정으로 돌아오면 입력값과 대표 이미지가 그대로다', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:flow'), revokeObjectURL: vi.fn() });
+    const { container } = renderInRouter(<ProductCreateContainer />);
+
+    choose(/중분류/, '10');
+    choose(/소분류/, '101');
+    fireEvent.change(screen.getByLabelText(/상품명/), { target: { value: '버터풍미 오징어채' } });
+    fireEvent.change(screen.getByLabelText(/테스트 가격/), { target: { value: '4900' } });
+    fireEvent.change(screen.getByLabelText(/용량/), { target: { value: '200g · 1개' } });
+    fireEvent.change(screen.getByLabelText(/핵심 특징/), { target: { value: '버터 풍미' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
+      target: { value: '고소한 오징어채.' },
+    });
+    const file = new File(['png'], 'butter_squid.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [file] } });
+    await waitFor(() => expect(screen.queryByText(/올리는 중이에요/)).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+    expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: '수정' }));
+    expect(container.querySelector('[data-screen-id="SCR-019"]')).toBeInTheDocument();
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('101');
+    expect(screen.getByText('butter_squid.png')).toBeInTheDocument();
+  });
+});

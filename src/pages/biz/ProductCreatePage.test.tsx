@@ -443,6 +443,72 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     });
   });
 
+  describe('ROC-174 SCR-019 → SCR-020 흐름', () => {
+    function fillAll() {
+      fill(/상품명/, '버터풍미 오징어채');
+      fill(/중분류/, '10');
+      fill(/소분류/, '101');
+      fill(/테스트 가격/, '4,900');
+      fill(/용량/, '200g · 1개');
+      fill(/검색 키워드/, '오징어채, 버터');
+      fill(/핵심 특징/, '버터 풍미');
+      fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
+        target: { value: '고소한 오징어채.' },
+      });
+    }
+
+    it('검사를 통과하면 같은 화면에서 2단계 최종 미리보기로 넘어간다', () => {
+      renderPage({ image: UPLOADED_IMAGE });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+
+      expect(
+        screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('최종 미리보기');
+      expect(screen.queryByLabelText(/상품명/)).not.toBeInTheDocument();
+    });
+
+    it('수정을 누르면 입력값과 이미지를 그대로 둔 채 상품 정보 입력으로 돌아간다', () => {
+      renderPage({ image: UPLOADED_IMAGE });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      fireEvent.click(screen.getByRole('button', { name: '수정' }));
+
+      expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
+        '2차 · 상품 정보 입력',
+      );
+      expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+      expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,900');
+      expect(screen.getByLabelText(/소분류/)).toHaveValue('101');
+      expect(screen.getByText('butter_squid.png')).toBeInTheDocument();
+    });
+
+    it('동의하고 확정하면 서버 값 규칙으로 바꾼 입력을 넘긴다(실제 요청은 ROC-49)', () => {
+      const onSubmit = vi.fn();
+      renderPage({ image: UPLOADED_IMAGE, onSubmit });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: '상품 정보와 테스트 가격을 확인했어요.' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: '확정 및 진열 요청' }));
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '버터풍미 오징어채', price: 4900, categoryId: 101 }),
+      );
+    });
+
+    it('금지어 목 상태가 있으면 최종 미리보기의 금지어 검사가 미통과다', () => {
+      renderPage({
+        image: UPLOADED_IMAGE,
+        forbiddenHits: [{ field: 'description', words: ['비비고'] }],
+      });
+      fillAll();
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+      expect(screen.getByText('최신 수정본 금지어 검사 미통과')).toBeInTheDocument();
+    });
+  });
+
   describe('ROC-45 실시간 미리보기', () => {
     function preview() {
       return within(screen.getByRole('region', { name: /미리보기/ }));
