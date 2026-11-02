@@ -251,6 +251,11 @@ interface MetricCardDef {
   key: string;
   label: string;
   shortLabel?: string;
+  /**
+   * 레이블 길이가 응답(소분류 이름)에 따라 달라 넘치면 줄바꿈한다. 나머지 고정 문구는 데스크톱에서 한 줄로 둔다:
+   * Figma 레이블 폭 148에 "가격 위치 (카테고리 평균 대비)"가 약 147.7px로 꼭 맞아, 브라우저 반올림으로 두 줄이 되면 카드 6장이 함께 높아진다.
+   */
+  isLabelWrappable?: boolean;
   value: string;
   line1?: { long: string; short?: string };
   line2?: ReactNode;
@@ -326,6 +331,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       key: 'baseline',
       label: `기존 ${baseline.categoryName} 평균 대비`,
       shortLabel: '기존 평균 대비',
+      isLabelWrappable: true,
       value: formatRatioTimes(baseline.ratio),
       line1: {
         long: `기존 평균 ${formatRate(baseline.conversionRate)}`,
@@ -370,7 +376,12 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
           aria-label={card.label}
           className="flex min-w-0 flex-col gap-1 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
         >
-          <p className="text-caption text-sub">
+          <p
+            className={cx(
+              'text-caption text-sub',
+              !card.isLabelWrappable && 'xl:whitespace-nowrap',
+            )}
+          >
             <Responsive long={card.label} short={card.shortLabel} />
           </p>
           <p className="text-kpi text-fg">{card.value}</p>

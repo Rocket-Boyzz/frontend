@@ -99,6 +99,23 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     ).toBeInTheDocument();
   });
 
+  it('고정 문구 레이블은 데스크톱에서 줄바꿈하지 않아 카드 높이가 Figma(한 줄)와 같다', () => {
+    renderDashboard();
+    // Figma 116:2052 레이블 폭 148 = 글자 폭(Noto Sans KR 12px, 자간 −0.2px 약 147.7). 브라우저 반올림으로 넘치면 두 줄이 되어 카드 6장이 함께 높아진다.
+    const label = (name: string) => card(name).getAllByText(name)[0].closest('p');
+    for (const name of [
+      '가상 구매 전환율',
+      '가상 구매자',
+      '조회한 사람 (표본 수)',
+      '노출 대비 조회율',
+      '가격 위치 (카테고리 평균 대비)',
+    ]) {
+      expect(label(name)).toHaveClass('xl:whitespace-nowrap');
+    }
+    // 소분류 이름이 들어가는 레이블은 길이가 정해지지 않아 넘치면 줄바꿈한다.
+    expect(label('기존 비빔면 평균 대비')).not.toHaveClass('xl:whitespace-nowrap');
+  });
+
   it('일별이면 비교 기준이 "마지막 날 vs 전날"이고 변화량이 바뀐다', () => {
     renderDashboard({ unit: 'day', metrics: mockProductMetrics(PRODUCT.id, ALL, 'day') });
     expect(card('가상 구매 전환율').getByText('+3.9%p')).toBeInTheDocument();
