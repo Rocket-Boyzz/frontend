@@ -213,3 +213,24 @@ export function mockProductMetrics(
     proposed,
   };
 }
+
+/** 목 조회 지연. 실제 조회처럼 로딩 상태가 잠깐 보이게 한다. */
+const MOCK_DELAY_MS = 300;
+
+function delay<T>(value: T): Promise<T> {
+  return new Promise((resolve) => setTimeout(() => resolve(value), MOCK_DELAY_MS));
+}
+
+/** 목 상품 목록 조회(BE-API §7 GET /company/products 자리). */
+export function fetchMockCompanyProducts(): Promise<readonly CompanyProduct[]> {
+  return delay(MOCK_COMPANY_PRODUCTS);
+}
+
+/** 목 지표 조회(BE-API §10 GET /company/products/{productId}/metrics 자리). 없는 상품이면 null. */
+export function fetchMockProductMetrics(
+  productId: string,
+  period: DashboardPeriod,
+  unit: TrendUnit,
+): Promise<ProductMetrics | null> {
+  return delay(mockProductMetrics(productId, period, unit) ?? null);
+}

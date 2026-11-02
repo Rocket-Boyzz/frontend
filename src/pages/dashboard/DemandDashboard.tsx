@@ -53,7 +53,13 @@ export interface DemandDashboardProps {
   onUnitChange: (unit: TrendUnit) => void;
   /** 지표 응답(BE-API §10 + ADR-029 제안 필드). */
   metrics: ProductMetrics | undefined;
+  /** 상품 목록을 처음 불러오는 중. 화면 전체를 자리표시로 그린다(Figma 200:4267). */
   isLoading?: boolean;
+  /**
+   * 지표만 불러오는 중(조건을 바꿔 다시 조회할 때 포함). 상품 요약·조건 선택은 그대로 두고
+   * 한 줄 요약·카드 자리만 자리표시로 바꾼다. 방금 조작한 선택 칸·칩과 포커스가 사라지지 않게 한다(NFR-012).
+   */
+  isMetricsLoading?: boolean;
   /** 지표 조회 실패. 값이 있으면 오류 상태다. */
   error?: LoadError;
   onRetry?: () => void;
@@ -86,7 +92,8 @@ function Responsive({ long, short }: { long: string; short?: string }) {
  * 추이 차트·고객군(ROC-55), 표본·수집 기준 패널(ROC-57)은 카드 아래에 이어 붙인다.
  */
 export function DemandDashboard(props: DemandDashboardProps) {
-  const { products, selectedProductId, isLoading, error, onRetry, metrics } = props;
+  const { products, selectedProductId, isLoading, isMetricsLoading, error, onRetry, metrics } =
+    props;
 
   if (isLoading) return <DashboardSkeleton />;
 
@@ -108,7 +115,9 @@ export function DemandDashboard(props: DemandDashboardProps) {
   return (
     <div className="flex flex-col gap-5">
       <ProductBar {...props} product={product} />
-      {error ? (
+      {isMetricsLoading ? (
+        <MetricsSkeleton />
+      ) : error ? (
         <LoadErrorNotice
           error={{ ...error, message: error.message || DASHBOARD_LOAD_ERROR_MESSAGE }}
           onRetry={onRetry}
@@ -444,6 +453,15 @@ function DashboardSkeleton() {
           </div>
         </div>
       </div>
+      <MetricsSkeletonBody />
+    </SkeletonGroup>
+  );
+}
+
+/** 한 줄 요약·카드 자리(Figma 200:4267의 같은 부분). */
+function MetricsSkeletonBody() {
+  return (
+    <>
       <Skeleton className="h-3.5 w-full" />
       <div className="grid grid-cols-2 gap-2.5 xl:flex xl:gap-3">
         {Array.from({ length: 6 }, (_, index) => (
@@ -461,6 +479,15 @@ function DashboardSkeleton() {
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+/** 지표만 불러오는 중. 조건 영역 아래 한 줄 요약·카드 자리만 바꾼다. */
+function MetricsSkeleton() {
+  return (
+    <SkeletonGroup label="지표를 불러오는 중" className="flex flex-col gap-5">
+      <MetricsSkeletonBody />
     </SkeletonGroup>
   );
 }

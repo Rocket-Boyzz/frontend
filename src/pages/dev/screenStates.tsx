@@ -947,9 +947,16 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-dashboard-loading',
     screenId: 'SCR-023',
-    title: '수요 검증 대시보드 · 불러오는 중(제목·탭은 실제 글자)',
+    title: '수요 검증 대시보드 · 처음 불러오는 중(제목·탭은 실제 글자)',
     figmaNodes: ['200:4267'],
     render: () => bizDashboardScreen({ metrics: undefined, isLoading: true }),
+  },
+  {
+    id: 'biz-dashboard-metrics-loading',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 조건 변경 후 지표만 불러오는 중(조건 선택 유지, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizDashboardScreen({ unit: 'day', metrics: undefined, isMetricsLoading: true }),
   },
   {
     id: 'biz-dashboard-error',

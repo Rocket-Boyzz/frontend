@@ -35,9 +35,12 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     );
   });
 
-  it('?tab=dashboard면 수요 검증 대시보드(SCR-023)를 보인다', () => {
+  it('?tab=dashboard면 상품 목록을 불러온 뒤 수요 검증 대시보드(SCR-023)를 보인다', async () => {
     renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
     expect(screen.getByRole('main')).toHaveAttribute('data-screen-id', 'SCR-023');
+    // LocationProbe의 <output>도 status라 글자로 찾는다.
+    expect(screen.getByText('대시보드를 불러오는 중')).toBeInTheDocument();
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
     expect(tabs().getByRole('button', { name: '수요 검증 대시보드' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -59,17 +62,27 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     expect(screen.getByText('AI 인사이트는 준비 중이에요.')).toBeInTheDocument();
   });
 
-  it('추이 단위·기간·상품을 바꾸면 지표가 바뀐다', () => {
+  it('추이 단위·기간·상품을 바꾸면 지표를 다시 불러와 바뀌고, 그동안 조건 선택과 포커스는 그대로다', async () => {
     renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
-    const conversion = () => within(screen.getByRole('group', { name: '가상 구매 전환율' }));
-    expect(conversion().getByText('−5.1%p')).toBeInTheDocument();
+    const conversion = async () =>
+      within(await screen.findByRole('group', { name: '가상 구매 전환율' }));
+    expect((await conversion()).getByText('−5.1%p')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '일별' }));
-    expect(conversion().getByText('+3.9%p')).toBeInTheDocument();
+    const daily = screen.getByRole('button', { name: '일별' });
+    daily.focus();
+    fireEvent.click(daily);
+    expect(screen.getByText('지표를 불러오는 중')).toBeInTheDocument();
+    expect(daily).toHaveFocus();
+    expect(daily).toHaveAttribute('aria-pressed', 'true');
+    expect((await conversion()).getByText('+3.9%p')).toBeInTheDocument();
+    expect(daily).toHaveFocus();
 
-    fireEvent.change(screen.getByLabelText('기간'), { target: { value: 'last-week' } });
+    const period = screen.getByLabelText('기간');
+    period.focus();
+    fireEvent.change(period, { target: { value: 'last-week' } });
+    expect(period).toHaveFocus();
     expect(
-      within(screen.getByRole('group', { name: '조회한 사람 (표본 수)' })).getByText('71명'),
+      within(await screen.findByRole('group', { name: '조회한 사람 (표본 수)' })).getByText('71명'),
     ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('상품'), {
@@ -78,6 +91,7 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     expect(
       screen.getByRole('heading', { name: MOCK_COMPANY_PRODUCTS[1].name }),
     ).toBeInTheDocument();
+    await conversion();
     expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
   });
 });

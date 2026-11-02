@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import {
@@ -11,21 +12,20 @@ import { DemandDashboard, type DemandDashboardProps } from './DemandDashboard';
 const [PRODUCT] = MOCK_COMPANY_PRODUCTS;
 const [ALL] = MOCK_DASHBOARD_PERIODS;
 
+const BASE_PROPS: DemandDashboardProps = {
+  products: MOCK_COMPANY_PRODUCTS,
+  selectedProductId: PRODUCT.id,
+  onProductChange: () => {},
+  periods: MOCK_DASHBOARD_PERIODS,
+  selectedPeriodId: ALL.id,
+  onPeriodChange: () => {},
+  unit: 'week',
+  onUnitChange: () => {},
+  metrics: mockProductMetrics(PRODUCT.id, ALL, 'week'),
+};
+
 function renderDashboard(props: Partial<DemandDashboardProps> = {}) {
-  return renderInRouter(
-    <DemandDashboard
-      products={MOCK_COMPANY_PRODUCTS}
-      selectedProductId={PRODUCT.id}
-      onProductChange={() => {}}
-      periods={MOCK_DASHBOARD_PERIODS}
-      selectedPeriodId={ALL.id}
-      onPeriodChange={() => {}}
-      unit="week"
-      onUnitChange={() => {}}
-      metrics={mockProductMetrics(PRODUCT.id, ALL, 'week')}
-      {...props}
-    />,
-  );
+  return renderInRouter(<DemandDashboard {...BASE_PROPS} {...props} />);
 }
 
 function card(label: string) {
@@ -165,9 +165,30 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(card('가상 구매 전환율').getByText('—')).toBeInTheDocument();
   });
 
-  it('불러오는 중에는 자리표시를 보인다(Figma 200:4267)', () => {
-    renderDashboard({ metrics: undefined, isLoading: true });
+  it('상품 목록을 처음 불러오는 중에는 전체 자리표시를 보인다(Figma 200:4267)', () => {
+    renderDashboard({ products: [], metrics: undefined, isLoading: true });
     expect(screen.getByRole('status')).toHaveTextContent('대시보드를 불러오는 중');
+    expect(screen.queryByLabelText('상품')).not.toBeInTheDocument();
+  });
+
+  it('지표만 다시 불러오는 중에는 조건 선택을 그대로 두고 포커스를 잃지 않는다(NFR-012)', () => {
+    const { rerender } = renderDashboard();
+    const daily = screen.getByRole('button', { name: '일별' });
+    daily.focus();
+
+    rerender(
+      <MemoryRouter>
+        <DemandDashboard {...BASE_PROPS} unit="day" metrics={undefined} isMetricsLoading />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('지표를 불러오는 중');
+    expect(screen.getByRole('heading', { name: '불향 마라 비빔면' })).toBeInTheDocument();
+    expect(screen.getByLabelText('상품')).toBeInTheDocument();
+    expect(screen.getByLabelText('기간')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '일별' })).toBe(daily);
+    expect(daily).toHaveFocus();
+    expect(screen.queryByRole('group', { name: '가상 구매 전환율' })).not.toBeInTheDocument();
   });
 
   it('조회 오류면 다시 시도할 수 있다', () => {
