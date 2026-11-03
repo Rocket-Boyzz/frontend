@@ -30,6 +30,21 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+/**
+ * 가격 참고가 지금 필드(중앙값·25%·75% 값, ROC-179)인지 확인한다.
+ * 평균 기준 필드(avgPrice 등)로 저장된 이전 결과는 화면에 숫자를 그릴 수 없어 없는 것으로 본다.
+ */
+function isIdeaPriceStats(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (value.status === 'insufficient') return true;
+  return (
+    value.status === 'ok' &&
+    typeof value.medianPrice === 'number' &&
+    typeof value.p25Price === 'number' &&
+    typeof value.p75Price === 'number'
+  );
+}
+
 /** 저장된 값은 다른 버전 코드가 썼을 수 있어 화면이 쓰는 필드만 확인한다. */
 function isIdeaAnalysisResult(value: unknown): value is IdeaAnalysisResult {
   if (!isRecord(value)) return false;
@@ -41,8 +56,7 @@ function isIdeaAnalysisResult(value: unknown): value is IdeaAnalysisResult {
     typeof category.id === 'number' &&
     isStringArray(category.path) &&
     isStringArray(value.keywords) &&
-    isRecord(priceStats) &&
-    (priceStats.status === 'ok' || priceStats.status === 'insufficient') &&
+    isIdeaPriceStats(priceStats) &&
     Array.isArray(value.trends)
   );
 }

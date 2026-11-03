@@ -15,7 +15,7 @@ export const PRICE_REFERENCE_IDLE_TEXT =
 
 /*
  * 아래 상태 문구는 문서·Figma에 원문이 없어 기존 말투(해요체)로 정했다.
- * 정상 문구는 Figma 50:347("가격 참고(서버 계산·예시): 평균 · 범위 · 비교 상품 · 갱신")의 순서를 따르되,
+ * 정상 문구는 Figma 50:347("가격 참고(서버 계산·예시): 중앙값 · 25~75% · 비교 상품 · 갱신")의 순서를 따르되,
  * FR-007/AC-03의 비교 기준(같은 소분류)을 괄호 안에 넣었다.
  */
 export const PRICE_REFERENCE_NOT_FOUND_TEXT =
@@ -27,9 +27,12 @@ function formatWon(value: number): string {
   return `${NUMBER_FORMATTER.format(value)}원`;
 }
 
-/** "평균 4,350원 · 범위 1,500~8,900원". 가격 오류 문구에도 붙인다(Figma 50:537). */
+/**
+ * "중앙값 4,350원 · 25~75% 1,500~8,900원". 가격 오류 문구에도 붙인다(Figma 50:420·50:537).
+ * 대표값은 중앙값, 범위는 25%~75% 값이다(공통 ADR-035).
+ */
 export function priceStatsSummary(stats: PriceStatsOk): string {
-  return `평균 ${formatWon(stats.avgPrice)} · 범위 ${NUMBER_FORMATTER.format(stats.refLowPrice)}~${formatWon(stats.refHighPrice)}`;
+  return `중앙값 ${formatWon(stats.medianPrice)} · 25~75% ${NUMBER_FORMATTER.format(stats.p25Price)}~${formatWon(stats.p75Price)}`;
 }
 
 export function priceStatsText(stats: PriceStatsOk): string {
@@ -37,7 +40,7 @@ export function priceStatsText(stats: PriceStatsOk): string {
   return `가격 참고(같은 소분류 기준): ${priceStatsSummary(stats)} · 비교 상품 ${stats.sampleCount}개 · 갱신 ${computedDate}`;
 }
 
-/** 모바일 문구(Figma 53:1312): "가격 참고: 평균 4,350원 · 범위 1,500~8,900원 · 12개". */
+/** 모바일 문구(Figma 53:1351): "가격 참고: 중앙값 4,350원 · 25~75% 1,500~8,900원 · 12개". */
 export function priceStatsShortText(stats: PriceStatsOk): string {
   return `가격 참고: ${priceStatsSummary(stats)} · ${stats.sampleCount}개`;
 }

@@ -292,7 +292,7 @@ export function ProductCreatePage({
     return words ? forbiddenWordMessage(words) : undefined;
   }
 
-  // 가격 참고가 있으면 가격 오류 문구에 평균·범위를 함께 쓰고 아래 가격 참고 줄은 숨긴다(Figma 50:537).
+  // 가격 참고가 있으면 가격 오류 문구에 중앙값·25~75% 구간을 함께 쓰고 아래 가격 참고 줄은 숨긴다(Figma 50:537).
   const unitLabelError = fieldError('unitLabel');
   const priceError = fieldError('price');
   const isPriceErrorWithStats = Boolean(priceError) && priceReference.status === 'ok';

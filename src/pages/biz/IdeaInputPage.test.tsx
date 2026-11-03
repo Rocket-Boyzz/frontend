@@ -77,6 +77,10 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     for (const name of ['카테고리 분류', '가격 참고 정보', '키워드 트렌드']) {
       expect(agentRow(name)).toHaveTextContent('대기');
     }
+    // ROC-179: 가격 참고는 중앙값·25~75% 구간 기준(ADR-035, Figma 171:2948).
+    expect(agentRow('가격 참고 정보')).toHaveTextContent(
+      '같은 소분류 상품의 중앙값·25~75% 구간(서버 계산)',
+    );
   });
 
   it('분석 중에는 시작 버튼을 막고 단계별 진행과 실행 ID를 보인다', () => {

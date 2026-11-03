@@ -35,20 +35,23 @@ interface PriceStatsBase {
   computedAt: string;
 }
 
-/** GET /categories/{id}/price-stats 200 · status "ok" */
+/**
+ * GET /categories/{id}/price-stats 200 · status "ok". 대표값은 중앙값, 범위는 25% 값(P25)~75% 값(P75)이다
+ * (공통 ADR-035, ROC-123 응답 초안). 평균·최저~최고가는 쓰지 않는다.
+ */
 export interface PriceStatsOk extends PriceStatsBase {
   status: 'ok';
-  avgPrice: number;
-  refLowPrice: number;
-  refHighPrice: number;
+  medianPrice: number;
+  p25Price: number;
+  p75Price: number;
 }
 
 /** GET /categories/{id}/price-stats 200 · status "insufficient"(표본 부족). 가격 값은 모두 null이다. */
 export interface PriceStatsInsufficient extends PriceStatsBase {
   status: 'insufficient';
-  avgPrice: null;
-  refLowPrice: null;
-  refHighPrice: null;
+  medianPrice: null;
+  p25Price: null;
+  p75Price: null;
 }
 
 export type PriceStatsResponse = PriceStatsOk | PriceStatsInsufficient;

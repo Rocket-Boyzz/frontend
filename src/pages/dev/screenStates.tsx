@@ -225,7 +225,7 @@ const bizIdeaResultScreen = (result: IdeaAnalysisResult) => (
   </BusinessLayout>
 );
 
-/** Figma 50:347 예시 값(스낵 · 평균 4,350원 · 범위 1,500~8,900원 · 비교 상품 12개). */
+/** Figma 50:347 예시 값(스낵 · 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개). */
 const DEV_SNACK_STATS = MOCK_PRICE_STATS[101] as PriceStatsOk;
 /** Figma 50:347·50:537 입력 값. */
 const BIZ_CREATE_FILLED: ProductCreatePageProps['initialValues'] = {
