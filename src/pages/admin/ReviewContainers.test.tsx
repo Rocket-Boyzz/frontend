@@ -33,6 +33,10 @@ describe('ROC-50 운영자 진열 심사 목데이터 연결', () => {
     expect(
       screen.getByText('가공식품 > 간편조리식품 > 컵밥', { selector: 'dd' }),
     ).toBeInTheDocument();
+    // ROC-183: 목 가격 통계(Figma 143:221 예시 값)로 가격 참고를 보인다.
+    expect(
+      screen.getByText(/같은 소분류 중앙값 4,200원 \(−7\.1%, 25~75% 2,500~6,900원\)/),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '진열 승인' }));
     fireEvent.click(

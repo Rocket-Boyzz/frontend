@@ -21,9 +21,17 @@ import iconX from '../../components/ui/icons/notice-x.svg';
 import { ROUTES } from '../../routes/paths';
 import { PRICE_MIN } from '../biz/productCreateForm';
 import {
+  PRICE_REFERENCE_ERROR_TEXT,
+  PRICE_REFERENCE_LOADING_LABEL,
+} from '../biz/priceReferenceText';
+import type { PriceReferenceState } from '../biz/productCreateTypes';
+import {
   formatImageInfo,
   formatReviewDateTime,
   hitFieldLabel,
+  priceReferenceSummary,
+  REVIEW_PRICE_NOT_FOUND_TEXT,
+  reviewPriceInsufficientText,
   reasonLength,
   REJECT_REASON_MAX_LENGTH,
   REJECT_REASON_MESSAGES,
@@ -64,6 +72,12 @@ export interface ReviewDetailPageProps {
   initialReason?: string;
   initialShowRequiredError?: boolean;
   initialIsConfirmOpen?: boolean;
+  /**
+   * 테스트 가격의 가격 참고(같은 소분류 중앙값·25~75% 구간, ROC-183). 없으면 테스트 가격만 보인다.
+   * 값은 수정본 소분류의 price-stats 조회 결과다.
+   */
+  priceReference?: PriceReferenceState;
+  onRetryPriceReference?: () => void;
 }
 
 /** 검토 항목 한 줄(Figma 143:213). */
@@ -304,14 +318,96 @@ function DecisionPanel({
   );
 }
 
+/**
+ * 검토 항목 테스트 가격 값(ROC-183). 정상이면 Figma 143:221처럼 한 줄
+ * "3,900원 · 같은 소분류 중앙값 4,200원 (−7.1%, 25~75% 2,500~6,900원)".
+ * 표본 부족·통계 없음·불러오는 중·조회 오류는 Figma에 없어 같은 줄 모양과 공통 Skeleton·Button으로 만들었다.
+ * 가격 참고 상태가 없으면 테스트 가격만 보인다.
+ */
+function TestPriceValue({
+  price,
+  reference,
+  onRetry,
+}: {
+  price: number;
+  reference?: PriceReferenceState;
+  onRetry?: () => void;
+}) {
+  const errorId = useId();
+  const priceText = formatPrice(price);
+  // 가격 참고 상태가 없거나 아직 조회하지 않았으면(idle) 테스트 가격만 보인다.
+  if (!reference || reference.status === 'idle') return <>{priceText}</>;
+
+  switch (reference.status) {
+    case 'ok':
+      return (
+        <>
+          <span>{priceText}</span>
+          <span> · {priceReferenceSummary(price, reference.stats)}</span>
+        </>
+      );
+    case 'insufficient':
+      return (
+        <>
+          <span>{priceText}</span>
+          <span> · {reviewPriceInsufficientText(reference.sampleCount)}</span>
+        </>
+      );
+    case 'not-found':
+      return (
+        <>
+          <span>{priceText}</span>
+          <span> · {REVIEW_PRICE_NOT_FOUND_TEXT}</span>
+        </>
+      );
+    case 'loading':
+      return (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{priceText}</span>
+          {/* 값 한 줄(Body/Small, 줄 높이 19.5px)에 맞춘 자리표시 */}
+          <SkeletonGroup label={PRICE_REFERENCE_LOADING_LABEL} className="w-64 py-1">
+            <Skeleton className="h-3 w-full" />
+          </SkeletonGroup>
+        </span>
+      );
+    case 'error':
+      return (
+        <span className="flex flex-col items-start gap-1">
+          <span>{priceText}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {/* 요청 ID는 SCR-019 가격 참고 오류(PriceReference)와 같은 구조로 보인다. */}
+            <div id={errorId} role="alert" className="text-caption text-cap">
+              <p>{reference.error.message || PRICE_REFERENCE_ERROR_TEXT}</p>
+              {reference.error.requestId && (
+                <dl className="flex flex-wrap gap-1">
+                  <dt>요청 ID</dt>
+                  <dd className="break-all">{reference.error.requestId}</dd>
+                </dl>
+              )}
+            </div>
+            {onRetry && (
+              <Button size="sm" onClick={onRetry} aria-describedby={errorId}>
+                다시 시도
+              </Button>
+            )}
+          </span>
+        </span>
+      );
+  }
+}
+
 function DetailBody({
   detail,
   categoryPath,
   decision,
+  priceReference,
+  onRetryPriceReference,
 }: {
   detail: ReviewDetail;
   categoryPath: string;
   decision: ReactNode;
+  priceReference?: PriceReferenceState;
+  onRetryPriceReference?: () => void;
 }) {
   const reviewHeadingId = useId();
   const previewHeadingId = useId();
@@ -343,7 +439,13 @@ function DetailBody({
           <dl>
             <ReviewRow label="상품명">{revision.name}</ReviewRow>
             <ReviewRow label="분류">{categoryPath}</ReviewRow>
-            <ReviewRow label="테스트 가격">{formatPrice(revision.price)}</ReviewRow>
+            <ReviewRow label="테스트 가격">
+              <TestPriceValue
+                price={revision.price}
+                reference={priceReference}
+                onRetry={onRetryPriceReference}
+              />
+            </ReviewRow>
             <ReviewRow label="용량·구성">{revision.unitLabel} (낱개 상품)</ReviewRow>
             <ReviewRow label="핵심 특징">{revision.keyFeatures}</ReviewRow>
             <ReviewRow label="상품 상세 설명">{revision.description}</ReviewRow>
@@ -391,6 +493,8 @@ export function ReviewDetailPage({
   initialReason = '',
   initialShowRequiredError = false,
   initialIsConfirmOpen = false,
+  priceReference,
+  onRetryPriceReference,
 }: ReviewDetailPageProps) {
   if (isNotFound) {
     // Figma에 없는 상태. 기존 안내 화면(PageMessage)으로 보인다.
@@ -442,6 +546,8 @@ export function ReviewDetailPage({
         <DetailBody
           detail={detail}
           categoryPath={categoryPath}
+          priceReference={priceReference}
+          onRetryPriceReference={onRetryPriceReference}
           decision={
             detail.status === 'pending' ? (
               <DecisionPanel
