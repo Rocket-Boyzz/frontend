@@ -72,7 +72,16 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
   },
 ];
 
-export const [, , , MOCK_HELD_PRODUCT, MOCK_NO_DATA_PRODUCT] = MOCK_COMPANY_PRODUCTS;
+function mockProductById(id: string): CompanyProduct {
+  const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === id);
+  if (!product) throw new Error(`목 상품이 없습니다: ${id}`);
+  return product;
+}
+
+/** 판정 보류(Figma 122:2433) 목 상품. 배열 순서와 상관없이 id로 찾는다. */
+export const MOCK_HELD_PRODUCT = mockProductById('2b6f0e10-0000-4000-8000-000000000004');
+/** 수집 데이터 없음(Figma 122:2114) 목 상품 */
+export const MOCK_NO_DATA_PRODUCT = mockProductById('2b6f0e10-0000-4000-8000-000000000005');
 
 /** 수집 기준(BE-API §10 collection.basis 예시 문구) */
 const MOCK_COLLECTION_BASIS = '로그인한 소비자의 상세 조회·가상 구매';
@@ -99,6 +108,11 @@ interface MockBase {
   >;
   baseline?: { categoryName: string; conversionRate: number };
   pricePosition?: ProposedDashboardMetrics['pricePosition'];
+  /**
+   * 추이 칸 [고유 조회자, 고유 구매자]를 직접 정할 때. 주별은 진열한 주(월요일)부터, 일별은 진열한 날부터 차례로 둔다.
+   * 없으면 첫 상품(Figma 예시) 추이를 조회자·구매자 비율로 줄여 쓴다.
+   */
+  trend?: Record<TrendUnit, readonly (readonly [number, number])[]>;
 }
 
 const BASES: Record<string, MockBase> = {
@@ -152,6 +166,18 @@ const BASES: Record<string, MockBase> = {
     },
     baseline: { categoryName: '막국수', conversionRate: 0.22 },
     pricePosition: { diffRate: 0.094, averagePrice: 4480, refLowPrice: 3900, refHighPrice: 5200 },
+    // 10/20(화) 진열이라 주별은 10/19 주 한 칸(6일)이 core와 같다. 일별은 하루 고유 조회자라 합이 core보다 클 수 있다.
+    trend: {
+      week: [[23, 5]],
+      day: [
+        [6, 1],
+        [5, 1],
+        [4, 1],
+        [4, 0],
+        [3, 1],
+        [4, 1],
+      ],
+    },
   },
   [MOCK_NO_DATA_PRODUCT.id]: {
     uniqueViewers: 0,
@@ -178,8 +204,8 @@ function judgementForRatio(ratio: number, isHeld: boolean) {
 }
 
 /**
- * 표본 충분도 3단계(ADR-029 제안: 30명 미만 판정 보류, 30~99명 예비, 100명 이상 판정 가능).
- * 판정 가능·보류 문구는 Figma(116:2025·122:2433), 예비 문구는 Figma에 없어 목에서 정했다(서버 문구 자리).
+ * 표본 충분도 3단계(ADR-029 제안: 30명 미만 판정 보류, 30~99명 표본 적음, 100명 이상 판정 가능).
+ * 문구는 Figma(116:2025·122:2433)와 ROC-53 표기("표본 적음 (100명 미만)")를 따른다(서버 문구 자리).
  */
 function sampleFor(uniqueViewers: number): ProposedDashboardMetrics['sample'] {
   if (uniqueViewers >= SAMPLE_DECISION_MIN_VIEWERS) {
@@ -191,9 +217,9 @@ function sampleFor(uniqueViewers: number): ProposedDashboardMetrics['sample'] {
   }
   if (uniqueViewers >= SMALL_SAMPLE_MIN_VIEWERS) {
     return {
-      judgement: { tone: 'caution', label: '예비' },
-      label: '표본 예비 판정 (30~99명)',
-      shortLabel: '예비 판정',
+      judgement: { tone: 'caution', label: '표본 적음' },
+      label: '표본 적음 (100명 미만)',
+      shortLabel: '표본 적음',
     };
   }
   return {
@@ -320,6 +346,22 @@ function mockTrend(unit: TrendUnit, period: DashboardPeriod, scale: Scale, liste
   );
 }
 
+/** 직접 정한 추이 칸(MockBase.trend). 진열한 주·날부터 차례로 날짜를 붙이고 기간 안의 칸만 남긴다. */
+function fixedTrend(
+  unit: TrendUnit,
+  period: DashboardPeriod,
+  cells: readonly (readonly [number, number])[],
+  listed: string,
+) {
+  const start = unit === 'week' ? mondayOf(listed) : listed;
+  const step = unit === 'week' ? 7 : 1;
+  const fromPeriod = unit === 'week' ? mondayOf(period.from) : period.from;
+  const lastPeriod = unit === 'week' ? mondayOf(period.to) : period.to;
+  return cells
+    .map(([viewers, buyers], index) => trendPoint(addDays(start, index * step), [viewers, buyers]))
+    .filter((point) => point.period >= fromPeriod && point.period <= lastPeriod);
+}
+
 function segment(group: string, [viewers, buyers]: [number, number]): SegmentMetric {
   return {
     group,
@@ -378,7 +420,8 @@ export function mockProductMetrics(
       core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0, smallSample: true },
       conversionRate: null,
       trend: [],
-      segments: { ageGroup: [], gender: [], ageGroupGender: [] },
+      // 고객군은 칸 수를 고정해 0명 칸으로 채운다(지표 정의 4절, 아래 mockSegments와 같은 규칙)
+      segments: mockSegments({ viewers: 0, buyers: 0 }),
     };
   }
   const scale = PERIOD_SCALE[period.id] ?? 1;
@@ -388,12 +431,15 @@ export function mockProductMetrics(
   const impressionViewers = Math.round(base.impressionViewers * scale);
   const viewRate = rateOf(uniqueViewers, impressionViewers);
   const isHeld = uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS;
-  const trend = mockTrend(
-    unit,
-    period,
-    { viewers: base.uniqueViewers / SOURCE_VIEWERS, buyers: base.uniqueBuyers / SOURCE_BUYERS },
-    toSeoulDate(product?.listedAt ?? ''),
-  );
+  const listedDate = toSeoulDate(product?.listedAt ?? '');
+  const trend = base.trend
+    ? fixedTrend(unit, period, base.trend[unit], listedDate)
+    : mockTrend(
+        unit,
+        period,
+        { viewers: base.uniqueViewers / SOURCE_VIEWERS, buyers: base.uniqueBuyers / SOURCE_BUYERS },
+        listedDate,
+      );
   const segments = mockSegments({
     viewers: (base.uniqueViewers / SOURCE_VIEWERS) * scale,
     buyers: (base.uniqueBuyers / SOURCE_BUYERS) * scale,
@@ -436,7 +482,7 @@ export function mockProductMetrics(
     // Figma 122:2433 한 줄 요약(서버 결론 자리). 판정 보류라 결론 대신 참고 안내를 준다.
     proposed.summary = [
       {
-        text: `조회자가 ${uniqueViewers}명이라 아직 판정하지 않습니다. 수치는 참고로만 보고, 조회자 ${SMALL_SAMPLE_MIN_VIEWERS}명이 모이면 예비 판정을 보여 드려요.`,
+        text: `조회자가 ${uniqueViewers}명이라 아직 판정하지 않습니다. 수치는 참고로만 보고, 조회자 ${SMALL_SAMPLE_MIN_VIEWERS}명이 모이면 ‘표본 적음’ 표시와 함께 판정을 보여 드려요.`,
       },
     ];
   }

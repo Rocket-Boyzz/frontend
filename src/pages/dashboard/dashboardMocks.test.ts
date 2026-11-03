@@ -4,20 +4,27 @@ import {
   MOCK_DASHBOARD_PERIODS,
   MOCK_HELD_PRODUCT,
   MOCK_NO_DATA_PRODUCT,
+  MOCK_TODAY,
   mockProductMetrics,
 } from './dashboardMocks';
+import { periodOptions } from './dashboardPeriods';
 
 const [FIRST, SECOND] = MOCK_COMPANY_PRODUCTS;
 const [ALL, , LAST_WEEK] = MOCK_DASHBOARD_PERIODS;
+const [HELD_ALL] = periodOptions(MOCK_HELD_PRODUCT.listedAt, MOCK_TODAY);
 
 describe('ROC-57 목 표본 충분도·수집 기준', () => {
-  it('표본 충분도는 30명 미만 판정 보류, 30~99명 예비, 100명 이상 판정 가능 3단계다(ADR-029 제안)', () => {
+  it('표본 충분도는 30명 미만 판정 보류, 30~99명 표본 적음, 100명 이상 판정 가능이다(ADR-029 제안, ROC-53 표기)', () => {
     const sampleOf = (id: string) => mockProductMetrics(id, ALL, 'week')!.proposed?.sample;
     expect(sampleOf(FIRST.id)).toMatchObject({
       judgement: { tone: 'positive', label: '판정 가능' },
       label: '표본 판정 가능 (100명 이상)',
     });
-    expect(sampleOf(SECOND.id)?.judgement).toEqual({ tone: 'caution', label: '예비' });
+    expect(sampleOf(SECOND.id)).toEqual({
+      judgement: { tone: 'caution', label: '표본 적음' },
+      label: '표본 적음 (100명 미만)',
+      shortLabel: '표본 적음',
+    });
     expect(sampleOf(MOCK_HELD_PRODUCT.id)).toMatchObject({
       judgement: { tone: 'negative', label: '판정 보류' },
       label: '표본 보류 (30명 미만)',
@@ -25,12 +32,42 @@ describe('ROC-57 목 표본 충분도·수집 기준', () => {
   });
 
   it('수집 기준은 명세 문구이고, 30명 미만이면 core.smallSample이 true다', () => {
-    const held = mockProductMetrics(MOCK_HELD_PRODUCT.id, ALL, 'week')!;
+    const held = mockProductMetrics(MOCK_HELD_PRODUCT.id, HELD_ALL, 'week')!;
     expect(held.collection.basis).toBe('로그인한 소비자의 상세 조회·가상 구매');
     expect(held.core).toMatchObject({ uniqueViewers: 23, uniqueBuyers: 5, smallSample: true });
   });
 
-  it('수집 데이터가 없는 상품은 core가 모두 0이고 추이·고객군이 비었다', () => {
+  it('판정 보류 상품은 기간 2026-10-20 ~ 2026-10-25(Figma 122:2433)이고 추이 칸이 core와 맞는다', () => {
+    expect(HELD_ALL).toEqual({ id: 'all', from: '2026-10-20', to: '2026-10-25' });
+    const week = mockProductMetrics(MOCK_HELD_PRODUCT.id, HELD_ALL, 'week')!;
+    expect(week.trend).toHaveLength(1);
+    expect(week.trend[0]).toMatchObject({
+      period: '2026-10-19',
+      uniqueViewers: 23,
+      uniqueBuyers: 5,
+    });
+    const day = mockProductMetrics(MOCK_HELD_PRODUCT.id, HELD_ALL, 'day')!;
+    expect(day.trend.map((point) => point.period)).toEqual([
+      '2026-10-20',
+      '2026-10-21',
+      '2026-10-22',
+      '2026-10-23',
+      '2026-10-24',
+      '2026-10-25',
+    ]);
+    // 하루 고유 조회자는 기간 전체 고유 조회자보다 클 수 없고, 하루 구매자 합은 기간 구매자와 같다(목 가정)
+    for (const point of day.trend) expect(point.uniqueViewers).toBeLessThanOrEqual(23);
+    expect(day.trend.reduce((sum, point) => sum + point.uniqueBuyers, 0)).toBe(5);
+  });
+
+  it('판정 보류 한 줄 요약은 Figma 122:2458 문구다', () => {
+    const held = mockProductMetrics(MOCK_HELD_PRODUCT.id, HELD_ALL, 'week')!;
+    expect(held.proposed?.summary?.map((segment) => segment.text).join('')).toBe(
+      '조회자가 23명이라 아직 판정하지 않습니다. 수치는 참고로만 보고, 조회자 30명이 모이면 ‘표본 적음’ 표시와 함께 판정을 보여 드려요.',
+    );
+  });
+
+  it('수집 데이터가 없는 상품은 core가 모두 0이고 추이는 비고, 고객군은 칸 수를 고정해 0명 칸으로 채운다', () => {
     const empty = mockProductMetrics(MOCK_NO_DATA_PRODUCT.id, ALL, 'week')!;
     expect(empty.core).toEqual({
       views: 0,
@@ -41,7 +78,21 @@ describe('ROC-57 목 표본 충분도·수집 기준', () => {
     });
     expect(empty.conversionRate).toBeNull();
     expect(empty.trend).toEqual([]);
-    expect(empty.segments.ageGroup).toEqual([]);
+    expect(empty.segments.ageGroup).toHaveLength(5);
+    expect(empty.segments.gender).toHaveLength(2);
+    expect(empty.segments.ageGroupGender).toHaveLength(10);
+    expect(empty.segments.ageGroup[0]).toEqual({
+      group: '10대',
+      uniqueViewers: 0,
+      uniqueBuyers: 0,
+      rate: null,
+      smallSample: true,
+    });
+  });
+
+  it('목 상품은 배열 위치가 아니라 id로 찾는다(순서를 바꿔도 같은 상품)', () => {
+    expect(MOCK_HELD_PRODUCT.name).toBe('들기름 메밀 막국수');
+    expect(MOCK_NO_DATA_PRODUCT.name).toBe('현미 누룽지 스낵');
   });
 });
 
