@@ -152,13 +152,30 @@ const SAVED_AT_FORMATTER = new Intl.DateTimeFormat('ko-KR', {
   hourCycle: 'h23',
 });
 
-/** 임시 저장 안내(Figma 193:3854). 시각은 Asia/Seoul 기준 "10월 28일 14:32". */
-export function draftSavedText(savedAt: string): string {
+/** 저장 시각 표기. Asia/Seoul 기준 "10월 28일 14:32". */
+function formatSavedAt(savedAt: string): string {
   const parts = Object.fromEntries(
     SAVED_AT_FORMATTER.formatToParts(new Date(savedAt)).map((part) => [part.type, part.value]),
   );
-  const when = `${parts.month}월 ${parts.day}일 ${parts.hour}:${parts.minute}`;
-  return `임시 저장했어요 · ${when} · 상품 생성 도우미에서 이어서 작성할 수 있어요.`;
+  return `${parts.month}월 ${parts.day}일 ${parts.hour}:${parts.minute}`;
+}
+
+/** 임시 저장 안내(Figma 193:3854). */
+export function draftSavedText(savedAt: string): string {
+  return `임시 저장했어요 · ${formatSavedAt(savedAt)} · 상품 생성 도우미에서 이어서 작성할 수 있어요.`;
+}
+
+/**
+ * SCR-019 임시 저장 안내. Figma에 이 상태 프레임이 없어 SCR-017 안내(193:3854)와 같은 말투로 정했다.
+ * 대표 이미지는 브라우저에 남길 수 없어 저장하지 않는다는 점을 함께 알린다.
+ */
+export function productDraftSavedText(savedAt: string): string {
+  return `임시 저장했어요 · ${formatSavedAt(savedAt)} · 이 브라우저에서 이어서 작성할 수 있어요. 대표 이미지는 저장되지 않아요.`;
+}
+
+/** 임시 저장한 값을 불러왔을 때 SCR-019 위 안내. 대표 이미지는 다시 올려야 한다. */
+export function productDraftRestoredText(savedAt: string): string {
+  return `임시 저장한 내용을 불러왔어요 · ${formatSavedAt(savedAt)}. 대표 이미지는 저장되지 않아 다시 올려 주세요.`;
 }
 
 /** 분류 불가 문구(Figma 171:3343). 그 밖의 오류는 서버 message를 그대로 쓴다. */

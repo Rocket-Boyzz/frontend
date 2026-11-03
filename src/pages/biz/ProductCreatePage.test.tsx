@@ -1,9 +1,19 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ProductCheck } from '../../api/productCheck';
 import { renderInRouter } from '../../test/renderInRouter';
 import { PRODUCT_CREATE_MESSAGES, TOTAL_AMOUNT_INVALID_MESSAGE } from './productCreateForm';
-import { ProductCreatePage, type ProductCreatePageProps } from './ProductCreatePage';
-import type { CategoryItem, PriceStatsOk, ProductImageState } from './productCreateTypes';
+import {
+  type PreviewSaveOutcome,
+  ProductCreatePage,
+  type ProductCreatePageProps,
+} from './ProductCreatePage';
+import type {
+  CategoryItem,
+  PriceStatsOk,
+  ProductDraftInput,
+  ProductImageState,
+} from './productCreateTypes';
 
 const UPLOADED_IMAGE = {
   status: 'uploaded',
@@ -823,5 +833,214 @@ describe('ROC-41 탭 전환 자동 보관용 입력 알림', () => {
     expect(onValuesChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ midCategoryId: '11', subCategoryId: '' }),
     );
+  });
+});
+
+describe('ROC-44 최종 미리보기에서 수정본 저장(서버 검사 결과 반영)', () => {
+  const PASS: ProductCheck = { result: 'pass', hits: [], checkedAt: '2026-11-03T01:00:00Z' };
+
+  function renderFilled(props: Partial<ProductCreatePageProps> = {}) {
+    return renderPage({ image: UPLOADED_IMAGE, initialValues: FILLED_VALUES, ...props });
+  }
+
+  function clickPreview() {
+    fireEvent.click(screen.getByRole('button', { name: /최종 미리보기|저장하는 중/ }));
+  }
+
+  /** 응답을 직접 풀어 줄 수 있는 저장 요청. */
+  function deferredSave() {
+    let resolve!: (outcome: PreviewSaveOutcome) => void;
+    const promise = new Promise<PreviewSaveOutcome>((done) => {
+      resolve = done;
+    });
+    return { onRequestPreview: vi.fn(() => promise), resolve };
+  }
+
+  it('저장하는 동안에는 버튼을 막아 같은 요청을 두 번 보내지 않는다', async () => {
+    const save = deferredSave();
+    renderFilled({ onRequestPreview: save.onRequestPreview });
+
+    clickPreview();
+    const busy = screen.getByRole('button', { name: /저장하는 중/ });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    fireEvent.submit(screen.getByRole('form', { name: '상품 정보 입력' }));
+    expect(save.onRequestPreview).toHaveBeenCalledTimes(1);
+
+    await act(async () => save.resolve({ status: 'saved', productCheck: PASS }));
+
+    expect(
+      screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+    ).toBeInTheDocument();
+  });
+
+  it('검사를 통과하면 SCR-020으로 넘어가고, 금지어 검사 줄은 서버 결과(통과)를 쓴다', async () => {
+    const { container } = renderFilled({
+      onRequestPreview: async () => ({ status: 'saved', productCheck: PASS }),
+    });
+
+    clickPreview();
+
+    await screen.findByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' });
+    expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument();
+    expect(screen.getByText('최신 수정본 금지어 검사 통과')).toBeInTheDocument();
+  });
+
+  it('서버가 금지어를 감지하면(저장은 성공) SCR-019에 머물고 해당 칸마다 감지 단어를 보인다', async () => {
+    const productCheck: ProductCheck = {
+      result: 'fail',
+      hits: [
+        { text: '비비고', field: 'description', start: 0, end: 3 },
+        { text: '백설', field: 'keywords[1]', start: 0, end: 2 },
+      ],
+      checkedAt: '2026-11-03T01:00:00Z',
+    };
+    const { container } = renderFilled({
+      onRequestPreview: async () => ({ status: 'saved', productCheck }),
+    });
+
+    clickPreview();
+
+    expect(await screen.findByText(/금지어 감지: ‘비비고’/)).toBeInTheDocument();
+    expect(container.querySelector('[data-screen-id="SCR-019"]')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '상품 상세 설명' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getByText(/금지어 감지: ‘백설’/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/검색 키워드/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '상세 설명에 금지어 1개(비비고)가 있어요. 검색 키워드에 금지어 1개(백설)가 있어요.',
+    );
+    // 입력한 내용은 그대로이고, 저장이 끝났으니 다시 누를 수 있다.
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+  });
+
+  it('금지어가 있던 칸을 고치면 그 칸의 감지 표시가 사라지고 다시 저장하면 다시 검사한다', async () => {
+    const onRequestPreview = vi
+      .fn<(draft: ProductDraftInput) => Promise<PreviewSaveOutcome>>()
+      .mockResolvedValueOnce({
+        status: 'saved',
+        productCheck: {
+          result: 'fail',
+          hits: [{ text: '비비고', field: 'name', start: 0, end: 3 }],
+          checkedAt: '2026-11-03T01:00:00Z',
+        },
+      })
+      .mockResolvedValueOnce({ status: 'saved', productCheck: PASS });
+    renderFilled({ onRequestPreview });
+    clickPreview();
+    await screen.findByText(/금지어 감지: ‘비비고’/);
+
+    fill(/상품명/, '버터풍미 오징어채 2');
+    expect(screen.queryByText(/금지어 감지/)).not.toBeInTheDocument();
+
+    clickPreview();
+    await screen.findByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' });
+    expect(onRequestPreview).toHaveBeenCalledTimes(2);
+  });
+
+  it('서버 입력 오류는 해당 칸에 서버 문구로 보이고, 그 칸을 고치면 사라진다', async () => {
+    renderFilled({
+      onRequestPreview: async () => ({
+        status: 'failed',
+        failure: {
+          fieldErrors: {
+            totalAmount: '전체 중량은 0보다 큰 숫자로 입력해 주세요.',
+            subCategoryId: '세부 카테고리를 선택해 주세요.',
+          },
+          imageError: '없는 이미지입니다.',
+          isDraftMissing: false,
+        },
+      }),
+    });
+
+    clickPreview();
+
+    expect(
+      await screen.findByText('전체 중량은 0보다 큰 숫자로 입력해 주세요.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/전체 중량/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('세부 카테고리를 선택해 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('없는 이미지입니다.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('소분류, 전체 중량을 다시 확인해 주세요.');
+    // 화면 순서로 처음 오류가 있는 칸(소분류)에 포커스가 간다.
+    expect(screen.getByLabelText(/소분류/)).toHaveFocus();
+
+    fill(/전체 중량/, '300');
+    expect(
+      screen.queryByText('전체 중량은 0보다 큰 숫자로 입력해 주세요.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('세부 카테고리를 선택해 주세요.')).toBeInTheDocument();
+  });
+
+  it('칸으로 나눌 수 없는 오류는 서버 message와 요청 ID를 담은 화면 수준 오류로 보이고 입력은 그대로다', async () => {
+    renderFilled({
+      onRequestPreview: async () => ({
+        status: 'failed',
+        failure: {
+          fieldErrors: {},
+          error: { message: '진열 중인 상품은 수정할 수 없어요.', requestId: 'req_409' },
+          isDraftMissing: false,
+        },
+      }),
+    });
+
+    clickPreview();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('진열 중인 상품은 수정할 수 없어요.');
+    expect(alert).toHaveTextContent('req_409');
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+  });
+
+  it('요청이 예기치 않게 거부돼도 저장 중에 머물지 않고 화면 수준 오류를 보인다', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderFilled({ onRequestPreview: () => Promise.reject(new Error('boom')) });
+
+    clickPreview();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+  });
+
+  it('새 상품 만들기를 누르면 알린다(등록 건을 새로 만들게 하려고)', () => {
+    const onNewProduct = vi.fn();
+    renderFilled({ onNewProduct, initialStep: 'complete' });
+
+    fireEvent.click(screen.getByRole('button', { name: /새 상품 만들기/ }));
+
+    expect(onNewProduct).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ROC-44 임시 저장(브라우저)', () => {
+  it('누르면 지금 입력값을 넘기고 저장 시각 안내를 보인다', () => {
+    const onSaveDraft = vi.fn(() => '2026-11-03T05:32:00.000Z');
+    renderPage({ onSaveDraft, initialValues: FILLED_VALUES });
+
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+
+    expect(onSaveDraft).toHaveBeenCalledWith(expect.objectContaining(FILLED_VALUES));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '임시 저장했어요 · 11월 3일 14:32 · 이 브라우저에서 이어서 작성할 수 있어요. 대표 이미지는 저장되지 않아요.',
+    );
+  });
+
+  it('저장하지 못하면 저장 안내 대신 오류를 보인다', () => {
+    renderPage({ onSaveDraft: () => null, initialValues: FILLED_VALUES });
+
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
+  });
+
+  it('아무것도 입력하지 않았으면 누를 수 없다', () => {
+    renderPage({ onSaveDraft: vi.fn(() => '2026-11-03T05:32:00.000Z') });
+
+    expect(screen.getByRole('button', { name: '임시 저장' })).toBeDisabled();
   });
 });
