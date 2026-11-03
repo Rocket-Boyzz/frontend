@@ -114,8 +114,8 @@ export type ProductCreateFieldName =
   | 'description';
 
 /**
- * 금지어 검사 결과(서버 hits 기반, 연동은 ROC-44). 칸마다 감지한 단어 목록.
- * 서버 응답 모양이 정해지면 ROC-44에서 이 모양으로 바꿔 넘긴다.
+ * 금지어 검사 결과를 칸별로 모은 화면 모양. 칸마다 감지한 단어 목록이다.
+ * 서버 응답(productCheck.hits)은 toForbiddenHits(productCreateForm.ts)가 이 모양으로 바꾼다.
  */
 export interface ForbiddenHit {
   field: ProductCreateFieldName;

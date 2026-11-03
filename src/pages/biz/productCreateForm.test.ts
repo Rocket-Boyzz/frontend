@@ -4,6 +4,7 @@ import {
   EMPTY_PRODUCT_CREATE_VALUES,
   isProductCreateEmpty,
   KEYWORD_MAX_COUNT,
+  toForbiddenHits,
   parseKeywords,
   parsePrice,
   parseTotalAmount,
@@ -171,6 +172,45 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
       600.5,
     );
     expect(toProductDraftInput({ ...FILLED, totalAmount: '0' }, 'img-1')).toBeNull();
+  });
+
+  describe('ROC-44 서버 금지어 hits를 칸별 감지 단어로 바꾸기', () => {
+    it('field별로 모으고 같은 단어는 한 번만 보인다', () => {
+      expect(
+        toForbiddenHits([
+          { text: '비비고', field: 'description', start: 0, end: 3 },
+          { text: '비비고', field: 'description', start: 20, end: 23 },
+          { text: '백설', field: 'description', start: 30, end: 32 },
+          { text: '농심', field: 'name', start: 0, end: 2 },
+          { text: '청정원', field: 'keyFeatures', start: 5, end: 8 },
+          { text: '오뚜기', field: 'unitLabel', start: 0, end: 3 },
+        ]),
+      ).toEqual([
+        { field: 'description', words: ['비비고', '백설'] },
+        { field: 'name', words: ['농심'] },
+        { field: 'keyFeatures', words: ['청정원'] },
+        { field: 'unitLabel', words: ['오뚜기'] },
+      ]);
+    });
+
+    it('keywords[i]는 검색 키워드 칸으로 보낸다', () => {
+      expect(
+        toForbiddenHits([
+          { text: '백설', field: 'keywords[0]', start: 0, end: 2 },
+          { text: '해찬들', field: 'keywords[2]', start: 0, end: 3 },
+        ]),
+      ).toEqual([{ field: 'keywords', words: ['백설', '해찬들'] }]);
+    });
+
+    it('이 화면에 칸이 없는 field(옛 companyDescription 등)는 버린다', () => {
+      expect(
+        toForbiddenHits([{ text: '비비고', field: 'companyDescription', start: 0, end: 3 }]),
+      ).toEqual([]);
+    });
+
+    it('걸린 표현이 없으면 빈 목록이다', () => {
+      expect(toForbiddenHits([])).toEqual([]);
+    });
   });
 
   describe('오류 요약 문구', () => {

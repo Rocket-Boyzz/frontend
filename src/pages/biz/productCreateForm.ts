@@ -1,3 +1,4 @@
+import type { ContentHit } from '../../api/productCheck';
 import { withParticle } from '../../utils/koreanParticle';
 import type { ForbiddenHit, ProductCreateFieldName, ProductDraftInput } from './productCreateTypes';
 
@@ -226,6 +227,38 @@ export function buildErrorSummary({
   }
   if (parts.length === 0) return undefined;
   return `진열 요청 전에 확인해 주세요: ${parts.join(' ')} 입력한 내용은 그대로 남아 있어요.`;
+}
+
+/** 서버 hits의 field 중 이 화면에 입력칸이 있는 것. 키워드는 keywords[0]처럼 원소 위치가 붙어 따로 읽는다. */
+const FORBIDDEN_HIT_FIELDS: ReadonlySet<string> = new Set<ProductCreateFieldName>([
+  'name',
+  'keyFeatures',
+  'description',
+  'unitLabel',
+]);
+const KEYWORD_HIT_FIELD = /^keywords\[\d+\]$/;
+
+function toInputFieldOfHit(field: string): ProductCreateFieldName | undefined {
+  if (KEYWORD_HIT_FIELD.test(field)) return 'keywords';
+  return FORBIDDEN_HIT_FIELDS.has(field) ? (field as ProductCreateFieldName) : undefined;
+}
+
+/**
+ * 서버 productCheck.hits를 칸별 감지 단어 목록으로 바꾼다(SCR-019 금지어 표시).
+ * 같은 칸의 같은 단어는 한 번만 쓰고, keywords[i]는 검색 키워드 칸으로 모은다.
+ * 이 화면에 칸이 없는 field(옛 수정본의 companyDescription 등)는 버린다.
+ * hit의 start·end는 UTF-16 인덱스이고, 문구는 감지 단어만 보이므로 쓰지 않는다.
+ */
+export function toForbiddenHits(hits: readonly ContentHit[]): ForbiddenHit[] {
+  const wordsByField = new Map<ProductCreateFieldName, string[]>();
+  for (const hit of hits) {
+    const field = toInputFieldOfHit(hit.field);
+    if (!field) continue;
+    const words = wordsByField.get(field) ?? [];
+    if (!words.includes(hit.text)) words.push(hit.text);
+    wordsByField.set(field, words);
+  }
+  return Array.from(wordsByField, ([field, words]) => ({ field, words }));
 }
 
 /** 금지어 표시 문구(Figma 50:537 상세 설명 오류). */
