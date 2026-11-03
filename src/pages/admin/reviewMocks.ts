@@ -2,7 +2,7 @@ import type { PriceStatsResponse } from '../biz/productCreateTypes';
 import type { ReviewCounts, ReviewDetail, ReviewListItem } from './reviewTypes';
 
 /*
- * ROC-50 목데이터. API를 부르지 않고 화면만 그리기 위한 값이며, ROC-51에서 실제 조회·승인·반려로 바꾸고 이 파일을 지운다.
+ * ROC-50 목데이터. 실제 화면은 ROC-51부터 API로 그리고, 이 값은 화면 상태 미리보기(dev/screenStates)만 쓴다.
  * 모양은 backend origin/develop 응답과 같고, 상세 수정본은 ADR-033 모양(keyFeatures 있음, companyDescription 없음),
  * 대표 이미지는 url이 있는 모양(BE ROC-175)이다. 값은 Figma SCR-025 142:65·SCR-026 143:166 예시를 옮겼다.
  * 대표 이미지 url은 비워 두어 ProductImage 바탕만 보인다(Figma 이미지 자리의 '닭컵' 글자는 예시 표기, Guide H).
