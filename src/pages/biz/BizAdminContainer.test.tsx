@@ -94,4 +94,39 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     await conversion();
     expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
   });
+
+  it('ROC-55: 추이 단위·기간을 바꾸면 기간별 추이와 고객군이 다시 그려진다', async () => {
+    renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
+    const chart = async () => within(await screen.findByRole('group', { name: '기간별 추이' }));
+    expect((await chart()).getAllByText('1주차').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: '일별' }));
+    expect((await chart()).getAllByText('10/5').length).toBeGreaterThan(0);
+    expect(screen.getByText('일 단위 · Asia/Seoul 기준')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('기간'), { target: { value: 'last-week' } });
+    await screen.findByText('지표를 불러오는 중');
+    expect((await chart()).queryAllByText('10/5')).toHaveLength(0);
+    expect((await chart()).getAllByText('10/19').length).toBeGreaterThan(0);
+    const forest = within(screen.getByRole('group', { name: '고객군별 반응 · 연령대 · 성별' }));
+    expect(forest.getByText('48.1% · 27명')).toBeInTheDocument();
+  });
+
+  it('기간 선택지는 고른 상품의 운영 기간 안이고, 상품을 바꾸면 그 상품의 운영 기간 전체로 돌아간다', async () => {
+    renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+    const period = () => screen.getByLabelText<HTMLSelectElement>('기간');
+    fireEvent.change(period(), { target: { value: 'last-week' } });
+    expect(period().value).toBe('last-week');
+
+    fireEvent.change(screen.getByLabelText('상품'), {
+      target: { value: MOCK_COMPANY_PRODUCTS[1].id },
+    });
+    expect(period().value).toBe('all');
+    expect(
+      within(period())
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['2026-10-12 ~ 2026-10-25', '2026-10-19 ~ 2026-10-25']);
+  });
 });

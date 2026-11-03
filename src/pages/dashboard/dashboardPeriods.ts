@@ -1,0 +1,42 @@
+import type { DashboardPeriod } from './dashboardTypes';
+
+/*
+ * 기간 선택지(지표 정의 3.1·3.2). 고를 수 있는 날짜는 상품의 운영 기간(진열일 ~ 오늘 또는 내린 날) 안이고,
+ * 기본값은 운영 기간 전체다. 날짜는 Asia/Seoul 기준 YYYY-MM-DD.
+ */
+
+export const DEFAULT_PERIOD_ID = 'all';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/** ISO 시각(UTC)의 Asia/Seoul 날짜 */
+export function toSeoulDate(iso: string): string {
+  return new Date(Date.parse(iso) + SEOUL_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** 최근 n일 선택지. 운영 기간 전체와 같거나 넘으면 두지 않는다. */
+const RECENT: readonly { id: string; days: number }[] = [
+  { id: 'last-2-weeks', days: 14 },
+  { id: 'last-week', days: 7 },
+];
+
+/**
+ * 운영 기간 전체 + 운영 기간 안에 들어가는 최근 2주·최근 1주.
+ * @param listedAt 진열 시각(ISO, UTC)
+ * @param endDate 운영 기간 끝 날짜(오늘 또는 진열을 내린 날, Asia/Seoul)
+ */
+export function periodOptions(listedAt: string, endDate: string): DashboardPeriod[] {
+  const start = toSeoulDate(listedAt);
+  const all: DashboardPeriod = { id: DEFAULT_PERIOD_ID, from: start, to: endDate };
+  const recent = RECENT.map(({ id, days }) => ({
+    id,
+    from: addDays(endDate, -(days - 1)),
+    to: endDate,
+  })).filter((period) => period.from > start);
+  return [all, ...recent];
+}

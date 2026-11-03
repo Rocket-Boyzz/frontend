@@ -225,7 +225,8 @@ const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
  * SCR-023 수요 검증 대시보드(ROC-53). 기업 레이아웃의 /biz/admin 대시보드 탭 안에 그린다. 숫자는 목데이터(Figma 예시 값).
  * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
  */
-const [DEV_DASHBOARD_PRODUCT, DEV_DASHBOARD_PARTIAL_PRODUCT] = MOCK_COMPANY_PRODUCTS;
+const [DEV_DASHBOARD_PRODUCT, DEV_DASHBOARD_PARTIAL_PRODUCT, DEV_DASHBOARD_SMALL_PRODUCT] =
+  MOCK_COMPANY_PRODUCTS;
 const [DEV_DASHBOARD_PERIOD] = MOCK_DASHBOARD_PERIODS;
 const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
   const productId = props.selectedProductId ?? DEV_DASHBOARD_PRODUCT.id;
@@ -933,15 +934,16 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-dashboard',
     screenId: 'SCR-023',
-    title: '수요 검증 대시보드 · 주별(모바일은 123:2363, 추이 차트 아래는 ROC-55)',
-    figmaNodes: ['116:1935', '123:2363'],
+    title:
+      '수요 검증 대시보드 · 주별(추이·고객군 포함, 모바일은 123:2363. 퍼널·상품 비교·가격 패널은 범위 밖)',
+    figmaNodes: ['116:1935', '116:2061', '117:2075', '117:2123', '123:2363'],
     render: () => bizDashboardScreen(),
   },
   {
     id: 'biz-dashboard-daily',
     screenId: 'SCR-023',
-    title: '수요 검증 대시보드 · 일별',
-    figmaNodes: ['124:2441'],
+    title: '수요 검증 대시보드 · 일별(조회자 30명 미만 칸은 빈 원, 95% 구간은 띠)',
+    figmaNodes: ['124:2441', '124:2473'],
     render: () => bizDashboardScreen({ unit: 'day' }),
   },
   {
@@ -980,6 +982,22 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       '수요 검증 대시보드 · 응답에 없는 지표 카드 빠짐(가격 위치·한 줄 요약 없음, Figma에 없음)',
     figmaNodes: [],
     render: () => bizDashboardScreen({ selectedProductId: DEV_DASHBOARD_PARTIAL_PRODUCT.id }),
+  },
+  {
+    id: 'biz-dashboard-small-sample',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 표본이 적은 상품·최근 1주(고객군·추이 칸 대부분 표본 적음, Figma에 없음)',
+    figmaNodes: [],
+    render: () => {
+      const lastWeek = MOCK_DASHBOARD_PERIODS[MOCK_DASHBOARD_PERIODS.length - 1];
+      return bizDashboardScreen({
+        selectedProductId: DEV_DASHBOARD_SMALL_PRODUCT.id,
+        selectedPeriodId: lastWeek.id,
+        unit: 'day',
+        metrics: mockProductMetrics(DEV_DASHBOARD_SMALL_PRODUCT.id, lastWeek, 'day'),
+      });
+    },
   },
   {
     id: 'admin-login',

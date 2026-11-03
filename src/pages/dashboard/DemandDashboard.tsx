@@ -13,6 +13,9 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { RateText } from './RateText';
+import { SegmentPanels } from './SegmentPanels';
+import { TrendPanel } from './TrendPanel';
 import {
   compareLabel,
   compareShortLabel,
@@ -127,6 +130,8 @@ export function DemandDashboard(props: DemandDashboardProps) {
           <>
             {metrics.proposed?.summary && <Takeaway segments={metrics.proposed.summary} />}
             <MetricCards metrics={metrics} unit={props.unit} />
+            <TrendPanel metrics={metrics} unit={props.unit} />
+            <SegmentPanels metrics={metrics} />
           </>
         )
       )}
@@ -268,7 +273,7 @@ interface MetricCardDef {
    * Figma 레이블 폭 148에 "가격 위치 (카테고리 평균 대비)"가 약 147.7px로 꼭 맞아, 브라우저 반올림으로 두 줄이 되면 카드 6장이 함께 높아진다.
    */
   isLabelWrappable?: boolean;
-  value: string;
+  value: ReactNode;
   line1?: { long: string; short?: string };
   line2?: ReactNode;
 }
@@ -295,7 +300,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   cards.push({
     key: 'conversion',
     label: '가상 구매 전환율',
-    value: formatRate(conversionRate),
+    value: <RateText rate={conversionRate} />,
     line1: interval && {
       long: formatInterval(interval),
       short: formatIntervalShort(interval),
@@ -329,7 +334,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
     cards.push({
       key: 'view-rate',
       label: '노출 대비 조회율',
-      value: formatRate(impression.viewRate),
+      value: <RateText rate={impression.viewRate} />,
       line1: {
         long: `노출된 사람 ${formatCount(impression.uniqueViewers)}`,
         short: `노출 ${formatCount(impression.uniqueViewers)}`,
@@ -479,7 +484,53 @@ function MetricsSkeletonBody() {
           </div>
         ))}
       </div>
+      <TrendPanelSkeleton />
+      <div className="grid gap-5 xl:grid-cols-2 xl:gap-4">
+        <SegmentPanelSkeleton />
+        <SegmentPanelSkeleton />
+      </div>
     </>
+  );
+}
+
+const PANEL_SKELETON_CLASS =
+  'flex flex-col gap-3 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5';
+
+/** 기간별 추이 자리(Figma 200:4267). 제목·설명·범례 막대와 주별 막대 3개 */
+function TrendPanelSkeleton() {
+  return (
+    <div className={PANEL_SKELETON_CLASS}>
+      <div className="flex justify-between">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-3 w-24 max-xl:hidden" />
+      </div>
+      <Skeleton className="h-3 w-full xl:w-3/5" />
+      <Skeleton className="h-3 w-40 max-xl:hidden" />
+      <div className="flex h-36 items-end justify-around px-4 xl:h-80 xl:px-15">
+        {[0.9, 0.8, 0.65].map((ratio) => (
+          <div key={ratio} className="w-10 xl:w-14" style={{ height: `${ratio * 100}%` }}>
+            <Skeleton className="size-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 고객군 반응·연령대×성별 표 자리(Figma 200:4267) */
+function SegmentPanelSkeleton() {
+  return (
+    <div className={PANEL_SKELETON_CLASS}>
+      <Skeleton className="h-4 w-40" />
+      <Skeleton className="h-3 w-full" />
+      {Array.from({ length: 7 }, (_, index) => (
+        <div key={index} className="flex items-center gap-3">
+          <Skeleton className="h-3 w-10" />
+          <Skeleton className="h-2 flex-1" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      ))}
+    </div>
   );
 }
 
