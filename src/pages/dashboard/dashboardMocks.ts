@@ -597,7 +597,8 @@ function smallSampleJudgements(values: {
     .filter(Boolean)
     .join(' ');
   const price = [
-    pricePosition && `평균 대비 ${formatSignedPercent(pricePosition.diffRate)}`,
+    // ADR-035: pricePosition 값은 카테고리 중앙값으로 해석한다(필드 이름 변경은 ROC-179). Figma 382:3932 표기.
+    pricePosition && `중앙값 대비 ${formatSignedPercent(pricePosition.diffRate)}`,
     '가격 평가 응답 적음',
   ]
     .filter(Boolean)
@@ -649,8 +650,8 @@ const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
     key: 'price',
     label: '가격 검토 방향',
     judgement: { tone: 'positive', label: '현재 가격 유지 검토' },
-    // 가격 기준 명칭은 화면 표기("평균"·"참고 범위")와 같게 쓴다. Figma는 중앙값·25~75% 구간(ROC-179에서 함께 바꾼다).
-    basis: '평균 대비 +9.4%, 참고 범위 안 · ‘비싸다’ 28.8%(응답 52명)',
+    // 가격 위치는 중앙값 기준(ADR-035). Figma 119:2381 표기 그대로다.
+    basis: '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
   },
 ];
 

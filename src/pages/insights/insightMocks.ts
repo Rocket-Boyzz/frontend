@@ -1,12 +1,7 @@
 import { ApiError } from '../../api/apiError';
 import { createUuidV4 } from '../../utils/uuid';
 import { formatPrice } from '../../components/shop/formatPrice';
-import {
-  formatCount,
-  formatPriceRange,
-  formatRate,
-  formatSignedPercent,
-} from '../dashboard/dashboardFormat';
+import { formatCount, formatRate, formatSignedPercent } from '../dashboard/dashboardFormat';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { MOCK_COMPANY_PRODUCTS, mockProductMetrics } from '../dashboard/dashboardMocks';
 import { DEFAULT_PERIOD_ID, toSeoulDate } from '../dashboard/dashboardPeriods';
@@ -102,14 +97,15 @@ export const MOCK_NO_DATA: AiError = {
 /**
  * 소표본(고유 조회자 30명 미만) 기간의 목 리포트. 문장 구성은 Figma 382:4168을 따르고, 숫자는 그 기간 목 지표에서 가져온다.
  * AIR-008·009를 지킨다: 금지 표현이 없고, 고객군 결론·핵심 타깃·가격 방향을 정하지 않으며 참고용임을 밝힌다.
- * 가격 기준 명칭은 지금 화면 표기와 같게 "평균"·"참고 범위"를 쓴다(Figma의 중앙값·25~75%로 바꾸는 일은 ROC-179).
+ * 가격 위치는 중앙값 기준이다(ADR-035). 값은 pricePosition.averagePrice·refLowPrice·refHighPrice를
+ * 카테고리 중앙값·25%·75% 값으로 해석하고, 필드 이름 변경은 ROC-179에서 한다.
  * 소표본 리포트 생성 허용은 ADR-039(제안)를 따른다.
- * @param testPrice 상품의 테스트 가격(원). 지표 응답에 없어 상품 목록 값을 넘긴다.
+ * @param testPrice 상품의 테스트 가격(원). 지표 응답에 없어 상품 목록 값을 넘긴다. 모르면 가격 위치를 판단하지 않는다.
  */
 export function mockSmallSampleInsightResult(
   metrics: ProductMetrics,
   traceId: string,
-  testPrice: number,
+  testPrice: number | undefined,
 ): InsightResult {
   const { core, conversionRate, range, proposed = {} } = metrics;
   const viewers = formatCount(core.uniqueViewers);
@@ -152,11 +148,20 @@ export function mockSmallSampleInsightResult(
       summary: `${span} 동안 조회자 ${viewers} 중 ${buyers}이 가상 구매해 전환율은 ${rateText}입니다. 구간이 넓어 ${baselineText} 비교한 높음/낮음 판정은 하지 않았습니다.`,
       evidence,
       target: `표본이 적어 고객군별 결론을 내리지 않았습니다. 연령대×성별 모든 칸의 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만이라, 어느 고객군이 핵심 타깃인지 판단하기 어렵습니다.`,
-      improve: price
-        ? `${priceSentence(testPrice, price, baseline?.categoryName)} 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.`
-        : '가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+      improve: [
+        price &&
+          (testPrice === undefined
+            ? '테스트 가격 정보가 없어 가격 위치를 판단하지 않았습니다.'
+            : priceSentence(testPrice, price, baseline?.categoryName)),
+        '가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+      ]
+        .filter(Boolean)
+        .join(' '),
       limit: `고른 기간의 고유 조회자는 ${viewers}으로 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만입니다.${intervalText ? ` 전환율 구간(${intervalText})이 넓어` : ''} 지금 수치로는 수요를 판단하기 어렵습니다.`,
-      risk: `가상 구매는 실제 결제와 다를 수 있습니다. 수집 ${collectionDay}일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.`,
+      risk:
+        collectionDay <= EARLY_COLLECTION_MAX_DAYS
+          ? `가상 구매는 실제 결제와 다를 수 있습니다. 수집 ${collectionDay}일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.`
+          : '가상 구매는 실제 결제와 다를 수 있습니다. 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.',
       next: [
         `고유 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 이상 모일 때까지 수집을 이어 간 뒤 리포트 다시 만들기`,
         ...(impression?.viewRate != null
@@ -178,13 +183,21 @@ export function mockSmallSampleInsightResult(
   };
 }
 
+/**
+ * 위험 요인에서 "진열 초기" 표현을 쓰는 수집 일수 상한. Figma 382:4168 예시(수집 6일째)에 맞춰 첫 1주(7일째)까지로 정했다.
+ */
+const EARLY_COLLECTION_MAX_DAYS = 7;
+
 /** 진열한 날(Asia/Seoul)을 1일째로 센 수집 일수. ROC-57의 collectionDays와 같은 규칙(병합 후 합친다). */
 function daysFromListed(listedAt: string, date: string): number {
   const listed = Date.parse(`${toSeoulDate(listedAt)}T00:00:00Z`);
   return Math.round((Date.parse(`${date}T00:00:00Z`) - listed) / (24 * 60 * 60 * 1000)) + 1;
 }
 
-/** "테스트 가격 4,900원은 비빔면 평균 4,480원보다 +9.4% 높고 참고 범위(3,900 ~ 5,200원) 안에 있습니다." */
+/**
+ * "테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다."(Figma 382:4230)
+ * ADR-035: averagePrice는 카테고리 중앙값, refLowPrice·refHighPrice는 25%·75% 값으로 해석한다(필드 이름 변경은 ROC-179).
+ */
 function priceSentence(
   testPrice: number,
   price: NonNullable<ProposedDashboardMetrics['pricePosition']>,
@@ -192,8 +205,8 @@ function priceSentence(
 ): string {
   const direction = price.diffRate > 0 ? '높고' : price.diffRate < 0 ? '낮고' : '같고';
   const isInRange = testPrice >= price.refLowPrice && testPrice <= price.refHighPrice;
-  const average = `${categoryName ? `${categoryName} ` : ''}평균 ${formatPrice(price.averagePrice)}`;
-  return `테스트 가격 ${formatPrice(testPrice)}은 ${average}보다 ${formatSignedPercent(price.diffRate)} ${direction} 참고 범위(${formatPriceRange(price.refLowPrice, price.refHighPrice)}) ${isInRange ? '안' : '밖'}에 있습니다.`;
+  const median = `${categoryName ? `${categoryName} ` : ''}중앙값 ${formatPrice(price.averagePrice)}`;
+  return `테스트 가격 ${formatPrice(testPrice)}은 ${median}보다 ${formatSignedPercent(price.diffRate)} ${direction} 25~75% 구간 ${isInRange ? '안' : '밖'}에 있습니다.`;
 }
 
 /** 목 작업 하나. 조회할 때마다 polls가 늘고, 정해진 횟수가 지나면 끝난다. */
@@ -222,8 +235,8 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
   const { traceId } = record;
   const metrics = metricsOf(record.productId, record.period, 'week');
   if (metrics && isSmallSampleCore(metrics.core)) {
-    const testPrice =
-      MOCK_COMPANY_PRODUCTS.find((item) => item.id === record.productId)?.price ?? 0;
+    // 상품을 못 찾으면 가격을 지어내지 않는다(문장에서 가격 위치를 판단하지 않았다고 쓴다).
+    const testPrice = MOCK_COMPANY_PRODUCTS.find((item) => item.id === record.productId)?.price;
     return {
       jobId,
       type: 'insight',

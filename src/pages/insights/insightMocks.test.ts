@@ -121,27 +121,71 @@ describe('ROC-61 고유 조회자 0명(core 모두 0)은 데이터 없음', () =
   });
 });
 
-describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 기준은 화면 표기 "평균")', () => {
-  it('가격 문장은 "테스트 가격 …은 … 평균 …보다 +X% 높고 참고 범위 … 안에 있습니다"', () => {
+describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 중앙값 기준 ADR-035)', () => {
+  it('가격 문장은 "테스트 가격 …은 {소분류} 중앙값 …보다 +X% 높고 25~75% 구간 안에 있습니다"(Figma 382:4230)', () => {
     const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
     const result = mockSmallSampleInsightResult(metrics, 'run-1', 4900);
     expect(result.insight.improve).toBe(
-      '테스트 가격 4,900원은 비빔면 평균 4,480원보다 +9.4% 높고 참고 범위(3,900 ~ 5,200원) 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+      '테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+    );
+    expect(result.insight.improve).not.toContain('평균');
+  });
+
+  it('25~75% 구간 밖이면 "밖", 중앙값보다 낮으면 "낮고"로 쓴다', () => {
+    const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
+    const lowPrice = {
+      ...metrics,
+      proposed: {
+        ...metrics.proposed,
+        pricePosition: {
+          diffRate: -0.2,
+          averagePrice: 4480,
+          refLowPrice: 3900,
+          refHighPrice: 5200,
+        },
+      },
+    };
+    expect(mockSmallSampleInsightResult(lowPrice, 'run-1', 3580).insight.improve).toMatch(
+      /^테스트 가격 3,580원은 비빔면 중앙값 4,480원보다 −20\.0% 낮고 25~75% 구간 밖에 있습니다\./,
     );
   });
 
-  it('위험 요인은 "수집 N일째라 진열 초기 …" 형태다', () => {
+  it('테스트 가격을 모르면 0원을 지어내지 않고 가격 위치를 판단하지 않았다고 쓴다', () => {
+    const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
+    const { improve } = mockSmallSampleInsightResult(metrics, 'run-1', undefined).insight;
+    expect(improve).toBe(
+      '테스트 가격 정보가 없어 가격 위치를 판단하지 않았습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+    );
+    expect(improve).not.toContain('0원');
+  });
+
+  it('위험 요인: 수집 7일째까지는 "수집 N일째라 진열 초기 …", 그보다 길면 기간 표현 없이 소표본 위험만 쓴다', () => {
     const metrics = mockProductMetrics(THIRD.id, LAST_WEEK, 'week')!;
-    expect(mockSmallSampleInsightResult(metrics, 'run-1', 2500).insight.risk).toBe(
-      '가상 구매는 실제 결제와 다를 수 있습니다. 수집 21일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.',
+    const listedOn = (listedAt: string) => ({
+      ...metrics,
+      collection: { ...metrics.collection, listedAt },
+    });
+    // range.to 2026-10-25. 10/20 진열 → 6일째, 10/19 진열 → 7일째, 10/18 진열 → 8일째
+    expect(
+      mockSmallSampleInsightResult(listedOn('2026-10-19T15:00:00Z'), 'run-1', 2500).insight.risk,
+    ).toBe(
+      '가상 구매는 실제 결제와 다를 수 있습니다. 수집 6일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.',
     );
+    expect(
+      mockSmallSampleInsightResult(listedOn('2026-10-18T15:00:00Z'), 'run-1', 2500).insight.risk,
+    ).toMatch(/수집 7일째라 진열 초기/);
+    const later =
+      '가상 구매는 실제 결제와 다를 수 있습니다. 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.';
+    expect(
+      mockSmallSampleInsightResult(listedOn('2026-10-17T15:00:00Z'), 'run-1', 2500).insight.risk,
+    ).toBe(later);
+    expect(mockSmallSampleInsightResult(metrics, 'run-1', 2500).insight.risk).toBe(later);
   });
 
-  it('판정 카드의 가격 근거도 "평균"으로 쓴다(첫 상품 카드 포함)', () => {
+  it('첫 상품 판정 카드의 가격 근거는 Figma 119:2381 표기(중앙값 대비·25~75% 구간)다', () => {
     const cards = mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.judgements ?? [];
     expect(cards.find((card) => card.key === 'price')?.basis).toBe(
-      '평균 대비 +9.4%, 참고 범위 안 · ‘비싸다’ 28.8%(응답 52명)',
+      '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
     );
-    for (const card of cards) expect(card.basis).not.toContain('중앙값');
   });
 });
