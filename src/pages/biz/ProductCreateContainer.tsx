@@ -20,7 +20,7 @@ import type { IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { IdeaResultPage } from './IdeaResultPage';
 import { toPriceReferenceState } from './priceReferenceText';
 import { MOCK_CATEGORIES, MOCK_PRICE_STATS, mockUploadProductImage } from './productCreateMocks';
-import type { ProductCreateValues } from './productCreateForm';
+import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
 import { ProductCreatePage } from './ProductCreatePage';
 import type { PriceReferenceState } from './productCreateTypes';
 import { type IdeaAnalysisApi, type IdeaAnalysisState, useIdeaAnalysis } from './useIdeaAnalysis';
@@ -85,6 +85,8 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const [ideaProductStart, setIdeaProductStart] = useState<ProductStart | null>(null);
   // SCR-019가 알린 지금 입력. 탭을 떠날 때 담는다(이벤트 처리에서만 읽고 쓴다).
   const productValuesRef = useRef<ProductCreateValues | null>(null);
+  // 탭을 떠날 때 담은 SCR-019 입력의 메모리 사본(브라우저 저장 실패 대비).
+  const keptProductValuesRef = useRef<Partial<Record<CreateRoute, ProductCreateValues>>>({});
   // SCR-019를 새로 그릴 때마다 늘려 처음 값(initialValues)을 다시 적용한다.
   const [productEntry, setProductEntry] = useState(0);
   const [subCategoryId, setSubCategoryId] = useState<number | null>(null);
@@ -117,27 +119,41 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const priceReference =
     subCategoryId === null ? IDLE : toPriceReferenceState(MOCK_PRICE_STATS[subCategoryId]);
 
-  /** SCR-019를 새로 그린다. 대표 이미지는 브라우저에 남길 수 없어 지운다. */
+  /**
+   * SCR-019를 새로 그린다. 대표 이미지는 브라우저에 남길 수 없어 지운다.
+   * 처음 값(1차 결과 채움·복원한 입력)을 지금 입력으로 둬서, 고치지 않고 탭을 떠나도 그대로 담긴다.
+   */
   function openProductPage(start: ProductStart) {
     setProductStart(start);
     const startSub = start.values?.subCategoryId;
     setSubCategoryId(startSub ? Number(startSub) : null);
     image.remove();
-    productValuesRef.current = null;
+    productValuesRef.current = start.values
+      ? { ...EMPTY_PRODUCT_CREATE_VALUES, ...start.values }
+      : null;
     setProductEntry((entry) => entry + 1);
   }
 
   /**
-   * 시작 방식 탭을 떠날 때 입력을 브라우저에 자동으로 담는다(사용자 결정 2026-11-03, 확인 창 없음).
-   * 한 줄 소개와 SCR-019 텍스트·선택 값만 담는다. 사용자가 누른 "임시 저장" 안내와는 따로 둔다.
+   * 시작 방식 탭을 떠날 때 입력을 자동으로 담는다(사용자 결정 2026-11-03, 확인 창 없음).
+   * 한 줄 소개와 SCR-019 텍스트·선택 값만 브라우저에 담는다. 사용자가 누른 "임시 저장" 안내와는 따로 둔다.
+   * SCR-019 값은 메모리에도 둬서, 브라우저 저장이 실패해도(용량 초과 등) 이 화면 안에서는 다시 채운다.
    */
   function keepInputOnLeave() {
     const productValues = productValuesRef.current;
     const isOnProductPage = route === 'direct' || ideaStage === 'product';
+    const shouldKeepProduct = isOnProductPage && productValues !== null;
+    if (shouldKeepProduct) keptProductValuesRef.current[route] = productValues;
     saveRouteSwitchDraft({
       ...(route === 'idea' && { oneLiner }),
-      ...(isOnProductPage && productValues && { product: { route, values: productValues } }),
+      ...(shouldKeepProduct && { product: { route, values: productValues } }),
     });
+  }
+
+  /** 그 시작 방식으로 돌아올 때 담아 둔 SCR-019 입력. 이 화면 안의 최신 값(메모리)을 먼저, 없으면 브라우저 값을 쓴다. */
+  function takeKeptProductValues(next: CreateRoute): ProductCreateValues | null {
+    const stored = takeProductRouteSwitchDraft(next);
+    return keptProductValuesRef.current[next] ?? stored;
   }
 
   function handleRouteChange(next: CreateRoute) {
@@ -147,12 +163,12 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     analysis.cancel();
     setRoute(next);
     if (next === 'direct') {
-      openProductPage({ values: takeProductRouteSwitchDraft('direct') ?? undefined });
+      openProductPage({ values: takeKeptProductValues('direct') ?? undefined });
       return;
     }
     // 1차 경로는 떠난 화면으로 돌아간다. 상품 작성이었으면 1차 결과 채움 위에 담아 둔 입력을 다시 채운다.
     if (ideaStage === 'product') {
-      const kept = takeProductRouteSwitchDraft('idea');
+      const kept = takeKeptProductValues('idea');
       openProductPage({
         values: { ...ideaProductStart?.values, ...kept },
         notice: ideaProductStart?.notice,
@@ -177,7 +193,8 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   }
 
   function handleSaveDraft() {
-    setDraftSavedAt(saveIdeaDraft(oneLiner));
+    // 저장하지 못했으면 저장 안내를 띄우지 않는다(실패는 저장소 모듈이 경고 로그로 남긴다).
+    setDraftSavedAt(saveIdeaDraft(oneLiner) ?? undefined);
   }
 
   function handleEditInput() {
@@ -196,6 +213,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
       : {};
     // 결과로 새로 시작하므로 이전에 탭을 떠나며 담아 둔 1차 경로 상품 입력은 버린다.
     discardProductRouteSwitchDraft('idea');
+    delete keptProductValuesRef.current.idea;
     setIdeaProductStart(start);
     openProductPage(start);
     setIdeaStage('product');

@@ -63,12 +63,14 @@ function read<T>(key: string, isValid: (value: unknown) => value is T, getStorag
   }
 }
 
-function write(key: string, value: unknown, getStorage: GetStorage) {
+/** 저장했으면 true. 실패해도 이번 화면 흐름은 메모리 값으로 이어 간다(새로고침하면 사라진다). */
+function write(key: string, value: unknown, getStorage: GetStorage): boolean {
   try {
     getStorage().setItem(key, JSON.stringify(value));
+    return true;
   } catch (error) {
-    // 저장하지 못해도 이번 화면 흐름은 메모리 값으로 이어 간다. 새로고침하면 사라진다.
     console.warn(`[idea-analysis] ${key}를 저장하지 못했습니다.`, error);
+    return false;
   }
 }
 
@@ -80,15 +82,19 @@ export function loadIdeaAnalysis(getStorage = defaultStorage): IdeaAnalysisResul
   return read(IDEA_ANALYSIS_STORAGE_KEY, isIdeaAnalysisResult, getStorage);
 }
 
-/** 한 줄 소개를 임시 저장하고 저장 시각(ISO)을 돌려준다. */
+/** 한 줄 소개를 임시 저장하고 저장 시각(ISO)을 돌려준다. 저장하지 못했으면 null(저장 안내를 띄우지 않는다). */
 export function saveIdeaDraft(
   oneLiner: string,
   now: () => Date = () => new Date(),
   getStorage = defaultStorage,
-): string {
+): string | null {
   const savedAt = now().toISOString();
-  write(IDEA_DRAFT_STORAGE_KEY, { oneLiner, savedAt } satisfies IdeaDraft, getStorage);
-  return savedAt;
+  const isSaved = write(
+    IDEA_DRAFT_STORAGE_KEY,
+    { oneLiner, savedAt } satisfies IdeaDraft,
+    getStorage,
+  );
+  return isSaved ? savedAt : null;
 }
 
 export function loadIdeaDraft(getStorage = defaultStorage): IdeaDraft | null {
@@ -143,12 +149,12 @@ function readRouteSwitchDraft(getStorage: GetStorage): CreateRouteDraft {
   return draft;
 }
 
-/** 탭을 떠날 때 지금 입력을 담는다. 넘긴 것만 바꾸고 나머지 경로의 값은 그대로 둔다. */
+/** 탭을 떠날 때 지금 입력을 담는다. 넘긴 것만 바꾸고 나머지 경로의 값은 그대로 둔다. 담았으면 true. */
 export function saveRouteSwitchDraft(
   patch: { oneLiner?: string; product?: { route: CreateRoute; values: ProductCreateValues } },
   now: () => Date = () => new Date(),
   getStorage = defaultStorage,
-) {
+): boolean {
   const draft = readRouteSwitchDraft(getStorage);
   if (patch.oneLiner !== undefined) {
     draft.idea = { oneLiner: patch.oneLiner, savedAt: now().toISOString() };
@@ -156,7 +162,7 @@ export function saveRouteSwitchDraft(
   if (patch.product) {
     draft.product = { ...draft.product, [patch.product.route]: patch.product.values };
   }
-  write(CREATE_ROUTE_DRAFT_STORAGE_KEY, draft, getStorage);
+  return write(CREATE_ROUTE_DRAFT_STORAGE_KEY, draft, getStorage);
 }
 
 /** 그 시작 방식으로 돌아올 때 SCR-019 입력을 꺼낸다. 꺼낸 값은 지운다(다시 떠나면 다시 담는다). */

@@ -279,6 +279,63 @@ describe('ROC-41 시작 방식 탭을 바꿀 때 입력 자동 보관(사용자 
     expect(screen.getByLabelText(/소분류/)).toHaveValue('121');
     expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toBeInTheDocument();
   });
+
+  it('고치지 않고 두 번 왕복해도 바로 만들기·1차 경로 입력이 유지된다', async () => {
+    vi.useFakeTimers();
+    renderInRouter(<ProductCreateContainer ideaAnalysisApi={completingApi()} />);
+    await runAnalysis('매콤 닭가슴살 컵밥');
+    fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
+    fireEvent.change(screen.getByLabelText(/테스트 가격/), { target: { value: '4,500' } });
+
+    fireEvent.click(directTab());
+    fireEvent.change(screen.getByLabelText(/상품명/), { target: { value: '버터풍미 오징어채' } });
+
+    // 1차 → 바로 만들기 → 1차 → 바로 만들기를 고치지 않고 오간다.
+    fireEvent.click(ideaTab());
+    expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,500');
+    fireEvent.click(directTab());
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+    fireEvent.click(ideaTab());
+    expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,500');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('121');
+    fireEvent.click(directTab());
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+  });
+
+  it('브라우저 저장에 실패해도 같은 화면 안에서는 메모리 값으로 다시 채운다', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderInRouter(<ProductCreateContainer ideaAnalysisApi={completingApi()} />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), {
+      target: { value: '저당 초콜릿 그래놀라바' },
+    });
+
+    fireEvent.click(directTab());
+    fireEvent.change(screen.getByLabelText(/상품명/), { target: { value: '버터풍미 오징어채' } });
+    fireEvent.click(ideaTab());
+    expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue('저당 초콜릿 그래놀라바');
+    fireEvent.click(directTab());
+
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+  });
+
+  it('한 줄 소개 임시 저장에 실패하면 저장 안내를 띄우지 않는다', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderInRouter(<ProductCreateContainer ideaAnalysisApi={completingApi()} />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), {
+      target: { value: '저당 초콜릿 그래놀라바' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+
+    expect(screen.queryByText(/^임시 저장했어요/)).not.toBeInTheDocument();
+    expect(warn).toHaveBeenCalled();
+  });
 });
 
 describe('ROC-43 SCR-019 목데이터 연결', () => {

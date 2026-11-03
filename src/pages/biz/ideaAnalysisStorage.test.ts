@@ -92,6 +92,19 @@ describe('ROC-41 로그아웃하면 1차 결과·임시 저장을 지운다(사�
   });
 });
 
+describe('ROC-41 저장 실패를 알린다', () => {
+  it('임시 저장·자동 보관에 실패하면 null·false를 돌려준다', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const blocked = () => {
+      throw new Error('QuotaExceededError');
+    };
+
+    expect(saveIdeaDraft('매콤 닭가슴살 컵밥', () => new Date(), blocked)).toBeNull();
+    expect(saveRouteSwitchDraft({ oneLiner: '소개' }, () => new Date(), blocked)).toBe(false);
+    expect(saveRouteSwitchDraft({ oneLiner: '소개' })).toBe(true);
+  });
+});
+
 describe('ROC-41 시작 방식 탭을 떠날 때 입력 자동 보관(사용자 결정 2026-11-03)', () => {
   const VALUES = {
     name: '버터풍미 오징어채',
