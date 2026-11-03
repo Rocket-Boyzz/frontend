@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clearSession, signIn } from '../../auth/session';
+import { registerSignInCleanup } from '../../auth/signInCleanup';
 import { registerSignOutCleanup } from '../../auth/signOutCleanup';
 import {
   clearIdeaAnalysisStorage,
@@ -89,6 +90,27 @@ describe('ROC-41 로그아웃하면 1차 결과·임시 저장을 지운다(사�
     expect(loadIdeaAnalysis()).toBeNull();
     expect(loadIdeaDraft()).toBeNull();
     unregister();
+  });
+});
+
+describe('ROC-41 새로 로그인하면 1차 결과·입력 보관을 지운다(사용자 결정 2026-11-03)', () => {
+  it('로그인 정리에 등록하면 새 로그인 때 세 키를 모두 지운다(같은 계정이어도)', () => {
+    const unregister = registerSignInCleanup(clearIdeaAnalysisStorage);
+    saveIdeaAnalysis(MOCK_IDEA_ANALYSIS_RESULT);
+    saveIdeaDraft('매콤 닭가슴살 컵밥');
+    saveRouteSwitchDraft({ oneLiner: '소개' });
+
+    signIn({
+      role: 'company',
+      accessToken: 'a',
+      company: { id: 'c-1', name: '가온식품', maskedBizRegNo: '123-45-*****' },
+    });
+
+    expect(window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(IDEA_DRAFT_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(CREATE_ROUTE_DRAFT_STORAGE_KEY)).toBeNull();
+    unregister();
+    clearSession();
   });
 });
 

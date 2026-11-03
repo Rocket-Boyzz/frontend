@@ -6,7 +6,7 @@ import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './product
  * 1차 분석 결과·한 줄 소개 임시 저장·탭 전환 자동 보관은 브라우저(localStorage)에만 둔다
  * (공통 ADR-007·ADR-005, 서버 저장 없음. 저장소 ADR 2026-11-03-idea-analysis-storage-and-start-route).
  * 키 이름은 기존 키(naeil.auth.signupToken 등)처럼 `naeil.<영역>.<이름>`을 따른다.
- * 새 값이 이전 값을 덮어쓰고, 로그아웃·세션 만료 때 모두 지운다(clearIdeaAnalysisStorage).
+ * 새 값이 이전 값을 덮어쓰고, 로그아웃·세션 만료·새 로그인 때 모두 지운다(clearIdeaAnalysisStorage).
  */
 export const IDEA_ANALYSIS_STORAGE_KEY = 'naeil.biz.ideaAnalysis';
 export const IDEA_DRAFT_STORAGE_KEY = 'naeil.biz.ideaDraft';
@@ -195,7 +195,8 @@ export function loadInitialOneLiner(getStorage = defaultStorage): string {
 }
 
 /**
- * 1차 결과·임시 저장·탭 전환 자동 보관을 지운다. 로그아웃·세션 만료 때 부른다(사용자 결정 2026-11-03, main.tsx에서 등록).
+ * 1차 결과·임시 저장·탭 전환 자동 보관을 지운다. 로그아웃·세션 만료·새 로그인 때 부른다(사용자 결정 2026-11-03, main.tsx에서 등록).
+ * 새로고침·앱 시작의 세션 복원 때는 부르지 않는다.
  * 같은 브라우저에서 다음에 로그인한 기업이 앞 기업의 분석 결과·입력을 보지 않게 하기 위해서다.
  */
 export function clearIdeaAnalysisStorage(getStorage = defaultStorage) {

@@ -1,4 +1,5 @@
 import type { CompanySummary, ConsumerSummary, OperatorSummary } from '../api/auth';
+import { runSignInCleanups } from './signInCleanup';
 import { runSignOutCleanups } from './signOutCleanup';
 import { clearSignupToken, saveSignupToken } from './signupToken';
 import type { AuthSource, AuthState, SignOutInfo } from './types';
@@ -72,10 +73,19 @@ function setState(next: SessionState) {
   listeners.forEach((listener) => listener());
 }
 
-/** 로그인·가입 성공. 이미 있던 가입 진행 상태(signupToken)는 지운다. */
-export function signIn(session: AuthSession): void {
+/** 로그인한 상태로 바꾼다. 이미 있던 가입 진행 상태(signupToken)는 지운다. 새 로그인·세션 복원이 함께 쓴다. */
+function enterSignedIn(session: AuthSession): void {
   clearSignupToken();
   setState({ kind: 'signedIn', session });
+}
+
+/**
+ * 새 로그인·가입 성공(로그인 화면, 소셜 콜백, 기업 가입, 소비자 가입 완료).
+ * 브라우저에 둔 업무 데이터를 지운다(ROC-41, signInCleanup). 세션 복원은 finishSessionRestore로 와서 지우지 않는다.
+ */
+export function signIn(session: AuthSession): void {
+  runSignInCleanups();
+  enterSignedIn(session);
 }
 
 /** 신규 소비자. signupToken을 보관하고 추가 정보 입력으로 갈 수 있는 상태로 바꾼다. */
@@ -117,7 +127,8 @@ export function dismissSignOut(): void {
 export function finishSessionRestore(session: AuthSession | null): void {
   if (current.kind !== 'loading') return;
   if (session) {
-    signIn(session);
+    // 새로고침·앱 시작의 복원은 새 로그인이 아니라 브라우저 데이터를 지우지 않는다(지우면 새로고침마다 1차 결과가 사라진다).
+    enterSignedIn(session);
     return;
   }
   setState({ kind: 'anonymous' });
