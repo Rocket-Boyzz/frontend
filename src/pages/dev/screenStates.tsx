@@ -338,16 +338,21 @@ const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
     </BizAdminPage>
   </BusinessLayout>
 );
-/** 소표본 조합: 셋째 상품 최근 1주(고유 조회자 19명). 생성은 막지 않고 경고만 보인다(ADR-039 제안). */
-const DEV_SMALL_SAMPLE_PERIOD = MOCK_DASHBOARD_PERIODS[MOCK_DASHBOARD_PERIODS.length - 1];
+/**
+ * 소표본 조합: 판정 보류 상품(ROC-57, 2026-10-20 ~ 2026-10-25, 고유 조회자 23명). Figma 382:3892·382:4010·382:4127과 같은 숫자다.
+ * 생성은 막지 않고 경고만 보인다(ADR-039 제안).
+ */
+const DEV_SMALL_SAMPLE_PERIODS = periodOptions(MOCK_HELD_PRODUCT.listedAt, MOCK_TODAY);
+const [DEV_SMALL_SAMPLE_PERIOD] = DEV_SMALL_SAMPLE_PERIODS;
 const DEV_SMALL_SAMPLE_METRICS = mockProductMetrics(
-  DEV_DASHBOARD_SMALL_PRODUCT.id,
+  MOCK_HELD_PRODUCT.id,
   DEV_SMALL_SAMPLE_PERIOD,
   'week',
 );
 const bizInsightsSmallSampleScreen = (insight: InsightPanelState) =>
   bizInsightsScreen({
-    selectedProductId: DEV_DASHBOARD_SMALL_PRODUCT.id,
+    selectedProductId: MOCK_HELD_PRODUCT.id,
+    periods: DEV_SMALL_SAMPLE_PERIODS,
     selectedPeriodId: DEV_SMALL_SAMPLE_PERIOD.id,
     metrics: DEV_SMALL_SAMPLE_METRICS,
     insight,
@@ -1327,7 +1332,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-small-sample-idle',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 표본 부족 요청 전(고유 조회자 19명 경고, 만들기 가능)',
+    title: 'AI 인사이트 · 표본 부족 요청 전(고유 조회자 23명 경고, 만들기 가능)',
     figmaNodes: ['382:3892'],
     render: () => bizInsightsSmallSampleScreen({ kind: 'idle' }),
   },
@@ -1347,7 +1352,8 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: 'AI 인사이트 · 표본 부족 리포트 완료(경고 + 머리 "표본 부족 · 참고용")',
     figmaNodes: ['382:4127'],
     render: () => {
-      const traceId = 'run-5c1e8a2d7b';
+      // Figma 382:4253 실행 ID
+      const traceId = 'run-s4m2l9p7q1';
       return bizInsightsSmallSampleScreen(
         insightJob({
           status: 'COMPLETED',
@@ -1355,7 +1361,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
           result: mockSmallSampleInsightResult(
             DEV_SMALL_SAMPLE_METRICS!,
             traceId,
-            DEV_DASHBOARD_SMALL_PRODUCT.price,
+            MOCK_HELD_PRODUCT.price,
           ),
         }),
       );
