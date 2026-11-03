@@ -2,16 +2,20 @@ import { ApiError } from '../../api/apiError';
 import { createUuidV4 } from '../../utils/uuid';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { formatCount, formatRate, formatSignedPercent } from '../dashboard/dashboardFormat';
-import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
+import {
+  hasCollectedData,
+  isSmallSample,
+  SMALL_SAMPLE_MIN_VIEWERS,
+} from '../dashboard/dashboardGroups';
 import { MOCK_COMPANY_PRODUCTS, mockProductMetrics } from '../dashboard/dashboardMocks';
-import { DEFAULT_PERIOD_ID, toSeoulDate } from '../dashboard/dashboardPeriods';
+import { collectionDays, DEFAULT_PERIOD_ID } from '../dashboard/dashboardPeriods';
 import type {
   DashboardPeriod,
   ProductMetrics,
   ProposedDashboardMetrics,
   TrendUnit,
 } from '../dashboard/dashboardTypes';
-import { formatReportSpan, hasCollectedDataCore, isSmallSampleCore } from './insightFormat';
+import { formatReportSpan } from './insightFormat';
 import type { AiError, InsightEvidence, InsightJob, InsightResult } from './insightTypes';
 import type { InsightJobApi } from './useInsightJob';
 
@@ -122,7 +126,7 @@ export function mockSmallSampleInsightResult(
     : '기존 상품 평균과';
   const price = proposed.pricePosition;
   const impression = proposed.impression;
-  const collectionDay = daysFromListed(metrics.collection.listedAt, range.to);
+  const collectionDay = collectionDays(metrics.collection.listedAt, range.to);
 
   const evidence: InsightEvidence[] = [
     { metric: '고유 조회자 수', value: core.uniqueViewers, unit: 'count' },
@@ -188,12 +192,6 @@ export function mockSmallSampleInsightResult(
  */
 const EARLY_COLLECTION_MAX_DAYS = 7;
 
-/** 진열한 날(Asia/Seoul)을 1일째로 센 수집 일수. ROC-57의 collectionDays와 같은 규칙(병합 후 합친다). */
-function daysFromListed(listedAt: string, date: string): number {
-  const listed = Date.parse(`${toSeoulDate(listedAt)}T00:00:00Z`);
-  return Math.round((Date.parse(`${date}T00:00:00Z`) - listed) / (24 * 60 * 60 * 1000)) + 1;
-}
-
 /**
  * "테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다."(Figma 382:4230)
  * ADR-035: averagePrice는 카테고리 중앙값, refLowPrice·refHighPrice는 25%·75% 값으로 해석한다(필드 이름 변경은 ROC-179).
@@ -234,7 +232,7 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
   const [first, second] = MOCK_COMPANY_PRODUCTS;
   const { traceId } = record;
   const metrics = metricsOf(record.productId, record.period, 'week');
-  if (metrics && isSmallSampleCore(metrics.core)) {
+  if (metrics && isSmallSample(metrics.core)) {
     // 상품을 못 찾으면 가격을 지어내지 않는다(문장에서 가격 위치를 판단하지 않았다고 쓴다).
     const testPrice = MOCK_COMPANY_PRODUCTS.find((item) => item.id === record.productId)?.price;
     return {
@@ -281,7 +279,7 @@ export function createMockInsightApi({
   return {
     submit: async ({ productId, period }) => {
       const metrics = metricsOf(productId, period, 'week');
-      if (metrics && !hasCollectedDataCore(metrics.core)) {
+      if (metrics && !hasCollectedData(metrics.core)) {
         throw new ApiError({
           status: 422,
           code: MOCK_NO_DATA.code,

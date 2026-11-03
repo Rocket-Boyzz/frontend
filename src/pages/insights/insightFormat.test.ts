@@ -5,7 +5,6 @@ import {
   formatGeneratedAt,
   formatReportSpan,
   isInsightVerified,
-  isSmallSampleCore,
   passedCheckLabels,
   runningStepIndex,
   traceIdOf,
@@ -90,13 +89,6 @@ describe('ROC-61 AI 인사이트 표기', () => {
     void _judgement;
     expect(isInsightVerified({ ...base, checks: required })).toBe(true);
     expect(isInsightVerified({ ...base, checks: { ...ALL_PASS, judgement: 'fail' } })).toBe(false);
-  });
-
-  it('상품 전체 소표본: 응답 core.smallSample을 먼저 쓰고, 없으면 고유 조회자 30명 미만이다', () => {
-    expect(isSmallSampleCore({ uniqueViewers: 29 })).toBe(true);
-    expect(isSmallSampleCore({ uniqueViewers: 30 })).toBe(false);
-    expect(isSmallSampleCore({ uniqueViewers: 214, smallSample: true })).toBe(true);
-    expect(isSmallSampleCore({ uniqueViewers: 10, smallSample: false })).toBe(false);
   });
 
   it('오류 코드별 안내 종류: 예산 상한은 일시 중단, 반응 없음은 데이터 없음, 나머지는 실패', () => {

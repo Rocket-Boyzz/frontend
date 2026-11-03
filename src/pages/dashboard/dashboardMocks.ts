@@ -1,5 +1,5 @@
 import { formatRate, formatSignedPercent } from './dashboardFormat';
-import { periodOptions, toSeoulDate } from './dashboardPeriods';
+import { collectionDays, periodOptions, toSeoulDate } from './dashboardPeriods';
 import {
   AGE_GROUPS,
   crossGroup,
@@ -545,7 +545,7 @@ export function mockProductMetrics(
       uniqueViewers,
       conversionRate,
       interval: proposed.conversionInterval,
-      collectionDay: daysFromListed(toSeoulDate(product?.listedAt ?? ''), period.to),
+      collectionDay: collectionDays(product?.listedAt ?? '', period.to),
       pricePosition: base.pricePosition,
     });
   }
@@ -566,14 +566,6 @@ export function mockProductMetrics(
     segments,
     proposed,
   };
-}
-
-/** 진열한 날(Asia/Seoul)을 1일째로 센 수집 일수(Figma "수집 6일째") */
-function daysFromListed(listedDate: string, date: string): number {
-  return (
-    Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${listedDate}T00:00:00Z`)) / DAY_MS) +
-    1
-  );
 }
 
 const HELD_JUDGEMENT: Judgement = { tone: 'negative', label: '판정 보류' };
