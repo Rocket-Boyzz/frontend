@@ -13,6 +13,9 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
+import { hasCollectedData, isSmallSample } from './dashboardGroups';
+import { collectionDays } from './dashboardPeriods';
 import { RateText } from './RateText';
 import { SegmentPanels } from './SegmentPanels';
 import { TrendPanel } from './TrendPanel';
@@ -92,7 +95,8 @@ function Responsive({ long, short }: { long: string; short?: string }) {
 /**
  * SCR-023 수요 검증 대시보드 상단과 핵심 지표(ROC-53).
  * 상품 요약·상품/기간/추이 단위 선택·한 줄 요약·핵심 지표 카드까지 그린다.
- * 추이 차트·고객군(ROC-55), 표본·수집 기준 패널(ROC-57)은 카드 아래에 이어 붙인다.
+ * 추이 차트·고객군(ROC-55)은 카드 아래에 이어 붙인다. 수집 데이터가 없으면 카드 대신 안내를,
+ * 표본이 30명 미만이면 카드 위에 판정 보류 안내를 그린다(ROC-57).
  */
 export function DemandDashboard(props: DemandDashboardProps) {
   const { products, selectedProductId, isLoading, isMetricsLoading, error, onRetry, metrics } =
@@ -126,14 +130,23 @@ export function DemandDashboard(props: DemandDashboardProps) {
           onRetry={onRetry}
         />
       ) : (
-        metrics && (
+        metrics &&
+        (hasCollectedData(metrics.core) ? (
           <>
             {metrics.proposed?.summary && <Takeaway segments={metrics.proposed.summary} />}
+            {isSmallSample(metrics.core) && (
+              <SampleHeldNotice uniqueViewers={metrics.core.uniqueViewers} />
+            )}
             <MetricCards metrics={metrics} unit={props.unit} />
             <TrendPanel metrics={metrics} unit={props.unit} />
             <SegmentPanels metrics={metrics} />
           </>
-        )
+        ) : (
+          <NoCollectedData
+            statusLabel={STATUS_LABEL[product.status]}
+            listedAt={metrics.collection.listedAt}
+          />
+        ))
       )}
     </div>
   );
@@ -289,12 +302,20 @@ function compareLine(unit: TrendUnit, delta: string | null): ReactNode {
   );
 }
 
-/** 응답에 있는 값으로 카드 목록을 만든다. ADR-029 제안 필드가 없으면 그 카드는 빠진다. */
+/**
+ * 응답에 있는 값으로 카드 목록을 만든다. ADR-029 제안 필드가 없으면 그 카드는 빠진다.
+ * 표본 보류(30명 미만)면 직전 기간 비교 대신 수집 일수를 보인다(Figma 122:2433 "수집 6일째", ROC-57).
+ */
 function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   const { core, conversionRate } = metrics;
   const proposed = metrics.proposed ?? {};
   const previous = proposed.previous ?? {};
   const cards: MetricCardDef[] = [];
+  const heldLine = isSmallSample(core)
+    ? `수집 ${collectionDays(metrics.collection.listedAt, metrics.range.to)}일째`
+    : undefined;
+  const compareOrHeld = (delta: () => string | null): ReactNode =>
+    heldLine ?? compareLine(unit, delta());
 
   const interval = proposed.conversionInterval;
   cards.push({
@@ -305,16 +326,18 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       long: formatInterval(interval),
       short: formatIntervalShort(interval),
     },
-    line2: compareLine(unit, formatPointDelta(conversionRate, previous.conversionRate)),
+    line2: compareOrHeld(() => formatPointDelta(conversionRate, previous.conversionRate)),
   });
   cards.push({
     key: 'buyers',
     label: '가상 구매자',
     value: formatCount(core.uniqueBuyers),
     line1: { long: `가상 구매 ${formatCount(core.purchases, '건')}` },
-    line2:
-      previous.uniqueBuyers !== undefined &&
-      compareLine(unit, formatCountDelta(core.uniqueBuyers, previous.uniqueBuyers)),
+    line2: compareOrHeld(() =>
+      previous.uniqueBuyers === undefined
+        ? null
+        : formatCountDelta(core.uniqueBuyers, previous.uniqueBuyers),
+    ),
   });
   cards.push({
     key: 'viewers',
@@ -325,9 +348,11 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       long: proposed.sample.label,
       short: proposed.sample.shortLabel,
     },
-    line2:
-      previous.uniqueViewers !== undefined &&
-      compareLine(unit, formatCountDelta(core.uniqueViewers, previous.uniqueViewers)),
+    line2: compareOrHeld(() =>
+      previous.uniqueViewers === undefined
+        ? null
+        : formatCountDelta(core.uniqueViewers, previous.uniqueViewers),
+    ),
   });
   if (proposed.impression) {
     const { impression } = proposed;
@@ -339,7 +364,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
         long: `노출된 사람 ${formatCount(impression.uniqueViewers)}`,
         short: `노출 ${formatCount(impression.uniqueViewers)}`,
       },
-      line2: compareLine(unit, formatPointDelta(impression.viewRate, previous.viewRate)),
+      line2: compareOrHeld(() => formatPointDelta(impression.viewRate, previous.viewRate)),
     });
   }
   if (proposed.categoryBaseline) {
