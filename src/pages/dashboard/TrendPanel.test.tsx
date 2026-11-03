@@ -21,6 +21,27 @@ function dataRow(name: RegExp) {
   return within(chart().getByRole('row', { name }));
 }
 
+describe('ROC-57(ROC-55 화면 수정) 추이 설명의 "조회자 합" 문장', () => {
+  it('주별 칸이 1개면 "합은 … 전체 조회자보다 큽니다" 문장을 빼고 앞 설명은 그대로 둔다', () => {
+    const metrics = weekly();
+    render(<TrendPanel metrics={{ ...metrics, trend: metrics.trend.slice(0, 1) }} unit="week" />);
+    expect(
+      screen.getByText(
+        '위는 주마다 따로 센 조회자·구매 전환자, 아래는 주별 전환율과 95% 구간입니다.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/전체 조회자보다 큽니다/)).not.toBeInTheDocument();
+  });
+
+  it('주별 칸이 2개 이상이면 문장을 보인다', () => {
+    const metrics = weekly();
+    render(<TrendPanel metrics={{ ...metrics, trend: metrics.trend.slice(0, 2) }} unit="week" />);
+    expect(
+      screen.getByText(/주별 조회자의 합은 2주 전체 조회자보다 큽니다\.$/),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('ROC-55 SCR-023 기간별 추이(FR-035)', () => {
   it('주별: Figma 116:2061의 머리말·설명·범례를 보인다', () => {
     render(<TrendPanel metrics={weekly()} unit="week" />);

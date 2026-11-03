@@ -97,9 +97,15 @@ const UNIT_TEXT: Record<TrendUnit, { head: string; listTitle: string }> = {
   day: { head: '일 단위 · Asia/Seoul 기준', listTitle: '일별 가상 구매 전환율' },
 };
 
+/**
+ * 추이 설명. 주별 칸이 1개면 "합이 전체보다 크다"는 비교가 성립하지 않아 그 문장을 뺀다(ROC-57, ROC-55 화면 수정).
+ */
 function caption(unit: TrendUnit, count: number): string {
+  const weekly = '위는 주마다 따로 센 조회자·구매 전환자, 아래는 주별 전환율과 95% 구간입니다.';
   return unit === 'week'
-    ? `위는 주마다 따로 센 조회자·구매 전환자, 아래는 주별 전환율과 95% 구간입니다. 주마다 따로 세기 때문에 주별 조회자의 합은 ${count}주 전체 조회자보다 큽니다.`
+    ? count > 1
+      ? `${weekly} 주마다 따로 세기 때문에 주별 조회자의 합은 ${count}주 전체 조회자보다 큽니다.`
+      : weekly
     : '위는 하루 단위 조회자·구매 전환자, 아래는 일별 전환율과 95% 구간(옅은 띠)입니다. 하루 표본이 작아 띠가 넓으니 흐름만 보고, 판단은 주 단위로 하세요.';
 }
 
