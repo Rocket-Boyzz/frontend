@@ -1,12 +1,16 @@
+import type { CreateRoute } from './createFlow';
 import type { IdeaAnalysisResult } from './ideaAnalysisTypes';
+import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
 
 /*
- * 1차 분석 결과와 한 줄 소개 임시 저장은 브라우저(localStorage)에만 둔다(공통 ADR-007·ADR-005, 서버 저장 없음).
+ * 1차 분석 결과·한 줄 소개 임시 저장·탭 전환 자동 보관은 브라우저(localStorage)에만 둔다
+ * (공통 ADR-007·ADR-005, 서버 저장 없음. 저장소 ADR 2026-11-03-idea-analysis-storage-and-start-route).
  * 키 이름은 기존 키(naeil.auth.signupToken 등)처럼 `naeil.<영역>.<이름>`을 따른다.
- * 보관 기간·삭제 시점은 문서에 없어, 새 분석·새 임시 저장이 이전 값을 덮어쓰는 것만 한다(확인 필요).
+ * 새 값이 이전 값을 덮어쓰고, 로그아웃·세션 만료 때 모두 지운다(clearIdeaAnalysisStorage).
  */
 export const IDEA_ANALYSIS_STORAGE_KEY = 'naeil.biz.ideaAnalysis';
 export const IDEA_DRAFT_STORAGE_KEY = 'naeil.biz.ideaDraft';
+export const CREATE_ROUTE_DRAFT_STORAGE_KEY = 'naeil.biz.createRouteDraft';
 
 /** 접근 자체가 예외를 던질 수 있다(사생활 보호 모드, 저장소 차단). */
 type GetStorage = () => Storage;
@@ -92,15 +96,109 @@ export function loadIdeaDraft(getStorage = defaultStorage): IdeaDraft | null {
 }
 
 /**
- * 1차 결과·임시 저장을 지운다. 로그아웃하면 부른다(사용자 결정 2026-11-03, main.tsx에서 등록).
- * 같은 브라우저에서 다음에 로그인한 기업이 앞 기업의 분석 결과·한 줄 소개를 보지 않게 하기 위해서다.
+ * 시작 방식 탭을 떠날 때 자동으로 담는 입력(사용자 결정 2026-11-03).
+ * 사용자 조작 없이 브라우저에 남길 수 있는 텍스트·선택 값만 담는다. 이미지 파일은 담지 않는다.
+ * 사용자가 누른 "임시 저장"(ideaDraft)과 섞이지 않게 따로 둔다.
+ */
+export interface CreateRouteDraft {
+  /** SCR-017 한 줄 소개 */
+  idea?: IdeaDraft;
+  /** SCR-019 텍스트·선택 입력. 시작 방식별로 둔다. */
+  product?: Partial<Record<CreateRoute, ProductCreateValues>>;
+}
+
+const PRODUCT_VALUE_FIELDS = Object.keys(EMPTY_PRODUCT_CREATE_VALUES) as Array<
+  keyof ProductCreateValues
+>;
+const CREATE_ROUTES: readonly CreateRoute[] = ['idea', 'direct'];
+
+/** 아는 칸의 문자열만 남기고 빠진 칸은 빈 값으로 채운다. */
+function toProductValues(value: unknown): ProductCreateValues | null {
+  if (!isRecord(value)) return null;
+  const values = { ...EMPTY_PRODUCT_CREATE_VALUES };
+  for (const field of PRODUCT_VALUE_FIELDS) {
+    const item = value[field];
+    if (typeof item === 'string') values[field] = item;
+  }
+  return values;
+}
+
+function isCreateRouteDraft(value: unknown): value is Record<string, unknown> {
+  return isRecord(value);
+}
+
+function readRouteSwitchDraft(getStorage: GetStorage): CreateRouteDraft {
+  const raw = read(CREATE_ROUTE_DRAFT_STORAGE_KEY, isCreateRouteDraft, getStorage);
+  if (!raw) return {};
+  const draft: CreateRouteDraft = {};
+  if (isIdeaDraft(raw.idea)) draft.idea = raw.idea;
+  if (isRecord(raw.product)) {
+    const product: Partial<Record<CreateRoute, ProductCreateValues>> = {};
+    for (const route of CREATE_ROUTES) {
+      const values = toProductValues(raw.product[route]);
+      if (values) product[route] = values;
+    }
+    draft.product = product;
+  }
+  return draft;
+}
+
+/** 탭을 떠날 때 지금 입력을 담는다. 넘긴 것만 바꾸고 나머지 경로의 값은 그대로 둔다. */
+export function saveRouteSwitchDraft(
+  patch: { oneLiner?: string; product?: { route: CreateRoute; values: ProductCreateValues } },
+  now: () => Date = () => new Date(),
+  getStorage = defaultStorage,
+) {
+  const draft = readRouteSwitchDraft(getStorage);
+  if (patch.oneLiner !== undefined) {
+    draft.idea = { oneLiner: patch.oneLiner, savedAt: now().toISOString() };
+  }
+  if (patch.product) {
+    draft.product = { ...draft.product, [patch.product.route]: patch.product.values };
+  }
+  write(CREATE_ROUTE_DRAFT_STORAGE_KEY, draft, getStorage);
+}
+
+/** 그 시작 방식으로 돌아올 때 SCR-019 입력을 꺼낸다. 꺼낸 값은 지운다(다시 떠나면 다시 담는다). */
+export function takeProductRouteSwitchDraft(
+  route: CreateRoute,
+  getStorage = defaultStorage,
+): ProductCreateValues | null {
+  const draft = readRouteSwitchDraft(getStorage);
+  const values = draft.product?.[route] ?? null;
+  if (values) discardProductRouteSwitchDraft(route, getStorage);
+  return values;
+}
+
+/** 그 시작 방식의 SCR-019 자동 보관을 버린다(1차 결과로 SCR-019를 새로 시작할 때). */
+export function discardProductRouteSwitchDraft(route: CreateRoute, getStorage = defaultStorage) {
+  const draft = readRouteSwitchDraft(getStorage);
+  if (!draft.product?.[route]) return;
+  const product = { ...draft.product };
+  delete product[route];
+  write(CREATE_ROUTE_DRAFT_STORAGE_KEY, { ...draft, product }, getStorage);
+}
+
+/** SCR-017 처음 한 줄 소개. 사용자 임시 저장과 탭 전환 자동 보관 중 나중에 담은 것을 쓴다. */
+export function loadInitialOneLiner(getStorage = defaultStorage): string {
+  const saved = loadIdeaDraft(getStorage);
+  const kept = readRouteSwitchDraft(getStorage).idea;
+  if (saved && kept)
+    return Date.parse(kept.savedAt) > Date.parse(saved.savedAt) ? kept.oneLiner : saved.oneLiner;
+  return (kept ?? saved)?.oneLiner ?? '';
+}
+
+/**
+ * 1차 결과·임시 저장·탭 전환 자동 보관을 지운다. 로그아웃·세션 만료 때 부른다(사용자 결정 2026-11-03, main.tsx에서 등록).
+ * 같은 브라우저에서 다음에 로그인한 기업이 앞 기업의 분석 결과·입력을 보지 않게 하기 위해서다.
  */
 export function clearIdeaAnalysisStorage(getStorage = defaultStorage) {
   try {
     const storage = getStorage();
     storage.removeItem(IDEA_ANALYSIS_STORAGE_KEY);
     storage.removeItem(IDEA_DRAFT_STORAGE_KEY);
+    storage.removeItem(CREATE_ROUTE_DRAFT_STORAGE_KEY);
   } catch (error) {
-    console.warn('[idea-analysis] 1차 분석 결과·임시 저장을 지우지 못했습니다.', error);
+    console.warn('[idea-analysis] 1차 분석 결과·입력 보관을 지우지 못했습니다.', error);
   }
 }

@@ -151,6 +151,8 @@ export interface ProductCreatePageProps {
   onRouteChange?: (route: CreateRoute) => void;
   /** 입력 카드 위 안내. 1차 결과를 불러왔을 때 그 요약(50:400)을 넘긴다. 없으면 바로 만들기 안내. */
   routeNotice?: ReactNode;
+  /** 텍스트·선택 입력이 바뀌면 전체 값을 알린다. 시작 방식 탭을 떠날 때 자동 보관하는 데 쓴다(ROC-41). */
+  onValuesChange?: (values: ProductCreateValues) => void;
 }
 
 function sortByOrder(items: CategoryItem[]): CategoryItem[] {
@@ -199,6 +201,7 @@ export function ProductCreatePage({
   route = 'direct',
   onRouteChange,
   routeNotice,
+  onValuesChange,
 }: ProductCreatePageProps) {
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
   // 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장(ROC-46) 응답의 checkedAt이다.
@@ -298,22 +301,27 @@ export function ProductCreatePage({
       ? `${priceError} 가격 참고: ${priceStatsSummary(priceReference.stats)}`
       : priceError;
 
+  /** 입력값을 바꾸고 바뀐 전체 값을 알린다(탭 전환 자동 보관, ROC-41). 이벤트마다 지금 값에서 계산한다. */
+  function changeValues(patch: Partial<ProductCreateValues>) {
+    const next = { ...values, ...patch };
+    setValues(next);
+    onValuesChange?.(next);
+  }
+
   function updateField(field: ProductCreateFieldName) {
     return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-      const { value } = event.target;
-      setValues((previous) => ({ ...previous, [field]: value }));
+      changeValues({ [field]: event.target.value });
     };
   }
 
   function handleMidCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
-    const midCategoryId = event.target.value;
-    setValues((previous) => ({ ...previous, midCategoryId, subCategoryId: '' }));
+    changeValues({ midCategoryId: event.target.value, subCategoryId: '' });
     onSubCategoryChange?.(null);
   }
 
   function handleSubCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
     const subCategoryId = event.target.value;
-    setValues((previous) => ({ ...previous, subCategoryId }));
+    changeValues({ subCategoryId });
     onSubCategoryChange?.(subCategoryId ? Number(subCategoryId) : null);
   }
 
@@ -387,6 +395,7 @@ export function ProductCreatePage({
   /** 새 상품 만들기: 입력·대표 이미지·검사 상태를 비우고 상품 정보 입력으로 돌아간다(바로 만들기 경로). */
   function handleNewProduct() {
     setValues(EMPTY_PRODUCT_CREATE_VALUES);
+    onValuesChange?.(EMPTY_PRODUCT_CREATE_VALUES);
     setHasSubmitAttempt(false);
     setImageSelectionError(null);
     onRemoveImage?.();

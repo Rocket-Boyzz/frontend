@@ -683,3 +683,30 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     });
   });
 });
+
+describe('ROC-41 탭 전환 자동 보관용 입력 알림', () => {
+  it('텍스트·선택 입력이 바뀔 때마다 지금 입력 전체를 알린다', () => {
+    const onValuesChange = vi.fn();
+    renderPage({ onValuesChange });
+
+    fill(/상품명/, '버터풍미 오징어채');
+    expect(onValuesChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: '버터풍미 오징어채', midCategoryId: '' }),
+    );
+
+    fill(/중분류/, '10');
+    fill(/소분류/, '101');
+    expect(onValuesChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        name: '버터풍미 오징어채',
+        midCategoryId: '10',
+        subCategoryId: '101',
+      }),
+    );
+
+    fill(/중분류/, '11');
+    expect(onValuesChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ midCategoryId: '11', subCategoryId: '' }),
+    );
+  });
+});

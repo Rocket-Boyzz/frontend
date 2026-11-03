@@ -3,13 +3,18 @@ import { clearSession, signIn } from '../../auth/session';
 import { registerSignOutCleanup } from '../../auth/signOutCleanup';
 import {
   clearIdeaAnalysisStorage,
+  CREATE_ROUTE_DRAFT_STORAGE_KEY,
   IDEA_ANALYSIS_STORAGE_KEY,
   IDEA_DRAFT_STORAGE_KEY,
   loadIdeaAnalysis,
   loadIdeaDraft,
+  loadInitialOneLiner,
   saveIdeaAnalysis,
   saveIdeaDraft,
+  saveRouteSwitchDraft,
+  takeProductRouteSwitchDraft,
 } from './ideaAnalysisStorage';
+import { EMPTY_PRODUCT_CREATE_VALUES } from './productCreateForm';
 import { MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
 
 afterEach(() => {
@@ -84,5 +89,58 @@ describe('ROC-41 로그아웃하면 1차 결과·임시 저장을 지운다(사�
     expect(loadIdeaAnalysis()).toBeNull();
     expect(loadIdeaDraft()).toBeNull();
     unregister();
+  });
+});
+
+describe('ROC-41 시작 방식 탭을 떠날 때 입력 자동 보관(사용자 결정 2026-11-03)', () => {
+  const VALUES = {
+    name: '버터풍미 오징어채',
+    midCategoryId: '10',
+    subCategoryId: '101',
+    price: '4,900',
+    keywords: '오징어채, 버터',
+    unitLabel: '200g · 1개',
+    keyFeatures: '버터 풍미',
+    description: '고소한 오징어채.',
+  };
+
+  it('시작 방식별 SCR-019 입력을 담고, 꺼내면 그 경로 것만 지운다', () => {
+    saveRouteSwitchDraft({ product: { route: 'direct', values: VALUES } });
+    saveRouteSwitchDraft({ product: { route: 'idea', values: { ...VALUES, price: '3,900' } } });
+
+    expect(takeProductRouteSwitchDraft('direct')).toEqual(VALUES);
+    expect(takeProductRouteSwitchDraft('direct')).toBeNull();
+    expect(takeProductRouteSwitchDraft('idea')?.price).toBe('3,900');
+  });
+
+  it('모르는 칸·문자열이 아닌 값은 버리고 빠진 칸은 빈 값으로 채운다', () => {
+    window.localStorage.setItem(
+      CREATE_ROUTE_DRAFT_STORAGE_KEY,
+      JSON.stringify({ product: { direct: { name: '오징어채', price: 4900, image: 'x' } } }),
+    );
+
+    expect(takeProductRouteSwitchDraft('direct')).toEqual({
+      ...EMPTY_PRODUCT_CREATE_VALUES,
+      name: '오징어채',
+    });
+  });
+
+  it('한 줄 소개는 사용자가 누른 임시 저장과 따로 담고, 처음 값은 둘 중 나중 것을 쓴다', () => {
+    saveIdeaDraft('직접 저장한 소개', () => new Date('2026-11-03T01:00:00Z'));
+    saveRouteSwitchDraft({ oneLiner: '탭을 떠날 때 소개' }, () => new Date('2026-11-03T02:00:00Z'));
+
+    expect(loadIdeaDraft()?.oneLiner).toBe('직접 저장한 소개');
+    expect(loadInitialOneLiner()).toBe('탭을 떠날 때 소개');
+
+    saveIdeaDraft('다시 직접 저장', () => new Date('2026-11-03T03:00:00Z'));
+    expect(loadInitialOneLiner()).toBe('다시 직접 저장');
+  });
+
+  it('로그아웃·만료 정리에서 자동 보관 키도 지운다', () => {
+    saveRouteSwitchDraft({ oneLiner: '소개', product: { route: 'direct', values: VALUES } });
+
+    clearIdeaAnalysisStorage();
+
+    expect(window.localStorage.getItem(CREATE_ROUTE_DRAFT_STORAGE_KEY)).toBeNull();
   });
 });

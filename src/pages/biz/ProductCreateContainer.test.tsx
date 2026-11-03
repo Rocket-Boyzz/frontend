@@ -1,7 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
-import { IDEA_ANALYSIS_STORAGE_KEY, IDEA_DRAFT_STORAGE_KEY } from './ideaAnalysisStorage';
+import {
+  CREATE_ROUTE_DRAFT_STORAGE_KEY,
+  IDEA_ANALYSIS_STORAGE_KEY,
+  IDEA_DRAFT_STORAGE_KEY,
+} from './ideaAnalysisStorage';
 import { MOCK_IDEA_ANALYSIS_PARTIAL, MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
 import type { IdeaAnalysisJob, IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { ProductCreateContainer } from './ProductCreateContainer';
@@ -204,6 +208,76 @@ describe('ROC-41 리뷰 반영', () => {
     );
     expect(heading()).toHaveFocus();
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+});
+
+describe('ROC-41 시작 방식 탭을 바꿀 때 입력 자동 보관(사용자 결정 2026-11-03)', () => {
+  const directTab = () => screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' });
+  const ideaTab = () => screen.getByRole('button', { name: '1차 · 아이디어 사전 분석' });
+
+  it('바로 만들기 입력은 탭을 떠날 때 담고 돌아오면 다시 채운다(이미지는 지운다)', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:keep'), revokeObjectURL: vi.fn() });
+    renderDirect();
+    fireEvent.change(screen.getByLabelText(/상품명/), { target: { value: '버터풍미 오징어채' } });
+    choose(/중분류/, '10');
+    choose(/소분류/, '101');
+    fireEvent.change(screen.getByLabelText(/테스트 가격/), { target: { value: '4,900' } });
+    const file = new File(['png'], 'butter_squid.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [file] } });
+    await waitFor(() => expect(screen.queryByText(/올리는 중이에요/)).not.toBeInTheDocument());
+
+    fireEvent.click(ideaTab());
+    expect(window.localStorage.getItem(CREATE_ROUTE_DRAFT_STORAGE_KEY)).toContain(
+      '버터풍미 오징어채',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(directTab());
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+    expect(screen.getByLabelText(/중분류/)).toHaveValue('10');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('101');
+    expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,900');
+    expect(screen.getByText(/^가격 참고\(같은 소분류 기준\): 평균 4,350원/)).toBeInTheDocument();
+    expect(screen.queryByText('butter_squid.png')).not.toBeInTheDocument();
+  });
+
+  it('한 줄 소개는 탭을 떠날 때 임시 저장 안내 없이 담고, 다시 열면 채운다', () => {
+    const first = renderInRouter(<ProductCreateContainer ideaAnalysisApi={completingApi()} />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), {
+      target: { value: '저당 초콜릿 그래놀라바' },
+    });
+
+    fireEvent.click(directTab());
+
+    expect(window.localStorage.getItem(IDEA_DRAFT_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(CREATE_ROUTE_DRAFT_STORAGE_KEY)).toContain(
+      '저당 초콜릿 그래놀라바',
+    );
+    fireEvent.click(ideaTab());
+    expect(screen.queryByText(/^임시 저장했어요/)).not.toBeInTheDocument();
+    first.unmount();
+
+    renderInRouter(<ProductCreateContainer ideaAnalysisApi={completingApi()} />);
+    expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue('저당 초콜릿 그래놀라바');
+  });
+
+  it('1차 결과로 시작한 상품 작성에서 탭을 바꿨다 돌아오면 그 화면과 고친 입력이 그대로다', async () => {
+    vi.useFakeTimers();
+    const { container } = renderInRouter(
+      <ProductCreateContainer ideaAnalysisApi={completingApi()} />,
+    );
+    await runAnalysis('매콤 닭가슴살 컵밥');
+    fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
+    fireEvent.change(screen.getByLabelText(/테스트 가격/), { target: { value: '4,500' } });
+
+    fireEvent.click(directTab());
+    expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('');
+    fireEvent.click(ideaTab());
+
+    expect(container.querySelector('[data-screen-id="SCR-019"]')).toBeInTheDocument();
+    expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,500');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('121');
+    expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toBeInTheDocument();
   });
 });
 
