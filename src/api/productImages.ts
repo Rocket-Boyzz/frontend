@@ -10,6 +10,12 @@ import { postJson } from './client';
 
 export const PRODUCT_IMAGES_PATH = '/product-images';
 
+/**
+ * 업로드 요청의 시간 제한(ms). 이미지는 최대 5MB라 느린 망(약 1Mbps)에서는 40초 남짓 걸려
+ * 전역 기본값(10초, client.ts)으로는 끝나기 전에 실패할 수 있다. 이 요청에만 적용한다.
+ */
+export const PRODUCT_IMAGE_UPLOAD_TIMEOUT_MS = 60_000;
+
 /** multipart 파트 이름. 서버는 이 파트 하나만 읽는다. */
 const IMAGE_PART_NAME = 'file';
 
@@ -47,5 +53,7 @@ function parseProductImage(data: unknown, status: number): ProductImageResponse 
 export function uploadProductImage(file: File): Promise<ProductImageResponse> {
   const form = new FormData();
   form.append(IMAGE_PART_NAME, file);
-  return postJson(PRODUCT_IMAGES_PATH, form, parseProductImage);
+  return postJson(PRODUCT_IMAGES_PATH, form, parseProductImage, {
+    timeout: PRODUCT_IMAGE_UPLOAD_TIMEOUT_MS,
+  });
 }

@@ -27,6 +27,8 @@ export interface MockApiCall {
   body: unknown;
   headers: AxiosHeaders;
   withCredentials: boolean;
+  /** 요청에 적용된 시간 제한(ms). 요청이 따로 정하지 않으면 apiClient 기본값이다. */
+  timeout: number;
   /** 요청에 넘긴 취소 신호. */
   signal?: GenericAbortSignal;
 }
@@ -59,6 +61,7 @@ export function mockApi(handler: MockApiHandler) {
       body: parseBody(config.data),
       headers: AxiosHeaders.from(config.headers),
       withCredentials: Boolean(config.withCredentials),
+      timeout: config.timeout ?? 0,
       signal: config.signal,
     };
     calls.push(call);
