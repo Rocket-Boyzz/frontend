@@ -49,6 +49,7 @@ import {
   MOCK_NO_DATA,
   MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
+  mockSmallSampleInsightResult,
 } from '../insights/insightMocks';
 import type { InsightJob, InsightPanelState } from '../insights/insightTypes';
 import devProductImage from './assets/product-default.jpg';
@@ -337,6 +338,20 @@ const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
     </BizAdminPage>
   </BusinessLayout>
 );
+/** 소표본 조합: 셋째 상품 최근 1주(고유 조회자 19명). 생성은 막지 않고 경고만 보인다(2026-11-03 결정). */
+const DEV_SMALL_SAMPLE_PERIOD = MOCK_DASHBOARD_PERIODS[MOCK_DASHBOARD_PERIODS.length - 1];
+const DEV_SMALL_SAMPLE_METRICS = mockProductMetrics(
+  DEV_DASHBOARD_SMALL_PRODUCT.id,
+  DEV_SMALL_SAMPLE_PERIOD,
+  'week',
+);
+const bizInsightsSmallSampleScreen = (insight: InsightPanelState) =>
+  bizInsightsScreen({
+    selectedProductId: DEV_DASHBOARD_SMALL_PRODUCT.id,
+    selectedPeriodId: DEV_SMALL_SAMPLE_PERIOD.id,
+    metrics: DEV_SMALL_SAMPLE_METRICS,
+    insight,
+  });
 const insightJob = (job: Omit<InsightJob, 'jobId' | 'type'>): InsightPanelState => ({
   kind: 'job',
   job: { jobId: '9d1c7f20-0000-4000-8000-000000000001', type: 'insight', ...job },
@@ -1308,6 +1323,39 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: 'AI 인사이트 · 반응 없음(NO_DATA, Figma에 없음)',
     figmaNodes: [],
     render: () => bizInsightsScreen({ insight: { kind: 'rejected', error: MOCK_NO_DATA } }),
+  },
+  {
+    id: 'biz-insights-small-sample-idle',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 소표본 요청 전(고유 조회자 19명 경고, 만들기 가능, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizInsightsSmallSampleScreen({ kind: 'idle' }),
+  },
+  {
+    id: 'biz-insights-small-sample-running',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 소표본 생성 중(경고 유지, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsSmallSampleScreen(
+        insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
+      ),
+  },
+  {
+    id: 'biz-insights-small-sample-completed',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 소표본 리포트 완료(경고 + 머리 "표본 적음 · 참고용", Figma에 없음)',
+    figmaNodes: [],
+    render: () => {
+      const traceId = 'run-5c1e8a2d7b';
+      return bizInsightsSmallSampleScreen(
+        insightJob({
+          status: 'COMPLETED',
+          traceId,
+          result: mockSmallSampleInsightResult(DEV_SMALL_SAMPLE_METRICS!, traceId),
+        }),
+      );
+    },
   },
   {
     id: 'biz-insights-loading',
