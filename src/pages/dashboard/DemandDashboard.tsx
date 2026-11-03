@@ -148,6 +148,15 @@ interface MetricCardDef {
    * Figma 레이블 폭 148 안에 한 줄로 들어가야 해서, 브라우저 반올림으로 두 줄이 되면 카드 6장이 함께 높아진다.
    */
   isLabelWrappable?: boolean;
+  /**
+   * 보조 줄(line1)을 데스크톱에서 한 줄로 고정한다(ROC-182). 표본 문구 "표본 판정 가능 (100명 이상)"은 웹폰트(Noto Sans KR)로 약 137px이지만
+   * 웹폰트를 받기 전 대체 글꼴(맑은 고딕)로는 약 148.4px라 내용 폭 148을 넘어 두 줄이 되고 카드 6장이 함께 높아진다.
+   * 넘치는 폭은 안쪽 여백(16) 안에 그려진다. 다른 카드 보조 줄은 길이가 응답에 따라 달라 줄바꿈을 둔다.
+   * 제약: 표본 문구도 서버 응답 proposed.sample.label(ADR-029 제안)이라 문구가 고정이 아니다. 지금 문구 3종
+   * (표본 판정 가능 (100명 이상) · 표본 적음 (100명 미만) · 표본 보류 (30명 미만)) 기준으로 맞췄고,
+   * 서버 문구가 길어지면 148을 넘어 카드 밖으로 넘칠 수 있으니 문구가 바뀔 때 다시 확인한다.
+   */
+  isLine1Unwrapped?: boolean;
   value: ReactNode;
   line1?: { long: string; short?: string };
   line2?: ReactNode;
@@ -211,6 +220,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       long: proposed.sample.label,
       short: proposed.sample.shortLabel,
     },
+    isLine1Unwrapped: true,
     line2: compareOrHeld(() =>
       previous.uniqueViewers === undefined
         ? null
@@ -291,7 +301,12 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
           </p>
           <p className="text-kpi text-fg">{card.value}</p>
           {card.line1 && (
-            <p className="text-caption text-cap">
+            <p
+              className={cx(
+                'text-caption text-cap',
+                card.isLine1Unwrapped && 'xl:whitespace-nowrap',
+              )}
+            >
               <Responsive {...card.line1} />
             </p>
           )}
