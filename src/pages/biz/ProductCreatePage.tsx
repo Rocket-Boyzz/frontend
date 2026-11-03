@@ -7,21 +7,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Link } from 'react-router';
 import { LoadErrorNotice, type LoadError } from '../../components/shop/LoadErrorNotice';
-import {
-  Button,
-  Notice,
-  SelectField,
-  TabChip,
-  TextareaField,
-  TextField,
-} from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
-import { ROUTES } from '../../routes/paths';
-import stepCheckIcon from '../../assets/checkout/step-check.svg';
+import { Button, Notice, SelectField, TextareaField, TextField } from '../../components/ui';
+import { cx } from '../../components/ui/classNames';
 import type { ContentHit, ProductCheck } from '../../api/productCheck';
 import { formatPrice } from '../../components/shop/formatPrice';
+import { CreateFlowHeader } from './CreateFlowHeader';
+import { type CreateRoute, DIRECT_ROUTE_STEPS, IDEA_ROUTE_STEPS } from './createFlow';
 import { PriceReference } from './PriceReference';
 import { ProductFinalReview } from './ProductFinalReview';
 import { ProductSubmitComplete } from './ProductSubmitComplete';
@@ -68,11 +60,18 @@ const SCREEN_ID: Record<'edit' | 'final' | 'complete', string> = {
 const FIXED_TOP_CATEGORY_NAME = '가공식품';
 const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
 
-/** 단계 표시(Figma Step 29:67). 바로 만들기 경로는 1단계가 현재다(193:3450). */
-const STEPS = ['2차 · 상품 정보 입력', '최종 미리보기', '완료'] as const;
 /** 이 화면의 단계. edit = SCR-019 상품 정보 입력, final = SCR-020 최종 미리보기·기업 확인. */
 export type ProductCreateStep = 'edit' | 'final' | 'complete';
-const STEP_INDEX: Record<ProductCreateStep, number> = { edit: 0, final: 1, complete: 2 };
+/** 바로 만들기 경로의 단계 번호(193:3450). */
+const DIRECT_STEP_INDEX: Record<ProductCreateStep, number> = { edit: 0, final: 1, complete: 2 };
+/**
+ * 1차부터 온 경로의 단계 번호. 상품 정보 입력·최종 미리보기는 '2차 · 상품 페이지 생성'이 현재(50:382),
+ * 진열 요청 완료는 세 단계가 모두 끝난 상태(171:3386)다.
+ */
+const IDEA_STEP_INDEX: Record<ProductCreateStep, number> = { edit: 2, final: 2, complete: 3 };
+/** 바로 만들기 안내(193:3440). 1차 결과를 불러왔으면 routeNotice로 바꾼다. */
+const DIRECT_ROUTE_NOTICE =
+  '1차 분석 없이 바로 작성합니다. 상품 정보와 테스트 가격을 직접 입력해 주세요.';
 
 const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
 
@@ -147,6 +146,13 @@ export interface ProductCreatePageProps {
   initialIsAgreed?: boolean;
   /** 실시간 미리보기 아래 자리(데스크톱 오른쪽 열). 설명 초안 에이전트(ROC-42)가 들어갈 자리. */
   aside?: ReactNode;
+  /** 시작 방식. 1차 분석에서 왔으면 idea(탭·단계가 1차 경로로 보인다, 50:347). 기본은 바로 만들기. */
+  route?: CreateRoute;
+  onRouteChange?: (route: CreateRoute) => void;
+  /** 입력 카드 위 안내. 1차 결과를 불러왔을 때 그 요약(50:400)을 넘긴다. 없으면 바로 만들기 안내. */
+  routeNotice?: ReactNode;
+  /** 텍스트·선택 입력이 바뀌면 전체 값을 알린다. 시작 방식 탭을 떠날 때 자동 보관하는 데 쓴다(ROC-41). */
+  onValuesChange?: (values: ProductCreateValues) => void;
 }
 
 function sortByOrder(items: CategoryItem[]): CategoryItem[] {
@@ -163,68 +169,6 @@ function CategoryOptions({ items }: { items: readonly CategoryItem[] }) {
       {categoryOptionLabel(category)}
     </option>
   ));
-}
-
-/** 시작 방식 탭. 1차(아이디어 사전 분석) 흐름은 ROC-41에서 연결한다. 모바일 프레임(53:1312)에는 없다. */
-function RouteTabs() {
-  return (
-    <div role="group" aria-label="시작 방식" className="hidden gap-2 xl:flex">
-      <TabChip selected={false}>1차 · 아이디어 사전 분석</TabChip>
-      <TabChip selected>2차 · 상품 페이지 바로 만들기</TabChip>
-    </div>
-  );
-}
-
-/**
- * 단계 표시. 데스크톱은 세 단계를 같은 너비로, 모바일은 현재 단계만 "1/3 · " 앞말과 함께 보인다(53:1325).
- * 끝난 단계는 Figma Step Done(51:995) 모양(ok-tint 바탕에 체크, 글자 text/caption)이다.
- */
-function CreateSteps({ currentIndex, className }: { currentIndex: number; className?: string }) {
-  return (
-    <ol aria-label="진행 단계" className={cx('flex gap-2', className)}>
-      {STEPS.map((label, index) => {
-        const isCurrent = index === currentIndex;
-        const isDone = index < currentIndex;
-        return (
-          <li
-            key={label}
-            aria-current={isCurrent ? 'step' : undefined}
-            className={cx(
-              'flex items-center gap-2 xl:min-w-0 xl:flex-1',
-              !isCurrent && 'max-xl:hidden',
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cx(
-                'flex size-6.5 shrink-0 items-center justify-center rounded-full text-caption',
-                isCurrent
-                  ? 'bg-primary text-on-primary'
-                  : isDone
-                    ? 'bg-ok-tint'
-                    : 'bg-sunk2 text-sub',
-              )}
-            >
-              {isDone ? <img src={stepCheckIcon} alt="" width={14} height={14} /> : index + 1}
-            </span>
-            <span
-              className={cx(
-                'whitespace-nowrap',
-                isCurrent ? 'text-body-sm-strong text-fg' : 'text-body-sm text-cap',
-              )}
-            >
-              {isCurrent && (
-                <span className="xl:hidden">
-                  {index + 1}/{STEPS.length} ·{' '}
-                </span>
-              )}
-              {label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
 }
 
 /**
@@ -254,6 +198,10 @@ export function ProductCreatePage({
   initialStep = 'edit',
   initialIsAgreed = false,
   aside,
+  route = 'direct',
+  onRouteChange,
+  routeNotice,
+  onValuesChange,
 }: ProductCreatePageProps) {
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
   // 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장(ROC-46) 응답의 checkedAt이다.
@@ -353,22 +301,27 @@ export function ProductCreatePage({
       ? `${priceError} 가격 참고: ${priceStatsSummary(priceReference.stats)}`
       : priceError;
 
+  /** 입력값을 바꾸고 바뀐 전체 값을 알린다(탭 전환 자동 보관, ROC-41). 이벤트마다 지금 값에서 계산한다. */
+  function changeValues(patch: Partial<ProductCreateValues>) {
+    const next = { ...values, ...patch };
+    setValues(next);
+    onValuesChange?.(next);
+  }
+
   function updateField(field: ProductCreateFieldName) {
     return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-      const { value } = event.target;
-      setValues((previous) => ({ ...previous, [field]: value }));
+      changeValues({ [field]: event.target.value });
     };
   }
 
   function handleMidCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
-    const midCategoryId = event.target.value;
-    setValues((previous) => ({ ...previous, midCategoryId, subCategoryId: '' }));
+    changeValues({ midCategoryId: event.target.value, subCategoryId: '' });
     onSubCategoryChange?.(null);
   }
 
   function handleSubCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
     const subCategoryId = event.target.value;
-    setValues((previous) => ({ ...previous, subCategoryId }));
+    changeValues({ subCategoryId });
     onSubCategoryChange?.(subCategoryId ? Number(subCategoryId) : null);
   }
 
@@ -442,6 +395,7 @@ export function ProductCreatePage({
   /** 새 상품 만들기: 입력·대표 이미지·검사 상태를 비우고 상품 정보 입력으로 돌아간다(바로 만들기 경로). */
   function handleNewProduct() {
     setValues(EMPTY_PRODUCT_CREATE_VALUES);
+    onValuesChange?.(EMPTY_PRODUCT_CREATE_VALUES);
     setHasSubmitAttempt(false);
     setImageSelectionError(null);
     onRemoveImage?.();
@@ -459,31 +413,17 @@ export function ProductCreatePage({
         isCompleteMobileCardOnly && 'max-xl:pt-4',
       )}
     >
-      <Link
-        to={ROUTES.bizAdmin.path}
-        className={cx(
-          'self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm',
-          isCompleteMobileCardOnly && 'max-xl:hidden',
-          FOCUS_RING,
-        )}
-      >
-        <span aria-hidden="true">← </span>기업 관리자 페이지
-      </Link>
-      <div className="flex flex-col gap-1.5">
-        {/* 완료 단계 모바일은 제목을 화면에서만 숨겨 페이지 h1은 남긴다. */}
-        <h1
-          className={cx('text-h2 text-fg xl:text-h1', isCompleteMobileCardOnly && 'max-xl:sr-only')}
-        >
-          상품 생성 도우미
-        </h1>
-        <p className="text-body text-sub max-xl:hidden">
-          한 줄 아이디어를 분석하고, 테스트할 상품 페이지까지 만들어 보세요.
-        </p>
-      </div>
-      <RouteTabs />
-      <CreateSteps
-        currentIndex={STEP_INDEX[step]}
-        className={isCompleteMobileCardOnly ? 'max-xl:hidden' : undefined}
+      {/* 완료 단계 모바일은 제목을 화면에서만 숨겨 페이지 h1은 남긴다. 모바일 프레임(53:1312)에는 시작 방식 탭이 없다. */}
+      <CreateFlowHeader
+        route={route}
+        onRouteChange={onRouteChange}
+        steps={route === 'idea' ? IDEA_ROUTE_STEPS : DIRECT_ROUTE_STEPS}
+        currentStepIndex={(route === 'idea' ? IDEA_STEP_INDEX : DIRECT_STEP_INDEX)[step]}
+        mobile={{
+          backLink: !isCompleteMobileCardOnly,
+          title: !isCompleteMobileCardOnly,
+          steps: !isCompleteMobileCardOnly,
+        }}
       />
 
       {step === 'complete' ? (
@@ -534,9 +474,7 @@ export function ProductCreatePage({
               상품 페이지에 들어갈 정보를 입력해 주세요
             </h2>
             {errorSummary && <Notice tone="error">{errorSummary}</Notice>}
-            <Notice>
-              1차 분석 없이 바로 작성합니다. 상품 정보와 테스트 가격을 직접 입력해 주세요.
-            </Notice>
+            <Notice>{routeNotice ?? DIRECT_ROUTE_NOTICE}</Notice>
 
             {/* 모바일은 칸 묶음마다 카드(53:1331), 데스크톱은 한 카드 안에 이어서 놓는다(xl:contents). */}
             <section

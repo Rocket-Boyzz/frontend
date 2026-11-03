@@ -81,7 +81,10 @@ export default function App({ devRoutes }: AppProps) {
       <Route element={<RoleGuard group="business" allowedRoles={COMPANY_ONLY} />}>
         {/* SCR-016·023 탭 화면. 수요 검증 대시보드 탭은 목데이터로 그린다(ROC-53). */}
         <Route path={ROUTES.bizAdmin.path} element={<BizAdminContainer />} />
-        {/* 상품 생성 도우미는 SCR-019 바로 만들기 입력 화면부터 목데이터로 그린다(ROC-43). API 연동은 ROC-44. */}
+        {/*
+          상품 생성 도우미는 1차 아이디어 사전 분석(SCR-017·018, ROC-41)부터 시작하고, 시작 방식 탭으로
+          바로 만들기(SCR-019, ROC-43)로 갈 수 있다. 모두 목데이터로 그린다. API 연동은 ROC-42·44.
+        */}
         <Route path={ROUTES.bizCreate.path} element={<ProductCreateContainer />} />
         <Route
           path={ROUTES.bizProductEdit.path}

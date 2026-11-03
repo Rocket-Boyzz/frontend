@@ -8,6 +8,9 @@ import { AuthProvider } from './auth/AuthProvider';
 import { clearQueriesOnSignOut } from './auth/clearQueriesOnSignOut';
 import { restoreSession } from './auth/restoreSession';
 import { sessionAuthSource } from './auth/session';
+import { registerSignInCleanup } from './auth/signInCleanup';
+import { registerSignOutCleanup } from './auth/signOutCleanup';
+import { clearIdeaAnalysisStorage } from './pages/biz/ideaAnalysisStorage';
 import type { AuthSource } from './auth/types';
 import { startEventTracker } from './events/trackEvent';
 // 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)만 넣는다.
@@ -70,6 +73,10 @@ async function loadDevRoutes(): Promise<ReactNode> {
 function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
   // 로그아웃·만료로 로그인 상태가 끝나면 조회 캐시를 비운다(ROC-32). 앱이 사는 동안 구독을 유지한다.
   clearQueriesOnSignOut(source, queryClient);
+  // 로그아웃·세션 만료·새 로그인 때 브라우저에만 둔 1차 분석 결과·입력 보관을 지운다(ROC-41).
+  // 새로고침·앱 시작의 세션 복원 때는 지우지 않는다.
+  registerSignOutCleanup(clearIdeaAnalysisStorage);
+  registerSignInCleanup(clearIdeaAnalysisStorage);
   // 보내지 못한 행동 이벤트를 소비자 로그인·연결 복구·탭 닫힘 때 다시 보낸다(ROC-52).
   // 큐 주인은 요청 토큰과 같은 실제 세션으로 정하므로 Mock 인증 공급자가 아니라 세션 상태를 구독한다.
   startEventTracker();
