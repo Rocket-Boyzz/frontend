@@ -1,5 +1,11 @@
 import { periodOptions, toSeoulDate } from './dashboardPeriods';
-import { AGE_GROUPS, crossGroup, GENDERS, SMALL_SAMPLE_MIN_VIEWERS } from './dashboardGroups';
+import {
+  AGE_GROUPS,
+  crossGroup,
+  GENDERS,
+  SAMPLE_DECISION_MIN_VIEWERS,
+  SMALL_SAMPLE_MIN_VIEWERS,
+} from './dashboardGroups';
 import type {
   CompanyProduct,
   DashboardPeriod,
@@ -44,7 +50,32 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
     productDraftId: '5c2b0a10-0000-4000-8000-000000000013',
     categoryPath: '가공식품 > 우유/두유/요거트 > 두유',
   },
+  {
+    // ROC-57 표본 부족(판정 보류, Figma 122:2433): 10/20 진열, 고유 조회자 23명
+    id: '2b6f0e10-0000-4000-8000-000000000004',
+    name: '들기름 메밀 막국수',
+    price: 4900,
+    status: 'listed',
+    listedAt: '2026-10-19T15:00:00Z',
+    productDraftId: '5c2b0a10-0000-4000-8000-000000000014',
+    categoryPath: '가공식품 > 라면/면류 > 막국수',
+  },
+  {
+    // ROC-57 수집 데이터 없음(Figma 122:2114): 10/24 진열, 아직 조회 없음
+    id: '2b6f0e10-0000-4000-8000-000000000005',
+    name: '현미 누룽지 스낵',
+    price: 2200,
+    status: 'listed',
+    listedAt: '2026-10-23T15:00:00Z',
+    productDraftId: '5c2b0a10-0000-4000-8000-000000000015',
+    categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
+  },
 ];
+
+export const [, , , MOCK_HELD_PRODUCT, MOCK_NO_DATA_PRODUCT] = MOCK_COMPANY_PRODUCTS;
+
+/** 수집 기준(BE-API §10 collection.basis 예시 문구) */
+const MOCK_COLLECTION_BASIS = '로그인한 소비자의 상세 조회·가상 구매';
 
 /** 목 기준 '오늘'(Asia/Seoul). 운영 기간 끝으로 쓴다. 목 상품에는 내린 날이 없어 숨김 상품도 오늘까지다. */
 export const MOCK_TODAY = '2026-10-25';
@@ -108,29 +139,67 @@ const BASES: Record<string, MockBase> = {
       day: { conversion: 0, buyers: 0, viewers: 1, viewRate: 0.002 },
     },
   },
+  // Figma 122:2433 숫자(21.7%·5명·가상 구매 6건·23명·노출 125명·0.99배·+9.4%)
+  [MOCK_HELD_PRODUCT.id]: {
+    uniqueViewers: 23,
+    uniqueBuyers: 5,
+    purchases: 6,
+    views: 29,
+    impressionViewers: 125,
+    delta: {
+      week: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+      day: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+    },
+    baseline: { categoryName: '막국수', conversionRate: 0.22 },
+    pricePosition: { diffRate: 0.094, averagePrice: 4480, refLowPrice: 3900, refHighPrice: 5200 },
+  },
+  [MOCK_NO_DATA_PRODUCT.id]: {
+    uniqueViewers: 0,
+    uniqueBuyers: 0,
+    purchases: 0,
+    views: 0,
+    impressionViewers: 0,
+    delta: {
+      week: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+      day: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+    },
+  },
 };
 
 /** 기간 길이 비율(전체 3주 기준). 목에서 조건을 바꾸면 숫자가 바뀌게 하려는 것이다. */
 const PERIOD_SCALE: Record<string, number> = { all: 1, 'last-2-weeks': 0.62, 'last-week': 0.33 };
 
-function judgementForRatio(ratio: number) {
+/** 서버 판정 자리. 표본 보류(30명 미만)면 높음·낮음을 주지 않는다(Figma 122:2433 "판정 보류"). */
+function judgementForRatio(ratio: number, isHeld: boolean) {
+  if (isHeld) return { tone: 'negative' as const, label: '판정 보류' };
   if (ratio >= 1.2) return { tone: 'positive' as const, label: '높음' };
   if (ratio <= 0.8) return { tone: 'negative' as const, label: '낮음' };
   return { tone: 'neutral' as const, label: '비슷' };
 }
 
+/**
+ * 표본 충분도 3단계(ADR-029 제안: 30명 미만 판정 보류, 30~99명 예비, 100명 이상 판정 가능).
+ * 판정 가능·보류 문구는 Figma(116:2025·122:2433), 예비 문구는 Figma에 없어 목에서 정했다(서버 문구 자리).
+ */
 function sampleFor(uniqueViewers: number): ProposedDashboardMetrics['sample'] {
-  if (uniqueViewers >= 100) {
+  if (uniqueViewers >= SAMPLE_DECISION_MIN_VIEWERS) {
     return {
       judgement: { tone: 'positive', label: '판정 가능' },
       label: '표본 판정 가능 (100명 이상)',
       shortLabel: '판정 가능',
     };
   }
+  if (uniqueViewers >= SMALL_SAMPLE_MIN_VIEWERS) {
+    return {
+      judgement: { tone: 'caution', label: '예비' },
+      label: '표본 예비 판정 (30~99명)',
+      shortLabel: '예비 판정',
+    };
+  }
   return {
-    judgement: { tone: 'caution', label: '표본 적음' },
-    label: '표본 적음 (100명 미만)',
-    shortLabel: '표본 적음',
+    judgement: { tone: 'negative', label: '판정 보류' },
+    label: '표본 보류 (30명 미만)',
+    shortLabel: '판정 보류',
   };
 }
 
@@ -297,13 +366,28 @@ export function mockProductMetrics(
 ): ProductMetrics | undefined {
   const base = BASES[productId];
   if (!base) return undefined;
+  const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === productId);
+  const range = { from: period.from, to: period.to, unit, timezone: 'Asia/Seoul' };
+  const collection = { listedAt: product?.listedAt ?? '', basis: MOCK_COLLECTION_BASIS };
+  if (base.uniqueViewers === 0) {
+    // 수집 데이터 없음(ROC-57): core가 모두 0이고 추이·고객군은 빈 배열(지표 정의 4절)
+    return {
+      productId,
+      range,
+      collection,
+      core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0, smallSample: true },
+      conversionRate: null,
+      trend: [],
+      segments: { ageGroup: [], gender: [], ageGroupGender: [] },
+    };
+  }
   const scale = PERIOD_SCALE[period.id] ?? 1;
   const uniqueViewers = Math.round(base.uniqueViewers * scale);
   const uniqueBuyers = Math.round(base.uniqueBuyers * scale);
   const conversionRate = rateOf(uniqueBuyers, uniqueViewers);
   const impressionViewers = Math.round(base.impressionViewers * scale);
   const viewRate = rateOf(uniqueViewers, impressionViewers);
-  const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === productId);
+  const isHeld = uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS;
   const trend = mockTrend(
     unit,
     period,
@@ -345,8 +429,16 @@ export function mockProductMetrics(
     proposed.categoryBaseline = {
       ...base.baseline,
       ratio,
-      judgement: judgementForRatio(ratio),
+      judgement: judgementForRatio(ratio, isHeld),
     };
+  }
+  if (isHeld) {
+    // Figma 122:2433 한 줄 요약(서버 결론 자리). 판정 보류라 결론 대신 참고 안내를 준다.
+    proposed.summary = [
+      {
+        text: `조회자가 ${uniqueViewers}명이라 아직 판정하지 않습니다. 수치는 참고로만 보고, 조회자 ${SMALL_SAMPLE_MIN_VIEWERS}명이 모이면 예비 판정을 보여 드려요.`,
+      },
+    ];
   }
   if (productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === 'all') {
     // Figma 116:2004 한 줄 요약(서버/AI 결론 자리). 주별·일별 모두 같은 문장이다.
@@ -369,16 +461,14 @@ export function mockProductMetrics(
 
   return {
     productId,
-    range: { from: period.from, to: period.to, unit, timezone: 'Asia/Seoul' },
-    collection: {
-      listedAt: product?.listedAt ?? '',
-      basis: 'listedAt',
-    },
+    range,
+    collection,
     core: {
       views: Math.round(base.views * scale),
       purchases: Math.round(base.purchases * scale),
       uniqueViewers,
       uniqueBuyers,
+      smallSample: isHeld,
     },
     conversionRate,
     trend,

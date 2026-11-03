@@ -2,11 +2,48 @@ import { describe, expect, it } from 'vitest';
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_DASHBOARD_PERIODS,
+  MOCK_HELD_PRODUCT,
+  MOCK_NO_DATA_PRODUCT,
   mockProductMetrics,
 } from './dashboardMocks';
 
 const [FIRST, SECOND] = MOCK_COMPANY_PRODUCTS;
 const [ALL, , LAST_WEEK] = MOCK_DASHBOARD_PERIODS;
+
+describe('ROC-57 목 표본 충분도·수집 기준', () => {
+  it('표본 충분도는 30명 미만 판정 보류, 30~99명 예비, 100명 이상 판정 가능 3단계다(ADR-029 제안)', () => {
+    const sampleOf = (id: string) => mockProductMetrics(id, ALL, 'week')!.proposed?.sample;
+    expect(sampleOf(FIRST.id)).toMatchObject({
+      judgement: { tone: 'positive', label: '판정 가능' },
+      label: '표본 판정 가능 (100명 이상)',
+    });
+    expect(sampleOf(SECOND.id)?.judgement).toEqual({ tone: 'caution', label: '예비' });
+    expect(sampleOf(MOCK_HELD_PRODUCT.id)).toMatchObject({
+      judgement: { tone: 'negative', label: '판정 보류' },
+      label: '표본 보류 (30명 미만)',
+    });
+  });
+
+  it('수집 기준은 명세 문구이고, 30명 미만이면 core.smallSample이 true다', () => {
+    const held = mockProductMetrics(MOCK_HELD_PRODUCT.id, ALL, 'week')!;
+    expect(held.collection.basis).toBe('로그인한 소비자의 상세 조회·가상 구매');
+    expect(held.core).toMatchObject({ uniqueViewers: 23, uniqueBuyers: 5, smallSample: true });
+  });
+
+  it('수집 데이터가 없는 상품은 core가 모두 0이고 추이·고객군이 비었다', () => {
+    const empty = mockProductMetrics(MOCK_NO_DATA_PRODUCT.id, ALL, 'week')!;
+    expect(empty.core).toEqual({
+      views: 0,
+      purchases: 0,
+      uniqueViewers: 0,
+      uniqueBuyers: 0,
+      smallSample: true,
+    });
+    expect(empty.conversionRate).toBeNull();
+    expect(empty.trend).toEqual([]);
+    expect(empty.segments.ageGroup).toEqual([]);
+  });
+});
 
 describe('ROC-55 목 추이·고객군(Figma 예시 숫자)', () => {
   it('주별 3칸이 1주차 96명·31명·32.3%, 윌슨 구간 23.8~42.2%다', () => {
