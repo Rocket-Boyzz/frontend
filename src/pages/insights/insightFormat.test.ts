@@ -58,6 +58,22 @@ describe('ROC-61 AI 인사이트 표기', () => {
     );
   });
 
+  it('필수 검사 4개(schema·numbers·bannedPhrases·smallSample)가 모두 pass일 때만 통과다. 빠졌거나 checks가 없으면 미통과', () => {
+    const base = { checks: ALL_PASS } as InsightResult;
+    const { smallSample: _small, ...withoutSmallSample } = ALL_PASS;
+    void _small;
+    expect(isInsightVerified({ ...base, checks: withoutSmallSample as InsightChecks })).toBe(false);
+    expect(isInsightVerified({ ...base, checks: {} as InsightChecks })).toBe(false);
+    expect(isInsightVerified({ ...base, checks: undefined } as unknown as InsightResult)).toBe(
+      false,
+    );
+    // 판정 일치(judgement)는 명세에 없는 선택 검사라 없어도 통과로 본다.
+    const { judgement: _judgement, ...required } = ALL_PASS;
+    void _judgement;
+    expect(isInsightVerified({ ...base, checks: required })).toBe(true);
+    expect(isInsightVerified({ ...base, checks: { ...ALL_PASS, judgement: 'fail' } })).toBe(false);
+  });
+
   it('오류 코드별 안내 종류: 예산 상한은 일시 중단, 반응 없음은 데이터 없음, 나머지는 실패', () => {
     expect(failureKind('AI_BUDGET_EXCEEDED')).toBe('paused');
     expect(failureKind('NO_DATA')).toBe('noData');
