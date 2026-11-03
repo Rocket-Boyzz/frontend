@@ -338,7 +338,7 @@ const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
     </BizAdminPage>
   </BusinessLayout>
 );
-/** 소표본 조합: 셋째 상품 최근 1주(고유 조회자 19명). 생성은 막지 않고 경고만 보인다(2026-11-03 결정). */
+/** 소표본 조합: 셋째 상품 최근 1주(고유 조회자 19명). 생성은 막지 않고 경고만 보인다(ADR-039 제안). */
 const DEV_SMALL_SAMPLE_PERIOD = MOCK_DASHBOARD_PERIODS[MOCK_DASHBOARD_PERIODS.length - 1];
 const DEV_SMALL_SAMPLE_METRICS = mockProductMetrics(
   DEV_DASHBOARD_SMALL_PRODUCT.id,
@@ -1327,15 +1327,15 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-small-sample-idle',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 소표본 요청 전(고유 조회자 19명 경고, 만들기 가능, Figma에 없음)',
-    figmaNodes: [],
+    title: 'AI 인사이트 · 표본 부족 요청 전(고유 조회자 19명 경고, 만들기 가능)',
+    figmaNodes: ['382:3892'],
     render: () => bizInsightsSmallSampleScreen({ kind: 'idle' }),
   },
   {
     id: 'biz-insights-small-sample-running',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 소표본 생성 중(경고 유지, Figma에 없음)',
-    figmaNodes: [],
+    title: 'AI 인사이트 · 표본 부족 생성 중(경고 유지)',
+    figmaNodes: ['382:4010'],
     render: () =>
       bizInsightsSmallSampleScreen(
         insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
@@ -1344,15 +1344,19 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-small-sample-completed',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 소표본 리포트 완료(경고 + 머리 "표본 적음 · 참고용", Figma에 없음)',
-    figmaNodes: [],
+    title: 'AI 인사이트 · 표본 부족 리포트 완료(경고 + 머리 "표본 부족 · 참고용")',
+    figmaNodes: ['382:4127'],
     render: () => {
       const traceId = 'run-5c1e8a2d7b';
       return bizInsightsSmallSampleScreen(
         insightJob({
           status: 'COMPLETED',
           traceId,
-          result: mockSmallSampleInsightResult(DEV_SMALL_SAMPLE_METRICS!, traceId),
+          result: mockSmallSampleInsightResult(
+            DEV_SMALL_SAMPLE_METRICS!,
+            traceId,
+            DEV_DASHBOARD_SMALL_PRODUCT.price,
+          ),
         }),
       );
     },
