@@ -1,4 +1,4 @@
-import { formatRate, formatRatioTimes } from '../dashboard/dashboardFormat';
+import { formatRate, formatRatioNumber } from '../dashboard/dashboardFormat';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
 import type {
   AiJobStatus,
@@ -19,7 +19,7 @@ const DAYS_PER_WEEK = 7;
 
 /**
  * 근거 지표 값(Figma 119:2397). unit으로 표기를 정한다: count는 단위 없는 숫자("214"),
- * rate는 대시보드 % 표기("33.2%", 0·1도 "0.0%"·"100.0%"), times는 대시보드 배수 표기("1.51배").
+ * rate는 대시보드 % 표기("33.2%", 0·1도 "0.0%"·"100.0%"), times는 대시보드 배수의 숫자 부분("1.51", 단위는 지표 이름의 "(배)", Figma 119:2397).
  * unit이 없거나 모르는 값이면 단위를 추측하지 않고 숫자를 그대로 보인다.
  */
 export function formatEvidenceValue({
@@ -32,7 +32,7 @@ export function formatEvidenceValue({
     case 'rate':
       return formatRate(value);
     case 'times':
-      return formatRatioTimes(value);
+      return formatRatioNumber(value);
     default:
       return String(value);
   }

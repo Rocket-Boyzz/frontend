@@ -76,7 +76,12 @@ export function formatCountDelta(current: number, previous: number): string {
 
 /** 1.509 → "1.51배" */
 export function formatRatioTimes(ratio: number): string {
-  return `${ratio.toFixed(2)}배`;
+  return `${formatRatioNumber(ratio)}배`;
+}
+
+/** 배수의 숫자 부분. 소수 둘째 자리 고정(1.509 → "1.51", 2 → "2.00"). 단위가 따로 적힌 자리에 쓴다. */
+export function formatRatioNumber(ratio: number): string {
+  return ratio.toFixed(2);
 }
 
 /** 0.094 → "+9.4%" */

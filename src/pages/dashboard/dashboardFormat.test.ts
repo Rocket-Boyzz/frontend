@@ -12,6 +12,7 @@ import {
   formatPriceRange,
   formatPriceRangeShort,
   formatRate,
+  formatRatioNumber,
   formatRatioTimes,
   formatSignedPercent,
   formatWeekRange,
@@ -60,6 +61,10 @@ describe('ROC-53 대시보드 숫자 표기(Figma 116:2005·124:2466)', () => {
 
   it('배수는 "1.51배", 부호 있는 %는 "+9.4%"', () => {
     expect(formatRatioTimes(1.509)).toBe('1.51배');
+    // 배수 숫자 부분(소수 둘째 자리 고정). AI 인사이트 근거 표는 지표 이름에 "(배)"가 있어 숫자만 쓴다(ROC-61).
+    expect(formatRatioNumber(1.509)).toBe('1.51');
+    expect(formatRatioNumber(0.85)).toBe('0.85');
+    expect(formatRatioNumber(2)).toBe('2.00');
     expect(formatSignedPercent(0.094)).toBe('+9.4%');
     expect(formatSignedPercent(-0.05)).toBe('−5.0%');
   });
