@@ -4,6 +4,7 @@ import { renderInRouter } from '../../test/renderInRouter';
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_DASHBOARD_PERIODS,
+  mockEmptyPeriodMetrics,
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
 import { InsightsTab, type InsightsTabProps } from './InsightsTab';
@@ -135,5 +136,17 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
     expect(panel.queryByText(/^표본이 적어요/)).not.toBeInTheDocument();
     expect(panel.queryByRole('button', { name: '리포트 만들기' })).not.toBeInTheDocument();
     expect(panel.getByRole('link', { name: '대시보드에서 지표 보기' })).toBeInTheDocument();
+  });
+
+  it('ROC-181 진열일 이후부터 고른 기간에 반응이 없으면 "고른 기간에 수집된 반응이 없습니다."를 보인다', () => {
+    const lastWeek = MOCK_DASHBOARD_PERIODS[MOCK_DASHBOARD_PERIODS.length - 1];
+    renderTab({
+      selectedPeriodId: lastWeek.id,
+      metrics: mockEmptyPeriodMetrics(PRODUCT.id, lastWeek, 'week'),
+    });
+    const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+    expect(panel.getByText('고른 기간에 수집된 반응이 없습니다.')).toBeInTheDocument();
+    expect(panel.queryByText('아직 수집된 반응이 없습니다.')).not.toBeInTheDocument();
+    expect(panel.queryByRole('button', { name: '리포트 만들기' })).not.toBeInTheDocument();
   });
 });

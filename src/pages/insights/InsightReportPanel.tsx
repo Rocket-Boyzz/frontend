@@ -51,6 +51,11 @@ export interface InsightReportPanelProps {
    * 데이터 없음 안내(NO_DATA 화면과 같은 문구)를 보이고 리포트 만들기 버튼을 두지 않는다.
    */
   hasCollectedData?: boolean;
+  /**
+   * 고른 기간이 진열일 이후에 시작하는지(운영 기간 일부만 고름). 그렇다면 반응 없음 안내를
+   * "고른 기간에 수집된 반응이 없습니다."로 보인다(ROC-181, 대시보드 빈 상태와 같은 기준).
+   */
+  isPartialPeriod?: boolean;
 }
 
 /** 소표본 경고를 보이는 칸 상태: 요청 전·생성 중·완료. 실패 안내에는 겹쳐 보이지 않는다. */
@@ -71,6 +76,9 @@ const UNVERIFIED_MESSAGE = '검사를 통과하지 못한 리포트라 표시하
 /** 실패 응답에 error가 없을 때 */
 const UNKNOWN_FAILURE_MESSAGE = '잠시 후 다시 시도해 주세요.';
 const DASHBOARD_STILL_AVAILABLE = '위 판정 카드와 대시보드 탭의 지표는 그대로 볼 수 있어요.';
+/** 반응 없음 안내. 대시보드 빈 상태(NoCollectedData)와 같은 문구·기준이다(ROC-181). */
+const NO_DATA_LEAD = '아직 수집된 반응이 없습니다.';
+const NO_DATA_IN_PERIOD_LEAD = '고른 기간에 수집된 반응이 없습니다.';
 
 type View =
   | { kind: 'idle' }
@@ -129,6 +137,7 @@ export function InsightReportPanel({
   hasJudgements = false,
   isSmallSample = false,
   hasCollectedData = true,
+  isPartialPeriod = false,
 }: InsightReportPanelProps) {
   const titleId = useId();
   const view = viewOf(state, hasCollectedData);
@@ -161,6 +170,7 @@ export function InsightReportPanel({
         onRetry={onRetry}
         hasJudgements={hasJudgements}
         isSmallSample={isSmallSample}
+        isPartialPeriod={isPartialPeriod}
       />
     </section>
   );
@@ -211,12 +221,14 @@ function PanelBody({
   onRetry,
   hasJudgements,
   isSmallSample,
+  isPartialPeriod,
 }: {
   view: View;
   reportMeta: InsightReportPanelProps['reportMeta'];
   onRetry: () => void;
   hasJudgements: boolean;
   isSmallSample: boolean;
+  isPartialPeriod: boolean;
 }) {
   const stillAvailable = hasJudgements && DASHBOARD_STILL_AVAILABLE;
   switch (view.kind) {
@@ -276,7 +288,7 @@ function PanelBody({
     case 'noData':
       return (
         <>
-          <Notice>아직 수집된 반응이 없습니다.</Notice>
+          <Notice>{isPartialPeriod ? NO_DATA_IN_PERIOD_LEAD : NO_DATA_LEAD}</Notice>
           <div>
             <DashboardLink />
           </div>
