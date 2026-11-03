@@ -28,6 +28,7 @@ export {
   type SelectTileOption,
 } from './SelectTileGroup';
 export { Skeleton, SkeletonGroup, type SkeletonGroupProps, type SkeletonProps } from './Skeleton';
+export { StepList, type StepListProps } from './StepList';
 export { TabChip, type TabChipProps } from './TabChip';
 export {
   Toast,

@@ -1,4 +1,5 @@
-import { periodOptions, toSeoulDate } from './dashboardPeriods';
+import { formatRate, formatSignedPercent } from './dashboardFormat';
+import { collectionDays, periodOptions, toSeoulDate } from './dashboardPeriods';
 import {
   AGE_GROUPS,
   crossGroup,
@@ -9,9 +10,11 @@ import {
 import type {
   CompanyProduct,
   DashboardPeriod,
+  Judgement,
   ProductMetrics,
   ProposedDashboardMetrics,
   SegmentMetric,
+  ServerJudgement,
   TrendPoint,
   TrendUnit,
 } from './dashboardTypes';
@@ -533,6 +536,18 @@ export function mockProductMetrics(
       { text: '22.9%', emphasis: true },
       { text: '로 매주 낮아졌습니다.' },
     ];
+    // Figma 119:2356 서버 판정 카드(ROC-61). 주별·일별 모두 같다.
+    proposed.judgements = MOCK_SERVER_JUDGEMENTS;
+  }
+  if (uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS) {
+    // Figma 382:3912: 고른 기간이 소표본이면 서버 판정 카드 5장이 모두 판정 보류다(ROC-61).
+    proposed.judgements = smallSampleJudgements({
+      uniqueViewers,
+      conversionRate,
+      interval: proposed.conversionInterval,
+      collectionDay: collectionDays(product?.listedAt ?? '', period.to),
+      pricePosition: base.pricePosition,
+    });
   }
 
   return {
@@ -552,6 +567,85 @@ export function mockProductMetrics(
     proposed,
   };
 }
+
+const HELD_JUDGEMENT: Judgement = { tone: 'negative', label: '판정 보류' };
+
+/**
+ * 소표본(고유 조회자 30명 미만) 기간의 서버 판정 카드(Figma 382:3912 문구). 서버 판정 자리라 목에서 만든다.
+ * 가격 평가 응답은 목 지표에 없어 "응답 적음"으로 둔다.
+ */
+function smallSampleJudgements(values: {
+  uniqueViewers: number;
+  conversionRate: number | null;
+  interval?: { lower: number; upper: number };
+  collectionDay: number;
+  pricePosition?: ProposedDashboardMetrics['pricePosition'];
+}): ServerJudgement[] {
+  const { uniqueViewers, conversionRate, interval, collectionDay, pricePosition } = values;
+  const rate = [
+    `전환율 ${formatRate(conversionRate)}`,
+    interval && `(95% 구간 ${formatRate(interval.lower)}~${formatRate(interval.upper)})`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const price = [
+    // ADR-035: pricePosition 값은 카테고리 중앙값으로 해석한다(필드 이름 변경은 ROC-179). Figma 382:3932 표기.
+    pricePosition && `중앙값 대비 ${formatSignedPercent(pricePosition.diffRate)}`,
+    '가격 평가 응답 적음',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return [
+    {
+      key: 'sample',
+      label: '표본 충분도',
+      basis: `고유 조회자 ${uniqueViewers}명 (${SMALL_SAMPLE_MIN_VIEWERS}명 미만)`,
+    },
+    { key: 'category', label: '카테고리 대비 반응', basis: `${rate} · 표본 부족` },
+    { key: 'trend', label: '기간 추이', basis: `수집 ${collectionDay}일째 · 표본 부족` },
+    {
+      key: 'target',
+      label: '핵심 타깃',
+      basis: `모든 고객군 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만 · 고객군별 결론 없음`,
+    },
+    { key: 'price', label: '가격 검토 방향', basis: price },
+  ].map((card) => ({ ...card, judgement: HELD_JUDGEMENT }));
+}
+
+/** 첫 상품 전체 기간의 서버 판정 카드(Figma 119:2357~119:2377 문구 그대로) */
+const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
+  {
+    key: 'sample',
+    label: '표본 충분도',
+    judgement: { tone: 'positive', label: '판정 가능' },
+    basis: '고유 조회자 214명 (100명 이상)',
+  },
+  {
+    key: 'category',
+    label: '카테고리 대비 반응',
+    judgement: { tone: 'positive', label: '높음' },
+    basis: '전환율 구간 하한 27.2% > 기존 상품 평균 22.0%',
+  },
+  {
+    key: 'trend',
+    label: '기간 추이',
+    judgement: { tone: 'caution', label: '안정' },
+    basis: '1주차 32.3% → 3주차 22.9%, 구간 겹침 · 1주차 조회자 비중 38%',
+  },
+  {
+    key: 'target',
+    label: '핵심 타깃',
+    judgement: { tone: 'positive', label: '후보 있음' },
+    basis: '20대, 20대·여',
+  },
+  {
+    key: 'price',
+    label: '가격 검토 방향',
+    judgement: { tone: 'positive', label: '현재 가격 유지 검토' },
+    // 가격 위치는 중앙값 기준(ADR-035). Figma 119:2381 표기 그대로다.
+    basis: '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
+  },
+];
 
 /** 목 조회 지연. 실제 조회처럼 로딩 상태가 잠깐 보이게 한다. */
 const MOCK_DELAY_MS = 300;

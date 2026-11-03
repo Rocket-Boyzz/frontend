@@ -128,6 +128,23 @@ export interface ProposedDashboardMetrics {
   segmentIntervals?: { group: string; lower: Ratio; upper: Ratio }[];
   /** 핵심 타깃 후보 고객군 group(예: "20대", "20대·여"). 소표본 고객군은 들어가지 않는다. */
   keyTargetGroups?: string[];
+  /**
+   * 서버 판정 카드(ROC-61, Figma 119:2356: 표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향).
+   * AI 인사이트 탭 위에 받은 순서대로 그린다. 판정과 근거 문장은 서버가 만들고 AI는 계산하지 않는다.
+   * 명세 미반영·제안 중(ADR-037 제안, 2026-11-03).
+   */
+  judgements?: ServerJudgement[];
+}
+
+/** 서버 판정 카드 한 장. 명세 미반영·제안 중(ADR-037 제안, 2026-11-03). */
+export interface ServerJudgement {
+  /** "sample"·"category"·"trend"·"target"·"price" 같은 안정 식별자 */
+  key: string;
+  /** "표본 충분도" */
+  label: string;
+  judgement: Judgement;
+  /** "고유 조회자 214명 (100명 이상)" */
+  basis: string;
 }
 
 /** BE-API §10 GET /company/products/{productId}/metrics?from&to&unit 응답 + ADR-029 제안 필드. */

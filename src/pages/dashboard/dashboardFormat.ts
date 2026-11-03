@@ -1,5 +1,5 @@
 import { formatPrice } from '../../components/shop/formatPrice';
-import type { DashboardPeriod, Ratio, TrendUnit } from './dashboardTypes';
+import type { CompanyProduct, DashboardPeriod, Ratio, TrendUnit } from './dashboardTypes';
 
 /*
  * SCR-023 숫자 표기(ROC-53). Figma 116:2005(주별)·124:2466(일별) 표기를 한곳에 모았다.
@@ -13,6 +13,12 @@ const NUMBER = new Intl.NumberFormat('ko-KR');
 export const EMPTY_VALUE = '-';
 /** EMPTY_VALUE의 뜻. 툴팁·화면 읽기 프로그램용 */
 export const EMPTY_RATE_LABEL = '조회자 없음';
+
+/** 상품 진열 상태 문구(BE-API §7 status) */
+export const PRODUCT_STATUS_LABEL: Record<CompanyProduct['status'], string> = {
+  listed: '진열 중',
+  hidden: '진열 중단',
+};
 
 /**
  * 소수 셋째 자리 비율 → 천분율 정수. 0.145 * 1000이 144.99999…처럼 나오는 부동소수 표현만 정리하며,
@@ -70,7 +76,12 @@ export function formatCountDelta(current: number, previous: number): string {
 
 /** 1.509 → "1.51배" */
 export function formatRatioTimes(ratio: number): string {
-  return `${ratio.toFixed(2)}배`;
+  return `${formatRatioNumber(ratio)}배`;
+}
+
+/** 배수의 숫자 부분. 소수 둘째 자리 고정(1.509 → "1.51", 2 → "2.00"). 단위가 따로 적힌 자리에 쓴다. */
+export function formatRatioNumber(ratio: number): string {
+  return ratio.toFixed(2);
 }
 
 /** 0.094 → "+9.4%" */
