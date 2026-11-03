@@ -13,7 +13,7 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
-import { NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
+import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
 import { hasCollectedData, isSmallSample } from './dashboardGroups';
 import { collectionDays } from './dashboardPeriods';
 import { RateText } from './RateText';
@@ -121,7 +121,14 @@ export function DemandDashboard(props: DemandDashboardProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <ProductBar {...props} product={product} />
+      <div className="flex flex-col gap-2">
+        <ProductBar {...props} product={product} />
+        {isMetricsLoading ? (
+          <CollectionBasisSkeleton />
+        ) : (
+          !error && metrics && <CollectionBasisCaption collection={metrics.collection} />
+        )}
+      </div>
       {isMetricsLoading ? (
         <MetricsSkeleton />
       ) : error ? (
@@ -461,30 +468,42 @@ function SkeletonField({ className }: { className: string }) {
 function DashboardSkeleton() {
   return (
     <SkeletonGroup label="대시보드를 불러오는 중" className="flex flex-col gap-5">
-      <div className="flex flex-col gap-4 pt-2 xl:flex-row xl:items-end xl:justify-between">
-        <div className="flex items-center gap-3.5">
-          <Skeleton className="size-16 shrink-0" />
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-60 max-w-full" />
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4 pt-2 xl:flex-row xl:items-end xl:justify-between">
+          <div className="flex items-center gap-3.5">
+            <Skeleton className="size-16 shrink-0" />
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-60 max-w-full" />
+            </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <SkeletonField className="w-full xl:w-50" />
-          <SkeletonField className="min-w-0 flex-1 xl:w-60 xl:flex-none" />
-          <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-3 w-14 max-xl:hidden" />
-            <div className="flex gap-1">
-              <div className="flex h-9 w-14 items-center justify-center rounded-pill border border-line2 bg-surface">
-                <Skeleton className="h-3 w-6" />
+          <div className="flex flex-wrap items-end gap-3">
+            <SkeletonField className="w-full xl:w-50" />
+            <SkeletonField className="min-w-0 flex-1 xl:w-60 xl:flex-none" />
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-3 w-14 max-xl:hidden" />
+              <div className="flex gap-1">
+                <div className="flex h-9 w-14 items-center justify-center rounded-pill border border-line2 bg-surface">
+                  <Skeleton className="h-3 w-6" />
+                </div>
+                <Skeleton className="h-9 w-14 rounded-pill" />
               </div>
-              <Skeleton className="h-9 w-14 rounded-pill" />
             </div>
           </div>
         </div>
+        <CollectionBasisSkeleton />
       </div>
       <MetricsSkeletonBody />
     </SkeletonGroup>
+  );
+}
+
+/** 수집 기준 캡션 자리(Figma 378:3903, 383×12.6) */
+function CollectionBasisSkeleton() {
+  return (
+    <div data-testid="collection-basis-skeleton">
+      <Skeleton className="h-3 w-96 max-w-full" />
+    </div>
   );
 }
 

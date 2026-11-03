@@ -4,6 +4,7 @@ import { ROUTES } from '../../routes/paths';
 import { SAMPLE_DECISION_MIN_VIEWERS, SMALL_SAMPLE_MIN_VIEWERS } from './dashboardGroups';
 import { formatCount } from './dashboardFormat';
 import { toSeoulDate } from './dashboardPeriods';
+import type { ProductMetrics } from './dashboardTypes';
 
 /*
  * SCR-023 표본·수집 상태(ROC-57, FR-038·BR-009). 수집 데이터 없음(Figma 122:2114)과 표본 부족·판정 보류(122:2433).
@@ -31,8 +32,8 @@ export function NoCollectedData({ statusLabel, listedAt }: NoCollectedDataProps)
       </p>
       <p className="text-body-sm text-cap">
         소비자가 장보기에서 상품을 보고 상세를 열면 지표가 쌓이기 시작해요. 조회자{' '}
-        {SMALL_SAMPLE_MIN_VIEWERS}명부터 예비 판정, {SAMPLE_DECISION_MIN_VIEWERS}명부터 판정할 수
-        있어요.
+        {SMALL_SAMPLE_MIN_VIEWERS}명부터 ‘표본 적음’으로 참고 판정, {SAMPLE_DECISION_MIN_VIEWERS}
+        명부터 판정할 수 있어요.
       </p>
       <Link to={ROUTES.bizAdmin.path} className={buttonClassName({ variant: 'default' })}>
         상품·진열 요청 보기
@@ -42,14 +43,31 @@ export function NoCollectedData({ statusLabel, listedAt }: NoCollectedDataProps)
 }
 
 /**
- * 표본 부족·판정 보류 안내(Figma 122:2433 Notice Warn). 고유 조회자 30명 미만이면 수치는 보이되
- * 높음·낮음 판정과 AI 인사이트 생성을 멈춘다는 것을 알린다(BR-009, ADR-016).
+ * 표본 부족·판정 보류 안내(Figma 122:2741 Notice Warn). 고른 기간의 고유 조회자가 30명 미만이면 결과는 참고만 하도록 알린다
+ * (BR-009, ADR-016). AI 인사이트는 막지 않고 표본이 적다는 표시와 함께 만든다(2026-11-03 사용자 결정).
  */
 export function SampleHeldNotice({ uniqueViewers }: { uniqueViewers: number }) {
   return (
     <Notice tone="warn">
-      표본 보류 · 고유 조회자 {formatCount(uniqueViewers)}({SMALL_SAMPLE_MIN_VIEWERS}명 미만).
-      전환율·고객군·비교 지표는 표시하지만 ‘높음/낮음’ 판정과 AI 인사이트 생성은 멈춥니다.
+      표본 보류 · 고른 기간의 고유 조회자 {formatCount(uniqueViewers)}({SMALL_SAMPLE_MIN_VIEWERS}명
+      미만). 결과는 참고만 하고, AI 인사이트는 표본이 적다는 표시와 함께 만들어요.
     </Notice>
+  );
+}
+
+/**
+ * 수집 기준 캡션(FR-038, Figma 378:3893). 분석 조건(상품·기간 선택) 줄 바로 아래 8px에 Caption(text/caption)으로 둔다.
+ * 진열일 부분은 끊기지 않게 묶어, 좁은 화면에서는 "… 가상 구매 ·" 뒤에서 줄이 바뀐다(Figma 모바일 378:3901의 줄바꿈과 같은 결과).
+ */
+export function CollectionBasisCaption({
+  collection,
+}: {
+  collection: ProductMetrics['collection'];
+}) {
+  return (
+    <p className="text-caption break-keep text-cap">
+      수집 기준: {collection.basis} ·{' '}
+      <span className="whitespace-nowrap">{toSeoulDate(collection.listedAt)} 진열부터 수집</span>
+    </p>
   );
 }
