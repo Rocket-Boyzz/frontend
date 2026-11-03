@@ -1,3 +1,4 @@
+import { formatRate, formatSignedPercent } from './dashboardFormat';
 import { periodOptions, toSeoulDate } from './dashboardPeriods';
 import {
   AGE_GROUPS,
@@ -9,6 +10,7 @@ import {
 import type {
   CompanyProduct,
   DashboardPeriod,
+  Judgement,
   ProductMetrics,
   ProposedDashboardMetrics,
   SegmentMetric,
@@ -537,6 +539,16 @@ export function mockProductMetrics(
     // Figma 119:2356 서버 판정 카드(ROC-61). 주별·일별 모두 같다.
     proposed.judgements = MOCK_SERVER_JUDGEMENTS;
   }
+  if (uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS) {
+    // Figma 382:3912: 고른 기간이 소표본이면 서버 판정 카드 5장이 모두 판정 보류다(ROC-61).
+    proposed.judgements = smallSampleJudgements({
+      uniqueViewers,
+      conversionRate,
+      interval: proposed.conversionInterval,
+      collectionDay: daysFromListed(toSeoulDate(product?.listedAt ?? ''), period.to),
+      pricePosition: base.pricePosition,
+    });
+  }
 
   return {
     productId,
@@ -554,6 +566,57 @@ export function mockProductMetrics(
     segments,
     proposed,
   };
+}
+
+/** 진열한 날(Asia/Seoul)을 1일째로 센 수집 일수(Figma "수집 6일째") */
+function daysFromListed(listedDate: string, date: string): number {
+  return (
+    Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${listedDate}T00:00:00Z`)) / DAY_MS) +
+    1
+  );
+}
+
+const HELD_JUDGEMENT: Judgement = { tone: 'negative', label: '판정 보류' };
+
+/**
+ * 소표본(고유 조회자 30명 미만) 기간의 서버 판정 카드(Figma 382:3912 문구). 서버 판정 자리라 목에서 만든다.
+ * 가격 평가 응답은 목 지표에 없어 "응답 적음"으로 둔다.
+ */
+function smallSampleJudgements(values: {
+  uniqueViewers: number;
+  conversionRate: number | null;
+  interval?: { lower: number; upper: number };
+  collectionDay: number;
+  pricePosition?: ProposedDashboardMetrics['pricePosition'];
+}): ServerJudgement[] {
+  const { uniqueViewers, conversionRate, interval, collectionDay, pricePosition } = values;
+  const rate = [
+    `전환율 ${formatRate(conversionRate)}`,
+    interval && `(95% 구간 ${formatRate(interval.lower)}~${formatRate(interval.upper)})`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const price = [
+    pricePosition && `중앙값 대비 ${formatSignedPercent(pricePosition.diffRate)}`,
+    '가격 평가 응답 적음',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return [
+    {
+      key: 'sample',
+      label: '표본 충분도',
+      basis: `고유 조회자 ${uniqueViewers}명 (${SMALL_SAMPLE_MIN_VIEWERS}명 미만)`,
+    },
+    { key: 'category', label: '카테고리 대비 반응', basis: `${rate} · 표본 부족` },
+    { key: 'trend', label: '기간 추이', basis: `수집 ${collectionDay}일째 · 표본 부족` },
+    {
+      key: 'target',
+      label: '핵심 타깃',
+      basis: `모든 고객군 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만 · 고객군별 결론 없음`,
+    },
+    { key: 'price', label: '가격 검토 방향', basis: price },
+  ].map((card) => ({ ...card, judgement: HELD_JUDGEMENT }));
 }
 
 /** 첫 상품 전체 기간의 서버 판정 카드(Figma 119:2357~119:2377 문구 그대로) */

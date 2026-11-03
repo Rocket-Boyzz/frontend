@@ -1,11 +1,13 @@
 import { ApiError } from '../../api/apiError';
 import { createUuidV4 } from '../../utils/uuid';
-import { formatCount, formatRate } from '../dashboard/dashboardFormat';
+import { formatPrice } from '../../components/shop/formatPrice';
+import { formatCount, formatRate, formatSignedPercent } from '../dashboard/dashboardFormat';
+import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { MOCK_COMPANY_PRODUCTS, mockProductMetrics } from '../dashboard/dashboardMocks';
 import { DEFAULT_PERIOD_ID } from '../dashboard/dashboardPeriods';
 import type { DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
-import { isSmallSampleCore } from './insightFormat';
-import type { AiError, InsightJob, InsightResult } from './insightTypes';
+import { formatReportSpan, isSmallSampleCore } from './insightFormat';
+import type { AiError, InsightEvidence, InsightJob, InsightResult } from './insightTypes';
 import type { InsightJobApi } from './useInsightJob';
 
 /*
@@ -88,38 +90,75 @@ export const MOCK_NO_DATA: AiError = {
 };
 
 /**
- * 소표본(고유 조회자 30명 미만) 기간의 목 리포트. 숫자는 그 기간 목 지표(core·conversionRate)에서 가져온다.
- * AIR-008·009를 지킨다: 금지 표현이 없고, 고객군 결론·핵심 타깃·가격 판단을 내리지 않으며 참고용임을 밝힌다.
+ * 소표본(고유 조회자 30명 미만) 기간의 목 리포트. 문장 구성은 Figma 382:4168을 따르고, 숫자는 그 기간 목 지표에서 가져온다.
+ * AIR-008·009를 지킨다: 금지 표현이 없고, 고객군 결론·핵심 타깃·가격 방향을 정하지 않으며 참고용임을 밝힌다.
  */
 export function mockSmallSampleInsightResult(
   metrics: ProductMetrics,
   traceId: string,
 ): InsightResult {
-  const { core, conversionRate, range } = metrics;
+  const { core, conversionRate, range, proposed = {} } = metrics;
   const viewers = formatCount(core.uniqueViewers);
   const buyers = formatCount(core.uniqueBuyers);
+  const span = formatReportSpan(range);
+  const interval = proposed.conversionInterval;
+  const intervalText = interval && `${formatRate(interval.lower)}~${formatRate(interval.upper)}`;
+  const rateText = intervalText
+    ? `${formatRate(conversionRate)}(95% 구간 ${intervalText})`
+    : formatRate(conversionRate);
+  const baseline = proposed.categoryBaseline;
+  const baselineText = baseline
+    ? `${baseline.categoryName} 기존 상품 평균 ${formatRate(baseline.conversionRate)}와`
+    : '기존 상품 평균과';
+  const price = proposed.pricePosition;
+  const impression = proposed.impression;
+
+  const evidence: InsightEvidence[] = [
+    { metric: '고유 조회자 수', value: core.uniqueViewers, unit: 'count' },
+    { metric: '고유 구매자 수', value: core.uniqueBuyers, unit: 'count' },
+    { metric: '가상 구매 전환율', value: conversionRate ?? 0, unit: 'rate' },
+  ];
+  if (baseline) {
+    evidence.push({
+      metric: '기존 상품 대비 상대 반응 (배)',
+      value: baseline.ratio,
+      unit: 'times',
+    });
+  }
+  if (impression?.viewRate != null) {
+    evidence.push({ metric: '노출 대비 조회율', value: impression.viewRate, unit: 'rate' });
+  }
+
   return {
     traceId,
     attempts: 1,
     insight: {
-      conclusion: `고유 조회자가 ${viewers}이라 아직 수요를 판단하기 이릅니다. 지금 수치는 참고로만 보고, 조회자가 30명 이상 모인 뒤 리포트를 다시 만들어 확인하는 것을 권합니다.`,
-      summary: `${range.from} ~ ${range.to} 동안 조회자 ${viewers} 중 ${buyers}이 가상 구매해 전환율은 ${formatRate(conversionRate)}입니다. 표본이 30명 미만이라 기존 상품과 비교한 높음·낮음 판정은 하지 않았습니다.`,
-      evidence: [
-        { metric: '고유 조회자 수', value: core.uniqueViewers, unit: 'count' },
-        { metric: '고유 구매자 수', value: core.uniqueBuyers, unit: 'count' },
-        { metric: '가상 구매 전환율', value: conversionRate ?? 0, unit: 'rate' },
-      ],
-      target: '고객군별 조회자가 모두 30명 미만이라 핵심 타깃 후보를 정하지 않았습니다.',
-      improve:
-        '표본이 적어 가격 반응을 판단할 근거가 부족합니다. 지금은 가격을 바꾸기보다 조회자를 더 모으는 것이 먼저입니다.',
-      limit: `고유 조회자 ${viewers}으로 상품 전체와 모든 고객군이 소표본입니다. 이 리포트의 수치는 참고용이며 결론에 쓰지 않았습니다.`,
-      risk: '가상 구매는 실제 결제와 다를 수 있고, 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.',
+      conclusion: `표본이 적어 출시 여부나 핵심 타깃을 판단하기 어렵습니다. ${span} 동안 고유 조회자 ${viewers}이 모였고, 수치는 참고로만 보고 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 이상 모인 뒤 다시 확인하는 것을 권합니다.`,
+      summary: `${span} 동안 조회자 ${viewers} 중 ${buyers}이 가상 구매해 전환율은 ${rateText}입니다. 구간이 넓어 ${baselineText} 비교한 높음/낮음 판정은 하지 않았습니다.`,
+      evidence,
+      target: `표본이 적어 고객군별 결론을 내리지 않았습니다. 연령대×성별 모든 칸의 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만이라, 어느 고객군이 핵심 타깃인지 판단하기 어렵습니다.`,
+      improve: price
+        ? `테스트 가격은 중앙값 ${formatPrice(price.averagePrice)}보다 ${formatSignedPercent(price.diffRate)} 차이가 납니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.`
+        : '가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+      limit: `고른 기간의 고유 조회자는 ${viewers}으로 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만입니다.${intervalText ? ` 전환율 구간(${intervalText})이 넓어` : ''} 지금 수치로는 수요를 판단하기 어렵습니다.`,
+      risk: '가상 구매는 실제 결제와 다를 수 있습니다. 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.',
       next: [
-        '조회자를 30명 이상 모은 뒤 리포트를 다시 만들어 판정 확인',
-        '노출 대비 조회율을 점검해 상세 조회가 적은 원인 확인',
+        `고유 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 이상 모일 때까지 수집을 이어 간 뒤 리포트 다시 만들기`,
+        ...(impression?.viewRate != null
+          ? [
+              `노출 대비 조회율이 ${formatRate(impression.viewRate)}에 그친 원인(상품명·대표 이미지) 점검`,
+            ]
+          : []),
+        '조회자 100명 이상이 모이면 고객군별 반응 다시 확인',
       ],
     },
-    checks: { schema: 'pass', numbers: 'pass', bannedPhrases: 'pass', smallSample: 'pass' },
+    checks: {
+      schema: 'pass',
+      numbers: 'pass',
+      bannedPhrases: 'pass',
+      smallSample: 'pass',
+      judgement: 'pass',
+    },
     generatedAt: '2026-10-26T00:12:00Z',
   };
 }

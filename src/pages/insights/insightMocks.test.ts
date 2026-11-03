@@ -52,12 +52,22 @@ describe('ROC-61 목 인사이트 API(202 + jobId, 작업 조회)', () => {
     const { core } = mockProductMetrics(THIRD.id, LAST_WEEK, 'week')!;
     expect(core.uniqueViewers).toBeLessThan(30);
     const insight = done.result!.insight;
-    expect(insight.evidence).toEqual([
+    expect(insight.evidence.slice(0, 3)).toEqual([
       { metric: '고유 조회자 수', value: core.uniqueViewers, unit: 'count' },
       { metric: '고유 구매자 수', value: core.uniqueBuyers, unit: 'count' },
       { metric: '가상 구매 전환율', value: expect.any(Number), unit: 'rate' },
     ]);
-    expect(insight.target).toContain('핵심 타깃 후보를 정하지 않았습니다');
+    // Figma 382:4168 문장 구성
+    expect(insight.target).toBe(
+      '표본이 적어 고객군별 결론을 내리지 않았습니다. 연령대×성별 모든 칸의 조회자가 30명 미만이라, 어느 고객군이 핵심 타깃인지 판단하기 어렵습니다.',
+    );
+    expect(insight.conclusion).toMatch(
+      /^표본이 적어 출시 여부나 핵심 타깃을 판단하기 어렵습니다\./,
+    );
+    expect(insight.next[0]).toBe(
+      '고유 조회자가 30명 이상 모일 때까지 수집을 이어 간 뒤 리포트 다시 만들기',
+    );
+    expect(done.result!.checks.judgement).toBe('pass');
     expect(insight.conclusion).toContain(`${core.uniqueViewers}명`);
     // AIR-008: 금지 표현을 쓰지 않는다
     const text = JSON.stringify(insight);
@@ -68,5 +78,28 @@ describe('ROC-61 목 인사이트 API(202 + jobId, 작업 조회)', () => {
     const a = (await pollAll(FIRST.id)).jobs[0].traceId;
     const b = (await pollAll(FIRST.id)).jobs[0].traceId;
     expect(a).not.toBe(b);
+  });
+});
+
+describe('ROC-61 소표본 조합의 서버 판정 카드(Figma 382:3912)', () => {
+  it('5장 모두 "판정 보류"이고 근거는 그 기간 숫자로 쓴다', () => {
+    const metrics = mockProductMetrics(THIRD.id, LAST_WEEK, 'week')!;
+    const cards = metrics.proposed?.judgements ?? [];
+    expect(cards.map((card) => card.label)).toEqual([
+      '표본 충분도',
+      '카테고리 대비 반응',
+      '기간 추이',
+      '핵심 타깃',
+      '가격 검토 방향',
+    ]);
+    for (const card of cards) {
+      expect(card.judgement).toEqual({ tone: 'negative', label: '판정 보류' });
+    }
+    const n = metrics.core.uniqueViewers;
+    expect(cards[0].basis).toBe(`고유 조회자 ${n}명 (30명 미만)`);
+    expect(cards[1].basis).toMatch(/^전환율 \d+\.\d% \(95% 구간 \d+\.\d%~\d+\.\d%\) · 표본 부족$/);
+    expect(cards[2].basis).toBe('수집 21일째 · 표본 부족');
+    expect(cards[3].basis).toBe('모든 고객군 30명 미만 · 고객군별 결론 없음');
+    expect(cards[4].basis).toBe('가격 평가 응답 적음');
   });
 });
