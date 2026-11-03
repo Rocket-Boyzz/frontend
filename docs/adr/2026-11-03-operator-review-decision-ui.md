@@ -13,8 +13,8 @@ SCR-026의 가격 참고는 `/categories/*/price-stats`가 기업 전용이라 �
 
 ## 결정
 
-- 승인·반려 성공: 바로 목록(`/admin`)으로 이동해 Toast를 띄운다. 목록·건수 쿼리는 기다리지 않고 무효화해 목록 화면에서 다시 받는다. 상세 캐시는 지운다.
-- 409 `REVIEW_ALREADY_DECIDED`: 상세 화면에 머문다. 상세·목록·건수를 다시 불러오고, '검토 결과' 위에 Notice(error)로 "다른 운영자가 먼저 처리한 요청이에요."를 보인다. 승인·반려 중 404 `NOT_FOUND`도 같은 방식으로 다시 불러온다.
+- 승인·반려 성공: 바로 목록(`/admin`)으로 이동해 Toast를 띄운다. 목록·건수 쿼리는 기다리지 않고 무효화해 목록 화면에서 다시 받는다. 상세 캐시는 이동 직후 지우는데, 아직 붙어 있는 상세 조회가 처리 후 상태로 한 번 더 받아 둔다.
+- 409 `REVIEW_ALREADY_DECIDED`: 상세 화면에 머문다. 상세는 다시 불러오고 목록·건수는 무효화해 목록 화면에서 다시 받는다. '검토 결과' 위에 Notice(error)로 "다른 운영자가 먼저 처리한 요청이에요."를 보인다. 승인·반려 중 404 `NOT_FOUND`도 같은 방식으로 다시 불러온다.
 - 반려 사유 400(`REASON_REQUIRED`, `INVALID_INPUT`의 `reason` 필드): 서버 문구를 사유 입력칸 오류로 보이고, 사유를 고치면 지운다.
 - 그 밖의 실패(409 `CONFLICT`·403·네트워크·5xx): 오류를 보이고 버튼을 다시 누를 수 있게 둔다. 처리 중에는 승인·반려 버튼을 막는다. `Idempotency-Key`는 보내지 않는다(ADR-012).
 - 주소의 id가 uuid 형식이 아니면 요청하지 않고 '찾을 수 없음'을 보인다(서버는 400).
@@ -34,7 +34,7 @@ SCR-026의 가격 참고는 `/categories/*/price-stats`가 기업 전용이라 �
 
 ## 영향
 
-- 바뀌는 것: `src/pages/admin/ReviewDetailContainer.tsx`, `src/pages/admin/ReviewListContainer.tsx`, `src/pages/admin/ReviewDetailPage.tsx`
+- 바뀌는 것: `src/api/productReviews.ts`, `src/api/categories.ts`, `src/pages/admin/ReviewDetailContainer.tsx`, `src/pages/admin/ReviewDetailPage.tsx`, `src/pages/admin/ReviewListContainer.tsx`, `src/pages/admin/ReviewListPage.tsx`
 - 수정해야 할 문서: 백엔드 API 명세서 §7에 반려 사유 규칙(trim·500자·`INVALID_INPUT`)·`/counts`·상세 응답 모양 반영(backend 담당)
 - 후속 작업: 운영자 가격 참고 연동(백엔드 권한 결정 뒤), QA에 승인·반려·사유 비어 있음·이미 처리됨(409) 시나리오 추가 요청
 
