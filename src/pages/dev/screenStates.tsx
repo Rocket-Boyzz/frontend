@@ -41,6 +41,16 @@ import type {
   ProductImageState,
   SelectedProductImage,
 } from '../biz/productCreateTypes';
+import { InsightsTab, type InsightsTabProps } from '../insights/InsightsTab';
+import {
+  MOCK_AI_UNAVAILABLE,
+  MOCK_BUDGET_EXCEEDED,
+  MOCK_INSIGHT_RESULT,
+  MOCK_NO_DATA,
+  MOCK_RUNNING_TRACE_ID,
+  MOCK_VALIDATION_FAILED,
+} from '../insights/insightMocks';
+import type { InsightJob, InsightPanelState } from '../insights/insightTypes';
 import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
@@ -304,6 +314,33 @@ const bizDashboardProductScreen = (product: CompanyProduct) => {
     metrics: mockProductMetrics(product.id, periods[0], 'week'),
   });
 };
+
+/*
+ * SCR-023 AI 인사이트 탭(ROC-61). 첫 상품 전체 기간 지표(Figma 예시 값) 위에 리포트 칸 상태만 바꿔 그린다.
+ */
+const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
+  <BusinessLayout onLogout={noop}>
+    <BizAdminPage companyName="가온식품" tab="insights" onTabChange={noop}>
+      <InsightsTab
+        products={MOCK_COMPANY_PRODUCTS}
+        selectedProductId={DEV_DASHBOARD_PRODUCT.id}
+        onProductChange={noop}
+        periods={MOCK_DASHBOARD_PERIODS}
+        selectedPeriodId={DEV_DASHBOARD_PERIOD.id}
+        onPeriodChange={noop}
+        metrics={mockProductMetrics(DEV_DASHBOARD_PRODUCT.id, DEV_DASHBOARD_PERIOD, 'week')}
+        insight={{ kind: 'idle' }}
+        onCreateInsight={noop}
+        onRetryInsight={noop}
+        {...props}
+      />
+    </BizAdminPage>
+  </BusinessLayout>
+);
+const insightJob = (job: Omit<InsightJob, 'jobId' | 'type'>): InsightPanelState => ({
+  kind: 'job',
+  job: { jobId: '9d1c7f20-0000-4000-8000-000000000001', type: 'insight', ...job },
+});
 
 /*
  * SCR-025·026 운영자 진열 심사(ROC-50). 운영자 레이아웃 안에 그린다. 데스크톱 전용(Guide D26).
@@ -1191,6 +1228,93 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '수요 검증 대시보드 · 표본 부족(판정 보류, 고유 조회자 23명·수집 6일째)',
     figmaNodes: ['122:2433'],
     render: () => bizDashboardProductScreen(MOCK_HELD_PRODUCT),
+  },
+  {
+    id: 'biz-insights-idle',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 요청 전(리포트 만들기, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizInsightsScreen(),
+  },
+  {
+    id: 'biz-insights-running',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 리포트 생성 중(RUNNING, 2단계 현재·실행 ID)',
+    figmaNodes: ['122:2797'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
+      }),
+  },
+  {
+    id: 'biz-insights-created',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 접수 직후(CREATED, 1단계 현재·실행 ID 없음, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizInsightsScreen({ insight: insightJob({ status: 'CREATED' }) }),
+  },
+  {
+    id: 'biz-insights-completed',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 리포트 생성 완료(한 줄 결론 + 7개 항목)',
+    figmaNodes: ['119:2023'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'COMPLETED',
+          traceId: MOCK_INSIGHT_RESULT.traceId,
+          result: MOCK_INSIGHT_RESULT,
+        }),
+      }),
+  },
+  {
+    id: 'biz-insights-failed',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 리포트 생성 실패(INSIGHT_VALIDATION_FAILED, 실행 ID·다시 시도)',
+    figmaNodes: ['122:2965'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'FAILED',
+          traceId: MOCK_RUNNING_TRACE_ID,
+          error: MOCK_VALIDATION_FAILED,
+        }),
+      }),
+  },
+  {
+    id: 'biz-insights-unavailable',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 리포트 생성 실패(AI_UNAVAILABLE)',
+    figmaNodes: ['122:2965'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'FAILED',
+          traceId: MOCK_RUNNING_TRACE_ID,
+          error: MOCK_AI_UNAVAILABLE,
+        }),
+      }),
+  },
+  {
+    id: 'biz-insights-paused',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 월 예산 상한(AI_BUDGET_EXCEEDED, 생성 일시 중단, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizInsightsScreen({ insight: { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED } }),
+  },
+  {
+    id: 'biz-insights-no-data',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 반응 없음(NO_DATA, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizInsightsScreen({ insight: { kind: 'rejected', error: MOCK_NO_DATA } }),
+  },
+  {
+    id: 'biz-insights-loading',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 처음 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizInsightsScreen({ metrics: undefined, isLoading: true }),
   },
   {
     id: 'admin-login',
