@@ -1,5 +1,8 @@
+import { formatPrice } from '../../components/shop/formatPrice';
 import { formatByteSize } from '../../utils/formatByteSize';
 import { hasFinalConsonant } from '../../utils/koreanParticle';
+import { formatSignedPercent } from '../dashboard/dashboardFormat';
+import type { ReviewPriceStatsOk } from './reviewPriceTypes';
 import type { ReviewImage, ReviewStatus } from './reviewTypes';
 
 /*
@@ -109,4 +112,29 @@ const HIT_FIELD_LABEL: Record<string, string> = {
 export function hitFieldLabel(field: string): string {
   if (field.startsWith('keywords')) return '검색 키워드';
   return HIT_FIELD_LABEL[field] ?? field;
+}
+
+const NUMBER = new Intl.NumberFormat('ko-KR');
+
+/*
+ * 테스트 가격 가격 참고(ROC-183, Figma 143:221). 기준은 같은 소분류 기존 상품 가격의 중앙값과 25%~75% 값이다(ADR-035).
+ * 중앙값 대비 차이는 (테스트 가격 − 중앙값) ÷ 중앙값이다. 서버가 준 가격 값에서 바로 계산하고 새 수치를 만들지 않는다.
+ * 표본 부족·통계 없음·조회 오류 문구는 Figma에 없어 SCR-019 가격 참고 문구 말투로 정했다.
+ */
+export const REVIEW_PRICE_NOT_FOUND_TEXT = '이 소분류는 아직 가격 참고 정보가 없어요';
+export const REVIEW_PRICE_ERROR_TEXT = '가격 참고를 불러오지 못했어요.';
+export const REVIEW_PRICE_LOADING_LABEL = '가격 참고를 불러오는 중';
+
+/** "같은 소분류 중앙값 4,200원 (−7.1%, 25~75% 2,500~6,900원)" */
+export function priceReferenceSummary(price: number, stats: ReviewPriceStatsOk): string {
+  const diff =
+    stats.medianPrice > 0
+      ? `${formatSignedPercent((price - stats.medianPrice) / stats.medianPrice)}, `
+      : '';
+  const range = `${NUMBER.format(stats.p25Price)}~${formatPrice(stats.p75Price)}`;
+  return `같은 소분류 중앙값 ${formatPrice(stats.medianPrice)} (${diff}25~75% ${range})`;
+}
+
+export function reviewPriceInsufficientText(sampleCount: number): string {
+  return `같은 소분류 상품이 ${sampleCount}개뿐이라 가격 참고를 계산하지 않았어요`;
 }

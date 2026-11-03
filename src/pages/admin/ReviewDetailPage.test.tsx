@@ -225,3 +225,61 @@ describe('ROC-50 SCR-026 진열 요청 상세 검토', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 });
+
+describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간)', () => {
+  const STATS = {
+    status: 'ok',
+    sampleCount: 12,
+    medianPrice: 4200,
+    p25Price: 2500,
+    p75Price: 6900,
+    computedAt: '2026-10-27T00:00:00Z',
+  } as const;
+
+  function priceRow() {
+    return reviewItems().getByText('테스트 가격').closest('div') as HTMLElement;
+  }
+
+  it('정상이면 Figma 143:221처럼 테스트 가격 옆에 중앙값·차이·25~75% 구간을 보인다', () => {
+    renderDetail({ priceReference: { status: 'ok', stats: STATS } });
+    expect(within(priceRow()).getByRole('definition')).toHaveTextContent(
+      '3,900원 · 같은 소분류 중앙값 4,200원 (−7.1%, 25~75% 2,500~6,900원)',
+    );
+    expect(priceRow()).not.toHaveTextContent(/평균|참고 범위/);
+  });
+
+  it('표본이 모자라면 수치를 만들지 않고 이유를 보인다', () => {
+    renderDetail({ priceReference: { status: 'insufficient', sampleCount: 2 } });
+    const value = within(priceRow()).getByRole('definition');
+    expect(value).toHaveTextContent(
+      '3,900원 · 같은 소분류 상품이 2개뿐이라 가격 참고를 계산하지 않았어요',
+    );
+    expect(value).not.toHaveTextContent('중앙값');
+  });
+
+  it('통계가 없으면 없다고 보인다', () => {
+    renderDetail({ priceReference: { status: 'not-found' } });
+    expect(within(priceRow()).getByRole('definition')).toHaveTextContent(
+      '3,900원 · 이 소분류는 아직 가격 참고 정보가 없어요',
+    );
+  });
+
+  it('불러오는 중이면 가격 참고 자리표시를 보인다', () => {
+    renderDetail({ priceReference: { status: 'loading' } });
+    expect(within(priceRow()).getByText('3,900원')).toBeInTheDocument();
+    expect(within(priceRow()).getByRole('status')).toHaveTextContent('가격 참고를 불러오는 중');
+  });
+
+  it('조회에 실패하면 오류·요청 ID와 다시 시도를 보인다', () => {
+    const onRetryPriceReference = vi.fn();
+    renderDetail({
+      priceReference: { status: 'error', error: { requestId: 'req_7f3c21' } },
+      onRetryPriceReference,
+    });
+    const row = within(priceRow());
+    expect(row.getByRole('alert')).toHaveTextContent('가격 참고를 불러오지 못했어요.');
+    expect(row.getByRole('alert')).toHaveTextContent('req_7f3c21');
+    fireEvent.click(row.getByRole('button', { name: '다시 시도' }));
+    expect(onRetryPriceReference).toHaveBeenCalledOnce();
+  });
+});
