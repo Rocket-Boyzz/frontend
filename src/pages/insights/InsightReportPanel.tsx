@@ -4,6 +4,7 @@ import { formatPrice } from '../../components/shop/formatPrice';
 import { Button, buttonClassName, Notice, StepList } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { bizAdminTabPath } from '../biz/bizAdminTabs';
+import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { formatCount, formatPeriod } from '../dashboard/dashboardFormat';
 import {
   failureKind,
@@ -40,7 +41,15 @@ export interface InsightReportPanelProps {
   onRetry: () => void;
   /** 위에 서버 판정 카드가 있는지. 없으면 실패 안내에서 "위 판정 카드…" 문구를 뺀다. */
   hasJudgements?: boolean;
+  /**
+   * 고른 상품·기간이 소표본(고유 조회자 30명 미만)인지. 생성은 막지 않고(2026-11-03 사용자 결정),
+   * 요청 전·생성 중·완료에서 경고를 보이며 완료 리포트 머리에 "표본 적음 · 참고용"을 남긴다.
+   */
+  isSmallSample?: boolean;
 }
+
+/** 소표본 경고를 보이는 칸 상태: 요청 전·생성 중·완료. 실패 안내에는 겹쳐 보이지 않는다. */
+const SMALL_SAMPLE_VISIBLE_VIEWS: ReadonlySet<string> = new Set(['idle', 'running', 'report']);
 
 /** 생성 중 단계(Figma 122:2946) */
 const RUNNING_STEPS = [
@@ -114,9 +123,11 @@ export function InsightReportPanel({
   onCreate,
   onRetry,
   hasJudgements = false,
+  isSmallSample = false,
 }: InsightReportPanelProps) {
   const titleId = useId();
   const view = viewOf(state);
+  const showsSmallSample = isSmallSample && SMALL_SAMPLE_VISIBLE_VIEWS.has(view.kind);
 
   return (
     <section
@@ -132,11 +143,19 @@ export function InsightReportPanel({
         </h3>
         <HeadAction view={view} onCreate={onCreate} onRetry={onRetry} />
       </div>
+      {showsSmallSample && (
+        // Figma에 소표본 리포트 프레임이 없어 공통 Notice(warn)로 알린다.
+        <Notice tone="warn">
+          표본이 적어요 · 고유 조회자 {formatCount(reportMeta.uniqueViewers)}(
+          {SMALL_SAMPLE_MIN_VIEWERS}명 미만). 고객군별 결론 없이 참고용으로 봐 주세요.
+        </Notice>
+      )}
       <PanelBody
         view={view}
         reportMeta={reportMeta}
         onRetry={onRetry}
         hasJudgements={hasJudgements}
+        isSmallSample={isSmallSample}
       />
     </section>
   );
@@ -186,11 +205,13 @@ function PanelBody({
   reportMeta,
   onRetry,
   hasJudgements,
+  isSmallSample,
 }: {
   view: View;
   reportMeta: InsightReportPanelProps['reportMeta'];
   onRetry: () => void;
   hasJudgements: boolean;
+  isSmallSample: boolean;
 }) {
   const stillAvailable = hasJudgements && DASHBOARD_STILL_AVAILABLE;
   switch (view.kind) {
@@ -215,7 +236,7 @@ function PanelBody({
         </>
       );
     case 'report':
-      return <Report result={view.result} meta={reportMeta} />;
+      return <Report result={view.result} meta={reportMeta} isSmallSample={isSmallSample} />;
     case 'failed':
       return (
         <>
@@ -288,15 +309,19 @@ function Bullets({ items }: { items: readonly (string | false | undefined)[] }) 
 function Report({
   result,
   meta,
+  isSmallSample,
 }: {
   result: InsightResult;
   meta: InsightReportPanelProps['reportMeta'];
+  isSmallSample: boolean;
 }) {
   const { insight } = result;
+  // 소표본으로 만든 리포트 표시는 머리 메타의 표본 수 바로 옆에 둔다. 표본 수와 같이 읽혀 가장 덜 어색하다.
+  const viewers = `고유 조회자 ${formatCount(meta.uniqueViewers)}`;
   const metaLine = [
     formatPeriod(meta.range),
     formatReportSpan(meta.range),
-    `고유 조회자 ${formatCount(meta.uniqueViewers)}`,
+    isSmallSample ? `${viewers}(표본 적음 · 참고용)` : viewers,
     `테스트 가격 ${formatPrice(meta.price)}`,
   ].join(' · ');
   const footer = [`실행 ID ${result.traceId}`, ...passedCheckLabels(result.checks)].join(' · ');

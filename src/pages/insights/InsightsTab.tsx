@@ -8,6 +8,7 @@ import {
 import { Takeaway } from '../dashboard/DashboardSummary';
 import { DASHBOARD_LOAD_ERROR_MESSAGE } from '../dashboard/DemandDashboard';
 import type { CompanyProduct, DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
+import { isSmallSampleCore } from './insightFormat';
 import { InsightReportPanel } from './InsightReportPanel';
 import type { InsightPanelState } from './insightTypes';
 import { JudgementCards } from './JudgementCards';
@@ -91,6 +92,7 @@ export function InsightsTab(props: InsightsTabProps) {
               onCreate={props.onCreateInsight}
               onRetry={props.onRetryInsight}
               hasJudgements={judgements.length > 0}
+              isSmallSample={isSmallSampleCore(metrics.core)}
             />
           </>
         )

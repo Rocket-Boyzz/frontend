@@ -1,7 +1,10 @@
 import { ApiError } from '../../api/apiError';
 import { createUuidV4 } from '../../utils/uuid';
-import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
+import { formatCount, formatRate } from '../dashboard/dashboardFormat';
+import { MOCK_COMPANY_PRODUCTS, mockProductMetrics } from '../dashboard/dashboardMocks';
 import { DEFAULT_PERIOD_ID } from '../dashboard/dashboardPeriods';
+import type { DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
+import { isSmallSampleCore } from './insightFormat';
 import type { AiError, InsightJob, InsightResult } from './insightTypes';
 import type { InsightJobApi } from './useInsightJob';
 
@@ -84,10 +87,47 @@ export const MOCK_NO_DATA: AiError = {
   requestId: 'req_7f3c23',
 };
 
+/**
+ * 소표본(고유 조회자 30명 미만) 기간의 목 리포트. 숫자는 그 기간 목 지표(core·conversionRate)에서 가져온다.
+ * AIR-008·009를 지킨다: 금지 표현이 없고, 고객군 결론·핵심 타깃·가격 판단을 내리지 않으며 참고용임을 밝힌다.
+ */
+export function mockSmallSampleInsightResult(
+  metrics: ProductMetrics,
+  traceId: string,
+): InsightResult {
+  const { core, conversionRate, range } = metrics;
+  const viewers = formatCount(core.uniqueViewers);
+  const buyers = formatCount(core.uniqueBuyers);
+  return {
+    traceId,
+    attempts: 1,
+    insight: {
+      conclusion: `고유 조회자가 ${viewers}이라 아직 수요를 판단하기 이릅니다. 지금 수치는 참고로만 보고, 조회자가 30명 이상 모인 뒤 리포트를 다시 만들어 확인하는 것을 권합니다.`,
+      summary: `${range.from} ~ ${range.to} 동안 조회자 ${viewers} 중 ${buyers}이 가상 구매해 전환율은 ${formatRate(conversionRate)}입니다. 표본이 30명 미만이라 기존 상품과 비교한 높음·낮음 판정은 하지 않았습니다.`,
+      evidence: [
+        { metric: '고유 조회자 수', value: core.uniqueViewers, unit: 'count' },
+        { metric: '고유 구매자 수', value: core.uniqueBuyers, unit: 'count' },
+        { metric: '가상 구매 전환율', value: conversionRate ?? 0, unit: 'rate' },
+      ],
+      target: '고객군별 조회자가 모두 30명 미만이라 핵심 타깃 후보를 정하지 않았습니다.',
+      improve:
+        '표본이 적어 가격 반응을 판단할 근거가 부족합니다. 지금은 가격을 바꾸기보다 조회자를 더 모으는 것이 먼저입니다.',
+      limit: `고유 조회자 ${viewers}으로 상품 전체와 모든 고객군이 소표본입니다. 이 리포트의 수치는 참고용이며 결론에 쓰지 않았습니다.`,
+      risk: '가상 구매는 실제 결제와 다를 수 있고, 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.',
+      next: [
+        '조회자를 30명 이상 모은 뒤 리포트를 다시 만들어 판정 확인',
+        '노출 대비 조회율을 점검해 상세 조회가 적은 원인 확인',
+      ],
+    },
+    checks: { schema: 'pass', numbers: 'pass', bannedPhrases: 'pass', smallSample: 'pass' },
+    generatedAt: '2026-10-26T00:12:00Z',
+  };
+}
+
 /** 목 작업 하나. 조회할 때마다 polls가 늘고, 정해진 횟수가 지나면 끝난다. */
 interface MockJobRecord {
   productId: string;
-  periodId: string;
+  period: DashboardPeriod;
   traceId: string;
   polls: number;
 }
@@ -102,12 +142,23 @@ function mockTraceId(jobId: string): string {
 
 /**
  * 끝난 작업 응답. 리포트 본문(고유 조회자 214명·3주)은 첫 상품 전체 기간의 숫자라 그 조합에서만 완료로 낸다.
+ * 고른 기간이 소표본(고유 조회자 30명 미만)이면 그 기간 숫자로 쓴 참고용 리포트로 완료한다(생성은 막지 않음, 2026-11-03 결정).
  * 첫 상품의 다른 기간·두 번째 상품은 검사 실패, 그 밖은 LLM 오류로 실패한다(상태별 화면을 모두 보려는 것).
  */
 function finishedJob(jobId: string, record: MockJobRecord): InsightJob {
   const [first, second] = MOCK_COMPANY_PRODUCTS;
   const { traceId } = record;
-  if (record.productId === first.id && record.periodId === DEFAULT_PERIOD_ID) {
+  const metrics = mockProductMetrics(record.productId, record.period, 'week');
+  if (metrics && isSmallSampleCore(metrics.core)) {
+    return {
+      jobId,
+      type: 'insight',
+      status: 'COMPLETED',
+      traceId,
+      result: mockSmallSampleInsightResult(metrics, traceId),
+    };
+  }
+  if (record.productId === first.id && record.period.id === DEFAULT_PERIOD_ID) {
     return {
       jobId,
       type: 'insight',
@@ -133,7 +184,7 @@ export function createMockInsightApi(): InsightJobApi {
   return {
     submit: async ({ productId, period }) => {
       const jobId = createUuidV4();
-      jobs.set(jobId, { productId, periodId: period.id, traceId: mockTraceId(jobId), polls: 0 });
+      jobs.set(jobId, { productId, period, traceId: mockTraceId(jobId), polls: 0 });
       return { jobId, type: 'insight', status: 'CREATED', statusUrl: `/api/v1/ai-jobs/${jobId}` };
     },
     getJob: async (jobId) => {

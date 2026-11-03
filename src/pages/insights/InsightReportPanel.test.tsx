@@ -253,4 +253,46 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       errorSpy.mockRestore();
     }
   });
+
+  describe('소표본(고유 조회자 30명 미만)이어도 만들 수 있고 표본이 적다는 것을 보인다', () => {
+    const SMALL_META = { ...REPORT_META, uniqueViewers: 19 };
+    const WARNING =
+      '표본이 적어요 · 고유 조회자 19명(30명 미만). 고객군별 결론 없이 참고용으로 봐 주세요.';
+
+    it('요청 전: 경고를 보이고 리포트 만들기는 그대로 누를 수 있다', () => {
+      const { onCreate, panel } = renderPanel(
+        { kind: 'idle' },
+        { reportMeta: SMALL_META, isSmallSample: true },
+      );
+      expect(panel.getByText(WARNING)).toBeInTheDocument();
+      const create = panel.getByRole('button', { name: '리포트 만들기' });
+      expect(create).toBeEnabled();
+      fireEvent.click(create);
+      expect(onCreate).toHaveBeenCalledOnce();
+    });
+
+    it('생성 중에도 경고를 보인다', () => {
+      const { panel } = renderPanel(
+        { kind: 'job', job: { jobId: 'job-1', status: 'RUNNING', traceId: 'run-1' } },
+        { reportMeta: SMALL_META, isSmallSample: true },
+      );
+      expect(panel.getByText(WARNING)).toBeInTheDocument();
+    });
+
+    it('완료 리포트는 경고와 함께 머리 메타에 표본 적음·참고용 표시를 남긴다', () => {
+      const { panel } = renderPanel(COMPLETED, { reportMeta: SMALL_META, isSmallSample: true });
+      expect(panel.getByText(WARNING)).toBeInTheDocument();
+      expect(
+        panel.getByText(
+          '2026-10-05 ~ 2026-10-25 · 3주 · 고유 조회자 19명(표본 적음 · 참고용) · 테스트 가격 4,900원',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('표본이 충분하면 경고와 표시가 없다', () => {
+      const { panel } = renderPanel(COMPLETED);
+      expect(panel.queryByText(/^표본이 적어요/)).not.toBeInTheDocument();
+      expect(panel.queryByText(/표본 적음 · 참고용/)).not.toBeInTheDocument();
+    });
+  });
 });

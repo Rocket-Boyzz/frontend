@@ -1,5 +1,6 @@
 import { formatRate, formatRatioNumber } from '../dashboard/dashboardFormat';
-import type { DashboardPeriod } from '../dashboard/dashboardTypes';
+import { isSmallTrendPoint } from '../dashboard/dashboardGroups';
+import type { DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
 import type {
   AiJobStatus,
   InsightChecks,
@@ -16,6 +17,17 @@ const NUMBER = new Intl.NumberFormat('ko-KR');
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_PER_WEEK = 7;
+
+/**
+ * 고른 상품·기간 전체가 소표본(고유 조회자 30명 미만)인지. 응답 core.smallSample을 먼저 쓰고, 없을 때만 화면이 판단한다.
+ * 규칙·기준값은 추이 칸 소표본(isSmallTrendPoint)과 같다. ROC-57이 develop에 모이면 그쪽 isSmallSample로 바꾼다.
+ * 소표본이어도 리포트 생성은 막지 않는다(2026-11-03 사용자 결정). 화면은 표본이 적다는 것만 알린다.
+ */
+export function isSmallSampleCore(
+  core: Pick<ProductMetrics['core'], 'uniqueViewers' | 'smallSample'>,
+): boolean {
+  return isSmallTrendPoint(core);
+}
 
 /**
  * 근거 지표 값(Figma 119:2397). unit으로 표기를 정한다: count는 단위 없는 숫자("214"),

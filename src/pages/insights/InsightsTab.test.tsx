@@ -112,4 +112,12 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
     renderTab({ products: [], selectedProductId: undefined, metrics: undefined });
     expect(screen.getByRole('heading', { name: '아직 진열된 상품이 없어요' })).toBeInTheDocument();
   });
+
+  it('고른 상품·기간이 소표본이면(응답 smallSample 먼저) 리포트 칸에 경고를 보이고 만들기는 막지 않는다', () => {
+    const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
+    renderTab({ metrics: { ...metrics, core: { ...metrics.core, smallSample: true } } });
+    const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+    expect(panel.getByText(/^표본이 적어요 · 고유 조회자 214명\(30명 미만\)/)).toBeInTheDocument();
+    expect(panel.getByRole('button', { name: '리포트 만들기' })).toBeEnabled();
+  });
 });
