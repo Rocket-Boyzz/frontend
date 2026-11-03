@@ -19,7 +19,8 @@ export interface CategoryItem {
   /** false면 "준비 중"으로 보여 주고 고를 수 없다. */
   isOpen: boolean;
   sortOrder: number;
-  naverCategoryCode: string;
+  /** 아직 코드가 없는 분류는 null(backend CategoryItem). */
+  naverCategoryCode: string | null;
 }
 
 /** GET /categories 200. 평평한 목록이다. */

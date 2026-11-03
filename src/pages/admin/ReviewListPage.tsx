@@ -46,8 +46,12 @@ export interface ReviewListPageProps {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   onLoadMore?: () => void;
-  /** 승인·반려 뒤 돌아왔을 때 알림(Figma 201:807). */
+  /** 승인·반려 뒤 돌아왔을 때 알림(Figma 201:807)이나 더 보기 실패 안내. */
   toastMessage?: string;
+  /** 알림이 바뀔 때(다른 알림·같은 알림 다시) 값을 바꿔 닫는 시간을 처음부터 다시 센다. */
+  toastKey?: string;
+  /** 성공 알림의 ✓ 표시. 실패 안내는 false로 넘겨 숨긴다. */
+  toastShowIcon?: boolean;
   onToastClose?: () => void;
 }
 
@@ -192,6 +196,8 @@ export function ReviewListPage({
   isLoadingMore = false,
   onLoadMore,
   toastMessage,
+  toastKey,
+  toastShowIcon = true,
   onToastClose,
 }: ReviewListPageProps) {
   function renderList() {
@@ -271,7 +277,9 @@ export function ReviewListPage({
       </section>
 
       <Toast
+        key={toastKey}
         open={Boolean(toastMessage)}
+        showIcon={toastShowIcon}
         message={toastMessage ?? ''}
         onClose={onToastClose ?? (() => {})}
       />
