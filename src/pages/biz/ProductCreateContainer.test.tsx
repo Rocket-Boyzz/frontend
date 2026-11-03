@@ -396,6 +396,7 @@ describe('ROC-174 /biz/create 단계 흐름(SCR-019 → 020 → 수정 → 019)'
     fireEvent.change(screen.getByLabelText(/상품명/), { target: { value: '버터풍미 오징어채' } });
     fireEvent.change(screen.getByLabelText(/테스트 가격/), { target: { value: '4900' } });
     fireEvent.change(screen.getByLabelText(/용량/), { target: { value: '200g · 1개' } });
+    fireEvent.change(screen.getByLabelText(/전체 중량/), { target: { value: '200' } });
     fireEvent.change(screen.getByLabelText(/핵심 특징/), { target: { value: '버터 풍미' } });
     fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
       target: { value: '고소한 오징어채.' },

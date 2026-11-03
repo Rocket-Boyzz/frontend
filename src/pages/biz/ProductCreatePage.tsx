@@ -59,6 +59,10 @@ const SCREEN_ID: Record<'edit' | 'final' | 'complete', string> = {
 /** 대분류는 '가공식품' 하나로 고정한다(Figma 중분류 보조 설명). */
 const FIXED_TOP_CATEGORY_NAME = '가공식품';
 const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+/** 전체 중량 도움말. 묶음이면 합계로 넣는다(backend ADR product-total-amount). */
+const TOTAL_AMOUNT_HELP = '묶음이면 합계로 입력해요. 예: 120g×5 → 600';
+/** 소분류를 고르기 전 전체 중량 단위 자리. 단위는 고른 소분류의 amountUnit으로 정해진다(g, 아이스크림만 ml). */
+const TOTAL_AMOUNT_UNIT_UNSELECTED = 'g·ml';
 
 /** 이 화면의 단계. edit = SCR-019 상품 정보 입력, final = SCR-020 최종 미리보기·기업 확인. */
 export type ProductCreateStep = 'edit' | 'final' | 'complete';
@@ -282,9 +286,10 @@ export function ProductCreatePage({
   const midCategoryName = midCategories.find(
     (item) => String(item.id) === values.midCategoryId,
   )?.name;
-  const subCategoryName = subCategories.find(
-    (item) => String(item.id) === values.subCategoryId,
-  )?.name;
+  const subCategory = subCategories.find((item) => String(item.id) === values.subCategoryId);
+  const subCategoryName = subCategory?.name;
+  // 고른 소분류에서 계산할 수 있어 상태로 두지 않는다. 소분류를 바꿔 단위가 달라져도 입력한 숫자는 그대로 둔다.
+  const totalAmountUnit = subCategory?.amountUnit ?? TOTAL_AMOUNT_UNIT_UNSELECTED;
 
   function fieldError(field: ProductCreateFieldName): string | undefined {
     if (validationErrors[field]) return validationErrors[field];
@@ -592,6 +597,18 @@ export function ProductCreatePage({
                   </p>
                 )}
               </div>
+              <TextField
+                id={fieldId('totalAmount')}
+                label="전체 중량"
+                required
+                inputMode="decimal"
+                placeholder="예: 600"
+                suffix={totalAmountUnit}
+                helperText={TOTAL_AMOUNT_HELP}
+                value={values.totalAmount}
+                onChange={updateField('totalAmount')}
+                errorMessage={fieldError('totalAmount')}
+              />
               <TextareaField
                 id={fieldId('keyFeatures')}
                 label="핵심 특징"

@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
-import { PRODUCT_CREATE_MESSAGES } from './productCreateForm';
+import { PRODUCT_CREATE_MESSAGES, TOTAL_AMOUNT_INVALID_MESSAGE } from './productCreateForm';
 import { ProductCreatePage, type ProductCreatePageProps } from './ProductCreatePage';
 import type { CategoryItem, PriceStatsOk, ProductImageState } from './productCreateTypes';
 
@@ -17,6 +17,19 @@ const UPLOADED_IMAGE = {
     createdAt: '2026-11-02T00:00:00Z',
   },
 } as const satisfies ProductImageState;
+
+/** 최종 미리보기를 눌러도 통과하는 입력값. 칸 하나만 바꿔 오류를 확인할 때 쓴다. */
+const FILLED_VALUES = {
+  name: '버터풍미 오징어채',
+  midCategoryId: '10',
+  subCategoryId: '101',
+  price: '4,900',
+  keywords: '오징어채, 버터',
+  unitLabel: '200g · 1개',
+  totalAmount: '200',
+  keyFeatures: '버터 풍미',
+  description: '고소한 오징어채.',
+};
 
 const CATEGORIES: CategoryItem[] = [
   {
@@ -78,6 +91,16 @@ const CATEGORIES: CategoryItem[] = [
     sortOrder: 3,
     naverCategoryCode: '50000xxx',
     amountUnit: 'g',
+  },
+  {
+    id: 104,
+    parentCategoryId: 10,
+    depth: 3,
+    name: '아이스크림',
+    isOpen: true,
+    sortOrder: 4,
+    naverCategoryCode: '50023080',
+    amountUnit: 'ml',
   },
   {
     id: 111,
@@ -154,6 +177,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       '스낵',
       '쿠키',
       '떡 (준비 중)',
+      '아이스크림',
     ]);
     expect(within(sub).getByRole('option', { name: '떡 (준비 중)' })).toBeDisabled();
   });
@@ -231,6 +255,86 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     });
   });
 
+  describe('ROC-44 전체 중량', () => {
+    it('용량·구성 바로 다음에 필수 숫자 칸으로 놓이고 묶음이면 합계라는 도움말을 보인다', () => {
+      renderPage();
+
+      const unitLabel = screen.getByLabelText(/용량/);
+      const totalAmount = screen.getByLabelText(/전체 중량/);
+      expect(unitLabel.compareDocumentPosition(totalAmount)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByLabelText(/핵심 특징/).compareDocumentPosition(totalAmount)).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      );
+      expect(totalAmount).toHaveAttribute('aria-required', 'true');
+      expect(totalAmount).toHaveAttribute('inputmode', 'decimal');
+      expect(totalAmount).toHaveAccessibleDescription(
+        expect.stringContaining('묶음이면 합계로 입력해요. 예: 120g×5 → 600'),
+      );
+    });
+
+    it('소분류를 고르기 전에는 단위를 g·ml로 보이고, 고르면 그 소분류의 단위(g·ml)로 바뀐다', () => {
+      renderPage();
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringContaining('g·ml'),
+      );
+
+      fill(/중분류/, '10');
+      fill(/소분류/, '101');
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringMatching(/ g$/),
+      );
+
+      fill(/소분류/, '104');
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringMatching(/ ml$/),
+      );
+    });
+
+    it('소분류를 바꿔 단위가 달라져도 입력한 숫자는 그대로 둔다', () => {
+      renderPage();
+      fill(/중분류/, '10');
+      fill(/소분류/, '101');
+      fill(/전체 중량/, '600');
+
+      fill(/소분류/, '104');
+
+      expect(screen.getByLabelText(/전체 중량/)).toHaveValue('600');
+    });
+
+    it('중분류를 바꿔 소분류를 비우면 단위는 g·ml로 돌아가고 숫자는 그대로다', () => {
+      renderPage();
+      fill(/중분류/, '10');
+      fill(/소분류/, '104');
+      fill(/전체 중량/, '450');
+
+      fill(/중분류/, '11');
+
+      expect(screen.getByLabelText(/전체 중량/)).toHaveValue('450');
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringContaining('g·ml'),
+      );
+    });
+
+    it('규칙에 맞지 않는 값은 최종 미리보기를 눌렀을 때 서버 안내와 같은 뜻으로 알리고, 고치면 사라진다', () => {
+      const onRequestPreview = vi.fn();
+      renderPage({
+        onRequestPreview,
+        image: UPLOADED_IMAGE,
+        initialValues: { ...FILLED_VALUES, totalAmount: '600.001' },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+
+      expect(onRequestPreview).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(TOTAL_AMOUNT_INVALID_MESSAGE)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('전체 중량을 다시 확인해 주세요.');
+
+      fill(/전체 중량/, '600');
+      expect(screen.queryByText(TOTAL_AMOUNT_INVALID_MESSAGE)).not.toBeInTheDocument();
+    });
+  });
+
   describe('입력 오류', () => {
     it('아무것도 입력하지 않았으면 최종 미리보기를 누를 수 없다', () => {
       renderPage();
@@ -247,7 +351,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
 
       expect(onRequestPreview).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '진열 요청 전에 확인해 주세요: 중분류, 테스트 가격, 소분류, 용량·구성, 핵심 특징, 상세 설명, 대표 이미지가 비어 있어요.',
+        '진열 요청 전에 확인해 주세요: 중분류, 테스트 가격, 소분류, 용량·구성, 전체 중량, 핵심 특징, 상세 설명, 대표 이미지가 비어 있어요.',
       );
       expect(screen.getByLabelText(/테스트 가격/)).toHaveAccessibleDescription(
         expect.stringContaining(PRODUCT_CREATE_MESSAGES.price),
@@ -307,6 +411,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       fill(/소분류/, '101');
       fill(/테스트 가격/, '4,900');
       fill(/용량/, '200g · 1개');
+      fill(/전체 중량/, '600.50');
       fill(/핵심 특징/, '버터 풍미');
       fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
         target: { value: '고소한 오징어채.' },
@@ -318,6 +423,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
         name: '버터풍미 오징어채',
         categoryId: 101,
         price: 4900,
+        totalAmount: 600.5,
         keywords: [],
         unitLabel: '200g · 1개',
         keyFeatures: '버터 풍미',
@@ -458,6 +564,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       fill(/소분류/, '101');
       fill(/테스트 가격/, '4,900');
       fill(/용량/, '200g · 1개');
+      fill(/전체 중량/, '200');
       fill(/검색 키워드/, '오징어채, 버터');
       fill(/핵심 특징/, '버터 풍미');
       fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {

@@ -81,16 +81,18 @@ export type PriceReferenceState =
   | { status: 'error'; error: LoadError };
 
 /**
- * 최종 미리보기로 넘기는 입력. 값 규칙(데이터 스키마·backend ADR product-draft-api):
- * 문자열은 앞뒤 공백 제거, price는 원 단위 정수, keywords는 빈 값을 버린 최대 10개.
- * keyFeatures는 API 명세에 아직 없고 데이터 스키마에 추가 예정이다(공통 ADR 작성 중).
- * 서버로 보내는 요청(POST /product-drafts)의 필드 이름은 ROC-44에서 명세와 맞춘다.
+ * 수정본 저장 요청(POST /product-drafts/{id}/revisions) 본문이자 최종 미리보기로 넘기는 입력.
+ * 값 규칙(데이터 스키마·backend ADR product-draft-api·product-total-amount):
+ * 문자열은 앞뒤 공백 제거, price는 원 단위 정수, totalAmount는 JSON 숫자, keywords는 빈 값을 버린 최대 10개.
+ * 서버가 카테고리에서 복사하는 amountUnit과 더 이상 받지 않는 companyDescription은 넣지 않는다.
  */
 export interface ProductDraftInput {
   name: string;
   /** 소분류(depth 3) id */
   categoryId: number;
   price: number;
+  /** 전체 중량. 묶음이면 합계(120g×5 → 600). 0보다 크고 소수 둘째 자리까지, 99999999.99 이하. 단위는 서버가 카테고리 amountUnit을 복사한다. */
+  totalAmount: number;
   keywords: string[];
   unitLabel: string;
   keyFeatures: string;
@@ -107,6 +109,7 @@ export type ProductCreateFieldName =
   | 'subCategoryId'
   | 'keywords'
   | 'unitLabel'
+  | 'totalAmount'
   | 'keyFeatures'
   | 'description';
 

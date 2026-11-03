@@ -153,6 +153,7 @@ describe('ROC-41 시작 방식 탭을 떠날 때 입력 자동 보관(사용자 
     price: '4,900',
     keywords: '오징어채, 버터',
     unitLabel: '200g · 1개',
+    totalAmount: '200',
     keyFeatures: '버터 풍미',
     description: '고소한 오징어채.',
   };
