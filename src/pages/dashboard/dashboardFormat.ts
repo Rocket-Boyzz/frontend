@@ -94,12 +94,12 @@ export function formatCount(count: number, unit = '명'): string {
   return `${NUMBER.format(count)}${unit}`;
 }
 
-/** 참고 가격 범위 "3,900 ~ 5,200원" */
+/** 가격 범위 "3,900 ~ 5,200원"(25~75% 구간 등) */
 export function formatPriceRange(low: number, high: number): string {
   return `${NUMBER.format(low)} ~ ${formatPrice(high)}`;
 }
 
-/** 모바일 참고 가격 범위 "3,900~5,200"(Figma 123:2363) */
+/** 모바일 가격 범위 "3,900~5,200"(Figma 123:2442) */
 export function formatPriceRangeShort(low: number, high: number): string {
   return `${NUMBER.format(low)}~${NUMBER.format(high)}`;
 }

@@ -92,11 +92,9 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(card('기존 비빔면 평균 대비').getByText('1.51배')).toBeInTheDocument();
     expect(card('기존 비빔면 평균 대비').getByText('기존 평균 22.0%')).toBeInTheDocument();
     expect(card('기존 비빔면 평균 대비').getByText('높음')).toBeInTheDocument();
-    expect(card('가격 위치 (카테고리 평균 대비)').getByText('+9.4%')).toBeInTheDocument();
-    expect(card('가격 위치 (카테고리 평균 대비)').getByText('평균 4,480원')).toBeInTheDocument();
-    expect(
-      card('가격 위치 (카테고리 평균 대비)').getByText('참고 범위 3,900 ~ 5,200원'),
-    ).toBeInTheDocument();
+    expect(card('가격 위치 (중앙값 대비)').getByText('+9.4%')).toBeInTheDocument();
+    expect(card('가격 위치 (중앙값 대비)').getByText('중앙값 4,480원')).toBeInTheDocument();
+    expect(card('가격 위치 (중앙값 대비)').getByText('25~75% 3,900 ~ 5,200원')).toBeInTheDocument();
   });
 
   it('고정 문구 레이블은 데스크톱에서 줄바꿈하지 않아 카드 높이가 Figma(한 줄)와 같다', () => {
@@ -108,7 +106,7 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
       '가상 구매자',
       '조회한 사람 (표본 수)',
       '노출 대비 조회율',
-      '가격 위치 (카테고리 평균 대비)',
+      '가격 위치 (중앙값 대비)',
     ]) {
       expect(label(name)).toHaveClass('xl:whitespace-nowrap');
     }
@@ -120,9 +118,7 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     renderDashboard();
     expect(card('가상 구매 전환율').getByText('95% 27.2~39.7%')).toBeInTheDocument();
     expect(card('기존 비빔면 평균 대비').getByText('기존 22.0%')).toBeInTheDocument();
-    expect(
-      card('가격 위치 (카테고리 평균 대비)').getByText('범위 3,900~5,200'),
-    ).toBeInTheDocument();
+    expect(card('가격 위치 (중앙값 대비)').getByText('25~75% 3,900~5,200')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '불향 마라 비빔면' })).toHaveClass(
       'text-body-strong',
       'xl:text-h3',
