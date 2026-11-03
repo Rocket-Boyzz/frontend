@@ -2,10 +2,13 @@ import type { SignOutInfo } from './types';
 
 /**
  * 이 이유로 로그인이 끝나면 브라우저에 둔 업무 데이터(1차 분석 결과·임시 저장 등)를 지운다.
- * 사용자 결정(2026-11-03, ROC-41): 로그아웃 때 지운다. 세션 만료(expired) 때도 지울지는 확인 중이라
- * 정해지면 여기에 'expired'만 더한다.
+ * 사용자 결정(2026-11-03, ROC-41): 로그아웃과 세션 만료 모두 지운다.
+ * 같은 브라우저에서 다음에 로그인한 계정이 앞 계정의 결과·입력을 보지 않게 하기 위해서다.
  */
-export const BROWSER_DATA_CLEAR_REASONS: ReadonlySet<SignOutInfo['reason']> = new Set(['logout']);
+export const BROWSER_DATA_CLEAR_REASONS: ReadonlySet<SignOutInfo['reason']> = new Set([
+  'logout',
+  'expired',
+]);
 
 const cleanups = new Set<() => void>();
 

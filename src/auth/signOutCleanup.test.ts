@@ -24,11 +24,20 @@ describe('ROC-41 로그아웃 시 브라우저에 둔 업무 데이터 정리', 
     expect(cleanup).toHaveBeenCalledTimes(1);
   });
 
-  it('만료(expired)·이유 없는 정리에서는 부르지 않는다(만료 처리는 사용자 확인 중)', () => {
+  it('세션 만료(expired)로 비워져도 부른다(사용자 결정 2026-11-03)', () => {
+    const cleanup = vi.fn();
+    unregister = registerSignOutCleanup(cleanup);
+    signIn({ role: 'company', accessToken: 'a', company: COMPANY });
+
+    clearSession({ role: 'company', reason: 'expired' });
+
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  it('이유 없이 비우는 정리(초기화 등)에서는 부르지 않는다', () => {
     const cleanup = vi.fn();
     unregister = registerSignOutCleanup(cleanup);
 
-    clearSession({ role: 'company', reason: 'expired' });
     clearSession();
 
     expect(cleanup).not.toHaveBeenCalled();
