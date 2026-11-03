@@ -18,4 +18,14 @@ describe('화면 상태 미리보기 목록', () => {
       expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
     },
   );
+
+  it.each([
+    ['biz-dashboard-no-data-in-period', ['399:4055']],
+    ['biz-insights-no-data-in-period', []],
+  ])('ROC-181 %s 상태는 고른 기간 반응 없음 안내를 그린다', (id, figmaNodes) => {
+    const state = SCREEN_STATES.find((item) => item.id === id);
+    expect(state?.figmaNodes).toEqual(figmaNodes);
+    renderInRouter(<>{state?.render()}</>);
+    expect(screen.getByText('고른 기간에 수집된 반응이 없습니다.')).toBeInTheDocument();
+  });
 });
