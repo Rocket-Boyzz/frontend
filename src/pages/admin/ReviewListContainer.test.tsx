@@ -17,6 +17,8 @@ function listItem(index: number, status: 'pending' | 'approved' | 'rejected' = '
   };
 }
 
+const LOAD_MORE_FAILED_MESSAGE = '요청을 더 불러오지 못했어요. 다시 눌러 주세요.';
+const APPROVED_TOAST = '‘상품 1’ 진열을 승인했어요 · 장보기에 바로 보여요';
 const COUNTS = { pending: 2, approved: 0, rejected: 1 };
 
 let server: ReturnType<typeof mockApi> | undefined;
@@ -96,6 +98,51 @@ describe('ROC-51 진열 요청 목록 연동', () => {
     expect(screen.getByRole('link', { name: '상품 2 검토' })).toBeInTheDocument();
     expect(listCalls().at(-1)?.url).toBe('/operator/product-reviews?cursor=c1');
     expect(screen.queryByRole('button', { name: '요청 더 보기' })).not.toBeInTheDocument();
+  });
+
+  it('ROC-51: 요청 더 보기가 실패하면 Toast로 알리고, 버튼은 그대로 두어 다시 누르면 다시 요청한다', async () => {
+    let cursorAttempts = 0;
+    serve((call) => {
+      if (!call.url.includes('cursor=c1')) {
+        return { status: 200, data: { items: [listItem(2)], nextCursor: 'c1' } };
+      }
+      cursorAttempts += 1;
+      return cursorAttempts === 1
+        ? 'network-error'
+        : { status: 200, data: { items: [listItem(1)], nextCursor: null } };
+    });
+    renderWithRouteSource('/admin', operator);
+    await screen.findByRole('link', { name: '상품 2 검토' });
+
+    fireEvent.click(screen.getByRole('button', { name: '요청 더 보기' }));
+
+    expect(await screen.findByText(LOAD_MORE_FAILED_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '상품 2 검토' })).toBeInTheDocument();
+    const retryButton = screen.getByRole('button', { name: '요청 더 보기' });
+    expect(retryButton).toBeEnabled();
+
+    fireEvent.click(retryButton);
+
+    expect(await screen.findByRole('link', { name: '상품 1 검토' })).toBeInTheDocument();
+    expect(listCalls().filter((call) => call.url.includes('cursor=c1'))).toHaveLength(2);
+  });
+
+  it('ROC-51: 승인 알림이 떠 있을 때 요청 더 보기가 실패하면 알림 자리에는 최근 것(실패 안내)만 보인다', async () => {
+    serve((call) =>
+      call.url.includes('cursor=c1')
+        ? 'network-error'
+        : { status: 200, data: { items: [listItem(2)], nextCursor: 'c1' } },
+    );
+    renderWithRouteSource('/admin', operator, {
+      locationState: { toast: APPROVED_TOAST },
+    });
+    expect(await screen.findByText(APPROVED_TOAST)).toBeInTheDocument();
+    await screen.findByRole('link', { name: '상품 2 검토' });
+
+    fireEvent.click(screen.getByRole('button', { name: '요청 더 보기' }));
+
+    expect(await screen.findByText(LOAD_MORE_FAILED_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText(APPROVED_TOAST)).not.toBeInTheDocument();
   });
 
   it('ROC-51: 요청이 하나도 없으면 빈 상태를, 필터 결과가 없으면 필터 초기화를 보인다', async () => {
