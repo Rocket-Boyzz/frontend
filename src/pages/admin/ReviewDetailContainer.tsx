@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { type ApiError, toApiError } from '../../api/apiError';
-import { getCategories } from '../../api/categories';
+import {
+  CATEGORIES_QUERY_KEY,
+  CATEGORIES_STALE_TIME_MS,
+  getCategories,
+} from '../../api/categories';
 import {
   approveProductReview,
   getProductReview,
@@ -21,7 +25,6 @@ import { categoryPath } from './reviewFormat';
 import type { ReviewDetail } from './reviewTypes';
 import type { ReviewListLocationState } from './ReviewListContainer';
 import {
-  CATEGORIES_QUERY_KEY,
   REVIEW_COUNTS_QUERY_KEY,
   REVIEW_LIST_QUERY_ROOT,
   reviewDetailQueryKey,
@@ -42,9 +45,6 @@ function rejectedToast(productName: string): string {
  * 상세는 뒤에서 다시 불러오지만 실패할 수 있어, 문구는 '다시 불러왔다'고 단정하지 않는다.
  */
 export const ALREADY_DECIDED_MESSAGE = '다른 운영자가 먼저 처리한 요청이에요.';
-
-/** 분류 목록은 운영 중 거의 바뀌지 않아 상세를 오갈 때마다 다시 받지 않는다. */
-const CATEGORIES_STALE_TIME_MS = 10 * 60 * 1000;
 
 type Decision = { kind: 'approve' } | { kind: 'reject'; reason: string };
 

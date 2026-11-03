@@ -9,7 +9,7 @@ import type {
 export type UploadProductImage = (file: File) => Promise<ProductImageResponse>;
 
 /**
- * 대표 이미지 선택·업로드 상태(ROC-45). 업로드 함수만 바꿔 쓴다(ROC-43·45 목, ROC-46 POST /product-images).
+ * 대표 이미지 선택·업로드 상태(ROC-45). 업로드 함수만 바꿔 쓴다(ROC-44부터 POST /product-images).
  * - 고르면 바로 로컬 미리보기 주소를 만들어 업로드 중에도 미리보기에 보인다.
  * - 다른 파일로 바꾸거나, 지우거나, 화면을 떠나면 이전 로컬 주소를 해제한다.
  * - 바꾸거나 지운 뒤 늦게 온 응답은 무시한다.

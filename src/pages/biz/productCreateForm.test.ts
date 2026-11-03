@@ -4,9 +4,13 @@ import {
   EMPTY_PRODUCT_CREATE_VALUES,
   isProductCreateEmpty,
   KEYWORD_MAX_COUNT,
+  toForbiddenHits,
   parseKeywords,
   parsePrice,
+  parseTotalAmount,
   PRODUCT_CREATE_MESSAGES,
+  TOTAL_AMOUNT_INVALID_MESSAGE,
+  TOTAL_AMOUNT_MAX,
   type ProductCreateValues,
   toProductDraftInput,
   validateProductCreate,
@@ -19,6 +23,7 @@ const FILLED: ProductCreateValues = {
   price: '4,900',
   keywords: '오징어채, 버터',
   unitLabel: ' 200g · 1개 ',
+  totalAmount: ' 600 ',
   keyFeatures: '버터 풍미 / 부드러운 식감',
   description: '고소한 버터풍미 오징어채.',
 };
@@ -40,6 +45,42 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
         expect(parsePrice(input)).toBeNull();
       },
     );
+  });
+
+  describe('전체 중량(ROC-44, 서버 규칙: 0보다 큼·소수 둘째 자리까지·99999999.99 이하)', () => {
+    it.each([
+      ['600', 600],
+      [' 600 ', 600],
+      ['600.5', 600.5],
+      ['600.50', 600.5],
+      ['600.500', 600.5],
+      ['0.01', 0.01],
+      ['1,200', 1200],
+      ['99999999.99', TOTAL_AMOUNT_MAX],
+      ['99999999.990', TOTAL_AMOUNT_MAX],
+      ['00600', 600],
+    ])('%s 를 숫자 %d 로 읽는다', (input, expected) => {
+      expect(parseTotalAmount(input)).toBe(expected);
+    });
+
+    it.each([
+      '',
+      '  ',
+      '0',
+      '0.00',
+      '-5',
+      '600.001',
+      '99999999.999',
+      '100000000',
+      '99999999.991',
+      '6e2',
+      '600g',
+      '.5',
+      '1.',
+      'abc',
+    ])('%s 는 서버 규칙에 맞지 않아 null이다', (input) => {
+      expect(parseTotalAmount(input)).toBeNull();
+    });
   });
 
   describe('검색 키워드', () => {
@@ -65,6 +106,7 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
         price: PRODUCT_CREATE_MESSAGES.price,
         subCategoryId: PRODUCT_CREATE_MESSAGES.subCategoryId,
         unitLabel: PRODUCT_CREATE_MESSAGES.unitLabel,
+        totalAmount: PRODUCT_CREATE_MESSAGES.totalAmount,
         keyFeatures: PRODUCT_CREATE_MESSAGES.keyFeatures,
         description: PRODUCT_CREATE_MESSAGES.description,
       });
@@ -80,6 +122,19 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
       expect(validateProductCreate({ ...FILLED, price: '50' }).price).toBe(
         PRODUCT_CREATE_MESSAGES.price,
       );
+    });
+
+    it('전체 중량이 비면 입력 안내, 서버 규칙에 맞지 않으면 규칙 안내를 둔다', () => {
+      expect(validateProductCreate({ ...FILLED, totalAmount: '' }).totalAmount).toBe(
+        PRODUCT_CREATE_MESSAGES.totalAmount,
+      );
+      expect(validateProductCreate({ ...FILLED, totalAmount: '0' }).totalAmount).toBe(
+        TOTAL_AMOUNT_INVALID_MESSAGE,
+      );
+      expect(validateProductCreate({ ...FILLED, totalAmount: '600.001' }).totalAmount).toBe(
+        TOTAL_AMOUNT_INVALID_MESSAGE,
+      );
+      expect(validateProductCreate({ ...FILLED, totalAmount: '600' }).totalAmount).toBeUndefined();
     });
 
     it(`검색 키워드가 ${KEYWORD_MAX_COUNT}개를 넘으면 오류다`, () => {
@@ -104,10 +159,57 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
       categoryId: 101,
       price: 4900,
       keywords: ['오징어채', '버터'],
+      totalAmount: 600,
       unitLabel: '200g · 1개',
       keyFeatures: '버터 풍미 / 부드러운 식감',
       description: '고소한 버터풍미 오징어채.',
       mainProductImageId: 'img-1',
+    });
+  });
+
+  it('ROC-44: 전체 중량은 문자열이 아니라 숫자로 넘기고, 규칙에 맞지 않으면 넘기지 않는다', () => {
+    expect(toProductDraftInput({ ...FILLED, totalAmount: '600.50' }, 'img-1')?.totalAmount).toBe(
+      600.5,
+    );
+    expect(toProductDraftInput({ ...FILLED, totalAmount: '0' }, 'img-1')).toBeNull();
+  });
+
+  describe('ROC-44 서버 금지어 hits를 칸별 감지 단어로 바꾸기', () => {
+    it('field별로 모으고 같은 단어는 한 번만 보인다', () => {
+      expect(
+        toForbiddenHits([
+          { text: '비비고', field: 'description', start: 0, end: 3 },
+          { text: '비비고', field: 'description', start: 20, end: 23 },
+          { text: '백설', field: 'description', start: 30, end: 32 },
+          { text: '농심', field: 'name', start: 0, end: 2 },
+          { text: '청정원', field: 'keyFeatures', start: 5, end: 8 },
+          { text: '오뚜기', field: 'unitLabel', start: 0, end: 3 },
+        ]),
+      ).toEqual([
+        { field: 'description', words: ['비비고', '백설'] },
+        { field: 'name', words: ['농심'] },
+        { field: 'keyFeatures', words: ['청정원'] },
+        { field: 'unitLabel', words: ['오뚜기'] },
+      ]);
+    });
+
+    it('keywords[i]는 검색 키워드 칸으로 보낸다', () => {
+      expect(
+        toForbiddenHits([
+          { text: '백설', field: 'keywords[0]', start: 0, end: 2 },
+          { text: '해찬들', field: 'keywords[2]', start: 0, end: 3 },
+        ]),
+      ).toEqual([{ field: 'keywords', words: ['백설', '해찬들'] }]);
+    });
+
+    it('이 화면에 칸이 없는 field(옛 companyDescription 등)는 버린다', () => {
+      expect(
+        toForbiddenHits([{ text: '비비고', field: 'companyDescription', start: 0, end: 3 }]),
+      ).toEqual([]);
+    });
+
+    it('걸린 표현이 없으면 빈 목록이다', () => {
+      expect(toForbiddenHits([])).toEqual([]);
     });
   });
 
@@ -159,6 +261,21 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
       );
       expect(buildErrorSummary({ errors: {}, values: FILLED, imageIssue: 'uploading' })).toBe(
         '진열 요청 전에 확인해 주세요: 대표 이미지를 올리는 중이에요. 입력한 내용은 그대로 남아 있어요.',
+      );
+    });
+
+    it('ROC-44: 전체 중량은 용량·구성 다음 칸 순서로 요약에 쓴다', () => {
+      expect(
+        buildErrorSummary({
+          errors: {
+            unitLabel: PRODUCT_CREATE_MESSAGES.unitLabel,
+            totalAmount: PRODUCT_CREATE_MESSAGES.totalAmount,
+            keyFeatures: PRODUCT_CREATE_MESSAGES.keyFeatures,
+          },
+          values: { ...FILLED, unitLabel: '', totalAmount: '', keyFeatures: '' },
+        }),
+      ).toBe(
+        '진열 요청 전에 확인해 주세요: 용량·구성, 전체 중량, 핵심 특징이 비어 있어요. 입력한 내용은 그대로 남아 있어요.',
       );
     });
 

@@ -29,7 +29,8 @@ const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     medianPrice: 4200,
     p25Price: 2500,
     p75Price: 6900,
-    methodVersion: 'v1-median',
+    methodVersion: 'v1-per100-median-iqr',
+    amountUnit: 'g',
     computedAt: '2026-10-27T00:00:00Z',
   },
   102: {
@@ -39,7 +40,8 @@ const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     medianPrice: null,
     p25Price: null,
     p75Price: null,
-    methodVersion: 'v1-median',
+    methodVersion: 'v1-per100-median-iqr',
+    amountUnit: 'g',
     computedAt: '2026-10-20T00:00:00Z',
   },
 };

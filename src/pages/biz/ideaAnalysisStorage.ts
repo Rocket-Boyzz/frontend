@@ -133,7 +133,7 @@ const PRODUCT_VALUE_FIELDS = Object.keys(EMPTY_PRODUCT_CREATE_VALUES) as Array<
 const CREATE_ROUTES: readonly CreateRoute[] = ['idea', 'direct'];
 
 /** 아는 칸의 문자열만 남기고 빠진 칸은 빈 값으로 채운다. */
-function toProductValues(value: unknown): ProductCreateValues | null {
+export function toProductValues(value: unknown): ProductCreateValues | null {
   if (!isRecord(value)) return null;
   const values = { ...EMPTY_PRODUCT_CREATE_VALUES };
   for (const field of PRODUCT_VALUE_FIELDS) {

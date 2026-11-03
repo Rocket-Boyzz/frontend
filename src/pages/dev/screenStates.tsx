@@ -237,6 +237,7 @@ const BIZ_CREATE_FILLED: ProductCreatePageProps['initialValues'] = {
   price: '4,900',
   keywords: '오징어채, 버터',
   unitLabel: '200g · 1개',
+  totalAmount: '200',
   keyFeatures: '버터 풍미 / 부드러운 식감 / 오징어 90%',
   description: '고소한 버터풍미로 더욱 맛있는 부드러운 오징어채.\n간편하게 즐기는 영양 간식입니다.',
 };

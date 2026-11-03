@@ -12,6 +12,7 @@ import { Button, Notice, SelectField, TextareaField, TextField } from '../../com
 import { cx } from '../../components/ui/classNames';
 import type { ContentHit, ProductCheck } from '../../api/productCheck';
 import { formatPrice } from '../../components/shop/formatPrice';
+import { productDraftSavedText } from './ideaAnalysisText';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, DIRECT_ROUTE_STEPS, IDEA_ROUTE_STEPS } from './createFlow';
 import { PriceReference } from './PriceReference';
@@ -37,9 +38,11 @@ import {
   PRODUCT_CREATE_FIELD_ORDER,
   type ProductCreateErrors,
   type ProductCreateValues,
+  toForbiddenHits,
   toProductDraftInput,
   validateProductCreate,
 } from './productCreateForm';
+import { type SaveFailure, toSaveFailure } from './productDraftErrors';
 import type {
   CategoryItem,
   ForbiddenHit,
@@ -59,6 +62,15 @@ const SCREEN_ID: Record<'edit' | 'final' | 'complete', string> = {
 /** 대분류는 '가공식품' 하나로 고정한다(Figma 중분류 보조 설명). */
 const FIXED_TOP_CATEGORY_NAME = '가공식품';
 const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+const SAVE_ERROR_MESSAGE = '상품 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
+/** Figma에 없는 상태. 입력한 것이 없을 때 임시 저장을 누르면 저장하지 않고 알린다. */
+const DRAFT_EMPTY_MESSAGE = '입력한 내용이 없어 임시 저장하지 않았어요.';
+const DRAFT_SAVE_FAILED_MESSAGE =
+  '임시 저장하지 못했어요. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.';
+/** 전체 중량 도움말. 묶음이면 합계로 넣는다(backend ADR product-total-amount). */
+const TOTAL_AMOUNT_HELP = '묶음이면 합계로 입력해요. 예: 120g×5 → 600';
+/** 소분류를 고르기 전 전체 중량 단위 자리. 단위는 고른 소분류의 amountUnit으로 정해진다(g, 아이스크림만 ml). */
+const TOTAL_AMOUNT_UNIT_UNSELECTED = 'g·ml';
 
 /** 이 화면의 단계. edit = SCR-019 상품 정보 입력, final = SCR-020 최종 미리보기·기업 확인. */
 export type ProductCreateStep = 'edit' | 'final' | 'complete';
@@ -77,7 +89,7 @@ const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
 
 /**
  * forbiddenHits(SCR-019 금지어 목 상태)를 backend productCheck 모양으로 바꾼다. 걸린 단어가 없으면 통과.
- * start·end는 해당 칸 값에서 찾은 위치다(못 찾으면 0). 실제 결과는 수정본 저장(ROC-46)에서 받는다.
+ * start·end는 해당 칸 값에서 찾은 위치다(못 찾으면 0). 실제 결과는 수정본 저장 응답(productCheck)으로 받고, 이 목은 상태 미리보기에서만 쓴다.
  */
 function mockProductCheck(
   forbiddenHits: readonly ForbiddenHit[],
@@ -92,6 +104,15 @@ function mockProductCheck(
   );
   return { result: hits.length > 0 ? 'fail' : 'pass', hits, checkedAt };
 }
+
+/**
+ * 최종 미리보기에서 수정본을 저장한 결과(컨테이너가 돌려준다).
+ * - saved: 저장됨(금지어가 있어도 저장은 성공). productCheck가 fail이면 SCR-019에 머물고 감지 단어를 보인다.
+ * - failed: 저장하지 못함. 칸별 서버 문구와 화면 수준 오류를 보인다(productDraftErrors.ts).
+ */
+export type PreviewSaveOutcome =
+  | { status: 'saved'; productCheck: ProductCheck | null }
+  | { status: 'failed'; failure: SaveFailure };
 
 /** 서버에 올라간 이미지만 유효하다. 없거나 실패면 missing, 올리는 중이면 uploading. */
 function imageIssueOf(image: ProductImageState): ImageIssue | undefined {
@@ -118,10 +139,18 @@ export interface ProductCreatePageProps {
   onRetryPriceReference?: () => void;
   /** 소분류를 고르거나(id) 지우면(null) 알린다. 가격 참고 조회에 쓴다. */
   onSubCategoryChange?: (categoryId: number | null) => void;
-  /** 서버 금지어 검사 결과(ROC-44 연동). 해당 칸에 표시한다. */
+  /** 상태 미리보기용 금지어 감지 표시. 실제 결과는 수정본 저장 응답(productCheck)에서 받아 이 화면이 직접 보인다. */
   forbiddenHits?: readonly ForbiddenHit[];
-  /** 최종 미리보기. 필수값·형식 검사를 통과했을 때만 부른다(다음 단계 연결은 후속 작업). */
-  onRequestPreview?: (draft: ProductDraftInput) => void;
+  /**
+   * 최종 미리보기. 필수값·형식 검사를 통과했을 때만 부른다.
+   * Promise를 돌려주면 수정본을 저장하는 동안 버튼을 막고, 저장되고 검사를 통과했을 때만 SCR-020으로 넘어간다.
+   * 아무것도 돌려주지 않으면(저장 없는 상태 미리보기) 바로 넘어간다.
+   */
+  onRequestPreview?: (draft: ProductDraftInput) => Promise<PreviewSaveOutcome> | void;
+  /** "임시 저장". 브라우저에 담고 저장 시각(ISO)을 돌려준다. 담지 못했으면 null. */
+  onSaveDraft?: (values: ProductCreateValues) => string | null;
+  /** 새 상품 만들기(SCR-021)를 눌렀을 때. 등록 건을 새로 만들게 한다. */
+  onNewProduct?: () => void;
   /** 처음 채워 둘 값(상태 미리보기·1차 분석 결과 채우기용). */
   initialValues?: Partial<ProductCreateValues>;
   /** 처음부터 최종 미리보기를 누른 상태로 그린다(입력 오류 상태 미리보기). */
@@ -137,8 +166,8 @@ export interface ProductCreatePageProps {
   /** SCR-020 "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다. 실제 요청(POST …/submit)은 ROC-49. */
   onSubmit?: (draft: ProductDraftInput) => Promise<void> | void;
   /**
-   * 최신 수정본 문구 검사 결과. 없으면 forbiddenHits(목 상태)에서 만든다: 걸린 표현이 없으면 통과.
-   * 실제 결과는 수정본 저장(ROC-46) 응답으로 받는다.
+   * 최신 수정본 문구 검사 결과(상태 미리보기용). 방금 저장한 응답의 검사 결과가 있으면 그것을 먼저 쓰고,
+   * 둘 다 없으면 forbiddenHits(목 상태)에서 만든다: 걸린 표현이 없으면 통과.
    */
   productCheck?: ProductCheck | null;
   /** 상태 미리보기용 처음 단계와 SCR-020 확인 동의. */
@@ -184,8 +213,10 @@ export function ProductCreatePage({
   priceReference,
   onRetryPriceReference,
   onSubCategoryChange,
-  forbiddenHits = [],
+  forbiddenHits: previewForbiddenHits = [],
   onRequestPreview,
+  onSaveDraft,
+  onNewProduct,
   initialValues,
   initialHasSubmitAttempt = false,
   image = EMPTY_IMAGE,
@@ -204,8 +235,19 @@ export function ProductCreatePage({
   onValuesChange,
 }: ProductCreatePageProps) {
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
-  // 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장(ROC-46) 응답의 checkedAt이다.
+  // 상태 미리보기용 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장 응답의 checkedAt이다.
   const [mockCheckedAt] = useState(() => new Date().toISOString());
+  // 수정본 저장 상태. 저장하는 동안 버튼을 막고, 서버가 돌려준 칸별 오류·금지어·검사 결과를 보인다.
+  const [isSaving, setIsSaving] = useState(false);
+  const [serverErrors, setServerErrors] = useState<ProductCreateErrors>({});
+  const [serverImageError, setServerImageError] = useState<string>();
+  const [saveError, setSaveError] = useState<LoadError>();
+  const [serverHits, setServerHits] = useState<readonly ForbiddenHit[]>();
+  const [savedCheck, setSavedCheck] = useState<ProductCheck | null>();
+  // 임시 저장(브라우저). 저장 시각이 있으면 안내를, 저장하지 못했으면 오류를 보인다.
+  const [draftSavedAt, setDraftSavedAt] = useState<string>();
+  const [isDraftSaveFailed, setIsDraftSaveFailed] = useState(false);
+  const [isDraftEmpty, setIsDraftEmpty] = useState(false);
   const [values, setValues] = useState<ProductCreateValues>({
     ...EMPTY_PRODUCT_CREATE_VALUES,
     ...initialValues,
@@ -262,12 +304,14 @@ export function ProductCreatePage({
   const validationErrors: ProductCreateErrors = hasSubmitAttempt
     ? validateProductCreate(values)
     : {};
+  // 저장한 응답의 감지 결과가 있으면 그것(고친 칸은 이미 빠져 있다)을, 없으면 상태 미리보기용 값을 쓴다.
+  const forbiddenHits = serverHits ?? previewForbiddenHits;
   const forbiddenByField = new Map(
     forbiddenHits.filter((hit) => hit.words.length > 0).map((hit) => [hit.field, hit.words]),
   );
   const imageIssue = hasSubmitAttempt ? imageIssueOf(image) : undefined;
   const errorSummary = buildErrorSummary({
-    errors: validationErrors,
+    errors: { ...serverErrors, ...validationErrors },
     values,
     forbiddenHits,
     imageIssue,
@@ -277,17 +321,19 @@ export function ProductCreatePage({
       ? IMAGE_UPLOADING_MESSAGE
       : imageIssue === 'missing'
         ? IMAGE_MISSING_MESSAGE
-        : undefined;
+        : serverImageError;
   const isFormEmpty = isProductCreateEmpty(values) && image.status === 'empty';
   const midCategoryName = midCategories.find(
     (item) => String(item.id) === values.midCategoryId,
   )?.name;
-  const subCategoryName = subCategories.find(
-    (item) => String(item.id) === values.subCategoryId,
-  )?.name;
+  const subCategory = subCategories.find((item) => String(item.id) === values.subCategoryId);
+  const subCategoryName = subCategory?.name;
+  // 고른 소분류에서 계산할 수 있어 상태로 두지 않는다. 소분류를 바꿔 단위가 달라져도 입력한 숫자는 그대로 둔다.
+  const totalAmountUnit = subCategory?.amountUnit ?? TOTAL_AMOUNT_UNIT_UNSELECTED;
 
   function fieldError(field: ProductCreateFieldName): string | undefined {
     if (validationErrors[field]) return validationErrors[field];
+    if (serverErrors[field]) return serverErrors[field];
     const words = forbiddenByField.get(field);
     return words ? forbiddenWordMessage(words) : undefined;
   }
@@ -306,6 +352,18 @@ export function ProductCreatePage({
     const next = { ...values, ...patch };
     setValues(next);
     onValuesChange?.(next);
+    clearServerFeedback(Object.keys(patch) as ProductCreateFieldName[]);
+  }
+
+  /** 고친 칸의 서버 오류 문구와 금지어 감지 표시를 지운다(다시 저장하면 서버가 다시 검사한다). */
+  function clearServerFeedback(fields: readonly ProductCreateFieldName[]) {
+    setServerErrors((previous) => {
+      if (!fields.some((field) => previous[field])) return previous;
+      const next = { ...previous };
+      for (const field of fields) delete next[field];
+      return next;
+    });
+    setServerHits((previous) => previous?.filter((hit) => !fields.includes(hit.field)));
   }
 
   function updateField(field: ProductCreateFieldName) {
@@ -326,6 +384,7 @@ export function ProductCreatePage({
   }
 
   function handleImageFile(file: File) {
+    setServerImageError(undefined);
     const error = validateImageFile(file);
     setImageSelectionError(error);
     setImageSelectionAttempt((attempt) => attempt + 1);
@@ -333,12 +392,63 @@ export function ProductCreatePage({
   }
 
   function handleRemoveImage() {
+    setServerImageError(undefined);
     setImageSelectionError(null);
     onRemoveImage?.();
   }
 
+  /** 오류가 있는 첫 칸(화면 순서)이나 금지어가 감지된 첫 칸으로 포커스를 옮긴다. */
+  function focusFirstProblemField(
+    errors: ProductCreateErrors,
+    hits: readonly ForbiddenHit[],
+    hasImageError: boolean,
+  ) {
+    const hitFields = new Set(hits.map((hit) => hit.field));
+    const field = PRODUCT_CREATE_FIELD_ORDER.find((name) => errors[name] || hitFields.has(name));
+    if (field) document.getElementById(fieldId(field))?.focus();
+    else if (hasImageError) document.getElementById(imageFieldId)?.focus();
+  }
+
+  function applySaveOutcome(outcome: PreviewSaveOutcome) {
+    if (outcome.status === 'failed') {
+      const { fieldErrors, imageError, error } = outcome.failure;
+      setServerErrors(fieldErrors);
+      setServerImageError(imageError);
+      setSaveError(error);
+      setServerHits(undefined);
+      focusFirstProblemField(fieldErrors, [], imageError !== undefined);
+      return;
+    }
+    const { productCheck: check } = outcome;
+    const hits = check ? toForbiddenHits(check.hits) : [];
+    setSavedCheck(check);
+    setServerHits(hits);
+    // 금지어가 있어도 저장은 됐다. SCR-019에 머물며 감지 단어를 보이고, 고친 뒤 다시 최종 미리보기를 누르면 다시 검사한다.
+    if (check?.result === 'fail') {
+      focusFirstProblemField({}, hits, false);
+      return;
+    }
+    setStep('final');
+  }
+
+  async function saveAndPreview(request: Promise<PreviewSaveOutcome>) {
+    setIsSaving(true);
+    setSaveError(undefined);
+    setServerErrors({});
+    setServerImageError(undefined);
+    try {
+      applySaveOutcome(await request);
+    } catch (error) {
+      console.warn('[product-create] 수정본 저장 요청이 예기치 않게 실패했습니다.', error);
+      applySaveOutcome({ status: 'failed', failure: toSaveFailure(error) });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSaving) return;
     setHasSubmitAttempt(true);
     const errors = validateProductCreate(values);
     const firstErrorField = PRODUCT_CREATE_FIELD_ORDER.find((field) => errors[field]);
@@ -352,9 +462,25 @@ export function ProductCreatePage({
     }
     const draft = toProductDraftInput(values, image.image.id);
     if (!draft) return;
-    onRequestPreview?.(draft);
-    // 수정본 저장(ROC-46) 전이라 화면 단계만 바꾼다. 입력값·이미지 상태는 이 화면이 그대로 들고 있다.
-    setStep('final');
+    const request = onRequestPreview?.(draft);
+    // 저장 요청이 없으면(저장 없는 상태 미리보기) 화면 단계만 바꾼다. 입력값·이미지 상태는 이 화면이 그대로 들고 있다.
+    if (!request) {
+      setStep('final');
+      return;
+    }
+    void saveAndPreview(request);
+  }
+
+  function handleSaveDraft() {
+    setDraftSavedAt(undefined);
+    setIsDraftSaveFailed(false);
+    // 아무것도 입력하지 않았으면 저장하지 않는다(이전 임시 저장을 빈 값으로 덮어쓰지 않도록). 버튼은 Figma(193:3440)대로 눌러지게 둔다.
+    const isEmpty = isProductCreateEmpty(values);
+    setIsDraftEmpty(isEmpty);
+    if (isEmpty) return;
+    const savedAt = onSaveDraft?.(values) ?? null;
+    setDraftSavedAt(savedAt ?? undefined);
+    setIsDraftSaveFailed(savedAt === null);
   }
 
   // SCR-020 검사·미리보기 값. 입력값 기준으로 판정한다(ROC-174).
@@ -362,9 +488,11 @@ export function ProductCreatePage({
     image.status === 'uploaded' ? toProductDraftInput(values, image.image.id) : null;
   const isRequiredFilled = Object.keys(validateProductCreate(values)).length === 0;
   const finalProductCheck: ProductCheck | null =
-    productCheck !== undefined
-      ? productCheck
-      : mockProductCheck(forbiddenHits, values, mockCheckedAt);
+    savedCheck !== undefined
+      ? savedCheck
+      : productCheck !== undefined
+        ? productCheck
+        : mockProductCheck(previewForbiddenHits, values, mockCheckedAt);
 
   /*
    * 확정 및 진열 요청. 지금은 목 성공으로 바로 완료(SCR-021)로 넘어간다.
@@ -398,8 +526,17 @@ export function ProductCreatePage({
     onValuesChange?.(EMPTY_PRODUCT_CREATE_VALUES);
     setHasSubmitAttempt(false);
     setImageSelectionError(null);
+    setServerErrors({});
+    setServerImageError(undefined);
+    setSaveError(undefined);
+    setServerHits(undefined);
+    setSavedCheck(undefined);
+    setDraftSavedAt(undefined);
+    setIsDraftSaveFailed(false);
+    setIsDraftEmpty(false);
     onRemoveImage?.();
     onSubCategoryChange?.(null);
+    onNewProduct?.();
     focusOnEditRef.current = fieldId('name');
     setStep('edit');
   }
@@ -474,6 +611,14 @@ export function ProductCreatePage({
               상품 페이지에 들어갈 정보를 입력해 주세요
             </h2>
             {errorSummary && <Notice tone="error">{errorSummary}</Notice>}
+            {saveError && (
+              <LoadErrorNotice
+                error={{ ...saveError, message: saveError.message || SAVE_ERROR_MESSAGE }}
+              />
+            )}
+            {draftSavedAt && <Notice tone="success">{productDraftSavedText(draftSavedAt)}</Notice>}
+            {isDraftSaveFailed && <Notice tone="error">{DRAFT_SAVE_FAILED_MESSAGE}</Notice>}
+            {isDraftEmpty && <Notice>{DRAFT_EMPTY_MESSAGE}</Notice>}
             <Notice>{routeNotice ?? DIRECT_ROUTE_NOTICE}</Notice>
 
             {/* 모바일은 칸 묶음마다 카드(53:1331), 데스크톱은 한 카드 안에 이어서 놓는다(xl:contents). */}
@@ -592,6 +737,18 @@ export function ProductCreatePage({
                   </p>
                 )}
               </div>
+              <TextField
+                id={fieldId('totalAmount')}
+                label="전체 중량"
+                required
+                inputMode="decimal"
+                placeholder="예: 600"
+                suffix={totalAmountUnit}
+                helperText={TOTAL_AMOUNT_HELP}
+                value={values.totalAmount}
+                onChange={updateField('totalAmount')}
+                errorMessage={fieldError('totalAmount')}
+              />
               <TextareaField
                 id={fieldId('keyFeatures')}
                 label="핵심 특징"
@@ -658,18 +815,25 @@ export function ProductCreatePage({
 
             {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
             <div className="flex gap-2 max-xl:order-1">
-              {/* 임시 저장은 서버에 두지 않는다(ADR-005). 브라우저 저장은 ROC-44에서 연결한다. */}
-              <Button className="min-w-0 flex-1">임시 저장</Button>
+              {/* 임시 저장은 서버에 두지 않고 브라우저에만 둔다(ADR-005). */}
+              <Button className="min-w-0 flex-1" onClick={handleSaveDraft}>
+                임시 저장
+              </Button>
               <Button
                 id={previewButtonId}
                 type="submit"
                 variant="point"
                 className="min-w-0 flex-1"
-                disabled={isFormEmpty}
+                disabled={isFormEmpty || isSaving}
+                aria-busy={isSaving || undefined}
               >
-                <span>
-                  최종 미리보기<span aria-hidden="true"> →</span>
-                </span>
+                {isSaving ? (
+                  <span>저장하는 중…</span>
+                ) : (
+                  <span>
+                    최종 미리보기<span aria-hidden="true"> →</span>
+                  </span>
+                )}
               </Button>
             </div>
           </form>

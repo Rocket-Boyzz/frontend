@@ -11,6 +11,7 @@ import { sessionAuthSource } from './auth/session';
 import { registerSignInCleanup } from './auth/signInCleanup';
 import { registerSignOutCleanup } from './auth/signOutCleanup';
 import { clearIdeaAnalysisStorage } from './pages/biz/ideaAnalysisStorage';
+import { clearProductDraft } from './pages/biz/productDraftStorage';
 import type { AuthSource } from './auth/types';
 import { startEventTracker } from './events/trackEvent';
 // 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)만 넣는다.
@@ -77,6 +78,9 @@ function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
   // 새로고침·앱 시작의 세션 복원 때는 지우지 않는다.
   registerSignOutCleanup(clearIdeaAnalysisStorage);
   registerSignInCleanup(clearIdeaAnalysisStorage);
+  // SCR-019 임시 저장(ROC-44)도 같은 때에 지운다.
+  registerSignOutCleanup(clearProductDraft);
+  registerSignInCleanup(clearProductDraft);
   // 보내지 못한 행동 이벤트를 소비자 로그인·연결 복구·탭 닫힘 때 다시 보낸다(ROC-52).
   // 큐 주인은 요청 토큰과 같은 실제 세션으로 정하므로 Mock 인증 공급자가 아니라 세션 상태를 구독한다.
   startEventTracker();

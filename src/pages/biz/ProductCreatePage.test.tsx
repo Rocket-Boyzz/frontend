@@ -1,9 +1,19 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ProductCheck } from '../../api/productCheck';
 import { renderInRouter } from '../../test/renderInRouter';
-import { PRODUCT_CREATE_MESSAGES } from './productCreateForm';
-import { ProductCreatePage, type ProductCreatePageProps } from './ProductCreatePage';
-import type { CategoryItem, PriceStatsOk, ProductImageState } from './productCreateTypes';
+import { PRODUCT_CREATE_MESSAGES, TOTAL_AMOUNT_INVALID_MESSAGE } from './productCreateForm';
+import {
+  type PreviewSaveOutcome,
+  ProductCreatePage,
+  type ProductCreatePageProps,
+} from './ProductCreatePage';
+import type {
+  CategoryItem,
+  PriceStatsOk,
+  ProductDraftInput,
+  ProductImageState,
+} from './productCreateTypes';
 
 const UPLOADED_IMAGE = {
   status: 'uploaded',
@@ -18,6 +28,19 @@ const UPLOADED_IMAGE = {
   },
 } as const satisfies ProductImageState;
 
+/** 최종 미리보기를 눌러도 통과하는 입력값. 칸 하나만 바꿔 오류를 확인할 때 쓴다. */
+const FILLED_VALUES = {
+  name: '버터풍미 오징어채',
+  midCategoryId: '10',
+  subCategoryId: '101',
+  price: '4,900',
+  keywords: '오징어채, 버터',
+  unitLabel: '200g · 1개',
+  totalAmount: '200',
+  keyFeatures: '버터 풍미',
+  description: '고소한 오징어채.',
+};
+
 const CATEGORIES: CategoryItem[] = [
   {
     id: 1,
@@ -27,6 +50,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 10,
@@ -36,6 +60,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 11,
@@ -45,6 +70,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 2,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 102,
@@ -54,6 +80,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 2,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 101,
@@ -63,6 +90,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 103,
@@ -72,6 +100,17 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: false,
     sortOrder: 3,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
+  },
+  {
+    id: 104,
+    parentCategoryId: 10,
+    depth: 3,
+    name: '아이스크림',
+    isOpen: true,
+    sortOrder: 4,
+    naverCategoryCode: '50023080',
+    amountUnit: 'ml',
   },
   {
     id: 111,
@@ -81,6 +120,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
 ];
 
@@ -91,7 +131,8 @@ const STATS: PriceStatsOk = {
   medianPrice: 4350,
   p25Price: 1500,
   p75Price: 8900,
-  methodVersion: 'v1-median',
+  methodVersion: 'v1-per100-median-iqr',
+  amountUnit: 'g',
   computedAt: '2026-10-20T00:00:00Z',
 };
 
@@ -146,6 +187,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       '스낵',
       '쿠키',
       '떡 (준비 중)',
+      '아이스크림',
     ]);
     expect(within(sub).getByRole('option', { name: '떡 (준비 중)' })).toBeDisabled();
   });
@@ -180,11 +222,11 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       );
     });
 
-    it('정상이면 중앙값·25~75% 구간·비교 상품 수·비교 기준·갱신 시점을 보이고 테스트 가격은 채우지 않는다', () => {
+    it('정상이면 100g당 중앙값·25~75% 구간·비교 상품 수·비교 기준·기준 시점을 보이고 테스트 가격은 채우지 않는다', () => {
       renderPage({ priceReference: { status: 'ok', stats: STATS } });
       expect(
         screen.getByText(
-          '가격 참고(같은 소분류 기준): 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
+          '가격 참고(같은 소분류 기준): 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 기준 시점 2026. 10. 20.',
         ),
       ).toBeInTheDocument();
       expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('');
@@ -223,6 +265,86 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     });
   });
 
+  describe('ROC-44 전체 중량', () => {
+    it('용량·구성 바로 다음에 필수 숫자 칸으로 놓이고 묶음이면 합계라는 도움말을 보인다', () => {
+      renderPage();
+
+      const unitLabel = screen.getByLabelText(/용량/);
+      const totalAmount = screen.getByLabelText(/전체 중량/);
+      expect(unitLabel.compareDocumentPosition(totalAmount)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByLabelText(/핵심 특징/).compareDocumentPosition(totalAmount)).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      );
+      expect(totalAmount).toHaveAttribute('aria-required', 'true');
+      expect(totalAmount).toHaveAttribute('inputmode', 'decimal');
+      expect(totalAmount).toHaveAccessibleDescription(
+        expect.stringContaining('묶음이면 합계로 입력해요. 예: 120g×5 → 600'),
+      );
+    });
+
+    it('소분류를 고르기 전에는 단위를 g·ml로 보이고, 고르면 그 소분류의 단위(g·ml)로 바뀐다', () => {
+      renderPage();
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringContaining('g·ml'),
+      );
+
+      fill(/중분류/, '10');
+      fill(/소분류/, '101');
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringMatching(/ g$/),
+      );
+
+      fill(/소분류/, '104');
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringMatching(/ ml$/),
+      );
+    });
+
+    it('소분류를 바꿔 단위가 달라져도 입력한 숫자는 그대로 둔다', () => {
+      renderPage();
+      fill(/중분류/, '10');
+      fill(/소분류/, '101');
+      fill(/전체 중량/, '600');
+
+      fill(/소분류/, '104');
+
+      expect(screen.getByLabelText(/전체 중량/)).toHaveValue('600');
+    });
+
+    it('중분류를 바꿔 소분류를 비우면 단위는 g·ml로 돌아가고 숫자는 그대로다', () => {
+      renderPage();
+      fill(/중분류/, '10');
+      fill(/소분류/, '104');
+      fill(/전체 중량/, '450');
+
+      fill(/중분류/, '11');
+
+      expect(screen.getByLabelText(/전체 중량/)).toHaveValue('450');
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAccessibleDescription(
+        expect.stringContaining('g·ml'),
+      );
+    });
+
+    it('규칙에 맞지 않는 값은 최종 미리보기를 눌렀을 때 서버 안내와 같은 뜻으로 알리고, 고치면 사라진다', () => {
+      const onRequestPreview = vi.fn();
+      renderPage({
+        onRequestPreview,
+        image: UPLOADED_IMAGE,
+        initialValues: { ...FILLED_VALUES, totalAmount: '600.001' },
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+
+      expect(onRequestPreview).not.toHaveBeenCalled();
+      expect(screen.getByLabelText(/전체 중량/)).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByText(TOTAL_AMOUNT_INVALID_MESSAGE)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('전체 중량을 다시 확인해 주세요.');
+
+      fill(/전체 중량/, '600');
+      expect(screen.queryByText(TOTAL_AMOUNT_INVALID_MESSAGE)).not.toBeInTheDocument();
+    });
+  });
+
   describe('입력 오류', () => {
     it('아무것도 입력하지 않았으면 최종 미리보기를 누를 수 없다', () => {
       renderPage();
@@ -239,7 +361,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
 
       expect(onRequestPreview).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '진열 요청 전에 확인해 주세요: 중분류, 테스트 가격, 소분류, 용량·구성, 핵심 특징, 상세 설명, 대표 이미지가 비어 있어요.',
+        '진열 요청 전에 확인해 주세요: 중분류, 테스트 가격, 소분류, 용량·구성, 전체 중량, 핵심 특징, 상세 설명, 대표 이미지가 비어 있어요.',
       );
       expect(screen.getByLabelText(/테스트 가격/)).toHaveAccessibleDescription(
         expect.stringContaining(PRODUCT_CREATE_MESSAGES.price),
@@ -269,7 +391,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       });
       expect(
         screen.getByText(
-          '테스트 가격을 100원 이상으로 입력해 주세요. 가격 참고: 중앙값 4,350원 · 25~75% 1,500~8,900원',
+          '테스트 가격을 100원 이상으로 입력해 주세요. 가격 참고: 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원',
         ),
       ).toBeInTheDocument();
     });
@@ -299,6 +421,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       fill(/소분류/, '101');
       fill(/테스트 가격/, '4,900');
       fill(/용량/, '200g · 1개');
+      fill(/전체 중량/, '600.50');
       fill(/핵심 특징/, '버터 풍미');
       fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
         target: { value: '고소한 오징어채.' },
@@ -310,6 +433,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
         name: '버터풍미 오징어채',
         categoryId: 101,
         price: 4900,
+        totalAmount: 600.5,
         keywords: [],
         unitLabel: '200g · 1개',
         keyFeatures: '버터 풍미',
@@ -450,6 +574,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       fill(/소분류/, '101');
       fill(/테스트 가격/, '4,900');
       fill(/용량/, '200g · 1개');
+      fill(/전체 중량/, '200');
       fill(/검색 키워드/, '오징어채, 버터');
       fill(/핵심 특징/, '버터 풍미');
       fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
@@ -638,11 +763,11 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     it('가격 참고 정상 문구는 모바일에서 짧은 형식, 데스크톱에서 전체 형식으로 보인다', () => {
       renderPage({ priceReference: { status: 'ok', stats: STATS } });
       expect(
-        screen.getByText('가격 참고: 중앙값 4,350원 · 25~75% 1,500~8,900원 · 12개'),
+        screen.getByText('가격 참고: 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원 · 12개'),
       ).toHaveClass('xl:hidden');
       expect(
         screen.getByText(
-          '가격 참고(같은 소분류 기준): 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
+          '가격 참고(같은 소분류 기준): 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 기준 시점 2026. 10. 20.',
         ),
       ).toHaveClass('max-xl:hidden');
     });
@@ -708,5 +833,220 @@ describe('ROC-41 탭 전환 자동 보관용 입력 알림', () => {
     expect(onValuesChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ midCategoryId: '11', subCategoryId: '' }),
     );
+  });
+});
+
+describe('ROC-44 최종 미리보기에서 수정본 저장(서버 검사 결과 반영)', () => {
+  const PASS: ProductCheck = { result: 'pass', hits: [], checkedAt: '2026-11-03T01:00:00Z' };
+
+  function renderFilled(props: Partial<ProductCreatePageProps> = {}) {
+    return renderPage({ image: UPLOADED_IMAGE, initialValues: FILLED_VALUES, ...props });
+  }
+
+  function clickPreview() {
+    fireEvent.click(screen.getByRole('button', { name: /최종 미리보기|저장하는 중/ }));
+  }
+
+  /** 응답을 직접 풀어 줄 수 있는 저장 요청. */
+  function deferredSave() {
+    let resolve!: (outcome: PreviewSaveOutcome) => void;
+    const promise = new Promise<PreviewSaveOutcome>((done) => {
+      resolve = done;
+    });
+    return { onRequestPreview: vi.fn(() => promise), resolve };
+  }
+
+  it('저장하는 동안에는 버튼을 막아 같은 요청을 두 번 보내지 않는다', async () => {
+    const save = deferredSave();
+    renderFilled({ onRequestPreview: save.onRequestPreview });
+
+    clickPreview();
+    const busy = screen.getByRole('button', { name: /저장하는 중/ });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    fireEvent.submit(screen.getByRole('form', { name: '상품 정보 입력' }));
+    expect(save.onRequestPreview).toHaveBeenCalledTimes(1);
+
+    await act(async () => save.resolve({ status: 'saved', productCheck: PASS }));
+
+    expect(
+      screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+    ).toBeInTheDocument();
+  });
+
+  it('검사를 통과하면 SCR-020으로 넘어가고, 금지어 검사 줄은 서버 결과(통과)를 쓴다', async () => {
+    const { container } = renderFilled({
+      onRequestPreview: async () => ({ status: 'saved', productCheck: PASS }),
+    });
+
+    clickPreview();
+
+    await screen.findByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' });
+    expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument();
+    expect(screen.getByText('최신 수정본 금지어 검사 통과')).toBeInTheDocument();
+  });
+
+  it('서버가 금지어를 감지하면(저장은 성공) SCR-019에 머물고 해당 칸마다 감지 단어를 보인다', async () => {
+    const productCheck: ProductCheck = {
+      result: 'fail',
+      hits: [
+        { text: '비비고', field: 'description', start: 0, end: 3 },
+        { text: '백설', field: 'keywords[1]', start: 0, end: 2 },
+      ],
+      checkedAt: '2026-11-03T01:00:00Z',
+    };
+    const { container } = renderFilled({
+      onRequestPreview: async () => ({ status: 'saved', productCheck }),
+    });
+
+    clickPreview();
+
+    expect(await screen.findByText(/금지어 감지: ‘비비고’/)).toBeInTheDocument();
+    expect(container.querySelector('[data-screen-id="SCR-019"]')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '상품 상세 설명' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(screen.getByText(/금지어 감지: ‘백설’/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/검색 키워드/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '상세 설명에 금지어 1개(비비고)가 있어요. 검색 키워드에 금지어 1개(백설)가 있어요.',
+    );
+    // 입력한 내용은 그대로이고, 저장이 끝났으니 다시 누를 수 있다.
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+  });
+
+  it('금지어가 있던 칸을 고치면 그 칸의 감지 표시가 사라지고 다시 저장하면 다시 검사한다', async () => {
+    const onRequestPreview = vi
+      .fn<(draft: ProductDraftInput) => Promise<PreviewSaveOutcome>>()
+      .mockResolvedValueOnce({
+        status: 'saved',
+        productCheck: {
+          result: 'fail',
+          hits: [{ text: '비비고', field: 'name', start: 0, end: 3 }],
+          checkedAt: '2026-11-03T01:00:00Z',
+        },
+      })
+      .mockResolvedValueOnce({ status: 'saved', productCheck: PASS });
+    renderFilled({ onRequestPreview });
+    clickPreview();
+    await screen.findByText(/금지어 감지: ‘비비고’/);
+
+    fill(/상품명/, '버터풍미 오징어채 2');
+    expect(screen.queryByText(/금지어 감지/)).not.toBeInTheDocument();
+
+    clickPreview();
+    await screen.findByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' });
+    expect(onRequestPreview).toHaveBeenCalledTimes(2);
+  });
+
+  it('서버 입력 오류는 해당 칸에 서버 문구로 보이고, 그 칸을 고치면 사라진다', async () => {
+    renderFilled({
+      onRequestPreview: async () => ({
+        status: 'failed',
+        failure: {
+          fieldErrors: {
+            totalAmount: '전체 중량은 0보다 큰 숫자로 입력해 주세요.',
+            subCategoryId: '세부 카테고리를 선택해 주세요.',
+          },
+          imageError: '없는 이미지입니다.',
+          isDraftMissing: false,
+        },
+      }),
+    });
+
+    clickPreview();
+
+    expect(
+      await screen.findByText('전체 중량은 0보다 큰 숫자로 입력해 주세요.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/전체 중량/)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('세부 카테고리를 선택해 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('없는 이미지입니다.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('소분류, 전체 중량을 다시 확인해 주세요.');
+    // 화면 순서로 처음 오류가 있는 칸(소분류)에 포커스가 간다.
+    expect(screen.getByLabelText(/소분류/)).toHaveFocus();
+
+    fill(/전체 중량/, '300');
+    expect(
+      screen.queryByText('전체 중량은 0보다 큰 숫자로 입력해 주세요.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('세부 카테고리를 선택해 주세요.')).toBeInTheDocument();
+  });
+
+  it('칸으로 나눌 수 없는 오류는 서버 message와 요청 ID를 담은 화면 수준 오류로 보이고 입력은 그대로다', async () => {
+    renderFilled({
+      onRequestPreview: async () => ({
+        status: 'failed',
+        failure: {
+          fieldErrors: {},
+          error: { message: '진열 중인 상품은 수정할 수 없어요.', requestId: 'req_409' },
+          isDraftMissing: false,
+        },
+      }),
+    });
+
+    clickPreview();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('진열 중인 상품은 수정할 수 없어요.');
+    expect(alert).toHaveTextContent('req_409');
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+  });
+
+  it('요청이 예기치 않게 거부돼도 저장 중에 머물지 않고 화면 수준 오류를 보인다', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderFilled({ onRequestPreview: () => Promise.reject(new Error('boom')) });
+
+    clickPreview();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+  });
+
+  it('새 상품 만들기를 누르면 알린다(등록 건을 새로 만들게 하려고)', () => {
+    const onNewProduct = vi.fn();
+    renderFilled({ onNewProduct, initialStep: 'complete' });
+
+    fireEvent.click(screen.getByRole('button', { name: /새 상품 만들기/ }));
+
+    expect(onNewProduct).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ROC-44 임시 저장(브라우저)', () => {
+  it('누르면 지금 입력값을 넘기고 저장 시각 안내를 보인다', () => {
+    const onSaveDraft = vi.fn(() => '2026-11-03T05:32:00.000Z');
+    renderPage({ onSaveDraft, initialValues: FILLED_VALUES });
+
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+
+    expect(onSaveDraft).toHaveBeenCalledWith(expect.objectContaining(FILLED_VALUES));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '임시 저장했어요 · 11월 3일 14:32 · 이 브라우저에서 이어서 작성할 수 있어요. 대표 이미지는 저장되지 않아요.',
+    );
+  });
+
+  it('저장하지 못하면 저장 안내 대신 오류를 보인다', () => {
+    renderPage({ onSaveDraft: () => null, initialValues: FILLED_VALUES });
+
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
+  });
+
+  it('아무것도 입력하지 않았으면 저장하지 않고 알린다(Figma대로 버튼은 눌러진다)', () => {
+    const onSaveDraft = vi.fn(() => '2026-11-03T05:32:00.000Z');
+    renderPage({ onSaveDraft });
+
+    const button = screen.getByRole('button', { name: '임시 저장' });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+
+    expect(onSaveDraft).not.toHaveBeenCalled();
+    expect(screen.getByText('입력한 내용이 없어 임시 저장하지 않았어요.')).toBeInTheDocument();
   });
 });

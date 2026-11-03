@@ -18,6 +18,3 @@ export const REVIEW_COUNTS_QUERY_KEY = [...PRODUCT_REVIEWS_QUERY_ROOT, 'counts']
 export function reviewDetailQueryKey(productReviewId: string) {
   return [...PRODUCT_REVIEWS_QUERY_ROOT, 'detail', productReviewId] as const;
 }
-
-/** 분류 이름(GET /categories). 상세의 분류 경로를 만들 때 쓴다. */
-export const CATEGORIES_QUERY_KEY = ['categories'] as const;
