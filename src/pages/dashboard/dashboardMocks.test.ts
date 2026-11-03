@@ -60,6 +60,25 @@ describe('ROC-57 목 표본 충분도·수집 기준', () => {
     expect(day.trend.reduce((sum, point) => sum + point.uniqueBuyers, 0)).toBe(5);
   });
 
+  it('판정 보류 상품의 연령대·성별·연령대×성별 칸 조회자·구매자 합이 core(23명·5명)와 같고 전환율은 칸 값으로 계산한다', () => {
+    const { core, segments } = mockProductMetrics(MOCK_HELD_PRODUCT.id, HELD_ALL, 'week')!;
+    const sums = (items: { uniqueViewers: number; uniqueBuyers: number }[]) => [
+      items.reduce((sum, item) => sum + item.uniqueViewers, 0),
+      items.reduce((sum, item) => sum + item.uniqueBuyers, 0),
+    ];
+    for (const items of [segments.ageGroup, segments.gender, segments.ageGroupGender]) {
+      expect(sums(items)).toEqual([core.uniqueViewers, core.uniqueBuyers]);
+    }
+    for (const item of [...segments.ageGroup, ...segments.gender, ...segments.ageGroupGender]) {
+      const expected =
+        item.uniqueViewers === 0
+          ? null
+          : Math.round((item.uniqueBuyers / item.uniqueViewers) * 1000) / 1000;
+      expect(item.rate).toBe(expected);
+      expect(item.smallSample).toBe(true);
+    }
+  });
+
   it('판정 보류 한 줄 요약은 Figma 122:2458 문구다', () => {
     const held = mockProductMetrics(MOCK_HELD_PRODUCT.id, HELD_ALL, 'week')!;
     expect(held.proposed?.summary?.map((segment) => segment.text).join('')).toBe(

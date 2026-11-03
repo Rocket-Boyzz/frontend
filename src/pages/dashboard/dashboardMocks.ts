@@ -113,6 +113,11 @@ interface MockBase {
    * 없으면 첫 상품(Figma 예시) 추이를 조회자·구매자 비율로 줄여 쓴다.
    */
   trend?: Record<TrendUnit, readonly (readonly [number, number])[]>;
+  /**
+   * 연령대×성별 칸 [고유 조회자, 고유 구매자]를 직접 정할 때(행 AGE_GROUPS, 열 GENDERS). 칸 합이 core와 같아야 한다.
+   * 없으면 첫 상품(Figma 예시) 칸을 조회자·구매자 비율로 줄여 쓴다.
+   */
+  cross?: readonly (readonly (readonly [number, number])[])[];
 }
 
 const BASES: Record<string, MockBase> = {
@@ -178,6 +183,29 @@ const BASES: Record<string, MockBase> = {
         [4, 1],
       ],
     },
+    // 칸 합이 core(23명·5명)와 같다. 모든 칸이 30명 미만이라 소표본이다.
+    cross: [
+      [
+        [1, 0],
+        [1, 0],
+      ],
+      [
+        [5, 2],
+        [3, 1],
+      ],
+      [
+        [3, 1],
+        [3, 0],
+      ],
+      [
+        [2, 1],
+        [2, 0],
+      ],
+      [
+        [2, 0],
+        [1, 0],
+      ],
+    ],
   },
   [MOCK_NO_DATA_PRODUCT.id]: {
     uniqueViewers: 0,
@@ -377,8 +405,8 @@ function sumPairs(pairs: [number, number][]): [number, number] {
 }
 
 /** 고객군은 순서·칸 수를 고정해 모두 채운다(조회자 0명 칸 포함, 지표 정의 4절). */
-function mockSegments(scale: Scale) {
-  const cells = CROSS.map((row) => row.map((cell) => scaled(cell, scale)));
+function mockSegments(scale: Scale, cross: MockBase['cross'] = CROSS) {
+  const cells = cross.map((row) => row.map((cell) => scaled(cell, scale)));
   return {
     ageGroup: AGE_GROUPS.map((age, a) => segment(age, sumPairs(cells[a]))),
     gender: GENDERS.map((gender, g) => segment(gender, sumPairs(cells.map((row) => row[g])))),
@@ -440,10 +468,12 @@ export function mockProductMetrics(
         { viewers: base.uniqueViewers / SOURCE_VIEWERS, buyers: base.uniqueBuyers / SOURCE_BUYERS },
         listedDate,
       );
-  const segments = mockSegments({
-    viewers: (base.uniqueViewers / SOURCE_VIEWERS) * scale,
-    buyers: (base.uniqueBuyers / SOURCE_BUYERS) * scale,
-  });
+  const segments = base.cross
+    ? mockSegments({ viewers: scale, buyers: scale }, base.cross)
+    : mockSegments({
+        viewers: (base.uniqueViewers / SOURCE_VIEWERS) * scale,
+        buyers: (base.uniqueBuyers / SOURCE_BUYERS) * scale,
+      });
   const delta = base.delta[unit];
 
   const proposed: ProposedDashboardMetrics = {
