@@ -19,6 +19,33 @@ function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+/**
+ * 진열일부터 그 날까지 수집한 날 수. 진열한 날(Asia/Seoul)이 1일째다(Figma 122:2433 "수집 6일째").
+ * @param listedAt 진열 시각(ISO, UTC) — 응답 collection.listedAt
+ * @param date 센 마지막 날(Asia/Seoul YYYY-MM-DD) — 응답 range.to
+ */
+export function collectionDays(listedAt: string, date: string): number {
+  const start = Date.parse(`${toSeoulDate(listedAt)}T00:00:00Z`);
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - start) / DAY_MS) + 1;
+}
+
+/**
+ * 판정 보류 카드 둘째 줄(ROC-57, 2026-11-03 사용자 결정).
+ * 고른 기간이 진열일부터(또는 그보다 이르게) 시작하면 "수집 N일째"(진열일 ~ range.to, Figma 122:2433),
+ * 진열일 이후에 시작하면(운영 기간 일부만 고른 경우) "고른 기간 N일"(range.from ~ range.to, Asia/Seoul, 양 끝 포함)이다.
+ */
+export function formatCollectionSpan(
+  listedAt: string,
+  range: { from: string; to: string },
+): string {
+  if (range.from <= toSeoulDate(listedAt)) return `수집 ${collectionDays(listedAt, range.to)}일째`;
+  const days =
+    Math.round(
+      (Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / DAY_MS,
+    ) + 1;
+  return `고른 기간 ${days}일`;
+}
+
 /** 최근 n일 선택지. 운영 기간 전체와 같거나 넘으면 두지 않는다. */
 const RECENT: readonly { id: string; days: number }[] = [
   { id: 'last-2-weeks', days: 14 },

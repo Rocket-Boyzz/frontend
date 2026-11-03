@@ -166,15 +166,11 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(screen.queryByText(/가 가상 구매해/)).not.toBeInTheDocument();
   });
 
-  it('조회자가 0명이면 전환율은 "-"이고, 뜻("조회자 없음")을 툴팁·화면 읽기 프로그램에 알린다(지표 정의 2.2)', () => {
+  // core가 모두 0이면 카드 대신 "수집 데이터 없음" 안내를 그린다(ROC-57, DashboardSampleState.test).
+  it('전환율이 빈 값이면 "-"이고, 뜻("조회자 없음")을 툴팁·화면 읽기 프로그램에 알린다(지표 정의 2.2)', () => {
     const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
     renderDashboard({
-      metrics: {
-        ...metrics,
-        core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0 },
-        conversionRate: null,
-        proposed: undefined,
-      },
+      metrics: { ...metrics, conversionRate: null, proposed: undefined },
     });
     const empty = card('가상 구매 전환율').getByText('-');
     expect(empty).toHaveAttribute('aria-hidden', 'true');

@@ -1,5 +1,11 @@
 import { periodOptions, toSeoulDate } from './dashboardPeriods';
-import { AGE_GROUPS, crossGroup, GENDERS, SMALL_SAMPLE_MIN_VIEWERS } from './dashboardGroups';
+import {
+  AGE_GROUPS,
+  crossGroup,
+  GENDERS,
+  SAMPLE_DECISION_MIN_VIEWERS,
+  SMALL_SAMPLE_MIN_VIEWERS,
+} from './dashboardGroups';
 import type {
   CompanyProduct,
   DashboardPeriod,
@@ -44,7 +50,41 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
     productDraftId: '5c2b0a10-0000-4000-8000-000000000013',
     categoryPath: '가공식품 > 우유/두유/요거트 > 두유',
   },
+  {
+    // ROC-57 표본 부족(판정 보류, Figma 122:2433): 10/20 진열, 고유 조회자 23명
+    id: '2b6f0e10-0000-4000-8000-000000000004',
+    name: '들기름 메밀 막국수',
+    price: 4900,
+    status: 'listed',
+    listedAt: '2026-10-19T15:00:00Z',
+    productDraftId: '5c2b0a10-0000-4000-8000-000000000014',
+    categoryPath: '가공식품 > 라면/면류 > 막국수',
+  },
+  {
+    // ROC-57 수집 데이터 없음(Figma 122:2114): 10/24 진열, 아직 조회 없음
+    id: '2b6f0e10-0000-4000-8000-000000000005',
+    name: '현미 누룽지 스낵',
+    price: 2200,
+    status: 'listed',
+    listedAt: '2026-10-23T15:00:00Z',
+    productDraftId: '5c2b0a10-0000-4000-8000-000000000015',
+    categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
+  },
 ];
+
+function mockProductById(id: string): CompanyProduct {
+  const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === id);
+  if (!product) throw new Error(`목 상품이 없습니다: ${id}`);
+  return product;
+}
+
+/** 판정 보류(Figma 122:2433) 목 상품. 배열 순서와 상관없이 id로 찾는다. */
+export const MOCK_HELD_PRODUCT = mockProductById('2b6f0e10-0000-4000-8000-000000000004');
+/** 수집 데이터 없음(Figma 122:2114) 목 상품 */
+export const MOCK_NO_DATA_PRODUCT = mockProductById('2b6f0e10-0000-4000-8000-000000000005');
+
+/** 수집 기준(BE-API §10 collection.basis 예시 문구) */
+const MOCK_COLLECTION_BASIS = '로그인한 소비자의 상세 조회·가상 구매';
 
 /** 목 기준 '오늘'(Asia/Seoul). 운영 기간 끝으로 쓴다. 목 상품에는 내린 날이 없어 숨김 상품도 오늘까지다. */
 export const MOCK_TODAY = '2026-10-25';
@@ -68,6 +108,16 @@ interface MockBase {
   >;
   baseline?: { categoryName: string; conversionRate: number };
   pricePosition?: ProposedDashboardMetrics['pricePosition'];
+  /**
+   * 추이 칸 [고유 조회자, 고유 구매자]를 직접 정할 때. 주별은 진열한 주(월요일)부터, 일별은 진열한 날부터 차례로 둔다.
+   * 없으면 첫 상품(Figma 예시) 추이를 조회자·구매자 비율로 줄여 쓴다.
+   */
+  trend?: Record<TrendUnit, readonly (readonly [number, number])[]>;
+  /**
+   * 연령대×성별 칸 [고유 조회자, 고유 구매자]를 직접 정할 때(행 AGE_GROUPS, 열 GENDERS). 칸 합이 core와 같아야 한다.
+   * 없으면 첫 상품(Figma 예시) 칸을 조회자·구매자 비율로 줄여 쓴다.
+   */
+  cross?: readonly (readonly (readonly [number, number])[])[];
 }
 
 const BASES: Record<string, MockBase> = {
@@ -108,29 +158,102 @@ const BASES: Record<string, MockBase> = {
       day: { conversion: 0, buyers: 0, viewers: 1, viewRate: 0.002 },
     },
   },
+  // Figma 122:2433 숫자(21.7%·5명·가상 구매 6건·23명·노출 125명·0.99배·+9.4%)
+  [MOCK_HELD_PRODUCT.id]: {
+    uniqueViewers: 23,
+    uniqueBuyers: 5,
+    purchases: 6,
+    views: 29,
+    impressionViewers: 125,
+    delta: {
+      week: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+      day: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+    },
+    baseline: { categoryName: '막국수', conversionRate: 0.22 },
+    pricePosition: { diffRate: 0.094, averagePrice: 4480, refLowPrice: 3900, refHighPrice: 5200 },
+    // 10/20(화) 진열이라 주별은 10/19 주 한 칸(6일)이 core와 같다. 일별은 하루 고유 조회자라 합이 core보다 클 수 있다.
+    trend: {
+      week: [[23, 5]],
+      day: [
+        [6, 1],
+        [5, 1],
+        [4, 1],
+        [4, 0],
+        [3, 1],
+        [4, 1],
+      ],
+    },
+    // 칸 합이 core(23명·5명)와 같다. 모든 칸이 30명 미만이라 소표본이다.
+    cross: [
+      [
+        [1, 0],
+        [1, 0],
+      ],
+      [
+        [5, 2],
+        [3, 1],
+      ],
+      [
+        [3, 1],
+        [3, 0],
+      ],
+      [
+        [2, 1],
+        [2, 0],
+      ],
+      [
+        [2, 0],
+        [1, 0],
+      ],
+    ],
+  },
+  [MOCK_NO_DATA_PRODUCT.id]: {
+    uniqueViewers: 0,
+    uniqueBuyers: 0,
+    purchases: 0,
+    views: 0,
+    impressionViewers: 0,
+    delta: {
+      week: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+      day: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
+    },
+  },
 };
 
 /** 기간 길이 비율(전체 3주 기준). 목에서 조건을 바꾸면 숫자가 바뀌게 하려는 것이다. */
 const PERIOD_SCALE: Record<string, number> = { all: 1, 'last-2-weeks': 0.62, 'last-week': 0.33 };
 
-function judgementForRatio(ratio: number) {
+/** 서버 판정 자리. 표본 보류(30명 미만)면 높음·낮음을 주지 않는다(Figma 122:2433 "판정 보류"). */
+function judgementForRatio(ratio: number, isHeld: boolean) {
+  if (isHeld) return { tone: 'negative' as const, label: '판정 보류' };
   if (ratio >= 1.2) return { tone: 'positive' as const, label: '높음' };
   if (ratio <= 0.8) return { tone: 'negative' as const, label: '낮음' };
   return { tone: 'neutral' as const, label: '비슷' };
 }
 
+/**
+ * 표본 충분도 3단계(ADR-029 제안: 30명 미만 판정 보류, 30~99명 표본 적음, 100명 이상 판정 가능).
+ * 문구는 Figma(116:2025·122:2433)와 ROC-53 표기("표본 적음 (100명 미만)")를 따른다(서버 문구 자리).
+ */
 function sampleFor(uniqueViewers: number): ProposedDashboardMetrics['sample'] {
-  if (uniqueViewers >= 100) {
+  if (uniqueViewers >= SAMPLE_DECISION_MIN_VIEWERS) {
     return {
       judgement: { tone: 'positive', label: '판정 가능' },
       label: '표본 판정 가능 (100명 이상)',
       shortLabel: '판정 가능',
     };
   }
+  if (uniqueViewers >= SMALL_SAMPLE_MIN_VIEWERS) {
+    return {
+      judgement: { tone: 'caution', label: '표본 적음' },
+      label: '표본 적음 (100명 미만)',
+      shortLabel: '표본 적음',
+    };
+  }
   return {
-    judgement: { tone: 'caution', label: '표본 적음' },
-    label: '표본 적음 (100명 미만)',
-    shortLabel: '표본 적음',
+    judgement: { tone: 'negative', label: '판정 보류' },
+    label: '표본 보류 (30명 미만)',
+    shortLabel: '판정 보류',
   };
 }
 
@@ -251,6 +374,22 @@ function mockTrend(unit: TrendUnit, period: DashboardPeriod, scale: Scale, liste
   );
 }
 
+/** 직접 정한 추이 칸(MockBase.trend). 진열한 주·날부터 차례로 날짜를 붙이고 기간 안의 칸만 남긴다. */
+function fixedTrend(
+  unit: TrendUnit,
+  period: DashboardPeriod,
+  cells: readonly (readonly [number, number])[],
+  listed: string,
+) {
+  const start = unit === 'week' ? mondayOf(listed) : listed;
+  const step = unit === 'week' ? 7 : 1;
+  const fromPeriod = unit === 'week' ? mondayOf(period.from) : period.from;
+  const lastPeriod = unit === 'week' ? mondayOf(period.to) : period.to;
+  return cells
+    .map(([viewers, buyers], index) => trendPoint(addDays(start, index * step), [viewers, buyers]))
+    .filter((point) => point.period >= fromPeriod && point.period <= lastPeriod);
+}
+
 function segment(group: string, [viewers, buyers]: [number, number]): SegmentMetric {
   return {
     group,
@@ -266,8 +405,8 @@ function sumPairs(pairs: [number, number][]): [number, number] {
 }
 
 /** 고객군은 순서·칸 수를 고정해 모두 채운다(조회자 0명 칸 포함, 지표 정의 4절). */
-function mockSegments(scale: Scale) {
-  const cells = CROSS.map((row) => row.map((cell) => scaled(cell, scale)));
+function mockSegments(scale: Scale, cross: MockBase['cross'] = CROSS) {
+  const cells = cross.map((row) => row.map((cell) => scaled(cell, scale)));
   return {
     ageGroup: AGE_GROUPS.map((age, a) => segment(age, sumPairs(cells[a]))),
     gender: GENDERS.map((gender, g) => segment(gender, sumPairs(cells.map((row) => row[g])))),
@@ -297,23 +436,44 @@ export function mockProductMetrics(
 ): ProductMetrics | undefined {
   const base = BASES[productId];
   if (!base) return undefined;
+  const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === productId);
+  const range = { from: period.from, to: period.to, unit, timezone: 'Asia/Seoul' };
+  const collection = { listedAt: product?.listedAt ?? '', basis: MOCK_COLLECTION_BASIS };
+  if (base.uniqueViewers === 0) {
+    // 수집 데이터 없음(ROC-57): core가 모두 0이고 추이·고객군은 빈 배열(지표 정의 4절)
+    return {
+      productId,
+      range,
+      collection,
+      core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0, smallSample: true },
+      conversionRate: null,
+      trend: [],
+      // 고객군은 칸 수를 고정해 0명 칸으로 채운다(지표 정의 4절, 아래 mockSegments와 같은 규칙)
+      segments: mockSegments({ viewers: 0, buyers: 0 }),
+    };
+  }
   const scale = PERIOD_SCALE[period.id] ?? 1;
   const uniqueViewers = Math.round(base.uniqueViewers * scale);
   const uniqueBuyers = Math.round(base.uniqueBuyers * scale);
   const conversionRate = rateOf(uniqueBuyers, uniqueViewers);
   const impressionViewers = Math.round(base.impressionViewers * scale);
   const viewRate = rateOf(uniqueViewers, impressionViewers);
-  const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === productId);
-  const trend = mockTrend(
-    unit,
-    period,
-    { viewers: base.uniqueViewers / SOURCE_VIEWERS, buyers: base.uniqueBuyers / SOURCE_BUYERS },
-    toSeoulDate(product?.listedAt ?? ''),
-  );
-  const segments = mockSegments({
-    viewers: (base.uniqueViewers / SOURCE_VIEWERS) * scale,
-    buyers: (base.uniqueBuyers / SOURCE_BUYERS) * scale,
-  });
+  const isHeld = uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS;
+  const listedDate = toSeoulDate(product?.listedAt ?? '');
+  const trend = base.trend
+    ? fixedTrend(unit, period, base.trend[unit], listedDate)
+    : mockTrend(
+        unit,
+        period,
+        { viewers: base.uniqueViewers / SOURCE_VIEWERS, buyers: base.uniqueBuyers / SOURCE_BUYERS },
+        listedDate,
+      );
+  const segments = base.cross
+    ? mockSegments({ viewers: scale, buyers: scale }, base.cross)
+    : mockSegments({
+        viewers: (base.uniqueViewers / SOURCE_VIEWERS) * scale,
+        buyers: (base.uniqueBuyers / SOURCE_BUYERS) * scale,
+      });
   const delta = base.delta[unit];
 
   const proposed: ProposedDashboardMetrics = {
@@ -345,8 +505,16 @@ export function mockProductMetrics(
     proposed.categoryBaseline = {
       ...base.baseline,
       ratio,
-      judgement: judgementForRatio(ratio),
+      judgement: judgementForRatio(ratio, isHeld),
     };
+  }
+  if (isHeld) {
+    // Figma 122:2433 한 줄 요약(서버 결론 자리). 판정 보류라 결론 대신 참고 안내를 준다.
+    proposed.summary = [
+      {
+        text: `조회자가 ${uniqueViewers}명이라 아직 판정하지 않습니다. 수치는 참고로만 보고, 조회자 ${SMALL_SAMPLE_MIN_VIEWERS}명이 모이면 ‘표본 적음’ 표시와 함께 판정을 보여 드려요.`,
+      },
+    ];
   }
   if (productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === 'all') {
     // Figma 116:2004 한 줄 요약(서버/AI 결론 자리). 주별·일별 모두 같은 문장이다.
@@ -369,16 +537,14 @@ export function mockProductMetrics(
 
   return {
     productId,
-    range: { from: period.from, to: period.to, unit, timezone: 'Asia/Seoul' },
-    collection: {
-      listedAt: product?.listedAt ?? '',
-      basis: 'listedAt',
-    },
+    range,
+    collection,
     core: {
       views: Math.round(base.views * scale),
       purchases: Math.round(base.purchases * scale),
       uniqueViewers,
       uniqueBuyers,
+      smallSample: isHeld,
     },
     conversionRate,
     trend,

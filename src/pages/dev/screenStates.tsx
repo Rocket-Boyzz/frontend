@@ -29,8 +29,13 @@ import { DemandDashboard, type DemandDashboardProps } from '../dashboard/DemandD
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_DASHBOARD_PERIODS,
+  MOCK_HELD_PRODUCT,
+  MOCK_NO_DATA_PRODUCT,
+  MOCK_TODAY,
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
+import { periodOptions } from '../dashboard/dashboardPeriods';
+import type { CompanyProduct } from '../dashboard/dashboardTypes';
 import type {
   PriceStatsOk,
   ProductImageState,
@@ -249,6 +254,17 @@ const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
       </BizAdminPage>
     </BusinessLayout>
   );
+};
+
+/** 고른 상품의 운영 기간 전체·주별로 그린다(ROC-57 표본·수집 상태). */
+const bizDashboardProductScreen = (product: CompanyProduct) => {
+  const periods = periodOptions(product.listedAt, MOCK_TODAY);
+  return bizDashboardScreen({
+    selectedProductId: product.id,
+    periods,
+    selectedPeriodId: periods[0].id,
+    metrics: mockProductMetrics(product.id, periods[0], 'week'),
+  });
 };
 
 /*
@@ -998,6 +1014,20 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         metrics: mockProductMetrics(DEV_DASHBOARD_SMALL_PRODUCT.id, lastWeek, 'day'),
       });
     },
+  },
+  {
+    id: 'biz-dashboard-no-data',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 수집 데이터 없음(core 모두 0, 진열 상태·수집 시작일)',
+    figmaNodes: ['122:2114'],
+    render: () => bizDashboardProductScreen(MOCK_NO_DATA_PRODUCT),
+  },
+  {
+    id: 'biz-dashboard-held',
+    screenId: 'SCR-023',
+    title: '수요 검증 대시보드 · 표본 부족(판정 보류, 고유 조회자 23명·수집 6일째)',
+    figmaNodes: ['122:2433'],
+    render: () => bizDashboardProductScreen(MOCK_HELD_PRODUCT),
   },
   {
     id: 'admin-login',

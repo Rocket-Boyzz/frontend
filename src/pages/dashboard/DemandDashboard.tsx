@@ -13,6 +13,9 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
+import { hasCollectedData, isSmallSample } from './dashboardGroups';
+import { formatCollectionSpan } from './dashboardPeriods';
 import { RateText } from './RateText';
 import { SegmentPanels } from './SegmentPanels';
 import { TrendPanel } from './TrendPanel';
@@ -92,7 +95,8 @@ function Responsive({ long, short }: { long: string; short?: string }) {
 /**
  * SCR-023 수요 검증 대시보드 상단과 핵심 지표(ROC-53).
  * 상품 요약·상품/기간/추이 단위 선택·한 줄 요약·핵심 지표 카드까지 그린다.
- * 추이 차트·고객군(ROC-55), 표본·수집 기준 패널(ROC-57)은 카드 아래에 이어 붙인다.
+ * 추이 차트·고객군(ROC-55)은 카드 아래에 이어 붙인다. 수집 데이터가 없으면 카드 대신 안내를,
+ * 표본이 30명 미만이면 카드 위에 판정 보류 안내를 그린다(ROC-57).
  */
 export function DemandDashboard(props: DemandDashboardProps) {
   const { products, selectedProductId, isLoading, isMetricsLoading, error, onRetry, metrics } =
@@ -117,7 +121,14 @@ export function DemandDashboard(props: DemandDashboardProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <ProductBar {...props} product={product} />
+      <div className="flex flex-col gap-2">
+        <ProductBar {...props} product={product} />
+        {isMetricsLoading ? (
+          <CollectionBasisSkeleton />
+        ) : (
+          !error && metrics && <CollectionBasisCaption collection={metrics.collection} />
+        )}
+      </div>
       {isMetricsLoading ? (
         <MetricsSkeleton />
       ) : error ? (
@@ -126,14 +137,23 @@ export function DemandDashboard(props: DemandDashboardProps) {
           onRetry={onRetry}
         />
       ) : (
-        metrics && (
+        metrics &&
+        (hasCollectedData(metrics.core) ? (
           <>
             {metrics.proposed?.summary && <Takeaway segments={metrics.proposed.summary} />}
+            {isSmallSample(metrics.core) && (
+              <SampleHeldNotice uniqueViewers={metrics.core.uniqueViewers} />
+            )}
             <MetricCards metrics={metrics} unit={props.unit} />
             <TrendPanel metrics={metrics} unit={props.unit} />
             <SegmentPanels metrics={metrics} />
           </>
-        )
+        ) : (
+          <NoCollectedData
+            statusLabel={STATUS_LABEL[product.status]}
+            listedAt={metrics.collection.listedAt}
+          />
+        ))
       )}
     </div>
   );
@@ -289,12 +309,21 @@ function compareLine(unit: TrendUnit, delta: string | null): ReactNode {
   );
 }
 
-/** 응답에 있는 값으로 카드 목록을 만든다. ADR-029 제안 필드가 없으면 그 카드는 빠진다. */
+/**
+ * 응답에 있는 값으로 카드 목록을 만든다. ADR-029 제안 필드가 없으면 그 카드는 빠진다.
+ * 표본 보류(30명 미만)면 직전 기간 비교 대신 수집 일수(Figma 122:2433 "수집 6일째")를 보인다.
+ * 운영 기간 일부만 고르면 "고른 기간 N일"이다(formatCollectionSpan, ROC-57).
+ */
 function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   const { core, conversionRate } = metrics;
   const proposed = metrics.proposed ?? {};
   const previous = proposed.previous ?? {};
   const cards: MetricCardDef[] = [];
+  const heldLine = isSmallSample(core)
+    ? formatCollectionSpan(metrics.collection.listedAt, metrics.range)
+    : undefined;
+  const compareOrHeld = (delta: () => string | null): ReactNode =>
+    heldLine ?? compareLine(unit, delta());
 
   const interval = proposed.conversionInterval;
   cards.push({
@@ -305,16 +334,18 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       long: formatInterval(interval),
       short: formatIntervalShort(interval),
     },
-    line2: compareLine(unit, formatPointDelta(conversionRate, previous.conversionRate)),
+    line2: compareOrHeld(() => formatPointDelta(conversionRate, previous.conversionRate)),
   });
   cards.push({
     key: 'buyers',
     label: '가상 구매자',
     value: formatCount(core.uniqueBuyers),
     line1: { long: `가상 구매 ${formatCount(core.purchases, '건')}` },
-    line2:
-      previous.uniqueBuyers !== undefined &&
-      compareLine(unit, formatCountDelta(core.uniqueBuyers, previous.uniqueBuyers)),
+    line2: compareOrHeld(() =>
+      previous.uniqueBuyers === undefined
+        ? null
+        : formatCountDelta(core.uniqueBuyers, previous.uniqueBuyers),
+    ),
   });
   cards.push({
     key: 'viewers',
@@ -325,9 +356,11 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       long: proposed.sample.label,
       short: proposed.sample.shortLabel,
     },
-    line2:
-      previous.uniqueViewers !== undefined &&
-      compareLine(unit, formatCountDelta(core.uniqueViewers, previous.uniqueViewers)),
+    line2: compareOrHeld(() =>
+      previous.uniqueViewers === undefined
+        ? null
+        : formatCountDelta(core.uniqueViewers, previous.uniqueViewers),
+    ),
   });
   if (proposed.impression) {
     const { impression } = proposed;
@@ -339,7 +372,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
         long: `노출된 사람 ${formatCount(impression.uniqueViewers)}`,
         short: `노출 ${formatCount(impression.uniqueViewers)}`,
       },
-      line2: compareLine(unit, formatPointDelta(impression.viewRate, previous.viewRate)),
+      line2: compareOrHeld(() => formatPointDelta(impression.viewRate, previous.viewRate)),
     });
   }
   if (proposed.categoryBaseline) {
@@ -436,30 +469,42 @@ function SkeletonField({ className }: { className: string }) {
 function DashboardSkeleton() {
   return (
     <SkeletonGroup label="대시보드를 불러오는 중" className="flex flex-col gap-5">
-      <div className="flex flex-col gap-4 pt-2 xl:flex-row xl:items-end xl:justify-between">
-        <div className="flex items-center gap-3.5">
-          <Skeleton className="size-16 shrink-0" />
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-60 max-w-full" />
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4 pt-2 xl:flex-row xl:items-end xl:justify-between">
+          <div className="flex items-center gap-3.5">
+            <Skeleton className="size-16 shrink-0" />
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-60 max-w-full" />
+            </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <SkeletonField className="w-full xl:w-50" />
-          <SkeletonField className="min-w-0 flex-1 xl:w-60 xl:flex-none" />
-          <div className="flex flex-col gap-1.5">
-            <Skeleton className="h-3 w-14 max-xl:hidden" />
-            <div className="flex gap-1">
-              <div className="flex h-9 w-14 items-center justify-center rounded-pill border border-line2 bg-surface">
-                <Skeleton className="h-3 w-6" />
+          <div className="flex flex-wrap items-end gap-3">
+            <SkeletonField className="w-full xl:w-50" />
+            <SkeletonField className="min-w-0 flex-1 xl:w-60 xl:flex-none" />
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-3 w-14 max-xl:hidden" />
+              <div className="flex gap-1">
+                <div className="flex h-9 w-14 items-center justify-center rounded-pill border border-line2 bg-surface">
+                  <Skeleton className="h-3 w-6" />
+                </div>
+                <Skeleton className="h-9 w-14 rounded-pill" />
               </div>
-              <Skeleton className="h-9 w-14 rounded-pill" />
             </div>
           </div>
         </div>
+        <CollectionBasisSkeleton />
       </div>
       <MetricsSkeletonBody />
     </SkeletonGroup>
+  );
+}
+
+/** 수집 기준 캡션 자리(Figma 378:3903, 383×12.6) */
+function CollectionBasisSkeleton() {
+  return (
+    <div data-testid="collection-basis-skeleton">
+      <Skeleton className="h-3 w-96 max-w-full" />
+    </div>
   );
 }
 
