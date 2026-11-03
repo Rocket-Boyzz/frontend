@@ -91,6 +91,23 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
+  it('상품 목록 조회가 실패하면 "상품 없음" 대신 오류와 다시 시도를 보인다', () => {
+    const onRetry = vi.fn();
+    renderTab({
+      products: [],
+      selectedProductId: undefined,
+      metrics: undefined,
+      error: {},
+      onRetry,
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('대시보드를 불러오지 못했어요.');
+    expect(
+      screen.queryByRole('heading', { name: '아직 진열된 상품이 없어요' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it('진열한 상품이 없으면 상품 만들기 안내를 보인다', () => {
     renderTab({ products: [], selectedProductId: undefined, metrics: undefined });
     expect(screen.getByRole('heading', { name: '아직 진열된 상품이 없어요' })).toBeInTheDocument();

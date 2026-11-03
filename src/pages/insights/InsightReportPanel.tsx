@@ -15,7 +15,7 @@ import {
   runningStepIndex,
   traceIdOf,
 } from './insightFormat';
-import type { AiJobStatus, InsightPanelState, InsightResult } from './insightTypes';
+import type { AiError, AiJobStatus, InsightPanelState, InsightResult } from './insightTypes';
 
 /*
  * SCR-023 AI 인사이트 리포트 칸(ROC-61, FR-041·042, AC-12). 요청 전 · 생성 중 · 완료 · 실패를 그린다.
@@ -38,6 +38,8 @@ export interface InsightReportPanelProps {
   onCreate: () => void;
   /** 실패 후 다시 시도(재시도 연동은 ROC-63·64) */
   onRetry: () => void;
+  /** 위에 서버 판정 카드가 있는지. 없으면 실패 안내에서 "위 판정 카드…" 문구를 뺀다. */
+  hasJudgements?: boolean;
 }
 
 /** 생성 중 단계(Figma 122:2946) */
@@ -61,20 +63,31 @@ type View =
   | { kind: 'idle' }
   | { kind: 'running'; status: Extract<AiJobStatus, 'CREATED' | 'RUNNING'>; traceId?: string }
   | { kind: 'report'; result: InsightResult }
-  | { kind: 'failed'; message: string; traceId?: string }
+  /** hasOperatorAlert: 작업이 FAILED이고 시도 횟수가 있을 때만(백엔드가 3번 실패 후 운영자 알림을 남긴다) */
+  | { kind: 'failed'; message: string; traceId?: string; hasOperatorAlert: boolean }
   | { kind: 'paused'; message: string }
   | { kind: 'noData' };
 
-function errorView(error: { code: string; message: string }, traceId?: string): View {
+function errorView(error: AiError, traceId: string | undefined, isJobFailure: boolean): View {
   const kind = failureKind(error.code);
   if (kind === 'paused') return { kind, message: error.message };
   if (kind === 'noData') return { kind };
-  return { kind, message: error.message || UNKNOWN_FAILURE_MESSAGE, traceId };
+  return {
+    kind,
+    message: error.message || UNKNOWN_FAILURE_MESSAGE,
+    traceId,
+    hasOperatorAlert: isJobFailure && error.details?.attempts !== undefined,
+  };
+}
+
+function failedView(message: string, traceId: string | undefined): View {
+  return { kind: 'failed', message, traceId, hasOperatorAlert: false };
 }
 
 function viewOf(state: InsightPanelState): View {
   if (state.kind === 'idle') return { kind: 'idle' };
-  if (state.kind === 'rejected') return errorView(state.error, state.error.details?.traceId);
+  if (state.kind === 'submitting') return { kind: 'running', status: 'CREATED' };
+  if (state.kind === 'rejected') return errorView(state.error, state.error.details?.traceId, false);
   const { job } = state;
   const traceId = traceIdOf(job);
   switch (job.status) {
@@ -84,11 +97,14 @@ function viewOf(state: InsightPanelState): View {
     case 'COMPLETED':
       return job.result && isInsightVerified(job.result)
         ? { kind: 'report', result: job.result }
-        : { kind: 'failed', message: UNVERIFIED_MESSAGE, traceId };
+        : failedView(UNVERIFIED_MESSAGE, traceId);
     case 'FAILED':
       return job.error
-        ? errorView(job.error, traceId)
-        : { kind: 'failed', message: UNKNOWN_FAILURE_MESSAGE, traceId };
+        ? errorView(job.error, traceId, true)
+        : failedView(UNKNOWN_FAILURE_MESSAGE, traceId);
+    default:
+      // 명세에 없는 상태가 오면 화면이 깨지지 않게 실패로 보인다.
+      return failedView(UNKNOWN_FAILURE_MESSAGE, traceId);
   }
 }
 
@@ -97,6 +113,7 @@ export function InsightReportPanel({
   reportMeta,
   onCreate,
   onRetry,
+  hasJudgements = false,
 }: InsightReportPanelProps) {
   const titleId = useId();
   const view = viewOf(state);
@@ -115,7 +132,12 @@ export function InsightReportPanel({
         </h3>
         <HeadAction view={view} onCreate={onCreate} onRetry={onRetry} />
       </div>
-      <PanelBody view={view} reportMeta={reportMeta} onRetry={onRetry} />
+      <PanelBody
+        view={view}
+        reportMeta={reportMeta}
+        onRetry={onRetry}
+        hasJudgements={hasJudgements}
+      />
     </section>
   );
 }
@@ -163,11 +185,14 @@ function PanelBody({
   view,
   reportMeta,
   onRetry,
+  hasJudgements,
 }: {
   view: View;
   reportMeta: InsightReportPanelProps['reportMeta'];
   onRetry: () => void;
+  hasJudgements: boolean;
 }) {
+  const stillAvailable = hasJudgements && DASHBOARD_STILL_AVAILABLE;
   switch (view.kind) {
     case 'idle':
       return (
@@ -200,8 +225,8 @@ function PanelBody({
           <Bullets
             items={[
               view.traceId && `실행 ID ${view.traceId} — 문의할 때 알려 주세요.`,
-              '운영자에게 실패 알림을 보냈어요.',
-              DASHBOARD_STILL_AVAILABLE,
+              view.hasOperatorAlert && '운영자에게 실패 알림을 보냈어요.',
+              stillAvailable,
             ]}
           />
           <div className="flex flex-wrap gap-2">
@@ -216,7 +241,7 @@ function PanelBody({
       return (
         <>
           <Notice tone="warn">리포트 생성을 일시 중단했어요. {view.message}</Notice>
-          <Bullets items={[DASHBOARD_STILL_AVAILABLE]} />
+          <Bullets items={[stillAvailable]} />
           <div>
             <DashboardLink />
           </div>
@@ -243,12 +268,14 @@ function DashboardLink() {
   );
 }
 
-/** "· " 앞말 목록(Figma 122:3117). 빈 항목은 뺀다. */
+/** "· " 앞말 목록(Figma 122:3117). 빈 항목은 뺀다. 남은 항목이 없으면 목록을 그리지 않는다. */
 function Bullets({ items }: { items: readonly (string | false | undefined)[] }) {
+  const lines = items.filter((item): item is string => Boolean(item));
+  if (lines.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1.5 text-body-sm break-keep text-fg2">
-      {items.filter(Boolean).map((item) => (
-        <li key={item as string}>
+      {lines.map((item, index) => (
+        <li key={`${index}-${item}`}>
           <span aria-hidden="true">· </span>
           {item}
         </li>
@@ -308,8 +335,9 @@ function Report({
       </ReportSection>
       <ReportSection title="7. 추가 검증 사항">
         <ul aria-label="추가 검증 사항" className="flex flex-col gap-2">
-          {insight.next.map((item) => (
-            <li key={item} className="flex items-center gap-2.5">
+          {insight.next.map((item, index) => (
+            // 응답 문구가 겹칠 수 있어 순서와 함께 쓴다.
+            <li key={`${index}-${item}`} className="flex items-center gap-2.5">
               {/* Figma 245:3909 빈 체크 상자. 확인 표시용 그림이라 조작하지 않는다. */}
               <span
                 aria-hidden="true"
@@ -364,9 +392,9 @@ function EvidenceTable({ result }: { result: InsightResult }) {
           </tr>
         </thead>
         <tbody>
-          {result.insight.evidence.map((item) => (
+          {result.insight.evidence.map((item, index) => (
             <tr
-              key={item.metric}
+              key={`${index}-${item.metric}`}
               className="even:bg-sunk [&:not(:last-child)>td]:border-b [&>td]:border-line3"
             >
               <td className="py-2.25 pl-3.5 break-keep text-fg">{item.metric}</td>

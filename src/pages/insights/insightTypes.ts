@@ -93,8 +93,11 @@ export interface InsightJob {
 }
 
 /**
- * 리포트 칸에 그릴 상태. 요청 전이면 idle, 접수가 바로 거절되면(NO_DATA·AI_BUDGET_EXCEEDED 등) rejected,
- * 접수된 뒤에는 작업 조회 응답(job)을 그대로 둔다.
+ * 리포트 칸에 그릴 상태. 요청 전이면 idle, 접수 응답(202)을 기다리는 동안 submitting,
+ * 접수가 바로 거절되면(NO_DATA·AI_BUDGET_EXCEEDED 등) rejected, 접수된 뒤에는 작업 조회 응답(job)을 그대로 둔다.
  */
 export type InsightPanelState =
-  { kind: 'idle' } | { kind: 'job'; job: InsightJob } | { kind: 'rejected'; error: AiError };
+  | { kind: 'idle' }
+  | { kind: 'submitting' }
+  | { kind: 'job'; job: InsightJob }
+  | { kind: 'rejected'; error: AiError };

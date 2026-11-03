@@ -27,6 +27,7 @@ function renderPanel(state: InsightPanelState, props: Partial<InsightReportPanel
       reportMeta={REPORT_META}
       onCreate={onCreate}
       onRetry={onRetry}
+      hasJudgements
       {...props}
     />,
   );
@@ -176,5 +177,80 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     const { panel } = renderPanel({ kind: 'rejected', error: MOCK_NO_DATA });
     expect(panel.getByText('아직 수집된 반응이 없습니다.')).toBeInTheDocument();
     expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+
+  it('운영자 알림 문구는 FAILED이면서 시도 횟수(attempts)가 있을 때만 보인다', () => {
+    const failedWithout = {
+      kind: 'job' as const,
+      job: {
+        jobId: 'job-1',
+        status: 'FAILED' as const,
+        error: { code: 'AI_UNAVAILABLE', message: '실패' },
+      },
+    };
+    const { panel } = renderPanel(failedWithout);
+    expect(panel.queryByText('운영자에게 실패 알림을 보냈어요.')).not.toBeInTheDocument();
+  });
+
+  it('완료인데 검사를 통과하지 못한 경우는 운영자 알림 문구를 보이지 않는다', () => {
+    const { panel } = renderPanel({
+      kind: 'job',
+      job: {
+        ...COMPLETED.job,
+        result: {
+          ...MOCK_INSIGHT_RESULT,
+          checks: { ...MOCK_INSIGHT_RESULT.checks, schema: 'fail' },
+        },
+      },
+    });
+    expect(panel.queryByText('운영자에게 실패 알림을 보냈어요.')).not.toBeInTheDocument();
+  });
+
+  it('"위 판정 카드…" 문구는 판정 카드가 있을 때만 보인다', () => {
+    const failed: InsightPanelState = {
+      kind: 'job',
+      job: { jobId: 'job-1', status: 'FAILED', error: MOCK_VALIDATION_FAILED },
+    };
+    const { panel } = renderPanel(failed, { hasJudgements: false });
+    expect(panel.queryByText(/위 판정 카드/)).not.toBeInTheDocument();
+    expect(panel.getByRole('link', { name: '대시보드에서 지표 보기' })).toBeInTheDocument();
+  });
+
+  it('모르는 작업 상태가 와도 깨지지 않고 실패로 보인다', () => {
+    const unknown = {
+      kind: 'job',
+      job: { jobId: 'job-1', status: 'WAITING' },
+    } as unknown as InsightPanelState;
+    const { panel } = renderPanel(unknown);
+    expect(panel.getByRole('alert')).toHaveTextContent('리포트를 만들지 못했어요.');
+  });
+
+  it('추가 검증 항목·근거 지표 문구가 겹쳐도 목록 key 경고 없이 모두 그린다', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { insight } = MOCK_INSIGHT_RESULT;
+      const { panel } = renderPanel({
+        kind: 'job',
+        job: {
+          ...COMPLETED.job,
+          result: {
+            ...MOCK_INSIGHT_RESULT,
+            insight: {
+              ...insight,
+              next: ['같은 항목', '같은 항목'],
+              evidence: [insight.evidence[0], insight.evidence[0]],
+            },
+          },
+        },
+      });
+      expect(
+        within(panel.getByRole('list', { name: '추가 검증 사항' })).getAllByRole('listitem'),
+      ).toHaveLength(2);
+      expect(within(panel.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+      const messages = errorSpy.mock.calls.map((args) => args.map(String).join(' '));
+      expect(messages.filter((message) => message.includes('same key'))).toEqual([]);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

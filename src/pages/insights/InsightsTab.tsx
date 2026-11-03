@@ -51,9 +51,13 @@ export function InsightsTab(props: InsightsTabProps) {
     );
   }
 
-  if (products.length === 0) return <NoListedProducts />;
+  // 상품 목록 조회가 실패해도 목록은 비어 있으므로, "상품 없음"보다 오류를 먼저 본다.
+  if (products.length === 0) {
+    return error ? <MetricsLoadError error={error} onRetry={onRetry} /> : <NoListedProducts />;
+  }
 
   const product = products.find((item) => item.id === selectedProductId) ?? products[0];
+  const judgements = metrics?.proposed?.judgements ?? [];
 
   return (
     <div className="flex flex-col gap-5">
@@ -70,17 +74,12 @@ export function InsightsTab(props: InsightsTabProps) {
           <InsightsBodySkeleton />
         </SkeletonGroup>
       ) : error ? (
-        <LoadErrorNotice
-          error={{ ...error, message: error.message || DASHBOARD_LOAD_ERROR_MESSAGE }}
-          onRetry={onRetry}
-        />
+        <MetricsLoadError error={error} onRetry={onRetry} />
       ) : (
         metrics && (
           <>
             {metrics.proposed?.summary && <Takeaway segments={metrics.proposed.summary} />}
-            {metrics.proposed?.judgements && metrics.proposed.judgements.length > 0 && (
-              <JudgementCards judgements={metrics.proposed.judgements} />
-            )}
+            {judgements.length > 0 && <JudgementCards judgements={judgements} />}
             <InsightReportPanel
               state={props.insight}
               reportMeta={{
@@ -91,11 +90,22 @@ export function InsightsTab(props: InsightsTabProps) {
               }}
               onCreate={props.onCreateInsight}
               onRetry={props.onRetryInsight}
+              hasJudgements={judgements.length > 0}
             />
           </>
         )
       )}
     </div>
+  );
+}
+
+/** 상품 목록·지표 조회 실패(대시보드와 같은 문구) */
+function MetricsLoadError({ error, onRetry }: { error: LoadError; onRetry?: () => void }) {
+  return (
+    <LoadErrorNotice
+      error={{ ...error, message: error.message || DASHBOARD_LOAD_ERROR_MESSAGE }}
+      onRetry={onRetry}
+    />
   );
 }
 
