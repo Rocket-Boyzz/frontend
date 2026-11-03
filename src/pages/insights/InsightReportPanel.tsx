@@ -43,7 +43,7 @@ export interface InsightReportPanelProps {
   hasJudgements?: boolean;
   /**
    * 고른 상품·기간이 소표본(고유 조회자 30명 미만)인지. 생성은 막지 않고(2026-11-03 사용자 결정),
-   * 요청 전·생성 중·완료에서 경고를 보이며 완료 리포트 머리에 "표본 적음 · 참고용"을 남긴다.
+   * 요청 전·생성 중·완료에서 경고를 보이며 완료 리포트 머리에 "표본 부족 · 참고용"을 남긴다(30~99명 "표본 적음"과 구분).
    */
   isSmallSample?: boolean;
 }
@@ -59,8 +59,7 @@ const RUNNING_STEPS = [
   '리포트 표시',
 ] as const;
 
-const DURATION_NOTE = '보통 30초 안에 끝나요.';
-const RUNNING_NOTE = `${DURATION_NOTE} 그동안 대시보드 탭에서 지표를 직접 볼 수 있어요.`;
+const RUNNING_NOTE = '보통 30초 안에 끝나요. 그동안 대시보드 탭에서 지표를 직접 볼 수 있어요.';
 const FAILED_LEAD = '리포트를 만들지 못했어요.';
 /** 완료 응답인데 검사를 통과하지 못했을 때. 서버 문구가 없어 화면에서 정했다. */
 const UNVERIFIED_MESSAGE = '검사를 통과하지 못한 리포트라 표시하지 않았습니다.';
@@ -217,9 +216,9 @@ function PanelBody({
   switch (view.kind) {
     case 'idle':
       return (
-        <p className="text-body-sm break-keep text-sub">
-          리포트 만들기를 누르면 위 판정 카드와 대시보드 지표를 근거로 AI가 리포트를 써요.{' '}
-          {DURATION_NOTE}
+        // Figma 382:3942. 소표본이 아닌 요청 전에도 같은 안내를 쓴다.
+        <p className="text-caption break-keep text-cap">
+          아직 만든 리포트가 없어요. ‘리포트 만들기’를 누르면 서버 판정을 근거로 리포트를 만들어요.
         </p>
       );
     case 'running':
@@ -321,7 +320,7 @@ function Report({
   const metaLine = [
     formatPeriod(meta.range),
     formatReportSpan(meta.range),
-    isSmallSample ? `${viewers}(표본 적음 · 참고용)` : viewers,
+    isSmallSample ? `${viewers}(표본 부족 · 참고용)` : viewers,
     `테스트 가격 ${formatPrice(meta.price)}`,
   ].join(' · ');
   const footer = [`실행 ID ${result.traceId}`, ...passedCheckLabels(result.checks)].join(' · ');

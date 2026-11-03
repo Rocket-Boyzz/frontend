@@ -49,8 +49,12 @@ const COMPLETED: InsightPanelState = {
 };
 
 describe('ROC-61 AI 인사이트 리포트 칸', () => {
-  it('요청 전에는 "리포트 만들기" 버튼을 보이고 누르면 알린다', () => {
+  it('요청 전에는 "리포트 만들기" 버튼과 안내 캡션(Figma 382:3942)을 보이고 누르면 알린다', () => {
     const { onCreate, panel } = renderPanel({ kind: 'idle' });
+    const note = panel.getByText(
+      '아직 만든 리포트가 없어요. ‘리포트 만들기’를 누르면 서버 판정을 근거로 리포트를 만들어요.',
+    );
+    expect(note).toHaveClass('text-caption', 'text-cap');
     fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
     expect(onCreate).toHaveBeenCalledOnce();
   });
@@ -284,7 +288,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(panel.getByText(WARNING)).toBeInTheDocument();
       expect(
         panel.getByText(
-          '2026-10-05 ~ 2026-10-25 · 3주 · 고유 조회자 19명(표본 적음 · 참고용) · 테스트 가격 4,900원',
+          '2026-10-05 ~ 2026-10-25 · 3주 · 고유 조회자 19명(표본 부족 · 참고용) · 테스트 가격 4,900원',
         ),
       ).toBeInTheDocument();
     });
@@ -292,7 +296,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     it('표본이 충분하면 경고와 표시가 없다', () => {
       const { panel } = renderPanel(COMPLETED);
       expect(panel.queryByText(/^표본이 적어요/)).not.toBeInTheDocument();
-      expect(panel.queryByText(/표본 적음 · 참고용/)).not.toBeInTheDocument();
+      expect(panel.queryByText(/표본 부족 · 참고용/)).not.toBeInTheDocument();
     });
   });
 });
