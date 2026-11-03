@@ -15,7 +15,7 @@ import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
 import { hasCollectedData, isSmallSample } from './dashboardGroups';
-import { collectionDays } from './dashboardPeriods';
+import { formatCollectionSpan } from './dashboardPeriods';
 import { RateText } from './RateText';
 import { SegmentPanels } from './SegmentPanels';
 import { TrendPanel } from './TrendPanel';
@@ -311,7 +311,8 @@ function compareLine(unit: TrendUnit, delta: string | null): ReactNode {
 
 /**
  * 응답에 있는 값으로 카드 목록을 만든다. ADR-029 제안 필드가 없으면 그 카드는 빠진다.
- * 표본 보류(30명 미만)면 직전 기간 비교 대신 수집 일수를 보인다(Figma 122:2433 "수집 6일째", ROC-57).
+ * 표본 보류(30명 미만)면 직전 기간 비교 대신 수집 일수(Figma 122:2433 "수집 6일째")를 보인다.
+ * 운영 기간 일부만 고르면 "고른 기간 N일"이다(formatCollectionSpan, ROC-57).
  */
 function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   const { core, conversionRate } = metrics;
@@ -319,7 +320,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   const previous = proposed.previous ?? {};
   const cards: MetricCardDef[] = [];
   const heldLine = isSmallSample(core)
-    ? `수집 ${collectionDays(metrics.collection.listedAt, metrics.range.to)}일째`
+    ? formatCollectionSpan(metrics.collection.listedAt, metrics.range)
     : undefined;
   const compareOrHeld = (delta: () => string | null): ReactNode =>
     heldLine ?? compareLine(unit, delta());

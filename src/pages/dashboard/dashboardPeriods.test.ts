@@ -1,5 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { collectionDays, DEFAULT_PERIOD_ID, periodOptions, toSeoulDate } from './dashboardPeriods';
+import {
+  collectionDays,
+  DEFAULT_PERIOD_ID,
+  formatCollectionSpan,
+  periodOptions,
+  toSeoulDate,
+} from './dashboardPeriods';
+
+describe('ROC-57 판정 보류 카드 둘째 줄: 진열일부터 고르면 수집 일수, 진열일 이후부터 고르면 고른 기간 일수', () => {
+  const LISTED = '2026-10-19T15:00:00Z'; // Asia/Seoul 2026-10-20
+
+  it('고른 기간이 진열일부터 시작하면 "수집 N일째"(진열일 ~ range.to)', () => {
+    expect(formatCollectionSpan(LISTED, { from: '2026-10-20', to: '2026-10-25' })).toBe(
+      '수집 6일째',
+    );
+  });
+
+  it('진열일보다 이른 from이 와도 진열일부터 센다', () => {
+    expect(formatCollectionSpan(LISTED, { from: '2026-10-05', to: '2026-10-25' })).toBe(
+      '수집 6일째',
+    );
+  });
+
+  it('진열일 이후에 시작하면 "고른 기간 N일"(range.from ~ range.to, 양 끝 포함)', () => {
+    expect(formatCollectionSpan(LISTED, { from: '2026-10-22', to: '2026-10-25' })).toBe(
+      '고른 기간 4일',
+    );
+  });
+
+  it('진열 다음 날 하루만 고르면 "고른 기간 1일", 진열 당일 하루면 "수집 1일째"', () => {
+    expect(formatCollectionSpan(LISTED, { from: '2026-10-21', to: '2026-10-21' })).toBe(
+      '고른 기간 1일',
+    );
+    expect(formatCollectionSpan(LISTED, { from: '2026-10-20', to: '2026-10-20' })).toBe(
+      '수집 1일째',
+    );
+  });
+});
 
 describe('ROC-57 수집 일수는 진열일(Asia/Seoul)을 1일째로 센다', () => {
   it('10/20 진열이면 10/25는 6일째, 진열 당일은 1일째다', () => {

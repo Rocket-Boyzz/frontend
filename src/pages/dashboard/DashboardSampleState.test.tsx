@@ -94,6 +94,19 @@ describe('ROC-57 표본 부족·판정 보류(Figma 122:2433)', () => {
     expect(card('기존 막국수 평균 대비').getByText('판정 보류')).toBeInTheDocument();
   });
 
+  it('운영 기간 일부(진열일 이후)를 고르면 비교 줄 자리에 "고른 기간 N일"을 보인다', () => {
+    const props = propsFor(MOCK_HELD_PRODUCT);
+    const metrics = props.metrics!;
+    renderInRouter(
+      <DemandDashboard
+        {...props}
+        metrics={{ ...metrics, range: { ...metrics.range, from: '2026-10-22', to: '2026-10-25' } }}
+      />,
+    );
+    expect(card('가상 구매자').getByText('고른 기간 4일')).toBeInTheDocument();
+    expect(card('가상 구매자').queryByText(/수집 \d+일째/)).not.toBeInTheDocument();
+  });
+
   it('응답의 core.smallSample을 화면 판단(30명 미만)보다 먼저 쓴다', () => {
     const props = propsFor(MOCK_COMPANY_PRODUCTS[0]);
     const metrics = props.metrics!;
