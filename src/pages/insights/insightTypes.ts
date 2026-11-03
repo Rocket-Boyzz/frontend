@@ -2,7 +2,8 @@
  * AI 인사이트 작업 응답 모양(ROC-61). 연동(ROC-62)은 하지 않고 목으로 상태만 흉내 내지만, 타입은 응답 형식을 따른다.
  * - 접수: POST(인사이트 요청) → 202 { jobId, type: "insight", status, statusUrl } (ADR-013)
  * - 조회: GET /api/v1/ai-jobs/{jobId}를 2초 간격으로 부른다. 상태는 CREATED·RUNNING·COMPLETED·FAILED(WAITING 없음).
- * - 완료 result는 BE-API §11 초안 + ADR-030(제안) 항목 이름. 검사를 모두 통과한 인사이트만 그린다(AIR-006).
+ * - 완료 result는 BE-API §11 초안 + ADR-030(제안) 항목 이름. 명세에 없는 새 필드는 공통 ADR-037(제안, 2026-11-03)로 제안 중이다.
+ *   검사를 모두 통과한 인사이트만 그린다(AIR-006).
  */
 
 export type AiJobStatus = 'CREATED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
@@ -38,7 +39,7 @@ export interface InsightEvidence {
   metric: string;
   value: number;
   /**
-   * 값 단위. 명세 미반영·제안 중(ADR-030, 2026-11-03 사용자 결정으로 추가). §11은 value 숫자만 있다.
+   * 값 단위. 명세 미반영·제안 중(ADR-037 제안, 2026-11-03). §11은 value 숫자만 있다.
    * 없거나 모르는 값이면 화면은 숫자를 그대로 보이고 단위를 추측하지 않는다.
    */
   unit?: InsightEvidenceUnit;
@@ -49,7 +50,7 @@ export interface InsightEvidence {
  * BE-API §11·FR-042와 다른 점: conclusion이 더 있고, next가 문자열이 아니라 목록이다.
  */
 export interface Insight {
-  /** 한 줄 결론. 명세 미반영·제안 중(ADR-030). §11에 없다. */
+  /** 한 줄 결론. 명세 미반영·제안 중(ADR-037 제안, 출처 ADR-030). §11에 없다. */
   conclusion: string;
   /** 1. 관심도·가상 구매 반응 요약 */
   summary: string;
@@ -63,7 +64,7 @@ export interface Insight {
   limit: string;
   /** 6. 위험 요인 */
   risk: string;
-  /** 7. 추가 검증 사항. 목록 모양은 명세 미반영·제안 중(ADR-030). §11은 문자열이다. */
+  /** 7. 추가 검증 사항. 목록 모양은 명세 미반영·제안 중(ADR-037 제안, 출처 ADR-030). §11은 문자열이다. */
   next: string[];
 }
 
@@ -75,7 +76,7 @@ export interface InsightChecks {
   numbers: InsightCheckResult;
   bannedPhrases: InsightCheckResult;
   smallSample: InsightCheckResult;
-  /** Figma 푸터의 "판정 일치". 명세 미반영·제안 중(ADR-030)이라 선택이다. */
+  /** Figma 푸터의 "판정 일치". 명세 미반영·제안 중(ADR-037 제안)이라 선택이다. */
   judgement?: InsightCheckResult;
 }
 
@@ -86,7 +87,7 @@ export interface InsightResult {
   insight: Insight;
   checks: InsightChecks;
   failedAttempts?: { attempt: number; reasons: string[] }[];
-  /** 생성 시각 ISO UTC. Figma 푸터 "2026-10-26 09:12 생성"에 쓴다. 명세 미반영·제안 중(ADR-030)이라 선택이다. */
+  /** 생성 시각 ISO UTC. Figma 푸터 "2026-10-26 09:12 생성"에 쓴다. 명세 미반영·제안 중(ADR-037 제안)이라 선택이다. */
   generatedAt?: string;
 }
 
