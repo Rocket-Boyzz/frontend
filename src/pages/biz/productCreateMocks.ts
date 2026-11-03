@@ -89,6 +89,25 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       sortOrder: 2,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
     },
+    // 1차 분석 목 결과(ROC-41, Figma SCR-018 172:3147 예시 '가공식품 > 간편조리식품 > 컵밥')를 SCR-019에 채울 때 쓴다.
+    {
+      id: 12,
+      parentCategoryId: 1,
+      depth: 2,
+      name: '간편조리식품',
+      isOpen: true,
+      sortOrder: 3,
+      naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+    },
+    {
+      id: 121,
+      parentCategoryId: 12,
+      depth: 3,
+      name: '컵밥',
+      isOpen: true,
+      sortOrder: 1,
+      naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+    },
   ],
 };
 
@@ -126,6 +145,17 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     refHighPrice: 6900,
     methodVersion: 'v0-minmax',
     computedAt: '2026-10-20T00:00:00Z',
+  },
+  // 컵밥: 1차 분석 목 결과의 가격 참고와 같은 값(Figma 172:3236 예시 숫자, 표기는 평균 기준).
+  121: {
+    categoryId: 121,
+    status: 'ok',
+    sampleCount: 12,
+    avgPrice: 4200,
+    refLowPrice: 2500,
+    refHighPrice: 6900,
+    methodVersion: 'v0-minmax',
+    computedAt: '2026-10-27T00:00:00Z',
   },
 };
 
