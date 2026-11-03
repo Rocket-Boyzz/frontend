@@ -19,6 +19,16 @@ function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+/**
+ * 진열일부터 그 날까지 수집한 날 수. 진열한 날(Asia/Seoul)이 1일째다(Figma 122:2433 "수집 6일째").
+ * @param listedAt 진열 시각(ISO, UTC) — 응답 collection.listedAt
+ * @param date 센 마지막 날(Asia/Seoul YYYY-MM-DD) — 응답 range.to
+ */
+export function collectionDays(listedAt: string, date: string): number {
+  const start = Date.parse(`${toSeoulDate(listedAt)}T00:00:00Z`);
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - start) / DAY_MS) + 1;
+}
+
 /** 최근 n일 선택지. 운영 기간 전체와 같거나 넘으면 두지 않는다. */
 const RECENT: readonly { id: string; days: number }[] = [
   { id: 'last-2-weeks', days: 14 },

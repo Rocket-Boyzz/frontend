@@ -134,13 +134,15 @@ export interface ProposedDashboardMetrics {
 export interface ProductMetrics {
   productId: string;
   range: { from: string; to: string; unit: TrendUnit; timezone: string };
+  /** 수집 기준. listedAt은 수집 시작(진열) 시각 ISO UTC, basis는 "로그인한 소비자의 상세 조회·가상 구매" 같은 문구 */
   collection: { listedAt: string; basis: string };
+  /** 모두 0이면 수집된 반응이 없다(진열 전·조회 없음, ROC-57). 표본 수는 uniqueViewers로 읽는다. */
   core: {
     views: number;
     purchases: number;
     uniqueViewers: number;
     uniqueBuyers: number;
-    /** 상품 전체가 소표본인지(선택). 표시는 ROC-57 */
+    /** 상품 전체가 소표본(고유 조회자 30명 미만)인지 서버 판정(선택). 있으면 화면 판단보다 먼저 쓴다(ROC-57). */
     smallSample?: boolean;
   };
   /** 고유 조회자가 0명이면 null(화면은 "-", 뜻 "조회자 없음" — 지표 정의 2.2) */
