@@ -83,7 +83,17 @@ export function DemandDashboard(props: DemandDashboardProps) {
 
   if (isLoading) return <DashboardSkeleton />;
 
-  if (products.length === 0) return <NoListedProducts />;
+  // 상품 목록 조회가 실패해도 목록은 비어 있으므로, "상품 없음"보다 오류를 먼저 본다.
+  if (products.length === 0) {
+    return error ? (
+      <LoadErrorNotice
+        error={{ ...error, message: error.message || DASHBOARD_LOAD_ERROR_MESSAGE }}
+        onRetry={onRetry}
+      />
+    ) : (
+      <NoListedProducts />
+    );
+  }
 
   const product = products.find((item) => item.id === selectedProductId) ?? products[0];
 
