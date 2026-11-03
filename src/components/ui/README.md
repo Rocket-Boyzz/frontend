@@ -182,6 +182,20 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 </SkeletonGroup>
 ```
 
+## StepList (Figma `Step` 29:67) — 세로 단계 목록
+
+| props          | 설명                                                        |
+| -------------- | ----------------------------------------------------------- |
+| `label`        | 필수. 목록 이름(화면 읽기 프로그램용)                       |
+| `steps`        | 단계 이름 목록                                              |
+| `currentIndex` | 현재 단계(0부터). 앞은 완료(체크), 뒤는 할 일(번호)로 보인다 |
+
+```tsx
+<StepList label="리포트 생성 단계" steps={['집계', '작성', '검사']} currentIndex={1} />
+```
+
+결제 처리 중 모달(`CheckoutModal`)과 상품 생성 도우미 단계(`ProductCreatePage`)는 같은 모양을 각자 그리고 있어, 나중에 이 컴포넌트로 옮길 수 있습니다.
+
 ## Notice (Figma `29:82`) — 안내·오류 표시
 
 | props       | 값·설명                                                                                       |
