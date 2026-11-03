@@ -353,6 +353,10 @@ export function ProductCreatePage({
     setValues(next);
     onValuesChange?.(next);
     clearServerFeedback(Object.keys(patch) as ProductCreateFieldName[]);
+    // 임시 저장 성공·빈 입력 안내는 누른 때의 입력을 말한다. 고친 뒤에도 남으면 지금 화면이 저장된 것처럼 보인다.
+    // 저장 실패 오류는 저장되지 않은 사실이 그대로라 남긴다. 대표 이미지는 임시 저장 대상이 아니라 여기서 다루지 않는다.
+    setDraftSavedAt(undefined);
+    setIsDraftEmpty(false);
   }
 
   /** 고친 칸의 서버 오류 문구와 금지어 감지 표시를 지운다(다시 저장하면 서버가 다시 검사한다). */
