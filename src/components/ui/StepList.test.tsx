@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { StepList } from './StepList';
 
 describe('ROC-61 StepList(Figma Step 29:67, 세로 목록)', () => {
@@ -14,5 +14,17 @@ describe('ROC-61 StepList(Figma Step 29:67, 세로 목록)', () => {
     expect(items[1].querySelector('.text-body-sm-strong')).toHaveTextContent('작성');
     expect(items[2]).not.toHaveAttribute('aria-current');
     expect(items[2]).toHaveTextContent('3검사');
+  });
+
+  it('단계 이름이 겹쳐도 key 경고 없이 모두 그린다', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      render(<StepList label="단계" steps={['확인', '확인']} currentIndex={0} />);
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      const messages = errorSpy.mock.calls.map((args) => args.map(String).join(' '));
+      expect(messages.filter((message) => message.includes('same key'))).toEqual([]);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

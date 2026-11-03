@@ -37,7 +37,8 @@ export function StepList({ label, steps, currentIndex, className }: StepListProp
           index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'todo';
         return (
           <li
-            key={step}
+            // 단계 이름이 겹칠 수 있어 순서와 함께 쓴다(목록이 바뀌지 않는 표시용 단계).
+            key={`${index}-${step}`}
             aria-current={state === 'current' ? 'step' : undefined}
             className="flex items-center gap-2"
           >
