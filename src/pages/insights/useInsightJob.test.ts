@@ -128,6 +128,17 @@ describe('ROC-61 AI 인사이트 작업: 접수(202 + jobId) → 2초 간격 조
     expect(api.getJob).not.toHaveBeenCalled();
   });
 
+  it('CREATED·RUNNING이 아닌 상태(명세에 없는 상태 포함)가 오면 조회를 멈춘다', async () => {
+    const api = fakeApi([RUNNING, { status: 'WAITING' as unknown as 'RUNNING', traceId: 'run-1' }]);
+    const { result } = renderHook(() => useInsightJob(api, 'p1', ALL));
+    await startJob(result.current);
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
+    expect(api.getJob).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toMatchObject({ job: { status: 'WAITING' } });
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 3));
+    expect(api.getJob).toHaveBeenCalledTimes(2);
+  });
+
   it('화면을 떠나면 조회를 멈춘다', async () => {
     const api = fakeApi([RUNNING]);
     const { result, unmount } = renderHook(() => useInsightJob(api, 'p1', ALL));

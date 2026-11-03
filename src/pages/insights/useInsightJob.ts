@@ -18,7 +18,8 @@ export interface InsightJobApi {
 }
 
 const IDLE: InsightPanelState = { kind: 'idle' };
-const TERMINAL: ReadonlySet<string> = new Set(['COMPLETED', 'FAILED']);
+/** 이 상태일 때만 다시 조회한다. COMPLETED·FAILED는 물론 명세에 없는 상태가 와도 조회를 멈춘다. */
+const POLLING_STATUSES: ReadonlySet<string> = new Set(['CREATED', 'RUNNING']);
 
 /** 접수·조회 요청 자체가 실패했을 때(400·503·연결 실패). 서버 문구 규칙은 getApiErrorMessage를 따른다. */
 function toAiError(error: unknown): AiError {
@@ -38,7 +39,7 @@ function jobKey(productId: string, period: DashboardPeriod): string {
 }
 
 /**
- * AI 인사이트 작업 흐름(ADR-013): 접수(202 + jobId) → 2초마다 작업 조회 → COMPLETED·FAILED에서 멈춘다.
+ * AI 인사이트 작업 흐름(ADR-013): 접수(202 + jobId) → 2초마다 작업 조회 → CREATED·RUNNING이 아니면(COMPLETED·FAILED·모르는 상태) 멈춘다.
  * 상품·기간마다 작업을 따로 기억해, 다른 조합으로 옮겼다 돌아와도 그 조합의 상태가 보인다.
  * 다른 조합으로 옮겨도 진행 중이던 조회는 계속하고, 같은 조합을 다시 시작하면 이전 작업의 늦은 응답은 무시한다.
  * 화면을 떠나면 모든 조회를 멈춘다.
@@ -107,7 +108,7 @@ export function useInsightJob(
         return;
       }
       update({ kind: 'job', job });
-      if (TERMINAL.has(job.status)) return;
+      if (!POLLING_STATUSES.has(job.status)) return;
     }
   }
 
