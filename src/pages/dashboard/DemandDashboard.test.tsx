@@ -122,10 +122,19 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
       .closest('p');
     expect(sampleLine).toHaveClass('xl:whitespace-nowrap');
     // 다른 카드 보조 줄은 그대로 둔다(가격 위치 카드 포함).
-    const intervalLine = card('가상 구매 전환율').getByText('95% 구간 27.2% ~ 39.7%').closest('p');
-    expect(intervalLine).not.toHaveClass('xl:whitespace-nowrap');
-    const priceLine = card('가격 위치 (카테고리 평균 대비)').getByText('평균 4,480원').closest('p');
-    expect(priceLine).not.toHaveClass('xl:whitespace-nowrap');
+    // 카드 안 문단 순서는 레이블 · 값 · 보조 줄(line1)이다. 문구 대신 순서로 찾아 가격 카드 문구가 바뀌어도(ROC-179) 그대로 쓴다.
+    const line1Of = (name: string | RegExp) =>
+      screen.getByRole('group', { name }).querySelectorAll('p')[2];
+    expect(line1Of('가상 구매 전환율')).toHaveTextContent('95% 구간 27.2% ~ 39.7%');
+    for (const name of [
+      '가상 구매 전환율',
+      '가상 구매자',
+      '노출 대비 조회율',
+      /^기존 .+ 평균 대비$/,
+      /^가격 위치/,
+    ]) {
+      expect(line1Of(name)).not.toHaveClass('xl:whitespace-nowrap');
+    }
   });
 
   it('모바일 짧은 문구·크기는 Figma 123:2363을 따른다', () => {
