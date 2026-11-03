@@ -101,6 +101,13 @@ describe('ROC-181 고른 기간 반응 없음(Figma 399:4055)', () => {
     expect(onPeriodChange).toHaveBeenCalledWith(DEFAULT_PERIOD_ID);
   });
 
+  it('"전체 기간 보기"를 누르면 빈 상태 박스가 사라져도 포커스가 기간 선택으로 간다', () => {
+    renderInRouter(<DemandDashboard {...partialProps()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '전체 기간 보기' }));
+    expect(screen.getByLabelText('기간')).toHaveFocus();
+  });
+
   it('진열일부터 고른 기간이면 지금 안내("아직 수집된 반응이 없습니다.")를 그대로 보인다', () => {
     renderInRouter(<DemandDashboard {...propsFor(MOCK_NO_DATA_PRODUCT)} />);
     expect(

@@ -19,6 +19,12 @@ const UNIT_OPTIONS: readonly { unit: TrendUnit; label: string }[] = [
   { unit: 'week', label: '주별' },
 ];
 
+/**
+ * 기간 선택 칸 id. 고른 기간 반응 없음 안내의 "전체 기간 보기"를 누르면 안내 박스가 사라지므로
+ * 포커스를 이 칸으로 옮긴다(ROC-181). 대시보드·AI 인사이트 탭은 한 번에 하나만 그려져 id가 겹치지 않는다.
+ */
+export const PERIOD_SELECT_ID = 'dashboard-period-select';
+
 export interface DashboardProductBarProps {
   product: CompanyProduct;
   products: readonly CompanyProduct[];
@@ -83,6 +89,7 @@ export function DashboardProductBar({
         </div>
         <div className="min-w-0 flex-1 xl:w-60 xl:flex-none">
           <SelectField
+            id={PERIOD_SELECT_ID}
             label="기간"
             value={selectedPeriodId}
             onChange={(event) => onPeriodChange(event.target.value)}

@@ -10,6 +10,7 @@ import {
   DashboardProductBar,
   DashboardProductBarSkeleton,
   NoListedProducts,
+  PERIOD_SELECT_ID,
 } from './DashboardProductBar';
 import { JudgementPill, Takeaway } from './DashboardSummary';
 import { RateText } from './RateText';
@@ -131,7 +132,11 @@ export function DemandDashboard(props: DemandDashboardProps) {
             statusLabel={PRODUCT_STATUS_LABEL[product.status]}
             listedAt={metrics.collection.listedAt}
             range={metrics.range}
-            onShowAllPeriods={() => props.onPeriodChange(DEFAULT_PERIOD_ID)}
+            onShowAllPeriods={() => {
+              props.onPeriodChange(DEFAULT_PERIOD_ID);
+              // 누른 버튼이 들어 있는 안내 박스가 사라지므로 포커스가 body로 가지 않게 기간 선택으로 옮긴다.
+              document.getElementById(PERIOD_SELECT_ID)?.focus();
+            }}
           />
         ))
       )}
