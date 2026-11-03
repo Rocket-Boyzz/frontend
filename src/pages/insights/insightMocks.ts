@@ -101,8 +101,7 @@ export const MOCK_NO_DATA: AiError = {
 /**
  * 소표본(고유 조회자 30명 미만) 기간의 목 리포트. 문장 구성은 Figma 382:4168을 따르고, 숫자는 그 기간 목 지표에서 가져온다.
  * AIR-008·009를 지킨다: 금지 표현이 없고, 고객군 결론·핵심 타깃·가격 방향을 정하지 않으며 참고용임을 밝힌다.
- * 가격 위치는 중앙값 기준이다(ADR-035). 값은 pricePosition.averagePrice·refLowPrice·refHighPrice를
- * 카테고리 중앙값·25%·75% 값으로 해석하고, 필드 이름 변경은 ROC-179에서 한다.
+ * 가격 위치는 카테고리 중앙값 기준이다(ADR-035, pricePosition.medianPrice·p25Price·p75Price).
  * 소표본 리포트 생성 허용은 ADR-039(제안)를 따른다.
  * @param testPrice 상품의 테스트 가격(원). 지표 응답에 없어 상품 목록 값을 넘긴다. 모르면 가격 위치를 판단하지 않는다.
  */
@@ -194,7 +193,7 @@ const EARLY_COLLECTION_MAX_DAYS = 7;
 
 /**
  * "테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다."(Figma 382:4230)
- * ADR-035: averagePrice는 카테고리 중앙값, refLowPrice·refHighPrice는 25%·75% 값으로 해석한다(필드 이름 변경은 ROC-179).
+ * 기준은 카테고리 중앙값(medianPrice)과 25%·75% 값(p25Price·p75Price)이다(ADR-035).
  */
 function priceSentence(
   testPrice: number,
@@ -202,8 +201,8 @@ function priceSentence(
   categoryName: string | undefined,
 ): string {
   const direction = price.diffRate > 0 ? '높고' : price.diffRate < 0 ? '낮고' : '같고';
-  const isInRange = testPrice >= price.refLowPrice && testPrice <= price.refHighPrice;
-  const median = `${categoryName ? `${categoryName} ` : ''}중앙값 ${formatPrice(price.averagePrice)}`;
+  const isInRange = testPrice >= price.p25Price && testPrice <= price.p75Price;
+  const median = `${categoryName ? `${categoryName} ` : ''}중앙값 ${formatPrice(price.medianPrice)}`;
   return `테스트 가격 ${formatPrice(testPrice)}은 ${median}보다 ${formatSignedPercent(price.diffRate)} ${direction} 25~75% 구간 ${isInRange ? '안' : '밖'}에 있습니다.`;
 }
 

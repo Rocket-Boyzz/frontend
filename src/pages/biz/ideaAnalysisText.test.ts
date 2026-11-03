@@ -16,17 +16,17 @@ import type { IdeaPriceStats, KeywordTrend } from './ideaAnalysisTypes';
 const OK_PRICE: IdeaPriceStats = {
   status: 'ok',
   sampleCount: 12,
-  avgPrice: 4200,
-  refLowPrice: 2500,
-  refHighPrice: 6900,
+  medianPrice: 4200,
+  p25Price: 2500,
+  p75Price: 6900,
   computedAt: '2026-10-27T00:00:00Z',
 };
 const INSUFFICIENT_PRICE: IdeaPriceStats = {
   status: 'insufficient',
   sampleCount: 3,
-  avgPrice: null,
-  refLowPrice: null,
-  refHighPrice: null,
+  medianPrice: null,
+  p25Price: null,
+  p75Price: null,
   computedAt: '2026-10-27T00:00:00Z',
 };
 const PERIOD = { startDate: '2026-08-24', endDate: '2026-10-18', timeUnit: 'week' } as const;
@@ -40,12 +40,12 @@ function noData(keyword: string): KeywordTrend {
 }
 
 describe('ROC-41 SCR-018 가격 참고 카드 문구', () => {
-  it('정상이면 평균을 값으로, 범위·표본 수·갱신일을 설명으로 쓴다(최종 가격으로 쓰지 않음)', () => {
+  it('정상이면 중앙값을 값으로, 25~75% 구간·표본 수·갱신일을 설명으로 쓴다(최종 가격으로 쓰지 않음)', () => {
     expect(priceKpi(OK_PRICE)).toEqual({
-      label: '같은 소분류 평균',
+      label: '같은 소분류 중앙값',
       value: '4,200원',
-      description: '범위 2,500~6,900원 · 상품 12개 · 10/27 갱신',
-      shortDescription: '범위 2,500~6,900원 · 상품 12개',
+      description: '25~75% 2,500 ~ 6,900원 · 상품 12개 · 10/27 갱신',
+      shortDescription: '25~75% 2,500 ~ 6,900원 · 상품 12개',
     });
   });
 
@@ -118,13 +118,13 @@ describe('ROC-41 1차 결과를 SCR-019 입력칸에 채우기', () => {
     expect(prefill).toEqual({ keywords: '닭가슴살, 컵밥' });
   });
 
-  it('불러온 결과 안내에 소개·분류·참고 평균을 쓰고 가격을 확정하지 않는다고 알린다', () => {
+  it('불러온 결과 안내에 소개·분류·카테고리 중앙값을 쓰고 가격을 확정하지 않는다고 알린다', () => {
     expect(loadedAnalysisNotice({ ...MOCK_IDEA_ANALYSIS_RESULT, priceStats: OK_PRICE })).toBe(
-      '1차 분석 결과를 불러왔어요 · 한 줄 소개 “매콤 닭가슴살 컵밥” · 분류 간편조리식품 > 컵밥 · 카테고리 평균 4,200원. 분석 결과로 가격을 자동 확정하지 않으니 테스트 가격을 직접 입력해 주세요.',
+      '1차 분석 결과를 불러왔어요 · 한 줄 소개 “매콤 닭가슴살 컵밥” · 분류 간편조리식품 > 컵밥 · 카테고리 중앙값 4,200원. 분석 결과로 가격을 자동 확정하지 않으니 테스트 가격을 직접 입력해 주세요.',
     );
     expect(
       loadedAnalysisNotice({ ...MOCK_IDEA_ANALYSIS_RESULT, priceStats: INSUFFICIENT_PRICE }),
-    ).not.toMatch(/평균/);
+    ).not.toMatch(/중앙값/);
   });
 });
 

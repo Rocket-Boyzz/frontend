@@ -88,10 +88,10 @@ const STATS: PriceStatsOk = {
   categoryId: 101,
   status: 'ok',
   sampleCount: 12,
-  avgPrice: 4350,
-  refLowPrice: 1500,
-  refHighPrice: 8900,
-  methodVersion: 'v0-minmax',
+  medianPrice: 4350,
+  p25Price: 1500,
+  p75Price: 8900,
+  methodVersion: 'v1-median',
   computedAt: '2026-10-20T00:00:00Z',
 };
 
@@ -180,11 +180,11 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       );
     });
 
-    it('정상이면 평균·범위·비교 상품 수·비교 기준·갱신 시점을 보이고 테스트 가격은 채우지 않는다', () => {
+    it('정상이면 중앙값·25~75% 구간·비교 상품 수·비교 기준·갱신 시점을 보이고 테스트 가격은 채우지 않는다', () => {
       renderPage({ priceReference: { status: 'ok', stats: STATS } });
       expect(
         screen.getByText(
-          '가격 참고(같은 소분류 기준): 평균 4,350원 · 범위 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
+          '가격 참고(같은 소분류 기준): 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
         ),
       ).toBeInTheDocument();
       expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('');
@@ -261,7 +261,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       expect(screen.queryByText(PRODUCT_CREATE_MESSAGES.unitLabel)).not.toBeInTheDocument();
     });
 
-    it('가격 참고가 정상이면 가격 오류 문구에 평균과 범위를 함께 보인다', () => {
+    it('가격 참고가 정상이면 가격 오류 문구에 중앙값과 25~75% 구간을 함께 보인다', () => {
       renderPage({
         priceReference: { status: 'ok', stats: STATS },
         initialValues: { name: '버터풍미 오징어채' },
@@ -269,7 +269,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       });
       expect(
         screen.getByText(
-          '테스트 가격을 100원 이상으로 입력해 주세요. 가격 참고: 평균 4,350원 · 범위 1,500~8,900원',
+          '테스트 가격을 100원 이상으로 입력해 주세요. 가격 참고: 중앙값 4,350원 · 25~75% 1,500~8,900원',
         ),
       ).toBeInTheDocument();
     });
@@ -637,12 +637,12 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
   describe('모바일 문구(Figma 53:1312)', () => {
     it('가격 참고 정상 문구는 모바일에서 짧은 형식, 데스크톱에서 전체 형식으로 보인다', () => {
       renderPage({ priceReference: { status: 'ok', stats: STATS } });
-      expect(screen.getByText('가격 참고: 평균 4,350원 · 범위 1,500~8,900원 · 12개')).toHaveClass(
-        'xl:hidden',
-      );
+      expect(
+        screen.getByText('가격 참고: 중앙값 4,350원 · 25~75% 1,500~8,900원 · 12개'),
+      ).toHaveClass('xl:hidden');
       expect(
         screen.getByText(
-          '가격 참고(같은 소분류 기준): 평균 4,350원 · 범위 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
+          '가격 참고(같은 소분류 기준): 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
         ),
       ).toHaveClass('max-xl:hidden');
     });

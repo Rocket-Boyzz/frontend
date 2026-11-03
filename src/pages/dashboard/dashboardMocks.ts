@@ -135,7 +135,7 @@ const BASES: Record<string, MockBase> = {
       day: { conversion: 0.039, buyers: 2, viewers: 12, viewRate: 0.197 },
     },
     baseline: { categoryName: '비빔면', conversionRate: 0.22 },
-    pricePosition: { diffRate: 0.094, averagePrice: 4480, refLowPrice: 3900, refHighPrice: 5200 },
+    pricePosition: { diffRate: 0.094, medianPrice: 4480, p25Price: 3900, p75Price: 5200 },
   },
   [MOCK_COMPANY_PRODUCTS[1].id]: {
     uniqueViewers: 96,
@@ -173,7 +173,7 @@ const BASES: Record<string, MockBase> = {
       day: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
     },
     baseline: { categoryName: '막국수', conversionRate: 0.22 },
-    pricePosition: { diffRate: 0.094, averagePrice: 4480, refLowPrice: 3900, refHighPrice: 5200 },
+    pricePosition: { diffRate: 0.094, medianPrice: 4480, p25Price: 3900, p75Price: 5200 },
     // 10/20(화) 진열이라 주별은 10/19 주 한 칸(6일)이 core와 같다. 일별은 하루 고유 조회자라 합이 core보다 클 수 있다.
     trend: {
       week: [[23, 5]],
@@ -589,7 +589,7 @@ function smallSampleJudgements(values: {
     .filter(Boolean)
     .join(' ');
   const price = [
-    // ADR-035: pricePosition 값은 카테고리 중앙값으로 해석한다(필드 이름 변경은 ROC-179). Figma 382:3932 표기.
+    // 가격 위치는 카테고리 중앙값 기준(ADR-035). Figma 382:3932 표기.
     pricePosition && `중앙값 대비 ${formatSignedPercent(pricePosition.diffRate)}`,
     '가격 평가 응답 적음',
   ]

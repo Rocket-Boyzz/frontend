@@ -79,7 +79,7 @@ export const MOCK_IDEA_TRENDS: KeywordTrend[] = [
   },
 ];
 
-/** 기본 결과(Figma 172:3147). 가격은 평균 기준(ADR 2026-11-02 상품 정보 목데이터)으로 표시한다. */
+/** 기본 결과(Figma 172:3147). 가격 참고는 중앙값·25~75% 구간이다(공통 ADR-035). */
 export const MOCK_IDEA_ANALYSIS_RESULT: IdeaAnalysisResult = {
   oneLiner: '매콤 닭가슴살 컵밥',
   traceId: 'run-a1b2c3',
@@ -88,9 +88,9 @@ export const MOCK_IDEA_ANALYSIS_RESULT: IdeaAnalysisResult = {
   priceStats: {
     status: 'ok',
     sampleCount: 12,
-    avgPrice: 4200,
-    refLowPrice: 2500,
-    refHighPrice: 6900,
+    medianPrice: 4200,
+    p25Price: 2500,
+    p75Price: 6900,
     computedAt: '2026-10-27T00:00:00Z',
   },
   trends: MOCK_IDEA_TRENDS,
@@ -102,9 +102,9 @@ export const MOCK_IDEA_ANALYSIS_PARTIAL: IdeaAnalysisResult = {
   priceStats: {
     status: 'insufficient',
     sampleCount: 3,
-    avgPrice: null,
-    refLowPrice: null,
-    refHighPrice: null,
+    medianPrice: null,
+    p25Price: null,
+    p75Price: null,
     computedAt: '2026-10-27T00:00:00Z',
   },
   trends: [

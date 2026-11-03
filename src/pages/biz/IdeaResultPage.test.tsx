@@ -45,10 +45,10 @@ describe('ROC-41 SCR-018 아이디어 사전 분석 결과', () => {
 
   it('가격은 참고값으로만 보이고 입력칸으로 채우지 않는다', () => {
     renderPage();
-    const price = screen.getByRole('group', { name: '같은 소분류 평균' });
+    const price = screen.getByRole('group', { name: '같은 소분류 중앙값' });
 
     expect(price).toHaveTextContent('4,200원');
-    expect(price).toHaveTextContent('범위 2,500~6,900원 · 상품 12개');
+    expect(price).toHaveTextContent('25~75% 2,500 ~ 6,900원 · 상품 12개');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByText(/최종 테스트 가격은 기업이 정해요/)).toBeInTheDocument();
   });

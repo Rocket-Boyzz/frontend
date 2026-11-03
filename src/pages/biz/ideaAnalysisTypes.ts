@@ -44,23 +44,26 @@ export interface IdeaCategory {
   naverCategoryCode: string;
 }
 
-/** 같은 소분류 가격 참고(서버 계산). 표본이 모자라면 가격 세 값이 모두 null이다. */
+/**
+ * 같은 소분류 가격 참고(서버 계산). 대표값은 중앙값, 범위는 25%~75% 값이다(공통 ADR-035).
+ * 표본이 모자라면 가격 세 값이 모두 null이다. price-stats 응답과 같은 필드다.
+ */
 export type IdeaPriceStats =
   | {
       status: 'ok';
       sampleCount: number;
-      avgPrice: number;
-      refLowPrice: number;
-      refHighPrice: number;
+      medianPrice: number;
+      p25Price: number;
+      p75Price: number;
       /** ISO 8601 UTC */
       computedAt: string;
     }
   | {
       status: 'insufficient';
       sampleCount: number;
-      avgPrice: null;
-      refLowPrice: null;
-      refHighPrice: null;
+      medianPrice: null;
+      p25Price: null;
+      p75Price: null;
       computedAt: string;
     };
 

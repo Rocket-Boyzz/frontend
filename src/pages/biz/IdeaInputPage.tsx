@@ -15,10 +15,7 @@ import {
 const SCREEN_ID = 'SCR-017';
 const ONE_LINER_REQUIRED_MESSAGE = '한 줄 소개를 입력해야 분석을 시작할 수 있어요.';
 
-/**
- * 1차 분석에서 확인하는 것(Figma 171:2948). 가격 설명은 Figma가 중앙값·25~75%(ADR-035 제안)로 적었으나
- * 지금 가격 참고는 평균·참고 범위라 그에 맞췄다(전환은 ROC-179).
- */
+/** 1차 분석에서 확인하는 것(Figma 171:2948). 가격 참고는 중앙값·25~75% 구간이다(공통 ADR-035). */
 const AGENTS: ReadonlyArray<{ key: AnalysisAgentKey; name: string; description: string }> = [
   {
     key: 'category',
@@ -28,7 +25,7 @@ const AGENTS: ReadonlyArray<{ key: AnalysisAgentKey; name: string; description: 
   {
     key: 'price',
     name: '가격 참고 정보',
-    description: '같은 소분류 상품의 평균·참고 범위(서버 계산)',
+    description: '같은 소분류 상품의 중앙값·25~75% 구간(서버 계산)',
   },
   {
     key: 'trend',

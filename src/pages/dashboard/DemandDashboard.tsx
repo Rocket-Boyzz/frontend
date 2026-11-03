@@ -145,7 +145,7 @@ interface MetricCardDef {
   shortLabel?: string;
   /**
    * 레이블 길이가 응답(소분류 이름)에 따라 달라 넘치면 줄바꿈한다. 나머지 고정 문구는 데스크톱에서 한 줄로 둔다:
-   * Figma 레이블 폭 148에 "가격 위치 (카테고리 평균 대비)"가 약 147.7px로 꼭 맞아, 브라우저 반올림으로 두 줄이 되면 카드 6장이 함께 높아진다.
+   * Figma 레이블 폭 148 안에 한 줄로 들어가야 해서, 브라우저 반올림으로 두 줄이 되면 카드 6장이 함께 높아진다.
    */
   isLabelWrappable?: boolean;
   value: ReactNode;
@@ -254,14 +254,15 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
     const price = proposed.pricePosition;
     cards.push({
       key: 'price',
-      label: '가격 위치 (카테고리 평균 대비)',
+      // 기준은 카테고리 중앙값·25~75% 구간이다(ADR-035, Figma 116:2052·123:2442).
+      label: '가격 위치 (중앙값 대비)',
       shortLabel: '가격 위치',
       value: formatSignedPercent(price.diffRate),
-      line1: { long: `평균 ${formatPrice(price.averagePrice)}` },
+      line1: { long: `중앙값 ${formatPrice(price.medianPrice)}` },
       line2: (
         <Responsive
-          long={`참고 범위 ${formatPriceRange(price.refLowPrice, price.refHighPrice)}`}
-          short={`범위 ${formatPriceRangeShort(price.refLowPrice, price.refHighPrice)}`}
+          long={`25~75% ${formatPriceRange(price.p25Price, price.p75Price)}`}
+          short={`25~75% ${formatPriceRangeShort(price.p25Price, price.p75Price)}`}
         />
       ),
     });

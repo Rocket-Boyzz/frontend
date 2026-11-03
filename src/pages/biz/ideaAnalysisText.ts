@@ -48,8 +48,8 @@ export interface PriceKpi {
 }
 
 /**
- * SCR-018 가격 참고 카드. 평균·범위는 기존 가격 참고(PriceReference, ADR 2026-11-02)와 같은 평균 기준이다.
- * Figma 172:3236은 중앙값·25~75%(ADR-035 제안)로 그려져 있으나 그 전환은 ROC-179에서 한다.
+ * SCR-018 가격 참고 카드(Figma 172:3245·172:3553). 대표값은 중앙값, 범위는 25%~75% 값이다(공통 ADR-035).
+ * 범위는 Figma 표기대로 "2,500 ~ 6,900원"처럼 물결 앞뒤를 띄운다.
  */
 export function priceKpi(stats: IdeaPriceStats): PriceKpi {
   if (stats.status === 'insufficient') {
@@ -61,11 +61,11 @@ export function priceKpi(stats: IdeaPriceStats): PriceKpi {
       shortDescription: description,
     };
   }
-  const shortDescription = `범위 ${NUMBER_FORMATTER.format(stats.refLowPrice)}~${formatWon(stats.refHighPrice)} · 상품 ${stats.sampleCount}개`;
+  const shortDescription = `25~75% ${NUMBER_FORMATTER.format(stats.p25Price)} ~ ${formatWon(stats.p75Price)} · 상품 ${stats.sampleCount}개`;
   const updated = MONTH_DAY_FORMATTER.format(new Date(stats.computedAt));
   return {
-    label: '같은 소분류 평균',
-    value: formatWon(stats.avgPrice),
+    label: '같은 소분류 중앙값',
+    value: formatWon(stats.medianPrice),
     description: `${shortDescription} · ${updated} 갱신`,
     shortDescription,
   };
@@ -138,7 +138,7 @@ export function loadedAnalysisNotice(result: IdeaAnalysisResult): string {
     `분류 ${categoryWithoutTop(result.category.path)}`,
   ];
   if (result.priceStats.status === 'ok') {
-    parts.push(`카테고리 평균 ${formatWon(result.priceStats.avgPrice)}`);
+    parts.push(`카테고리 중앙값 ${formatWon(result.priceStats.medianPrice)}`);
   }
   return `${parts.join(' · ')}. 분석 결과로 가격을 자동 확정하지 않으니 테스트 가격을 직접 입력해 주세요.`;
 }

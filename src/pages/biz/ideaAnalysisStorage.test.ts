@@ -34,6 +34,24 @@ describe('ROC-41 1차 분석 결과 브라우저 보관(ADR-007: 서버 저장 �
     expect(Object.keys(window.localStorage)).toEqual([IDEA_ANALYSIS_STORAGE_KEY]);
   });
 
+  it('ROC-179: 평균 기준 필드(avgPrice 등)로 저장된 이전 결과는 없는 것으로 본다', () => {
+    window.localStorage.setItem(
+      IDEA_ANALYSIS_STORAGE_KEY,
+      JSON.stringify({
+        ...MOCK_IDEA_ANALYSIS_RESULT,
+        priceStats: {
+          status: 'ok',
+          sampleCount: 12,
+          avgPrice: 4200,
+          refLowPrice: 2500,
+          refHighPrice: 6900,
+          computedAt: '2026-10-27T00:00:00Z',
+        },
+      }),
+    );
+    expect(loadIdeaAnalysis()).toBeNull();
+  });
+
   it('모양이 다른 값이나 깨진 JSON은 없는 것으로 본다', () => {
     window.localStorage.setItem(IDEA_ANALYSIS_STORAGE_KEY, '{"oneLiner":1}');
     expect(loadIdeaAnalysis()).toBeNull();

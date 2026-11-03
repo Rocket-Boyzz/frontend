@@ -104,13 +104,16 @@ export interface ProposedDashboardMetrics {
     ratio: number;
     judgement: Judgement;
   };
-  /** 테스트 가격의 카테고리 안 위치 */
+  /**
+   * 테스트 가격의 카테고리 안 위치. 기준은 같은 소분류 기존 상품 가격의 중앙값과 25%~75% 값이다
+   * (공통 ADR-035·ADR-040 제안, 사용자 결정 2026-11-03).
+   */
   pricePosition?: {
-    /** (테스트 가격 − 평균) ÷ 평균 */
+    /** (테스트 가격 − 카테고리 중앙값) ÷ 중앙값 */
     diffRate: Ratio;
-    averagePrice: number;
-    refLowPrice: number;
-    refHighPrice: number;
+    medianPrice: number;
+    p25Price: number;
+    p75Price: number;
   };
   /** 표본 충분도. 조회자 수 카드의 보조 줄 */
   sample?: {
