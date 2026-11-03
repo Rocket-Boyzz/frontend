@@ -5,7 +5,7 @@ import { Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
 import { hasCollectedData, isSmallSample } from './dashboardGroups';
-import { formatCollectionSpan } from './dashboardPeriods';
+import { DEFAULT_PERIOD_ID, formatCollectionSpan } from './dashboardPeriods';
 import {
   DashboardProductBar,
   DashboardProductBarSkeleton,
@@ -130,6 +130,8 @@ export function DemandDashboard(props: DemandDashboardProps) {
           <NoCollectedData
             statusLabel={PRODUCT_STATUS_LABEL[product.status]}
             listedAt={metrics.collection.listedAt}
+            range={metrics.range}
+            onShowAllPeriods={() => props.onPeriodChange(DEFAULT_PERIOD_ID)}
           />
         ))
       )}

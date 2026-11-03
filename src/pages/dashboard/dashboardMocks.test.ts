@@ -5,6 +5,7 @@ import {
   MOCK_HELD_PRODUCT,
   MOCK_NO_DATA_PRODUCT,
   MOCK_TODAY,
+  mockEmptyPeriodMetrics,
   mockProductMetrics,
 } from './dashboardMocks';
 import { periodOptions } from './dashboardPeriods';
@@ -107,6 +108,21 @@ describe('ROC-57 목 표본 충분도·수집 기준', () => {
       rate: null,
       smallSample: true,
     });
+  });
+
+  it('ROC-181 고른 기간 반응 없음 목: 앞선 기간에 반응이 있던 상품도 고른 기간 core가 모두 0이고 진열일은 그대로다', () => {
+    const empty = mockEmptyPeriodMetrics(FIRST.id, LAST_WEEK, 'week')!;
+    expect(empty.range).toMatchObject({ from: '2026-10-19', to: '2026-10-25', unit: 'week' });
+    expect(empty.collection.listedAt).toBe(FIRST.listedAt);
+    expect(empty.core).toEqual({
+      views: 0,
+      purchases: 0,
+      uniqueViewers: 0,
+      uniqueBuyers: 0,
+      smallSample: true,
+    });
+    expect(empty.trend).toEqual([]);
+    expect(mockEmptyPeriodMetrics('없는-상품', LAST_WEEK, 'week')).toBeUndefined();
   });
 
   it('목 상품은 배열 위치가 아니라 id로 찾는다(순서를 바꿔도 같은 상품)', () => {

@@ -30,6 +30,16 @@ export function collectionDays(listedAt: string, date: string): number {
 }
 
 /**
+ * 고른 기간이 진열일(Asia/Seoul)보다 뒤에 시작하는지, 곧 운영 기간 일부만 골랐는지.
+ * 판정 보류 카드의 일수 줄(ROC-57)과 반응 없음 안내(ROC-181)가 같은 기준을 쓴다(ADR-039 제안: 고른 기간 기준).
+ * @param listedAt 진열 시각(ISO, UTC) — 응답 collection.listedAt
+ * @param range 고른 기간(Asia/Seoul YYYY-MM-DD) — 응답 range
+ */
+export function isPartialPeriod(listedAt: string, range: { from: string; to: string }): boolean {
+  return range.from > toSeoulDate(listedAt);
+}
+
+/**
  * 판정 보류 카드 둘째 줄(ROC-57, 2026-11-03 사용자 결정).
  * 고른 기간이 진열일부터(또는 그보다 이르게) 시작하면 "수집 N일째"(진열일 ~ range.to, Figma 122:2433),
  * 진열일 이후에 시작하면(운영 기간 일부만 고른 경우) "고른 기간 N일"(range.from ~ range.to, Asia/Seoul, 양 끝 포함)이다.
@@ -38,7 +48,7 @@ export function formatCollectionSpan(
   listedAt: string,
   range: { from: string; to: string },
 ): string {
-  if (range.from <= toSeoulDate(listedAt)) return `수집 ${collectionDays(listedAt, range.to)}일째`;
+  if (!isPartialPeriod(listedAt, range)) return `수집 ${collectionDays(listedAt, range.to)}일째`;
   const days =
     Math.round(
       (Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / DAY_MS,

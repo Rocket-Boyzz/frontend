@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
-import { buttonClassName, Notice } from '../../components/ui';
+import { Button, buttonClassName, Notice } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
 import { SAMPLE_DECISION_MIN_VIEWERS, SMALL_SAMPLE_MIN_VIEWERS } from './dashboardGroups';
 import { formatCount } from './dashboardFormat';
-import { toSeoulDate } from './dashboardPeriods';
+import { formatCollectionSpan, isPartialPeriod, toSeoulDate } from './dashboardPeriods';
 import type { ProductMetrics } from './dashboardTypes';
 
 /*
@@ -16,28 +16,51 @@ export interface NoCollectedDataProps {
   statusLabel: string;
   /** 응답 collection.listedAt(ISO, UTC). 수집 시작일로 Asia/Seoul 날짜를 보인다. */
   listedAt: string;
+  /** 응답 range(Asia/Seoul YYYY-MM-DD). 진열일 이후에 시작하면 고른 기간 기준 안내를 보인다(ROC-181). */
+  range: { from: string; to: string };
+  /** 기간 선택을 운영 기간 전체로 되돌린다. 고른 기간 반응 없음 안내의 "전체 기간 보기" 버튼이 부른다. */
+  onShowAllPeriods: () => void;
 }
 
 /**
- * 수집 데이터 없음(Figma 122:2114 empty). 진열 전이거나 아무도 상세를 열지 않아 core가 모두 0일 때
- * 카드·추이·고객군 대신 그린다. 흰 바탕·border/subtle·radius/md, 안쪽 48·40, 간격 12.
- * 모바일 프레임이 없어 같은 값을 쓰고 글은 줄바꿈한다.
+ * 수집 데이터 없음(Figma 122:2114 empty). 고른 기간의 core가 모두 0일 때 카드·추이·고객군 대신 그린다.
+ * 흰 바탕·border/subtle·radius/md, 안쪽 48·40, 간격 12. 모바일 프레임이 없어 같은 값을 쓰고 글은 줄바꿈한다.
+ * - 진열일부터(또는 더 이르게) 고른 기간: 진열 전이거나 아무도 상세를 열지 않았다. 진열 상태·수집 시작일과 상품·진열 요청 경로.
+ * - 진열일 이후부터 고른 기간(ROC-181, Figma 399:4055): 앞선 기간에는 반응이 있을 수 있어 "고른 기간"이라고 밝히고,
+ *   고른 기간 일수(formatCollectionSpan)와 운영 기간 전체로 되돌리는 버튼을 둔다.
  */
-export function NoCollectedData({ statusLabel, listedAt }: NoCollectedDataProps) {
+export function NoCollectedData({
+  statusLabel,
+  listedAt,
+  range,
+  onShowAllPeriods,
+}: NoCollectedDataProps) {
+  const isPartial = isPartialPeriod(listedAt, range);
+  const collectionLine = isPartial
+    ? formatCollectionSpan(listedAt, range)
+    : `${statusLabel} · 수집 시작 ${toSeoulDate(listedAt)}`;
   return (
     <section className="flex flex-col items-center gap-3 rounded-md border border-line3 bg-surface px-10 py-12 text-center break-keep">
-      <h3 className="text-h3 text-fg">아직 수집된 반응이 없습니다.</h3>
+      <h3 className="text-h3 text-fg">
+        {isPartial ? '고른 기간에 수집된 반응이 없습니다.' : '아직 수집된 반응이 없습니다.'}
+      </h3>
       <p className="text-body text-sub">
-        {statusLabel} · 수집 시작 {toSeoulDate(listedAt)} · 조회자 {formatCount(0)}
+        {collectionLine} · 조회자 {formatCount(0)}
       </p>
       <p className="text-body-sm text-cap">
         소비자가 장보기에서 상품을 보고 상세를 열면 지표가 쌓이기 시작해요. 조회자{' '}
         {SMALL_SAMPLE_MIN_VIEWERS}명부터 ‘표본 적음’으로 참고 판정, {SAMPLE_DECISION_MIN_VIEWERS}
         명부터 판정할 수 있어요.
       </p>
-      <Link to={ROUTES.bizAdmin.path} className={buttonClassName({ variant: 'default' })}>
-        상품·진열 요청 보기
-      </Link>
+      {isPartial ? (
+        <Button variant="default" onClick={onShowAllPeriods}>
+          전체 기간 보기
+        </Button>
+      ) : (
+        <Link to={ROUTES.bizAdmin.path} className={buttonClassName({ variant: 'default' })}>
+          상품·진열 요청 보기
+        </Link>
+      )}
     </section>
   );
 }
