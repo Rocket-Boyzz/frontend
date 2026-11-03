@@ -117,24 +117,19 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
   it('ROC-182: 표본 문구 줄만 데스크톱에서 줄바꿈하지 않아 대체 글꼴로 그려도 카드 높이가 Figma(134)와 같다', () => {
     renderDashboard();
     // "표본 판정 가능 (100명 이상)"은 Noto Sans KR 약 137.3px이지만 대체 글꼴(맑은 고딕)은 약 148.4px로 내용 폭 148을 넘는다.
-    const sampleLine = card('조회한 사람 (표본 수)')
-      .getByText('표본 판정 가능 (100명 이상)')
-      .closest('p');
-    expect(sampleLine).toHaveClass('xl:whitespace-nowrap');
-    // 다른 카드 보조 줄은 그대로 둔다(가격 위치 카드 포함).
-    // 카드 안 문단 순서는 레이블 · 값 · 보조 줄(line1)이다. 문구 대신 순서로 찾아 가격 카드 문구가 바뀌어도(ROC-179) 그대로 쓴다.
-    const line1Of = (name: string | RegExp) =>
-      screen.getByRole('group', { name }).querySelectorAll('p')[2];
-    expect(line1Of('가상 구매 전환율')).toHaveTextContent('95% 구간 27.2% ~ 39.7%');
-    for (const name of [
-      '가상 구매 전환율',
-      '가상 구매자',
-      '노출 대비 조회율',
-      /^기존 .+ 평균 대비$/,
-      /^가격 위치/,
-    ]) {
-      expect(line1Of(name)).not.toHaveClass('xl:whitespace-nowrap');
+    // 카드마다 데스크톱 줄바꿈 금지(xl:whitespace-nowrap) 문단 수를 센다. 문구·문단 순서에 기대지 않는다.
+    //   표본 카드 2개 = 레이블 + 표본 줄 / 기준 대비 카드 0개 = 레이블이 소분류 이름에 따라 달라 줄바꿈을 허용(isLabelWrappable) / 나머지 1개 = 레이블
+    const nowrapParagraphs = (name: string | RegExp) =>
+      screen.getByRole('group', { name }).querySelectorAll('p.xl\\:whitespace-nowrap').length;
+    expect(nowrapParagraphs('조회한 사람 (표본 수)')).toBe(2);
+    expect(nowrapParagraphs(/^기존 .+ 평균 대비$/)).toBe(0);
+    for (const name of ['가상 구매 전환율', '가상 구매자', '노출 대비 조회율', /^가격 위치/]) {
+      expect(nowrapParagraphs(name)).toBe(1);
     }
+    // 표본 줄 자체에 클래스가 붙어 있다(레이블이 아니라 줄이 두 번째 문단이다).
+    expect(
+      card('조회한 사람 (표본 수)').getByText('표본 판정 가능 (100명 이상)').closest('p'),
+    ).toHaveClass('xl:whitespace-nowrap');
   });
 
   it('모바일 짧은 문구·크기는 Figma 123:2363을 따른다', () => {
