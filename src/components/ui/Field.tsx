@@ -41,7 +41,13 @@ interface FieldBaseProps {
 type ControlOverrides = 'className' | 'required' | 'children';
 
 export type TextFieldProps = FieldBaseProps &
-  Omit<InputHTMLAttributes<HTMLInputElement>, ControlOverrides>;
+  Omit<InputHTMLAttributes<HTMLInputElement>, ControlOverrides> & {
+    /**
+     * 입력칸 안쪽 오른쪽에 고정으로 보이는 단위(예: g·ml). 입력값에는 들어가지 않는다.
+     * 입력칸 설명(aria-describedby)으로도 읽힌다(SCR-019 전체 중량).
+     */
+    suffix?: string;
+  };
 export type SelectFieldProps = FieldBaseProps &
   Omit<SelectHTMLAttributes<HTMLSelectElement>, ControlOverrides> & {
     /** <option> 목록. */
@@ -190,17 +196,43 @@ function pickBaseProps<T extends FieldBaseProps>(props: T) {
 /** 한 줄 입력(Figma Type=Input). */
 export function TextField(props: TextFieldProps) {
   const { base, rest } = pickBaseProps(props);
-  const { id, 'aria-describedby': describedBy, type = 'text', ...inputProps } = rest;
-  const a11y = useFieldA11y(base, id, describedBy);
+  const { id, 'aria-describedby': describedBy, type = 'text', suffix, ...inputProps } = rest;
+  const suffixId = useId();
+  const a11y = useFieldA11y(
+    base,
+    id,
+    [describedBy, suffix ? suffixId : undefined].filter(Boolean).join(' ') || undefined,
+  );
+  const input = (
+    <input
+      type={type}
+      {...inputProps}
+      {...a11y.controlProps}
+      className={cx(
+        CONTROL_CLASS,
+        'h-11',
+        // 오른쪽 여백 = 안쪽 여백 12 + 단위 글자(g·ml까지) + 간격
+        suffix && 'pr-14',
+        hasError(base) ? BORDER_ERROR : BORDER_DEFAULT,
+      )}
+    />
+  );
 
   return (
     <FieldFrame {...base} a11y={a11y}>
-      <input
-        type={type}
-        {...inputProps}
-        {...a11y.controlProps}
-        className={cx(CONTROL_CLASS, 'h-11', hasError(base) ? BORDER_ERROR : BORDER_DEFAULT)}
-      />
+      {suffix ? (
+        <div className="relative w-full">
+          {input}
+          <span
+            id={suffixId}
+            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-body text-cap"
+          >
+            {suffix}
+          </span>
+        </div>
+      ) : (
+        input
+      )}
     </FieldFrame>
   );
 }

@@ -77,6 +77,24 @@ describe('SelectField', () => {
   });
 });
 
+describe('입력칸 오른쪽 단위(suffix)', () => {
+  it('ROC-44: 입력칸 안쪽 오른쪽에 단위를 보이고 입력칸 설명으로 읽힌다', () => {
+    render(<TextField label="전체 중량" suffix="g" helperText="묶음이면 합계" />);
+
+    const input = screen.getByRole('textbox', { name: '전체 중량' });
+    expect(screen.getByText('g')).toBeInTheDocument();
+    // 단위가 겹치는 글자를 가리지 않게 오른쪽 안쪽 여백을 늘린다.
+    expect(input).toHaveClass('pr-14');
+    expect(input).toHaveAccessibleDescription('묶음이면 합계 g');
+  });
+
+  it('ROC-44: suffix가 없으면 오른쪽 여백을 늘리지 않는다', () => {
+    render(<TextField label="상품명" />);
+
+    expect(screen.getByRole('textbox', { name: '상품명' })).not.toHaveClass('pr-14');
+  });
+});
+
 describe('TextareaField', () => {
   it('여러 줄 입력칸을 레이블과 연결하고 오류를 알린다', () => {
     render(<TextareaField label="상품 소개" errorMessage="상품 소개를 입력해 주세요." />);
