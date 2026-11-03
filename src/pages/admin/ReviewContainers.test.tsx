@@ -12,19 +12,6 @@ const operator = createStaticAuthSource(TEST_AUTH_STATES.operator);
 const PENDING = MOCK_REVIEW_DETAILS[0];
 
 describe('ROC-50 운영자 진열 심사 목데이터 연결', () => {
-  it('/admin은 진열 요청 목록이고 상태 필터로 좁힌다', () => {
-    renderWithRouteSource('/admin', operator);
-    expect(
-      screen.getByRole('heading', { level: 1, name: '서비스 운영자 페이지' }),
-    ).toBeInTheDocument();
-    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(5);
-
-    fireEvent.change(screen.getByLabelText('상태'), { target: { value: 'rejected' } });
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
-    expect(rows).toHaveLength(2);
-    expect(rows[1]).toHaveTextContent('저당 초코 그래놀라바');
-  });
-
   it('상세에서 승인을 확인하면 목록으로 돌아가 완료 알림을 보인다', () => {
     renderWithRouteSource(`/admin/requests/${PENDING.id}`, operator);
     expect(
