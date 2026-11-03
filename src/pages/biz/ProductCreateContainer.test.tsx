@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
+import { CATEGORIES_QUERY_KEY } from '../../api/categories';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../../test/mockApi';
 import { createTestQueryClient } from '../../test/renderWithRoute';
 import {
@@ -14,7 +15,6 @@ import { MOCK_IDEA_ANALYSIS_PARTIAL, MOCK_IDEA_ANALYSIS_RESULT } from './ideaAna
 import type { IdeaAnalysisJob, IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { EMPTY_PRODUCT_CREATE_VALUES } from './productCreateForm';
 import { MOCK_CATEGORIES } from './productCreateMocks';
-import { categoriesQueryKey } from './productCreateQueryKeys';
 import { ProductCreateContainer } from './ProductCreateContainer';
 import { PRODUCT_DRAFT_STORAGE_KEY } from './productDraftStorage';
 import { AI_JOB_POLL_INTERVAL_MS, type IdeaAnalysisApi } from './useIdeaAnalysis';
@@ -170,7 +170,7 @@ function installApi(overrides: ApiOverrides = {}) {
  */
 function renderContainer(ui: ReactElement, { seedCategories = true } = {}) {
   const queryClient = createTestQueryClient();
-  if (seedCategories) queryClient.setQueryData(categoriesQueryKey, CATEGORIES_BODY);
+  if (seedCategories) queryClient.setQueryData(CATEGORIES_QUERY_KEY, CATEGORIES_BODY);
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>{ui}</MemoryRouter>

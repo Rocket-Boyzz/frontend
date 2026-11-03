@@ -1,6 +1,12 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { getCategories, getCategoryPriceStats } from '../../api/categories';
+import {
+  CATEGORIES_QUERY_KEY,
+  CATEGORIES_STALE_TIME_MS,
+  categoryPriceStatsQueryKey,
+  getCategories,
+  getCategoryPriceStats,
+} from '../../api/categories';
 import { createProductDraft, saveProductRevision } from '../../api/productDrafts';
 import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
@@ -30,7 +36,6 @@ import type { IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { IdeaResultPage } from './IdeaResultPage';
 import { toPriceReferenceErrorState, toPriceReferenceState } from './priceReferenceText';
 import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
-import { categoriesQueryKey, categoryPriceStatsQueryKey } from './productCreateQueryKeys';
 import { type PreviewSaveOutcome, ProductCreatePage } from './ProductCreatePage';
 import type {
   PriceReferenceState,
@@ -124,7 +129,11 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const image = useProductImageUpload(uploadProductImage);
   // 시작 방식별로 만든 등록 건 id. 이벤트 처리에서만 읽고 쓴다(화면에 그리지 않는다).
   const draftIdsRef = useRef<Partial<Record<CreateRoute, string>>>({});
-  const categoriesQuery = useQuery({ queryKey: categoriesQueryKey, queryFn: getCategories });
+  const categoriesQuery = useQuery({
+    queryKey: CATEGORIES_QUERY_KEY,
+    queryFn: getCategories,
+    staleTime: CATEGORIES_STALE_TIME_MS,
+  });
   const categories = categoriesQuery.data?.items;
   // 지금 결과와 결과 번호. 키워드 재조회처럼 기다린 뒤 이어서 고칠 때 최신 결과를 읽는다(이벤트 처리에서만 읽고 쓴다).
   const ideaResultRef = useRef<IdeaAnalysisResult | null>(null);

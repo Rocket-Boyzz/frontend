@@ -17,6 +17,23 @@ import { getJson } from './client';
 
 export const CATEGORIES_PATH = '/categories';
 
+/**
+ * 카테고리 전체 목록(GET /categories) 조회 캐시 키. 상품 생성 도우미(SCR-019)와 운영자 심사 상세(SCR-026)가 같은 캐시를 쓴다.
+ * 로그아웃·만료하면 clearQueriesOnSignOut이 다른 캐시와 함께 비운다.
+ */
+export const CATEGORIES_QUERY_KEY = ['categories'] as const;
+
+/**
+ * 분류 목록은 운영 중 거의 바뀌지 않아 화면을 오갈 때마다 다시 받지 않는다. 두 화면이 같은 값을 쓴다.
+ * 오류 뒤 "다시 시도"(refetch)는 이 값과 상관없이 바로 다시 받는다.
+ */
+export const CATEGORIES_STALE_TIME_MS = 10 * 60 * 1000;
+
+/** 세부 카테고리 하나의 가격 참고(GET /categories/{id}/price-stats) 조회 캐시 키. 기업 전용이다. */
+export function categoryPriceStatsQueryKey(categoryId: number) {
+  return ['categories', categoryId, 'price-stats'] as const;
+}
+
 const AMOUNT_UNITS: ReadonlySet<unknown> = new Set<AmountUnit>(['g', 'ml']);
 const CATEGORY_DEPTHS: ReadonlySet<unknown> = new Set<CategoryDepth>([1, 2, 3]);
 
