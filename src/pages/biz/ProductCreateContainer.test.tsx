@@ -1,15 +1,23 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { IDEA_ANALYSIS_STORAGE_KEY, IDEA_DRAFT_STORAGE_KEY } from './ideaAnalysisStorage';
-import { MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
-import type { IdeaAnalysisJob } from './ideaAnalysisTypes';
+import { MOCK_IDEA_ANALYSIS_PARTIAL, MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
+import type { IdeaAnalysisJob, IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { ProductCreateContainer } from './ProductCreateContainer';
 import { AI_JOB_POLL_INTERVAL_MS, type IdeaAnalysisApi } from './useIdeaAnalysis';
+
+let scrollTo: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  // jsdom은 scrollTo를 구현하지 않는다. 화면이 바뀔 때 맨 위로 올리는지 호출로 확인한다.
+  scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+});
 
 afterEach(() => {
   window.localStorage.clear();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 function choose(label: RegExp, value: string) {
@@ -24,7 +32,7 @@ function renderDirect() {
 }
 
 /** 접수 후 첫 조회에서 바로 끝나는 분석 API. */
-function completingApi(): IdeaAnalysisApi {
+function completingApi(result: IdeaAnalysisResult = MOCK_IDEA_ANALYSIS_RESULT): IdeaAnalysisApi {
   return {
     submit: vi.fn(async () => ({
       jobId: 'job-1',
@@ -36,7 +44,7 @@ function completingApi(): IdeaAnalysisApi {
       jobId: 'job-1',
       type: 'idea_analysis',
       status: 'COMPLETED',
-      result: MOCK_IDEA_ANALYSIS_RESULT,
+      result,
     })),
   };
 }
@@ -128,6 +136,74 @@ describe('ROC-41 /biz/create 1차 흐름(SCR-017 → 018 → 019)', () => {
 
     renderInRouter(<ProductCreateContainer ideaAnalysisApi={completingApi()} />);
     expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue('저당 초콜릿 그래놀라바');
+  });
+});
+
+describe('ROC-41 리뷰 반영', () => {
+  it('브라우저 저장에 실패해도 이전에 저장된 결과가 아니라 방금 받은 결과로 채운다', async () => {
+    vi.useFakeTimers();
+    const stale = { ...MOCK_IDEA_ANALYSIS_RESULT, oneLiner: '이전 상품', keywords: ['이전키워드'] };
+    window.localStorage.setItem(IDEA_ANALYSIS_STORAGE_KEY, JSON.stringify(stale));
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderInRouter(<ProductCreateContainer ideaAnalysisApi={completingApi()} />);
+    await runAnalysis('매콤 닭가슴살 컵밥');
+
+    fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
+
+    expect(screen.getByLabelText(/검색 키워드/)).toHaveValue('닭가슴살, 컵밥');
+    expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toHaveTextContent('매콤 닭가슴살 컵밥');
+  });
+
+  it('키워드를 다시 조회하면 바뀐 결과를 브라우저에도 저장한다', async () => {
+    vi.useFakeTimers();
+    renderInRouter(
+      <ProductCreateContainer ideaAnalysisApi={completingApi(MOCK_IDEA_ANALYSIS_PARTIAL)} />,
+    );
+    await runAnalysis('매콤 닭가슴살 컵밥');
+
+    fireEvent.click(screen.getByRole('button', { name: '이 키워드 다시 조회' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY) ?? 'null',
+    ) as IdeaAnalysisResult;
+    expect(stored.trends.map((trend) => trend.status)).toEqual(['ok', 'ok']);
+    expect(screen.queryByText(/조회 실패/)).not.toBeInTheDocument();
+  });
+
+  it('화면이 바뀌면 새 화면 제목으로 포커스를 옮기고 맨 위로 올린다', async () => {
+    vi.useFakeTimers();
+    const { container } = renderInRouter(
+      <ProductCreateContainer ideaAnalysisApi={completingApi()} />,
+    );
+    const heading = () => screen.getByRole('heading', { level: 1, name: '상품 생성 도우미' });
+    expect(heading()).not.toHaveFocus();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    await runAnalysis('매콤 닭가슴살 컵밥');
+    expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
+    expect(heading()).toHaveFocus();
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+
+    scrollTo.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
+    expect(container.querySelector('[data-screen-id="SCR-019"]')).toBeInTheDocument();
+    expect(heading()).toHaveFocus();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+
+    scrollTo.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    expect(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(heading()).toHaveFocus();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { CreateRoute } from './createFlow';
 import { IdeaInputPage, type IdeaInputAnalysis } from './IdeaInputPage';
 import {
@@ -80,6 +80,29 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const [productEntry, setProductEntry] = useState(0);
   const [subCategoryId, setSubCategoryId] = useState<number | null>(null);
   const image = useProductImageUpload(mockUploadProductImage);
+  // 지금 결과와 결과 번호. 키워드 재조회처럼 기다린 뒤 이어서 고칠 때 최신 결과를 읽는다(이벤트 처리에서만 읽고 쓴다).
+  const ideaResultRef = useRef<IdeaAnalysisResult | null>(null);
+  const ideaResultVersionRef = useRef(0);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const screenKey =
+    route === 'direct' ? `direct-${productEntry}` : `idea-${ideaStage}-${productEntry}`;
+  const shownScreenKeyRef = useRef(screenKey);
+
+  /*
+   * 같은 주소 안에서 화면(SCR-017·018·019, 시작 방식)이 바뀌면 맨 위로 올리고 새 화면 제목으로 포커스를 옮긴다.
+   * 누른 버튼이 사라져 포커스가 body로 가고 스크롤 위치가 남는 것을 막는다(처음 그릴 때는 하지 않는다).
+   */
+  useEffect(() => {
+    if (shownScreenKeyRef.current === screenKey) return;
+    shownScreenKeyRef.current = screenKey;
+    window.scrollTo(0, 0);
+    const root = screenRef.current;
+    const heading =
+      root?.querySelector<HTMLElement>('h1') ?? root?.querySelector<HTMLElement>('h2');
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }, [screenKey]);
 
   // 고른 소분류에서 계산할 수 있어 상태로 따로 두지 않는다.
   const priceReference =
@@ -103,12 +126,19 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     openProductPage(null);
   }
 
+  /** 화면의 결과를 바꾸고 브라우저에도 저장한다. 저장에 실패해도 화면은 이 값을 쓴다. */
+  function updateIdeaResult(next: IdeaAnalysisResult) {
+    ideaResultRef.current = next;
+    setIdeaResult(next);
+    // 새 분석이 이전 결과를 덮어쓴다. 로그아웃하면 지운다(clearIdeaAnalysisStorage).
+    saveIdeaAnalysis(next);
+  }
+
   async function handleStart(text: string) {
     const result = await analysis.start(text);
     if (!result) return;
-    // 새 분석이 이전 결과를 덮어쓴다(보관 기간·삭제 시점은 문서에 없음).
-    saveIdeaAnalysis(result);
-    setIdeaResult(result);
+    ideaResultVersionRef.current += 1;
+    updateIdeaResult(result);
     setIdeaStage('result');
   }
 
@@ -122,29 +152,28 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   }
 
   function handleContinue() {
-    // SCR-019 입력칸은 브라우저에 둔 1차 결과로 채운다. 저장소를 쓸 수 없으면 지금 화면의 결과를 쓴다.
-    const stored = loadIdeaAnalysis() ?? ideaResult;
+    // 방금 본 결과(브라우저에 저장한 값과 같다)를 먼저 쓴다. 저장에 실패했을 때 남아 있던 이전 결과를 채우지 않기 위해서다.
+    const result = ideaResultRef.current ?? loadIdeaAnalysis();
     openProductPage(
-      stored && {
-        values: toProductPrefill(stored, MOCK_CATEGORIES.items),
-        notice: loadedAnalysisNotice(stored),
+      result && {
+        values: toProductPrefill(result, MOCK_CATEGORIES.items),
+        notice: loadedAnalysisNotice(result),
       },
     );
     setIdeaStage('product');
   }
 
   async function handleRetryKeyword(keyword: string) {
+    const version = ideaResultVersionRef.current;
     setRetryingKeywords((previous) => new Set(previous).add(keyword));
     try {
       const trend = await mockRetryKeywordTrend(keyword);
-      setIdeaResult((previous) => {
-        if (!previous) return previous;
-        const next = {
-          ...previous,
-          trends: previous.trends.map((item) => (item.keyword === keyword ? trend : item)),
-        };
-        saveIdeaAnalysis(next);
-        return next;
+      const current = ideaResultRef.current;
+      // 기다리는 사이 새로 분석했으면 이전 결과의 키워드라 반영하지 않는다.
+      if (!current || version !== ideaResultVersionRef.current) return;
+      updateIdeaResult({
+        ...current,
+        trends: current.trends.map((item) => (item.keyword === keyword ? trend : item)),
       });
     } catch (error) {
       // 다시 조회도 실패하면 조회 실패 상태를 그대로 둔다(수치를 만들지 않음).
@@ -158,8 +187,14 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     }
   }
 
+  const screen = (page: ReactNode) => (
+    <div ref={screenRef} className="contents">
+      {page}
+    </div>
+  );
+
   if (route === 'idea' && ideaStage === 'input') {
-    return (
+    return screen(
       <IdeaInputPage
         oneLiner={oneLiner}
         onOneLinerChange={setOneLiner}
@@ -169,12 +204,12 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
         analysis={toIdeaInputAnalysis(analysis.state)}
         onRouteChange={handleRouteChange}
         onStartDirect={() => handleRouteChange('direct')}
-      />
+      />,
     );
   }
 
   if (route === 'idea' && ideaStage === 'result' && ideaResult) {
-    return (
+    return screen(
       <IdeaResultPage
         result={ideaResult}
         onRouteChange={handleRouteChange}
@@ -182,11 +217,11 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
         onContinue={handleContinue}
         onRetryKeyword={(keyword) => void handleRetryKeyword(keyword)}
         retryingKeywords={retryingKeywords}
-      />
+      />,
     );
   }
 
-  return (
+  return screen(
     <ProductCreatePage
       key={`${route}-${productEntry}`}
       route={route}
@@ -200,6 +235,6 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
       onSelectImage={(file) => void image.select(file)}
       onRemoveImage={image.remove}
       onRetryImageUpload={() => void image.retry()}
-    />
+    />,
   );
 }

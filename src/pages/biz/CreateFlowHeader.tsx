@@ -140,7 +140,14 @@ export function CreateFlowHeader({
       </Link>
       {/* 제목을 숨길 때는 묶음을 contents로 풀어 빈 묶음이 main 간격을 차지하지 않게 한다(h1은 sr-only라 자리를 차지하지 않는다). */}
       <div className={cx('flex flex-col gap-1.5', !mobile.title && 'max-xl:contents')}>
-        <h1 className={cx('text-h2 text-fg xl:text-h1', !mobile.title && 'max-xl:sr-only')}>
+        {/* 같은 주소 안에서 화면이 바뀌면 컨테이너가 이 제목으로 포커스를 옮긴다(ProductCreateContainer). */}
+        <h1
+          tabIndex={-1}
+          className={cx(
+            'text-h2 text-fg outline-none xl:text-h1',
+            !mobile.title && 'max-xl:sr-only',
+          )}
+        >
           {ROUTES.bizCreate.screenName}
         </h1>
         <p className="text-body text-sub max-xl:hidden">
