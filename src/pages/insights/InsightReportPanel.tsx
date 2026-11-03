@@ -42,10 +42,15 @@ export interface InsightReportPanelProps {
   /** 위에 서버 판정 카드가 있는지. 없으면 실패 안내에서 "위 판정 카드…" 문구를 뺀다. */
   hasJudgements?: boolean;
   /**
-   * 고른 상품·기간이 소표본(고유 조회자 30명 미만)인지. 생성은 막지 않고(2026-11-03 사용자 결정),
+   * 고른 상품·기간이 소표본(고유 조회자 30명 미만)인지. 생성은 막지 않고(ADR-039 제안),
    * 요청 전·생성 중·완료에서 경고를 보이며 완료 리포트 머리에 "표본 부족 · 참고용"을 남긴다(30~99명 "표본 적음"과 구분).
    */
   isSmallSample?: boolean;
+  /**
+   * 고른 상품·기간에 수집된 반응이 있는지(core가 모두 0이면 false). 없으면 요청 전 상태 대신
+   * 데이터 없음 안내(NO_DATA 화면과 같은 문구)를 보이고 리포트 만들기 버튼을 두지 않는다.
+   */
+  hasCollectedData?: boolean;
 }
 
 /** 소표본 경고를 보이는 칸 상태: 요청 전·생성 중·완료. 실패 안내에는 겹쳐 보이지 않는다. */
@@ -92,8 +97,8 @@ function failedView(message: string, traceId: string | undefined): View {
   return { kind: 'failed', message, traceId, hasOperatorAlert: false };
 }
 
-function viewOf(state: InsightPanelState): View {
-  if (state.kind === 'idle') return { kind: 'idle' };
+function viewOf(state: InsightPanelState, hasCollectedData: boolean): View {
+  if (state.kind === 'idle') return hasCollectedData ? { kind: 'idle' } : { kind: 'noData' };
   if (state.kind === 'submitting') return { kind: 'running', status: 'CREATED' };
   if (state.kind === 'rejected') return errorView(state.error, state.error.details?.traceId, false);
   const { job } = state;
@@ -123,9 +128,10 @@ export function InsightReportPanel({
   onRetry,
   hasJudgements = false,
   isSmallSample = false,
+  hasCollectedData = true,
 }: InsightReportPanelProps) {
   const titleId = useId();
-  const view = viewOf(state);
+  const view = viewOf(state, hasCollectedData);
   const showsSmallSample = isSmallSample && SMALL_SAMPLE_VISIBLE_VIEWS.has(view.kind);
 
   return (
@@ -143,7 +149,7 @@ export function InsightReportPanel({
         <HeadAction view={view} onCreate={onCreate} onRetry={onRetry} />
       </div>
       {showsSmallSample && (
-        // Figma에 소표본 리포트 프레임이 없어 공통 Notice(warn)로 알린다.
+        // Figma 382:4304 "Notice · 표본 부족"(공통 Notice warn). 요청 전·생성 중·완료에 같은 자리로 둔다.
         <Notice tone="warn">
           표본이 적어요 · 고유 조회자 {formatCount(reportMeta.uniqueViewers)}(
           {SMALL_SAMPLE_MIN_VIEWERS}명 미만). 고객군별 결론 없이 참고용으로 봐 주세요.

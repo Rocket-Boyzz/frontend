@@ -1,12 +1,22 @@
 import { ApiError } from '../../api/apiError';
 import { createUuidV4 } from '../../utils/uuid';
 import { formatPrice } from '../../components/shop/formatPrice';
-import { formatCount, formatRate, formatSignedPercent } from '../dashboard/dashboardFormat';
+import {
+  formatCount,
+  formatPriceRange,
+  formatRate,
+  formatSignedPercent,
+} from '../dashboard/dashboardFormat';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { MOCK_COMPANY_PRODUCTS, mockProductMetrics } from '../dashboard/dashboardMocks';
-import { DEFAULT_PERIOD_ID } from '../dashboard/dashboardPeriods';
-import type { DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
-import { formatReportSpan, isSmallSampleCore } from './insightFormat';
+import { DEFAULT_PERIOD_ID, toSeoulDate } from '../dashboard/dashboardPeriods';
+import type {
+  DashboardPeriod,
+  ProductMetrics,
+  ProposedDashboardMetrics,
+  TrendUnit,
+} from '../dashboard/dashboardTypes';
+import { formatReportSpan, hasCollectedDataCore, isSmallSampleCore } from './insightFormat';
 import type { AiError, InsightEvidence, InsightJob, InsightResult } from './insightTypes';
 import type { InsightJobApi } from './useInsightJob';
 
@@ -92,10 +102,14 @@ export const MOCK_NO_DATA: AiError = {
 /**
  * 소표본(고유 조회자 30명 미만) 기간의 목 리포트. 문장 구성은 Figma 382:4168을 따르고, 숫자는 그 기간 목 지표에서 가져온다.
  * AIR-008·009를 지킨다: 금지 표현이 없고, 고객군 결론·핵심 타깃·가격 방향을 정하지 않으며 참고용임을 밝힌다.
+ * 가격 기준 명칭은 지금 화면 표기와 같게 "평균"·"참고 범위"를 쓴다(Figma의 중앙값·25~75%로 바꾸는 일은 ROC-179).
+ * 소표본 리포트 생성 허용은 ADR-039(제안)를 따른다.
+ * @param testPrice 상품의 테스트 가격(원). 지표 응답에 없어 상품 목록 값을 넘긴다.
  */
 export function mockSmallSampleInsightResult(
   metrics: ProductMetrics,
   traceId: string,
+  testPrice: number,
 ): InsightResult {
   const { core, conversionRate, range, proposed = {} } = metrics;
   const viewers = formatCount(core.uniqueViewers);
@@ -112,6 +126,7 @@ export function mockSmallSampleInsightResult(
     : '기존 상품 평균과';
   const price = proposed.pricePosition;
   const impression = proposed.impression;
+  const collectionDay = daysFromListed(metrics.collection.listedAt, range.to);
 
   const evidence: InsightEvidence[] = [
     { metric: '고유 조회자 수', value: core.uniqueViewers, unit: 'count' },
@@ -138,10 +153,10 @@ export function mockSmallSampleInsightResult(
       evidence,
       target: `표본이 적어 고객군별 결론을 내리지 않았습니다. 연령대×성별 모든 칸의 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만이라, 어느 고객군이 핵심 타깃인지 판단하기 어렵습니다.`,
       improve: price
-        ? `테스트 가격은 중앙값 ${formatPrice(price.averagePrice)}보다 ${formatSignedPercent(price.diffRate)} 차이가 납니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.`
+        ? `${priceSentence(testPrice, price, baseline?.categoryName)} 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.`
         : '가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
       limit: `고른 기간의 고유 조회자는 ${viewers}으로 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만입니다.${intervalText ? ` 전환율 구간(${intervalText})이 넓어` : ''} 지금 수치로는 수요를 판단하기 어렵습니다.`,
-      risk: '가상 구매는 실제 결제와 다를 수 있습니다. 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.',
+      risk: `가상 구매는 실제 결제와 다를 수 있습니다. 수집 ${collectionDay}일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.`,
       next: [
         `고유 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 이상 모일 때까지 수집을 이어 간 뒤 리포트 다시 만들기`,
         ...(impression?.viewRate != null
@@ -163,6 +178,24 @@ export function mockSmallSampleInsightResult(
   };
 }
 
+/** 진열한 날(Asia/Seoul)을 1일째로 센 수집 일수. ROC-57의 collectionDays와 같은 규칙(병합 후 합친다). */
+function daysFromListed(listedAt: string, date: string): number {
+  const listed = Date.parse(`${toSeoulDate(listedAt)}T00:00:00Z`);
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - listed) / (24 * 60 * 60 * 1000)) + 1;
+}
+
+/** "테스트 가격 4,900원은 비빔면 평균 4,480원보다 +9.4% 높고 참고 범위(3,900 ~ 5,200원) 안에 있습니다." */
+function priceSentence(
+  testPrice: number,
+  price: NonNullable<ProposedDashboardMetrics['pricePosition']>,
+  categoryName: string | undefined,
+): string {
+  const direction = price.diffRate > 0 ? '높고' : price.diffRate < 0 ? '낮고' : '같고';
+  const isInRange = testPrice >= price.refLowPrice && testPrice <= price.refHighPrice;
+  const average = `${categoryName ? `${categoryName} ` : ''}평균 ${formatPrice(price.averagePrice)}`;
+  return `테스트 가격 ${formatPrice(testPrice)}은 ${average}보다 ${formatSignedPercent(price.diffRate)} ${direction} 참고 범위(${formatPriceRange(price.refLowPrice, price.refHighPrice)}) ${isInRange ? '안' : '밖'}에 있습니다.`;
+}
+
 /** 목 작업 하나. 조회할 때마다 polls가 늘고, 정해진 횟수가 지나면 끝난다. */
 interface MockJobRecord {
   productId: string;
@@ -181,20 +214,22 @@ function mockTraceId(jobId: string): string {
 
 /**
  * 끝난 작업 응답. 리포트 본문(고유 조회자 214명·3주)은 첫 상품 전체 기간의 숫자라 그 조합에서만 완료로 낸다.
- * 고른 기간이 소표본(고유 조회자 30명 미만)이면 그 기간 숫자로 쓴 참고용 리포트로 완료한다(생성은 막지 않음, 2026-11-03 결정).
+ * 고른 기간이 소표본(고유 조회자 30명 미만)이면 그 기간 숫자로 쓴 참고용 리포트로 완료한다(생성은 막지 않음, ADR-039 제안).
  * 첫 상품의 다른 기간·두 번째 상품은 검사 실패, 그 밖은 LLM 오류로 실패한다(상태별 화면을 모두 보려는 것).
  */
-function finishedJob(jobId: string, record: MockJobRecord): InsightJob {
+function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetricsOf): InsightJob {
   const [first, second] = MOCK_COMPANY_PRODUCTS;
   const { traceId } = record;
-  const metrics = mockProductMetrics(record.productId, record.period, 'week');
+  const metrics = metricsOf(record.productId, record.period, 'week');
   if (metrics && isSmallSampleCore(metrics.core)) {
+    const testPrice =
+      MOCK_COMPANY_PRODUCTS.find((item) => item.id === record.productId)?.price ?? 0;
     return {
       jobId,
       type: 'insight',
       status: 'COMPLETED',
       traceId,
-      result: mockSmallSampleInsightResult(metrics, traceId),
+      result: mockSmallSampleInsightResult(metrics, traceId, testPrice),
     };
   }
   if (record.productId === first.id && record.period.id === DEFAULT_PERIOD_ID) {
@@ -214,14 +249,33 @@ function finishedJob(jobId: string, record: MockJobRecord): InsightJob {
   return { jobId, type: 'insight', status: 'FAILED', traceId, error };
 }
 
+/** 목 지표 조회(기본 mockProductMetrics). 테스트가 고유 조회자 0명 같은 응답을 넣을 때 바꾼다. */
+type MockMetricsOf = (
+  productId: string,
+  period: DashboardPeriod,
+  unit: TrendUnit,
+) => ProductMetrics | undefined;
+
 /**
  * 목 인사이트 API(202 + jobId → 작업 조회). API를 부르지 않는다. 연동(ROC-62) 때 실제 API 함수로 바꾼다.
  * 접수 직후 조회는 RUNNING을 두 번 돌려주고 세 번째에 COMPLETED·FAILED를 돌려준다.
+ * 고른 기간의 core가 모두 0이면(고유 조회자 0명) 소표본이 아니라 데이터 없음이라 접수에서 NO_DATA(422)로 거절한다.
  */
-export function createMockInsightApi(): InsightJobApi {
+export function createMockInsightApi({
+  metricsOf = mockProductMetrics,
+}: { metricsOf?: MockMetricsOf } = {}): InsightJobApi {
   const jobs = new Map<string, MockJobRecord>();
   return {
     submit: async ({ productId, period }) => {
+      const metrics = metricsOf(productId, period, 'week');
+      if (metrics && !hasCollectedDataCore(metrics.core)) {
+        throw new ApiError({
+          status: 422,
+          code: MOCK_NO_DATA.code,
+          message: MOCK_NO_DATA.message,
+          requestId: MOCK_NO_DATA.requestId,
+        });
+      }
       const jobId = createUuidV4();
       jobs.set(jobId, { productId, period, traceId: mockTraceId(jobId), polls: 0 });
       return { jobId, type: 'insight', status: 'CREATED', statusUrl: `/api/v1/ai-jobs/${jobId}` };
@@ -235,7 +289,7 @@ export function createMockInsightApi(): InsightJobApi {
       if (record.polls <= MOCK_RUNNING_POLLS) {
         return { jobId, type: 'insight', status: 'RUNNING', traceId: record.traceId };
       }
-      return finishedJob(jobId, record);
+      return finishedJob(jobId, record, metricsOf);
     },
   };
 }

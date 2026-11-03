@@ -4,7 +4,7 @@ import {
   MOCK_DASHBOARD_PERIODS,
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
-import { createMockInsightApi } from './insightMocks';
+import { createMockInsightApi, mockSmallSampleInsightResult } from './insightMocks';
 
 const [FIRST, SECOND, THIRD] = MOCK_COMPANY_PRODUCTS;
 const [ALL, , LAST_WEEK] = MOCK_DASHBOARD_PERIODS;
@@ -101,5 +101,47 @@ describe('ROC-61 소표본 조합의 서버 판정 카드(Figma 382:3912)', () =
     expect(cards[2].basis).toBe('수집 21일째 · 표본 부족');
     expect(cards[3].basis).toBe('모든 고객군 30명 미만 · 고객군별 결론 없음');
     expect(cards[4].basis).toBe('가격 평가 응답 적음');
+  });
+});
+
+describe('ROC-61 고유 조회자 0명(core 모두 0)은 데이터 없음', () => {
+  it('목 API는 이런 조합을 접수 단계에서 NO_DATA(422)로 거절한다', async () => {
+    const metrics = mockProductMetrics(FIRST.id, ALL, 'week')!;
+    const api = createMockInsightApi({
+      metricsOf: () => ({
+        ...metrics,
+        core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0 },
+        conversionRate: null,
+      }),
+    });
+    await expect(api.submit({ productId: FIRST.id, period: ALL })).rejects.toMatchObject({
+      status: 422,
+      code: 'NO_DATA',
+    });
+  });
+});
+
+describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 기준은 화면 표기 "평균")', () => {
+  it('가격 문장은 "테스트 가격 …은 … 평균 …보다 +X% 높고 참고 범위 … 안에 있습니다"', () => {
+    const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
+    const result = mockSmallSampleInsightResult(metrics, 'run-1', 4900);
+    expect(result.insight.improve).toBe(
+      '테스트 가격 4,900원은 비빔면 평균 4,480원보다 +9.4% 높고 참고 범위(3,900 ~ 5,200원) 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+    );
+  });
+
+  it('위험 요인은 "수집 N일째라 진열 초기 …" 형태다', () => {
+    const metrics = mockProductMetrics(THIRD.id, LAST_WEEK, 'week')!;
+    expect(mockSmallSampleInsightResult(metrics, 'run-1', 2500).insight.risk).toBe(
+      '가상 구매는 실제 결제와 다를 수 있습니다. 수집 21일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.',
+    );
+  });
+
+  it('판정 카드의 가격 근거도 "평균"으로 쓴다(첫 상품 카드 포함)', () => {
+    const cards = mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.judgements ?? [];
+    expect(cards.find((card) => card.key === 'price')?.basis).toBe(
+      '평균 대비 +9.4%, 참고 범위 안 · ‘비싸다’ 28.8%(응답 52명)',
+    );
+    for (const card of cards) expect(card.basis).not.toContain('중앙값');
   });
 });

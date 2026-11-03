@@ -19,9 +19,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_PER_WEEK = 7;
 
 /**
+ * 고른 상품·기간에 수집된 반응이 있는지. core가 모두 0이면 소표본이 아니라 "데이터 없음"으로 다룬다(NO_DATA).
+ * ROC-57의 hasCollectedData와 같은 규칙이다. 두 작업이 develop에 모이면 그쪽으로 합친다.
+ */
+export function hasCollectedDataCore(core: ProductMetrics['core']): boolean {
+  return core.views + core.purchases + core.uniqueViewers + core.uniqueBuyers > 0;
+}
+
+/**
  * 고른 상품·기간 전체가 소표본(고유 조회자 30명 미만)인지. 응답 core.smallSample을 먼저 쓰고, 없을 때만 화면이 판단한다.
  * 규칙·기준값은 추이 칸 소표본(isSmallTrendPoint)과 같다. ROC-57이 develop에 모이면 그쪽 isSmallSample로 바꾼다.
- * 소표본이어도 리포트 생성은 막지 않는다(2026-11-03 사용자 결정). 화면은 표본이 적다는 것만 알린다.
+ * 소표본이어도 리포트 생성은 막지 않는다(ADR-039 제안). 화면은 표본이 적다는 것만 알린다.
  */
 export function isSmallSampleCore(
   core: Pick<ProductMetrics['core'], 'uniqueViewers' | 'smallSample'>,

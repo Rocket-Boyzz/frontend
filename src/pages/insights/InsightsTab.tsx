@@ -8,7 +8,7 @@ import {
 import { Takeaway } from '../dashboard/DashboardSummary';
 import { DASHBOARD_LOAD_ERROR_MESSAGE } from '../dashboard/DemandDashboard';
 import type { CompanyProduct, DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
-import { isSmallSampleCore } from './insightFormat';
+import { hasCollectedDataCore, isSmallSampleCore } from './insightFormat';
 import { InsightReportPanel } from './InsightReportPanel';
 import type { InsightPanelState } from './insightTypes';
 import { JudgementCards } from './JudgementCards';
@@ -92,7 +92,9 @@ export function InsightsTab(props: InsightsTabProps) {
               onCreate={props.onCreateInsight}
               onRetry={props.onRetryInsight}
               hasJudgements={judgements.length > 0}
-              isSmallSample={isSmallSampleCore(metrics.core)}
+              hasCollectedData={hasCollectedDataCore(metrics.core)}
+              // 고유 조회자 0명은 소표본이 아니라 데이터 없음이다(아래 hasCollectedData가 먼저).
+              isSmallSample={hasCollectedDataCore(metrics.core) && isSmallSampleCore(metrics.core)}
             />
           </>
         )
