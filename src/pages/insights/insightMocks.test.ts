@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_DASHBOARD_PERIODS,
+  MOCK_HELD_PRODUCT,
+  MOCK_NO_DATA_PRODUCT,
+  MOCK_TODAY,
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
+import { periodOptions } from '../dashboard/dashboardPeriods';
 import { createMockInsightApi, mockSmallSampleInsightResult } from './insightMocks';
 
 const [FIRST, SECOND, THIRD] = MOCK_COMPANY_PRODUCTS;
@@ -187,5 +191,29 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
     expect(cards.find((card) => card.key === 'price')?.basis).toBe(
       '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
     );
+  });
+});
+
+describe('ROC-57 목 상품과 맞물림(병합 후)', () => {
+  it('수집 데이터 없음 상품(core 모두 0)은 접수에서 NO_DATA(422)로 거절한다', async () => {
+    const [period] = periodOptions(MOCK_NO_DATA_PRODUCT.listedAt, MOCK_TODAY);
+    await expect(
+      createMockInsightApi().submit({ productId: MOCK_NO_DATA_PRODUCT.id, period }),
+    ).rejects.toMatchObject({ status: 422, code: 'NO_DATA' });
+  });
+
+  it('판정 보류 상품(23명, 가격 위치 있음)은 Figma 382:4127처럼 중앙값 가격 문장과 판정 카드가 나온다', async () => {
+    const [period] = periodOptions(MOCK_HELD_PRODUCT.listedAt, MOCK_TODAY);
+    const { jobs } = await pollAll(MOCK_HELD_PRODUCT.id, period);
+    const insight = jobs.at(-1)!.result!.insight;
+    expect(insight.improve).toBe(
+      '테스트 가격 4,900원은 막국수 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+    );
+    expect(insight.risk).toMatch(/수집 6일째라 진열 초기/);
+    const cards = mockProductMetrics(MOCK_HELD_PRODUCT.id, period, 'week')!.proposed?.judgements;
+    expect(cards?.find((card) => card.key === 'price')?.basis).toBe(
+      '중앙값 대비 +9.4% · 가격 평가 응답 적음',
+    );
+    expect(cards?.find((card) => card.key === 'trend')?.basis).toBe('수집 6일째 · 표본 부족');
   });
 });
