@@ -1,6 +1,6 @@
 # 상품 정보 입력 화면은 목데이터로 먼저 만들고 API 연동은 ROC-44에서 한다
 
-- 상태: 확정
+- 상태: 대체됨(→ [2026-11-03-price-stats-median-fields.md](2026-11-03-price-stats-median-fields.md), 가격 통계 필드·모바일 가격 문구 부분)
 - 날짜: 2026-11-02
 - 범위: frontend
 - 결정한 사람: 강태훈
