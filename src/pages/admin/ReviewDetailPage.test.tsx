@@ -19,6 +19,8 @@ const DETAIL: ReviewDetail = {
     name: '매콤 닭가슴살 컵밥',
     categoryId: 201,
     price: 3900,
+    totalAmount: 250,
+    amountUnit: 'g',
     unitLabel: '250g · 1개',
     keywords: ['닭가슴살', '컵밥'],
     keyFeatures: '간편 조리 / 닭가슴살 사용 / 매콤한 맛',

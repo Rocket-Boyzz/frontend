@@ -18,11 +18,11 @@ import { OperatorLayout } from '../../layouts/OperatorLayout';
 import { ReviewDetailPage, type ReviewDetailPageProps } from '../admin/ReviewDetailPage';
 import { ReviewListPage, type ReviewListPageProps } from '../admin/ReviewListPage';
 import {
-  MOCK_REVIEW_CATEGORY_PATHS,
   MOCK_REVIEW_COUNTS,
   MOCK_REVIEW_DETAILS,
   MOCK_REVIEW_LIST,
-  MOCK_REVIEW_PRICE_STATS,
+  mockReviewCategoryPath,
+  mockReviewPriceStats,
 } from '../admin/reviewMocks';
 import { BizAdminPage } from '../biz/BizAdminPage';
 import { ProductCreatePage, type ProductCreatePageProps } from '../biz/ProductCreatePage';
@@ -396,8 +396,8 @@ const adminDetailScreen = (props: Partial<ReviewDetailPageProps> = {}) => {
     <OperatorLayout onLogout={noop}>
       <ReviewDetailPage
         detail={detail}
-        categoryPath={MOCK_REVIEW_CATEGORY_PATHS[detail.revision.categoryId]}
-        priceReference={toPriceReferenceState(MOCK_REVIEW_PRICE_STATS[detail.revision.categoryId])}
+        categoryPath={mockReviewCategoryPath(detail.revision.categoryId)}
+        priceReference={toPriceReferenceState(mockReviewPriceStats(detail.revision.categoryId))}
         onRetryPriceReference={noop}
         onApprove={noop}
         onReject={noop}

@@ -3,11 +3,7 @@ import { ROUTES } from '../../routes/paths';
 import { ReviewDetailPage } from './ReviewDetailPage';
 import type { ReviewListLocationState } from './ReviewListContainer';
 import { toPriceReferenceState } from '../biz/priceReferenceText';
-import {
-  MOCK_REVIEW_CATEGORY_PATHS,
-  MOCK_REVIEW_DETAILS,
-  MOCK_REVIEW_PRICE_STATS,
-} from './reviewMocks';
+import { MOCK_REVIEW_DETAILS, mockReviewCategoryPath, mockReviewPriceStats } from './reviewMocks';
 
 /** 승인 뒤 목록 알림. Figma 201:807 문구 모양을 따르되 따옴표 안은 상품명이다. */
 function approvedToast(productName: string): string {
@@ -43,8 +39,8 @@ export function ReviewDetailContainer() {
     <ReviewDetailPage
       key={detail.id}
       detail={detail}
-      categoryPath={MOCK_REVIEW_CATEGORY_PATHS[detail.revision.categoryId] ?? ''}
-      priceReference={toPriceReferenceState(MOCK_REVIEW_PRICE_STATS[detail.revision.categoryId])}
+      categoryPath={mockReviewCategoryPath(detail.revision.categoryId)}
+      priceReference={toPriceReferenceState(mockReviewPriceStats(detail.revision.categoryId))}
       onApprove={() => backToList(approvedToast(detail.revision.name))}
       onReject={() => backToList(rejectedToast(detail.revision.name))}
     />

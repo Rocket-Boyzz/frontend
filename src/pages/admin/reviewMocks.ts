@@ -8,8 +8,8 @@ import type { ReviewCounts, ReviewDetail, ReviewListItem } from './reviewTypes';
  * 대표 이미지 url은 비워 두어 ProductImage 바탕만 보인다(Figma 이미지 자리의 '닭컵' 글자는 예시 표기, Guide H).
  */
 
-/** 소분류 id → 분류 경로. 상세 응답에 분류 이름이 없어 목데이터로 찾는다(ROC-173 이후 교체). */
-export const MOCK_REVIEW_CATEGORY_PATHS: Readonly<Record<number, string>> = {
+/** 소분류 id → 분류 경로. 실제 화면은 GET /categories로 만든다(ROC-51). */
+const MOCK_REVIEW_CATEGORY_PATHS: Readonly<Record<number, string>> = {
   201: '가공식품 > 간편조리식품 > 컵밥',
   202: '가공식품 > 우유/두유/요거트 > 두유',
   203: '가공식품 > 라면/면류 > 두부면',
@@ -21,7 +21,7 @@ export const MOCK_REVIEW_CATEGORY_PATHS: Readonly<Record<number, string>> = {
  * 컵밥은 Figma 143:221 예시 값(중앙값 4,200원 · 25~75% 2,500~6,900원), 쿠키는 상품 등록 목과 같은 표본 부족(2개)이다.
  * 두유·두부면은 Figma 예시 값이 없어 통계 없음으로 둔다(수치를 지어내지 않음).
  */
-export const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
+const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
   201: {
     categoryId: 201,
     status: 'ok',
@@ -44,6 +44,16 @@ export const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, PriceStatsResponse
   },
 };
 
+/** 목 분류 경로. 분류가 없거나 목에 없는 소분류는 빈 문자열이다. */
+export function mockReviewCategoryPath(categoryId: number | null): string {
+  return categoryId === null ? '' : (MOCK_REVIEW_CATEGORY_PATHS[categoryId] ?? '');
+}
+
+/** 목 price-stats 응답. 없으면 통계 없음(undefined)이다. */
+export function mockReviewPriceStats(categoryId: number | null): PriceStatsResponse | undefined {
+  return categoryId === null ? undefined : MOCK_REVIEW_PRICE_STATS[categoryId];
+}
+
 const GAON = { id: '1f0e8c52-0000-4000-8000-000000000001', name: '가온식품' };
 const BAREUN = { id: '1f0e8c52-0000-4000-8000-000000000002', name: '바른식탁' };
 const ONEUL = { id: '1f0e8c52-0000-4000-8000-000000000003', name: '오늘제과' };
@@ -65,6 +75,8 @@ export const MOCK_REVIEW_DETAILS: readonly ReviewDetail[] = [
       name: '매콤 닭가슴살 컵밥',
       categoryId: 201,
       price: 3900,
+      totalAmount: null,
+      amountUnit: null,
       unitLabel: '250g · 1개',
       keywords: ['닭가슴살', '컵밥'],
       keyFeatures: '간편 조리 / 닭가슴살 사용 / 매콤한 맛',
@@ -96,6 +108,8 @@ export const MOCK_REVIEW_DETAILS: readonly ReviewDetail[] = [
       name: '마라 두부면 볶음',
       categoryId: 203,
       price: 4500,
+      totalAmount: null,
+      amountUnit: null,
       unitLabel: '300g · 1개',
       keywords: ['두부면', '마라'],
       keyFeatures: '두부면 사용 / 얼얼한 마라 맛',
@@ -126,6 +140,8 @@ export const MOCK_REVIEW_DETAILS: readonly ReviewDetail[] = [
       name: '흑임자 두유 라떼',
       categoryId: 202,
       price: 2500,
+      totalAmount: null,
+      amountUnit: null,
       unitLabel: '190ml · 1개',
       keywords: ['흑임자', '두유'],
       keyFeatures: '고소한 흑임자 / 무가당',
@@ -162,6 +178,8 @@ export const MOCK_REVIEW_DETAILS: readonly ReviewDetail[] = [
       name: '저당 초코 그래놀라바',
       categoryId: 102,
       price: 1800,
+      totalAmount: null,
+      amountUnit: null,
       unitLabel: '40g · 1개',
       keywords: ['그래놀라', '저당'],
       keyFeatures: '당 2g / 통곡물 / 초코',
