@@ -12,6 +12,7 @@ import type {
   ProductMetrics,
   ProposedDashboardMetrics,
   SegmentMetric,
+  ServerJudgement,
   TrendPoint,
   TrendUnit,
 } from './dashboardTypes';
@@ -533,6 +534,8 @@ export function mockProductMetrics(
       { text: '22.9%', emphasis: true },
       { text: '로 매주 낮아졌습니다.' },
     ];
+    // Figma 119:2356 서버 판정 카드(ROC-61). 주별·일별 모두 같다.
+    proposed.judgements = MOCK_SERVER_JUDGEMENTS;
   }
 
   return {
@@ -552,6 +555,40 @@ export function mockProductMetrics(
     proposed,
   };
 }
+
+/** 첫 상품 전체 기간의 서버 판정 카드(Figma 119:2357~119:2377 문구 그대로) */
+const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
+  {
+    key: 'sample',
+    label: '표본 충분도',
+    judgement: { tone: 'positive', label: '판정 가능' },
+    basis: '고유 조회자 214명 (100명 이상)',
+  },
+  {
+    key: 'category',
+    label: '카테고리 대비 반응',
+    judgement: { tone: 'positive', label: '높음' },
+    basis: '전환율 구간 하한 27.2% > 기존 상품 평균 22.0%',
+  },
+  {
+    key: 'trend',
+    label: '기간 추이',
+    judgement: { tone: 'caution', label: '안정' },
+    basis: '1주차 32.3% → 3주차 22.9%, 구간 겹침 · 1주차 조회자 비중 38%',
+  },
+  {
+    key: 'target',
+    label: '핵심 타깃',
+    judgement: { tone: 'positive', label: '후보 있음' },
+    basis: '20대, 20대·여',
+  },
+  {
+    key: 'price',
+    label: '가격 검토 방향',
+    judgement: { tone: 'positive', label: '현재 가격 유지 검토' },
+    basis: '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
+  },
+];
 
 /** 목 조회 지연. 실제 조회처럼 로딩 상태가 잠깐 보이게 한다. */
 const MOCK_DELAY_MS = 300;

@@ -1,0 +1,100 @@
+import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
+import type { AiError, InsightJob, InsightResult } from './insightTypes';
+
+/*
+ * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 때 지운다.
+ * 완료 리포트 문장·숫자는 Figma 119:2382(첫 상품 전체 기간) 그대로다.
+ * 문장은 AIR-008을 지킨다: 적정가 확정·구매력 단정·출시 성공 보장 표현이 없고, 소표본 고객군으로 결론 내리지 않는다.
+ */
+
+export const MOCK_RUNNING_TRACE_ID = 'run-a7k3m9x2p4';
+
+export const MOCK_INSIGHT_RESULT: InsightResult = {
+  traceId: 'run-q8w2e5r1t9',
+  attempts: 2,
+  insight: {
+    conclusion:
+      '출시 검토를 이어 갈 근거는 있습니다. 다만 반응이 매주 줄고 있어, 신상 효과인지 지속 수요인지 3주 더 확인한 뒤 판단하는 것을 권합니다. 타깃은 20대 여성에서 먼저 검증하고, 가격은 지금 단계에서 바꿀 근거가 없습니다.',
+    summary:
+      '3주 동안 조회자 214명 중 71명이 가상 구매해 전환율은 33.2%(95% 구간 27.2%~39.7%)입니다. 구간 하한도 비빔면 기존 상품 평균 22.0%보다 높아 ‘높음’으로 판정했고, 표본은 판정 가능 단계입니다.',
+    evidence: [
+      { metric: '고유 조회자 수', value: 214 },
+      { metric: '고유 구매자 수', value: 71 },
+      { metric: '가상 구매 전환율', value: 0.332 },
+      { metric: '기존 상품 대비 상대 반응 (배)', value: 1.51 },
+      { metric: '다른 테스트 상품 평균 전환율', value: 0.239 },
+      { metric: '20대 여성 가상 구매 전환율', value: 0.542 },
+      { metric: '노출 대비 조회율', value: 0.274 },
+      { metric: '가격 평가 ‘비싸다’ 비율 (응답 52명)', value: 0.288 },
+    ],
+    target:
+      '20대 여성이 핵심 타깃 후보입니다. 조회자 48명 중 54.2%가 구매해 전체의 1.63배이고, 구간 하한 40.3%도 전체 전환율보다 높습니다. 20대 전체(45.1%)도 후보이며, 20대 남성(32.4%)은 전체와 비슷합니다.',
+    improve:
+      '테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높지만 25~75% 구간 안에 있고 반응도 높습니다. 가격 평가 응답 52명 중 ‘비싸다’는 28.8%로 같은 카테고리 테스트 상품 평균(31.4%)과 비슷합니다. 지금 가격이 선택을 막는다는 신호는 없으므로 가격 조정보다 반응의 지속성 확인이 먼저입니다.',
+    limit:
+      '연령대×성별 10칸 중 조회자 30명 이상은 3칸뿐입니다. 10대·50대+는 소표본이라 결론에 쓰지 않았습니다. 30대 남성(28명)과 40대는 아직 판정할 수 없습니다.',
+    risk: '가상 구매는 실제 결제와 다를 수 있습니다. 주별 전환율이 32.3% → 27.9% → 22.9%로 매주 낮아졌고, 3주차는 기존 상품 평균(22.0%)과 비슷합니다. 구간이 겹쳐 ‘하락’으로 판정하지는 않았지만 신상 효과가 빠지는 중일 수 있습니다.',
+    next: [
+      '3주 더 수집해 주별 전환율이 기존 평균 아래로 내려가는지 확인',
+      '30·40대 남성 조회자를 각 30명 이상 확보해 타깃 범위 재판정',
+      '노출 대비 조회율이 27.4%에 그친 원인(상품명·대표 이미지) 점검',
+    ],
+  },
+  checks: {
+    schema: 'pass',
+    numbers: 'pass',
+    bannedPhrases: 'pass',
+    smallSample: 'pass',
+    judgement: 'pass',
+  },
+  failedAttempts: [{ attempt: 1, reasons: ['금지 표현: 성공을 보장'] }],
+  generatedAt: '2026-10-26T00:12:00Z',
+};
+
+/** 검사 3번 모두 실패(BE-API §11 FAILED 예) */
+export const MOCK_VALIDATION_FAILED: AiError = {
+  code: 'INSIGHT_VALIDATION_FAILED',
+  message: '3번 시도 모두 검사를 통과하지 못했습니다.',
+  details: { traceId: MOCK_RUNNING_TRACE_ID, attempts: 3 },
+};
+
+/** LLM 오류로 3번 모두 실패(api-convention 공통 오류 예) */
+export const MOCK_AI_UNAVAILABLE: AiError = {
+  code: 'AI_UNAVAILABLE',
+  message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
+  requestId: 'req_7f3c21',
+  details: { traceId: MOCK_RUNNING_TRACE_ID, attempts: 3 },
+};
+
+/** 월 AI 예산 상한(접수 응답 503). 문구는 명세에 없어 목에서 정했다(서버 문구 자리). */
+export const MOCK_BUDGET_EXCEEDED: AiError = {
+  code: 'AI_BUDGET_EXCEEDED',
+  message: '이번 달 AI 사용 한도에 도달했어요.',
+  requestId: 'req_7f3c22',
+};
+
+/** 반응 없음(접수 응답 422). 화면 문구는 코드로 정해 이 message는 쓰지 않는다. */
+export const MOCK_NO_DATA: AiError = {
+  code: 'NO_DATA',
+  message: '수집된 반응이 없어 인사이트를 만들 수 없습니다.',
+  requestId: 'req_7f3c23',
+};
+
+/**
+ * 목 작업이 끝났을 때의 응답. 첫 상품은 Figma 리포트로 완료, 두 번째 상품은 검사 실패, 그 밖은 LLM 오류로 실패한다.
+ * 상태별 화면을 모두 볼 수 있게 하려는 것이다.
+ */
+export function mockFinishedInsightJob(jobId: string, productId: string): InsightJob {
+  const [first, second] = MOCK_COMPANY_PRODUCTS;
+  if (productId === first.id) {
+    return {
+      jobId,
+      type: 'insight',
+      status: 'COMPLETED',
+      traceId: MOCK_INSIGHT_RESULT.traceId,
+      result: MOCK_INSIGHT_RESULT,
+    };
+  }
+  const error = productId === second.id ? MOCK_VALIDATION_FAILED : MOCK_AI_UNAVAILABLE;
+  return { jobId, type: 'insight', status: 'FAILED', traceId: MOCK_RUNNING_TRACE_ID, error };
+}
