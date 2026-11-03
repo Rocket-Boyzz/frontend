@@ -49,11 +49,13 @@ describe('ROC-50 진열 심사 표시 규칙', () => {
 
 describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간, ADR-035)', () => {
   const STATS = {
+    categoryId: 201,
     status: 'ok',
     sampleCount: 12,
     medianPrice: 4200,
     p25Price: 2500,
     p75Price: 6900,
+    methodVersion: 'v1-median',
     computedAt: '2026-10-27T00:00:00Z',
   } as const;
 

@@ -20,14 +20,16 @@ import iconCheck from '../../components/ui/icons/notice-check.svg';
 import iconX from '../../components/ui/icons/notice-x.svg';
 import { ROUTES } from '../../routes/paths';
 import { PRICE_MIN } from '../biz/productCreateForm';
-import type { ReviewPriceReference } from './reviewPriceTypes';
+import {
+  PRICE_REFERENCE_ERROR_TEXT,
+  PRICE_REFERENCE_LOADING_LABEL,
+} from '../biz/priceReferenceText';
+import type { PriceReferenceState } from '../biz/productCreateTypes';
 import {
   formatImageInfo,
   formatReviewDateTime,
   hitFieldLabel,
   priceReferenceSummary,
-  REVIEW_PRICE_ERROR_TEXT,
-  REVIEW_PRICE_LOADING_LABEL,
   REVIEW_PRICE_NOT_FOUND_TEXT,
   reviewPriceInsufficientText,
   reasonLength,
@@ -74,7 +76,7 @@ export interface ReviewDetailPageProps {
    * 테스트 가격의 가격 참고(같은 소분류 중앙값·25~75% 구간, ROC-183). 없으면 테스트 가격만 보인다.
    * 값은 수정본 소분류의 price-stats 조회 결과다.
    */
-  priceReference?: ReviewPriceReference;
+  priceReference?: PriceReferenceState;
   onRetryPriceReference?: () => void;
 }
 
@@ -328,12 +330,13 @@ function TestPriceValue({
   onRetry,
 }: {
   price: number;
-  reference?: ReviewPriceReference;
+  reference?: PriceReferenceState;
   onRetry?: () => void;
 }) {
   const errorId = useId();
   const priceText = formatPrice(price);
-  if (!reference) return <>{priceText}</>;
+  // 가격 참고 상태가 없거나 아직 조회하지 않았으면(idle) 테스트 가격만 보인다.
+  if (!reference || reference.status === 'idle') return <>{priceText}</>;
 
   switch (reference.status) {
     case 'ok':
@@ -362,7 +365,7 @@ function TestPriceValue({
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>{priceText}</span>
           {/* 값 한 줄(Body/Small, 줄 높이 19.5px)에 맞춘 자리표시 */}
-          <SkeletonGroup label={REVIEW_PRICE_LOADING_LABEL} className="w-64 py-1">
+          <SkeletonGroup label={PRICE_REFERENCE_LOADING_LABEL} className="w-64 py-1">
             <Skeleton className="h-3 w-full" />
           </SkeletonGroup>
         </span>
@@ -374,7 +377,7 @@ function TestPriceValue({
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {/* 요청 ID는 SCR-019 가격 참고 오류(PriceReference)와 같은 구조로 보인다. */}
             <div id={errorId} role="alert" className="text-caption text-cap">
-              <p>{reference.error.message || REVIEW_PRICE_ERROR_TEXT}</p>
+              <p>{reference.error.message || PRICE_REFERENCE_ERROR_TEXT}</p>
               {reference.error.requestId && (
                 <dl className="flex flex-wrap gap-1">
                   <dt>요청 ID</dt>
@@ -403,7 +406,7 @@ function DetailBody({
   detail: ReviewDetail;
   categoryPath: string;
   decision: ReactNode;
-  priceReference?: ReviewPriceReference;
+  priceReference?: PriceReferenceState;
   onRetryPriceReference?: () => void;
 }) {
   const reviewHeadingId = useId();

@@ -1,4 +1,4 @@
-import type { ReviewPriceStats } from './reviewPriceTypes';
+import type { PriceStatsResponse } from '../biz/productCreateTypes';
 import type { ReviewCounts, ReviewDetail, ReviewListItem } from './reviewTypes';
 
 /*
@@ -17,25 +17,29 @@ export const MOCK_REVIEW_CATEGORY_PATHS: Readonly<Record<number, string>> = {
 };
 
 /**
- * 소분류 id → price-stats 응답(ROC-183, ROC-179 새 형식). 목록에 없는 소분류는 404 PRICE_STATS_NOT_FOUND로 본다.
+ * 소분류 id → price-stats 응답(ROC-183, 상품 등록 가격 참고와 같은 PriceStatsResponse). 목록에 없는 소분류는 404 PRICE_STATS_NOT_FOUND로 본다.
  * 컵밥은 Figma 143:221 예시 값(중앙값 4,200원 · 25~75% 2,500~6,900원), 쿠키는 상품 등록 목과 같은 표본 부족(2개)이다.
  * 두유·두부면은 Figma 예시 값이 없어 통계 없음으로 둔다(수치를 지어내지 않음).
  */
-export const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, ReviewPriceStats>> = {
+export const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
   201: {
+    categoryId: 201,
     status: 'ok',
     sampleCount: 12,
     medianPrice: 4200,
     p25Price: 2500,
     p75Price: 6900,
+    methodVersion: 'v1-median',
     computedAt: '2026-10-27T00:00:00Z',
   },
   102: {
+    categoryId: 102,
     status: 'insufficient',
     sampleCount: 2,
     medianPrice: null,
     p25Price: null,
     p75Price: null,
+    methodVersion: 'v1-median',
     computedAt: '2026-10-20T00:00:00Z',
   },
 };

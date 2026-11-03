@@ -24,7 +24,6 @@ import {
   MOCK_REVIEW_LIST,
   MOCK_REVIEW_PRICE_STATS,
 } from '../admin/reviewMocks';
-import { toReviewPriceReference } from '../admin/reviewPriceTypes';
 import { BizAdminPage } from '../biz/BizAdminPage';
 import { ProductCreatePage, type ProductCreatePageProps } from '../biz/ProductCreatePage';
 import { DemandDashboard, type DemandDashboardProps } from '../dashboard/DemandDashboard';
@@ -387,7 +386,7 @@ const adminDetailScreen = (props: Partial<ReviewDetailPageProps> = {}) => {
       <ReviewDetailPage
         detail={detail}
         categoryPath={MOCK_REVIEW_CATEGORY_PATHS[detail.revision.categoryId]}
-        priceReference={toReviewPriceReference(MOCK_REVIEW_PRICE_STATS[detail.revision.categoryId])}
+        priceReference={toPriceReferenceState(MOCK_REVIEW_PRICE_STATS[detail.revision.categoryId])}
         onRetryPriceReference={noop}
         onApprove={noop}
         onReject={noop}

@@ -2,7 +2,7 @@ import { useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { ReviewDetailPage } from './ReviewDetailPage';
 import type { ReviewListLocationState } from './ReviewListContainer';
-import { toReviewPriceReference } from './reviewPriceTypes';
+import { toPriceReferenceState } from '../biz/priceReferenceText';
 import {
   MOCK_REVIEW_CATEGORY_PATHS,
   MOCK_REVIEW_DETAILS,
@@ -44,7 +44,7 @@ export function ReviewDetailContainer() {
       key={detail.id}
       detail={detail}
       categoryPath={MOCK_REVIEW_CATEGORY_PATHS[detail.revision.categoryId] ?? ''}
-      priceReference={toReviewPriceReference(MOCK_REVIEW_PRICE_STATS[detail.revision.categoryId])}
+      priceReference={toPriceReferenceState(MOCK_REVIEW_PRICE_STATS[detail.revision.categoryId])}
       onApprove={() => backToList(approvedToast(detail.revision.name))}
       onReject={() => backToList(rejectedToast(detail.revision.name))}
     />
