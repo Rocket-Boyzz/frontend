@@ -5,7 +5,12 @@ import type { LoadError } from '../../components/shop/LoadErrorNotice';
  * 값은 GET /categories/{categoryId}/price-stats 응답이고, 필드 이름은 ROC-179(PR #81)의 새 형식과 같다
  * (중앙값·25%·75% 값, 표본 부족이면 세 값 null, 공통 ADR-035).
  * develop의 productCreateTypes.ts에는 아직 평균 필드가 있어, 그 파일을 고치지 않도록 운영자 상세에 필요한 값만 여기 둔다.
- * #81이 머지되면 productCreateTypes.ts의 PriceStatsResponse로 바꾸고 이 타입은 지운다.
+ * #81이 머지되면 이 파일을 지우고 아래처럼 바꾼다.
+ * - ReviewPriceStats → productCreateTypes.ts의 PriceStatsResponse
+ * - ReviewPriceReference → Exclude<PriceReferenceState, { status: 'idle' }>(productCreateTypes.ts)
+ * - toReviewPriceReference → priceReferenceText.ts의 toPriceReferenceState
+ * - reviewFormat.ts의 REVIEW_PRICE_ERROR_TEXT·REVIEW_PRICE_LOADING_LABEL → priceReferenceText.ts의
+ *   PRICE_REFERENCE_ERROR_TEXT·PRICE_REFERENCE_LOADING_LABEL
  */
 
 /** price-stats 200 · status "ok" 중 화면이 쓰는 값. */

@@ -372,10 +372,16 @@ function TestPriceValue({
         <span className="flex flex-col items-start gap-1">
           <span>{priceText}</span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span id={errorId} role="alert" className="text-caption text-cap">
-              {reference.error.message || REVIEW_PRICE_ERROR_TEXT}
-              {reference.error.requestId && ` 요청 ID ${reference.error.requestId}`}
-            </span>
+            {/* 요청 ID는 SCR-019 가격 참고 오류(PriceReference)와 같은 구조로 보인다. */}
+            <div id={errorId} role="alert" className="text-caption text-cap">
+              <p>{reference.error.message || REVIEW_PRICE_ERROR_TEXT}</p>
+              {reference.error.requestId && (
+                <dl className="flex flex-wrap gap-1">
+                  <dt>요청 ID</dt>
+                  <dd className="break-all">{reference.error.requestId}</dd>
+                </dl>
+              )}
+            </div>
             {onRetry && (
               <Button size="sm" onClick={onRetry} aria-describedby={errorId}>
                 다시 시도

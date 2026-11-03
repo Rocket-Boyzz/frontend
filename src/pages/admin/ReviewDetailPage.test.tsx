@@ -278,7 +278,10 @@ describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간)', () 
     });
     const row = within(priceRow());
     expect(row.getByRole('alert')).toHaveTextContent('가격 참고를 불러오지 못했어요.');
-    expect(row.getByRole('alert')).toHaveTextContent('req_7f3c21');
+    // 요청 ID는 SCR-019 가격 참고 오류(PriceReference)와 같은 <dl> 구조다.
+    const alert = within(row.getByRole('alert'));
+    expect(alert.getByRole('term')).toHaveTextContent('요청 ID');
+    expect(alert.getByRole('definition')).toHaveTextContent('req_7f3c21');
     fireEvent.click(row.getByRole('button', { name: '다시 시도' }));
     expect(onRetryPriceReference).toHaveBeenCalledOnce();
   });

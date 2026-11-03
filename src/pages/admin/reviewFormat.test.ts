@@ -69,4 +69,15 @@ describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간, ADR-0
     );
     expect(priceReferenceSummary(4200, STATS)).toMatch(/\(±0\.0%, /);
   });
+
+  it('차이는 절댓값 기준으로 반올림해 위·아래가 대칭이다(0.05%p 경계)', () => {
+    const median4000 = { ...STATS, medianPrice: 4000 };
+    expect(priceReferenceSummary(3950, median4000)).toMatch(/\(−1\.3%, /);
+    expect(priceReferenceSummary(4050, median4000)).toMatch(/\(\+1\.3%, /);
+  });
+
+  it('중앙값과 거의 같으면(0.05% 미만) ±0.0%로 쓴다', () => {
+    expect(priceReferenceSummary(4199, STATS)).toMatch(/\(±0\.0%, /);
+    expect(priceReferenceSummary(4201, STATS)).toMatch(/\(±0\.0%, /);
+  });
 });
