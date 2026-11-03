@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
-import { MOCK_INSIGHT_STEP_MS } from '../insights/useMockInsightJob';
+import { AI_JOB_POLL_INTERVAL_MS } from '../insights/useInsightJob';
 import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 
 function tabs() {
@@ -78,9 +78,9 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
 
       fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
       expect(panel.getByRole('button', { name: '생성 중…' })).toBeDisabled();
-      await act(() => vi.advanceTimersByTimeAsync(MOCK_INSIGHT_STEP_MS));
-      expect(panel.getByText(/^실행 ID run-a7k3m9x2p4/)).toBeInTheDocument();
-      await act(() => vi.advanceTimersByTimeAsync(MOCK_INSIGHT_STEP_MS * 2));
+      await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
+      expect(panel.getByText(/^실행 ID run-/)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
       expect(panel.getByText('한 줄 결론')).toBeInTheDocument();
       expect(panel.getByRole('button', { name: '다시 만들기' })).toBeInTheDocument();
 

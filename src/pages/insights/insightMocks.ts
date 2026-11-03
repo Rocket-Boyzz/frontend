@@ -1,5 +1,9 @@
+import { ApiError } from '../../api/apiError';
+import { createUuidV4 } from '../../utils/uuid';
 import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
+import { DEFAULT_PERIOD_ID } from '../dashboard/dashboardPeriods';
 import type { AiError, InsightJob, InsightResult } from './insightTypes';
+import type { InsightJobApi } from './useInsightJob';
 
 /*
  * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 때 지운다.
@@ -80,21 +84,68 @@ export const MOCK_NO_DATA: AiError = {
   requestId: 'req_7f3c23',
 };
 
+/** 목 작업 하나. 조회할 때마다 polls가 늘고, 정해진 횟수가 지나면 끝난다. */
+interface MockJobRecord {
+  productId: string;
+  periodId: string;
+  traceId: string;
+  polls: number;
+}
+
+/** RUNNING으로 보이는 조회 횟수. 2초 간격이면 접수 후 약 6초 만에 끝난다(Figma "보통 30초 안에"보다 짧게). */
+const MOCK_RUNNING_POLLS = 2;
+
+/** 실행 ID 모양(Figma "run-q8w2e5r1t9")을 흉내 낸다. 작업마다 다르고, 한 작업 안에서는 같다. */
+function mockTraceId(jobId: string): string {
+  return `run-${jobId.replace(/-/g, '').slice(0, 10)}`;
+}
+
 /**
- * 목 작업이 끝났을 때의 응답. 첫 상품은 Figma 리포트로 완료, 두 번째 상품은 검사 실패, 그 밖은 LLM 오류로 실패한다.
- * 상태별 화면을 모두 볼 수 있게 하려는 것이다.
+ * 끝난 작업 응답. 리포트 본문(고유 조회자 214명·3주)은 첫 상품 전체 기간의 숫자라 그 조합에서만 완료로 낸다.
+ * 첫 상품의 다른 기간·두 번째 상품은 검사 실패, 그 밖은 LLM 오류로 실패한다(상태별 화면을 모두 보려는 것).
  */
-export function mockFinishedInsightJob(jobId: string, productId: string): InsightJob {
+function finishedJob(jobId: string, record: MockJobRecord): InsightJob {
   const [first, second] = MOCK_COMPANY_PRODUCTS;
-  if (productId === first.id) {
+  const { traceId } = record;
+  if (record.productId === first.id && record.periodId === DEFAULT_PERIOD_ID) {
     return {
       jobId,
       type: 'insight',
       status: 'COMPLETED',
-      traceId: MOCK_INSIGHT_RESULT.traceId,
-      result: MOCK_INSIGHT_RESULT,
+      traceId,
+      result: { ...MOCK_INSIGHT_RESULT, traceId },
     };
   }
-  const error = productId === second.id ? MOCK_VALIDATION_FAILED : MOCK_AI_UNAVAILABLE;
-  return { jobId, type: 'insight', status: 'FAILED', traceId: MOCK_RUNNING_TRACE_ID, error };
+  const base =
+    record.productId === second.id || record.productId === first.id
+      ? MOCK_VALIDATION_FAILED
+      : MOCK_AI_UNAVAILABLE;
+  const error: AiError = { ...base, details: { ...base.details, traceId } };
+  return { jobId, type: 'insight', status: 'FAILED', traceId, error };
+}
+
+/**
+ * 목 인사이트 API(202 + jobId → 작업 조회). API를 부르지 않는다. 연동(ROC-62) 때 실제 API 함수로 바꾼다.
+ * 접수 직후 조회는 RUNNING을 두 번 돌려주고 세 번째에 COMPLETED·FAILED를 돌려준다.
+ */
+export function createMockInsightApi(): InsightJobApi {
+  const jobs = new Map<string, MockJobRecord>();
+  return {
+    submit: async ({ productId, period }) => {
+      const jobId = createUuidV4();
+      jobs.set(jobId, { productId, periodId: period.id, traceId: mockTraceId(jobId), polls: 0 });
+      return { jobId, type: 'insight', status: 'CREATED', statusUrl: `/api/v1/ai-jobs/${jobId}` };
+    },
+    getJob: async (jobId) => {
+      const record = jobs.get(jobId);
+      if (!record) {
+        throw new ApiError({ status: 404, code: 'NOT_FOUND', message: '작업을 찾을 수 없습니다.' });
+      }
+      record.polls += 1;
+      if (record.polls <= MOCK_RUNNING_POLLS) {
+        return { jobId, type: 'insight', status: 'RUNNING', traceId: record.traceId };
+      }
+      return finishedJob(jobId, record);
+    },
+  };
 }
