@@ -43,6 +43,21 @@ import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
 import { CartPreview } from './CartPreview';
+import { IdeaInputPreview } from './IdeaInputPreview';
+import { IdeaResultPage } from '../biz/IdeaResultPage';
+import {
+  MOCK_IDEA_ANALYSIS_PARTIAL,
+  MOCK_IDEA_ANALYSIS_RESULT,
+  MOCK_IDEA_TRENDS,
+  mockAgentStatuses,
+} from '../biz/ideaAnalysisMocks';
+import {
+  agentStatusesForError,
+  loadedAnalysisNotice,
+  toProductPrefill,
+} from '../biz/ideaAnalysisText';
+import type { AiJobError, IdeaAnalysisResult } from '../biz/ideaAnalysisTypes';
+import { toPriceReferenceState } from '../biz/priceReferenceText';
 import {
   DEV_BUY_NOW_ITEMS,
   DEV_CART_ITEMS,
@@ -168,6 +183,29 @@ const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
       priceReference={{ status: 'idle' }}
       {...props}
     />
+  </BusinessLayout>
+);
+
+/*
+ * SCR-017·018 아이디어 사전 분석(ROC-41). 기업 레이아웃 안에 그린다. 값은 목데이터(Figma 예시 값)다.
+ * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ */
+const IDEA_ONE_LINER = MOCK_IDEA_ANALYSIS_RESULT.oneLiner;
+const IDEA_TRACE_ID = MOCK_IDEA_ANALYSIS_RESULT.traceId;
+const bizIdeaInputScreen = (props: Parameters<typeof IdeaInputPreview>[0] = {}) => (
+  <BusinessLayout onLogout={noop}>
+    <IdeaInputPreview {...props} />
+  </BusinessLayout>
+);
+const bizIdeaFailedScreen = (error: AiJobError) =>
+  bizIdeaInputScreen({
+    initialOneLiner: IDEA_ONE_LINER,
+    analysis: { status: 'failed', error, agents: agentStatusesForError(error.code) },
+    onStartDirect: noop,
+  });
+const bizIdeaResultScreen = (result: IdeaAnalysisResult) => (
+  <BusinessLayout onLogout={noop}>
+    <IdeaResultPage result={result} onEditInput={noop} onContinue={noop} onRetryKeyword={noop} />
   </BusinessLayout>
 );
 
@@ -747,6 +785,131 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '기업 회원가입 · 가입 완료',
     figmaNodes: ['188:3629', '189:3465'],
     render: () => <BizSignupPage step="complete" verifiedCompany={VERIFIED_COMPANY} />,
+  },
+  {
+    id: 'biz-idea',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 기본(모바일은 171:3481)',
+    figmaNodes: ['171:2839', '171:3481'],
+    render: () => bizIdeaInputScreen({ initialOneLiner: IDEA_ONE_LINER }),
+  },
+  {
+    id: 'biz-idea-missing',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 소개 누락',
+    figmaNodes: ['171:2972'],
+    render: () => bizIdeaInputScreen({ initialHasSubmitAttempt: true }),
+  },
+  {
+    id: 'biz-idea-running',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 분석 중(분류 완료·가격 진행 중)',
+    figmaNodes: ['171:3105'],
+    render: () =>
+      bizIdeaInputScreen({
+        initialOneLiner: IDEA_ONE_LINER,
+        analysis: { status: 'running', agents: mockAgentStatuses(2), traceId: IDEA_TRACE_ID },
+      }),
+  },
+  {
+    id: 'biz-idea-unmapped',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 분류 불가(CATEGORY_UNMAPPED)',
+    figmaNodes: ['171:3239'],
+    render: () => bizIdeaFailedScreen({ code: 'CATEGORY_UNMAPPED', message: '' }),
+  },
+  {
+    id: 'biz-idea-saved',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 임시 저장됨',
+    figmaNodes: ['193:3826'],
+    render: () =>
+      bizIdeaInputScreen({ initialOneLiner: IDEA_ONE_LINER, draftSavedAt: '2026-10-28T05:32:00Z' }),
+  },
+  {
+    id: 'biz-idea-ai-error',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · AI 오류(실행 ID·다시 시도·바로 만들기, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizIdeaFailedScreen({
+        code: 'AI_UNAVAILABLE',
+        message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
+        requestId: 'req_7f3c21',
+        details: { traceId: 'run-q8w2e5r1t9' },
+      }),
+  },
+  {
+    id: 'biz-idea-trend-failed',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 트렌드 전체 조회 실패(TREND_API_FAILED, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizIdeaFailedScreen({
+        code: 'TREND_API_FAILED',
+        message: '키워드 트렌드를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+        requestId: 'req_7f3c21',
+      }),
+  },
+  {
+    id: 'biz-idea-budget',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · AI 월 예산 상한(AI_BUDGET_EXCEEDED, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizIdeaFailedScreen({
+        code: 'AI_BUDGET_EXCEEDED',
+        message: '이번 달 AI 분석 한도에 도달했어요. 상품 페이지는 바로 만들 수 있어요.',
+        requestId: 'req_7f3c21',
+      }),
+  },
+  {
+    id: 'biz-idea-result',
+    screenId: 'SCR-018',
+    title: '아이디어 사전 분석 결과 · 기본(모바일은 172:3535, 둘째 키워드 접힘)',
+    figmaNodes: ['172:3147', '172:3535'],
+    render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_RESULT),
+  },
+  {
+    id: 'biz-idea-result-partial',
+    screenId: 'SCR-018',
+    title: '아이디어 사전 분석 결과 · 일부 결과 없음(가격 표본 부족·키워드 조회 실패)',
+    figmaNodes: ['172:3362'],
+    render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_PARTIAL),
+  },
+  {
+    id: 'biz-idea-result-no-data',
+    screenId: 'SCR-018',
+    title: '아이디어 사전 분석 결과 · 키워드 데이터 없음(Figma에 없음, 조회 실패 모양)',
+    figmaNodes: [],
+    render: () =>
+      bizIdeaResultScreen({
+        ...MOCK_IDEA_ANALYSIS_RESULT,
+        trends: [
+          {
+            keyword: '닭가슴살',
+            status: 'no_data',
+            period: MOCK_IDEA_TRENDS[0].period,
+            source: MOCK_IDEA_TRENDS[0].source,
+          },
+          MOCK_IDEA_TRENDS[1],
+        ],
+      }),
+  },
+  {
+    id: 'biz-create-from-idea',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 1차 분석 결과 불러옴(분류·키워드 채움, 상단·안내는 50:347 참고)',
+    figmaNodes: ['50:347'],
+    render: () =>
+      bizCreateScreen({
+        route: 'idea',
+        initialValues: toProductPrefill(MOCK_IDEA_ANALYSIS_RESULT, MOCK_CATEGORIES.items),
+        routeNotice: loadedAnalysisNotice(MOCK_IDEA_ANALYSIS_RESULT),
+        priceReference: toPriceReferenceState(
+          MOCK_PRICE_STATS[MOCK_IDEA_ANALYSIS_RESULT.category.id],
+        ),
+      }),
   },
   {
     id: 'biz-create',
