@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clearSession, signIn } from '../../auth/session';
+import { registerSignOutCleanup } from '../../auth/signOutCleanup';
 import {
+  clearIdeaAnalysisStorage,
   IDEA_ANALYSIS_STORAGE_KEY,
   IDEA_DRAFT_STORAGE_KEY,
   loadIdeaAnalysis,
@@ -50,5 +53,36 @@ describe('ROC-41 SCR-017 한 줄 소개 임시 저장(ADR-005: 브라우저에�
     expect(savedAt).toBe('2026-10-28T05:32:00.000Z');
     expect(loadIdeaDraft()).toEqual({ oneLiner: '매콤 닭가슴살 컵밥', savedAt });
     expect(window.localStorage.getItem(IDEA_DRAFT_STORAGE_KEY)).not.toBeNull();
+  });
+});
+
+describe('ROC-41 로그아웃하면 1차 결과·임시 저장을 지운다(사용자 결정 2026-11-03)', () => {
+  it('두 키만 지우고 다른 저장 값은 남긴다', () => {
+    saveIdeaAnalysis(MOCK_IDEA_ANALYSIS_RESULT);
+    saveIdeaDraft('매콤 닭가슴살 컵밥');
+    window.localStorage.setItem('naeil.other', 'keep');
+
+    clearIdeaAnalysisStorage();
+
+    expect(window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(IDEA_DRAFT_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem('naeil.other')).toBe('keep');
+  });
+
+  it('로그아웃 정리에 등록하면 기업 로그아웃 때 지워진다', () => {
+    const unregister = registerSignOutCleanup(clearIdeaAnalysisStorage);
+    signIn({
+      role: 'company',
+      accessToken: 'a',
+      company: { id: 'c-1', name: '가온식품', maskedBizRegNo: '123-45-*****' },
+    });
+    saveIdeaAnalysis(MOCK_IDEA_ANALYSIS_RESULT);
+    saveIdeaDraft('매콤 닭가슴살 컵밥');
+
+    clearSession({ role: 'company', reason: 'logout' });
+
+    expect(loadIdeaAnalysis()).toBeNull();
+    expect(loadIdeaDraft()).toBeNull();
+    unregister();
   });
 });

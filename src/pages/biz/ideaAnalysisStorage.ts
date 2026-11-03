@@ -90,3 +90,17 @@ export function saveIdeaDraft(
 export function loadIdeaDraft(getStorage = defaultStorage): IdeaDraft | null {
   return read(IDEA_DRAFT_STORAGE_KEY, isIdeaDraft, getStorage);
 }
+
+/**
+ * 1차 결과·임시 저장을 지운다. 로그아웃하면 부른다(사용자 결정 2026-11-03, main.tsx에서 등록).
+ * 같은 브라우저에서 다음에 로그인한 기업이 앞 기업의 분석 결과·한 줄 소개를 보지 않게 하기 위해서다.
+ */
+export function clearIdeaAnalysisStorage(getStorage = defaultStorage) {
+  try {
+    const storage = getStorage();
+    storage.removeItem(IDEA_ANALYSIS_STORAGE_KEY);
+    storage.removeItem(IDEA_DRAFT_STORAGE_KEY);
+  } catch (error) {
+    console.warn('[idea-analysis] 1차 분석 결과·임시 저장을 지우지 못했습니다.', error);
+  }
+}

@@ -1,4 +1,5 @@
 import type { CompanySummary, ConsumerSummary, OperatorSummary } from '../api/auth';
+import { runSignOutCleanups } from './signOutCleanup';
 import { clearSignupToken, saveSignupToken } from './signupToken';
 import type { AuthSource, AuthState, SignOutInfo } from './types';
 
@@ -98,6 +99,8 @@ export function discardConsumerSignup(): void {
  */
 export function clearSession(signOut?: SignOutInfo): void {
   clearSignupToken();
+  // 로그아웃이면 브라우저에 둔 업무 데이터를 지운다(ROC-41, 이유 목록은 signOutCleanup).
+  runSignOutCleanups(signOut);
   setState(signOut ? { kind: 'anonymous', signOut } : { kind: 'anonymous' });
 }
 
