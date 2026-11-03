@@ -81,8 +81,10 @@ describe.each(CASES)('$title 연동 (ROC-27)', (loginCase) => {
     submit();
 
     await waitFor(() => expectPathname(loginCase.homePath));
-    expect(server?.calls).toHaveLength(1);
-    expect(server?.calls[0]).toMatchObject({
+    // 역할 홈이 여는 조회(운영자 진열 요청 목록 등, ROC-51)는 빼고 로그인 요청만 센다.
+    const loginCalls = server?.calls.filter((call) => call.url === loginCase.apiPath);
+    expect(loginCalls).toHaveLength(1);
+    expect(loginCalls?.[0]).toMatchObject({
       method: 'POST',
       url: loginCase.apiPath,
       body: { loginId: 'gaon_food', password: 'password1' },

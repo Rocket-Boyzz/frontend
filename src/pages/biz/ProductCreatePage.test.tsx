@@ -27,6 +27,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 10,
@@ -36,6 +37,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 11,
@@ -45,6 +47,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 2,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 102,
@@ -54,6 +57,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 2,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 101,
@@ -63,6 +67,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 103,
@@ -72,6 +77,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: false,
     sortOrder: 3,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
   {
     id: 111,
@@ -81,6 +87,7 @@ const CATEGORIES: CategoryItem[] = [
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
+    amountUnit: 'g',
   },
 ];
 
@@ -92,6 +99,7 @@ const STATS: PriceStatsOk = {
   p25Price: 1500,
   p75Price: 8900,
   methodVersion: 'v1-median',
+  amountUnit: 'g',
   computedAt: '2026-10-20T00:00:00Z',
 };
 

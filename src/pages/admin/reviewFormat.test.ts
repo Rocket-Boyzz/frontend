@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  categoryPath,
   formatImageInfo,
   formatReviewDate,
   formatReviewDateTime,
@@ -56,6 +57,7 @@ describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간, ADR-0
     p25Price: 2500,
     p75Price: 6900,
     methodVersion: 'v1-median',
+    amountUnit: 'g',
     computedAt: '2026-10-27T00:00:00Z',
   } as const;
 
@@ -81,5 +83,37 @@ describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간, ADR-0
   it('중앙값과 거의 같으면(0.05% 미만) ±0.0%로 쓴다', () => {
     expect(priceReferenceSummary(4199, STATS)).toMatch(/\(±0\.0%, /);
     expect(priceReferenceSummary(4201, STATS)).toMatch(/\(±0\.0%, /);
+  });
+});
+
+describe('ROC-51 분류 경로', () => {
+  const node = (id: number, parentCategoryId: number | null, depth: 1 | 2 | 3, name: string) => ({
+    id,
+    parentCategoryId,
+    depth,
+    name,
+    isOpen: true,
+    sortOrder: 1,
+    naverCategoryCode: null,
+    amountUnit: 'g' as const,
+  });
+  const CATEGORIES = [
+    node(1, null, 1, '가공식품'),
+    node(20, 1, 2, '간편조리식품'),
+    node(201, 20, 3, '컵밥'),
+  ];
+
+  it('소분류 id에서 부모를 따라 "대 > 중 > 소" 경로를 만든다', () => {
+    expect(categoryPath(CATEGORIES, 201)).toBe('가공식품 > 간편조리식품 > 컵밥');
+  });
+
+  it('분류가 없거나 목록에 없으면 빈 문자열이다(임의 분류를 만들지 않음)', () => {
+    expect(categoryPath(CATEGORIES, null)).toBe('');
+    expect(categoryPath(CATEGORIES, 999)).toBe('');
+    expect(categoryPath(undefined, 201)).toBe('');
+  });
+
+  it('부모가 목록에 없으면 찾은 데까지만 잇는다', () => {
+    expect(categoryPath([node(201, 20, 3, '컵밥')], 201)).toBe('컵밥');
   });
 });

@@ -2,7 +2,7 @@ import { formatPrice } from '../../components/shop/formatPrice';
 import { formatByteSize } from '../../utils/formatByteSize';
 import { hasFinalConsonant } from '../../utils/koreanParticle';
 import { formatSignedPercent } from '../dashboard/dashboardFormat';
-import type { PriceStatsOk } from '../biz/productCreateTypes';
+import type { CategoryItem, PriceStatsOk } from '../biz/productCreateTypes';
 import type { ReviewImage, ReviewStatus } from './reviewTypes';
 
 /*
@@ -105,13 +105,35 @@ const HIT_FIELD_LABEL: Record<string, string> = {
   description: '상품 상세 설명',
   keyFeatures: '핵심 특징',
   unitLabel: '용량·구성',
-  // ADR-033 전 응답에 남아 있는 필드. ROC-172 뒤에는 오지 않는다.
-  companyDescription: '기업 설명', // TODO(ROC-51, ROC-172): ADR-033 반영 후 삭제
 };
 
 export function hitFieldLabel(field: string): string {
   if (field.startsWith('keywords')) return '검색 키워드';
   return HIT_FIELD_LABEL[field] ?? field;
+}
+
+/** 대분류까지 올라가는 최대 깊이. 데이터가 어긋나 부모가 돌고 돌아도 멈추게 한다. */
+const MAX_CATEGORY_DEPTH = 3;
+
+/**
+ * "가공식품 > 간편조리식품 > 컵밥". 상세 응답에는 소분류 id만 있어 GET /categories 목록에서 부모를 따라 이름을 잇는다.
+ * 분류가 없거나 목록(불러오는 중·실패)에 없으면 빈 문자열이다. 임의 분류 이름을 만들지 않는다.
+ */
+export function categoryPath(
+  categories: readonly CategoryItem[] | undefined,
+  categoryId: number | null,
+): string {
+  if (!categories || categoryId === null) return '';
+  const names: string[] = [];
+  let currentId: number | null = categoryId;
+  while (currentId !== null && names.length < MAX_CATEGORY_DEPTH) {
+    const id: number = currentId;
+    const current = categories.find((item) => item.id === id);
+    if (!current) break;
+    names.unshift(current.name);
+    currentId = current.parentCategoryId;
+  }
+  return names.join(' > ');
 }
 
 const NUMBER = new Intl.NumberFormat('ko-KR');

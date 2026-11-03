@@ -2,9 +2,12 @@ import type { LoadError } from '../../components/shop/LoadErrorNotice';
 
 /*
  * 상품 생성 도우미(SCR-017~021) 화면이 쓰는 서버 응답 모양.
- * 백엔드 API 명세서(초안)의 GET /categories, GET /categories/{categoryId}/price-stats 응답을 그대로 옮겼다.
- * ROC-43은 목데이터로 그리고, 실제 조회(ROC-44)는 같은 타입을 그대로 받는다.
+ * 백엔드의 GET /categories, GET /categories/{categoryId}/price-stats 응답을 그대로 옮겼다
+ * (backend ADR 2026-11-03-category-list-api·category-price-stats·product-total-amount).
  */
+
+/** 전체 중량·가격 통계의 단위. 세부 카테고리마다 하나다(아이스크림만 ml, 나머지 g). */
+export type AmountUnit = 'g' | 'ml';
 
 /** 분류 깊이. 1 대분류 · 2 중분류 · 3 소분류(세부 카테고리). */
 export type CategoryDepth = 1 | 2 | 3;
@@ -19,7 +22,10 @@ export interface CategoryItem {
   /** false면 "준비 중"으로 보여 주고 고를 수 없다. */
   isOpen: boolean;
   sortOrder: number;
-  naverCategoryCode: string;
+  /** 아직 값이 없는 행이 있어 null일 수 있다(backend ADR 2026-11-03-category-list-api). */
+  naverCategoryCode: string | null;
+  /** 전체 중량 입력칸의 단위. 수정본 저장 때 서버가 카테고리 값을 복사하므로 요청에는 넣지 않는다. */
+  amountUnit: AmountUnit;
 }
 
 /** GET /categories 200. 평평한 목록이다. */
@@ -31,13 +37,15 @@ interface PriceStatsBase {
   categoryId: number;
   sampleCount: number;
   methodVersion: string;
-  /** ISO 8601 UTC */
+  /** 지금 결과를 처음 계산해 저장한 시각(기준 시점). 조회한 시각이 아니다. ISO 8601 UTC */
   computedAt: string;
+  /** 가격 세 개의 기준 단위. 100g(ml)당 가격이다. */
+  amountUnit: AmountUnit;
 }
 
 /**
  * GET /categories/{id}/price-stats 200 · status "ok". 대표값은 중앙값, 범위는 25% 값(P25)~75% 값(P75)이다
- * (공통 ADR-035, ROC-123 응답 초안). 평균·최저~최고가는 쓰지 않는다.
+ * (공통 ADR-035). 세 값은 100g(ml)당 원 단위 정수다(공통 ADR-041). 평균·최저~최고가는 쓰지 않는다.
  */
 export interface PriceStatsOk extends PriceStatsBase {
   status: 'ok';
@@ -46,7 +54,7 @@ export interface PriceStatsOk extends PriceStatsBase {
   p75Price: number;
 }
 
-/** GET /categories/{id}/price-stats 200 · status "insufficient"(표본 부족). 가격 값은 모두 null이다. */
+/** GET /categories/{id}/price-stats 200 · status "insufficient"(표본 부족). 가격 값은 모두 null이고 sampleCount는 0일 수 있다. */
 export interface PriceStatsInsufficient extends PriceStatsBase {
   status: 'insufficient';
   medianPrice: null;
@@ -59,8 +67,9 @@ export type PriceStatsResponse = PriceStatsOk | PriceStatsInsufficient;
 /**
  * 테스트 가격 아래 가격 참고 영역의 상태.
  * - idle: 소분류를 아직 고르지 않음
- * - not-found: 404 PRICE_STATS_NOT_FOUND(통계 없음)
- * - error: 그 밖의 조회 실패(400 NOT_LEAF_CATEGORY 포함)
+ * - not-found: 통계 없음. 백엔드는 더 이상 PRICE_STATS_NOT_FOUND를 내지 않지만(표본이 없으면 insufficient),
+ *   응답 표에 남은 코드와 운영자 화면 목(통계 응답이 없는 소분류)을 위해 상태는 둔다.
+ * - error: 그 밖의 조회 실패(400 NOT_LEAF_CATEGORY·INVALID_INPUT, 404 NOT_FOUND, 연결 실패)
  * 참고 가격은 테스트 가격으로 자동으로 채우지 않는다(BR-015·ADR-014).
  */
 export type PriceReferenceState =

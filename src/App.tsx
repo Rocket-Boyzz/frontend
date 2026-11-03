@@ -93,7 +93,7 @@ export default function App({ devRoutes }: AppProps) {
       </Route>
 
       <Route element={<RoleGuard group="operator" allowedRoles={OPERATOR_ONLY} />}>
-        {/* 진열 요청 목록·상세 검토는 목데이터로 그린다(ROC-50). API 연동은 ROC-51. */}
+        {/* 진열 요청 목록·상세 검토(ROC-50). 조회·승인·반려는 운영자 진열 심사 API로 한다(ROC-51). */}
         <Route path={ROUTES.adminHome.path} element={<ReviewListContainer />} />
         <Route path={ROUTES.adminRequest.path} element={<ReviewDetailContainer />} />
       </Route>

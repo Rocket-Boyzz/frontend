@@ -25,6 +25,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 1,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 10,
@@ -34,6 +35,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 1,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 11,
@@ -43,6 +45,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 2,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 101,
@@ -52,6 +55,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 1,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 102,
@@ -61,6 +65,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 2,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 103,
@@ -70,6 +75,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: false,
       sortOrder: 3,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 111,
@@ -79,6 +85,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 1,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 112,
@@ -88,6 +95,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 2,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     // 1차 분석 목 결과(ROC-41, Figma SCR-018 172:3147 예시 '가공식품 > 간편조리식품 > 컵밥')를 SCR-019에 채울 때 쓴다.
     {
@@ -98,6 +106,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 3,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
     {
       id: 121,
@@ -107,6 +116,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       isOpen: true,
       sortOrder: 1,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
+      amountUnit: 'g',
     },
   ],
 };
@@ -124,6 +134,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     p25Price: 1500,
     p75Price: 8900,
     methodVersion: 'v1-median',
+    amountUnit: 'g',
     computedAt: '2026-10-20T00:00:00Z',
   },
   102: {
@@ -134,6 +145,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     p25Price: null,
     p75Price: null,
     methodVersion: 'v1-median',
+    amountUnit: 'g',
     computedAt: '2026-10-20T00:00:00Z',
   },
   111: {
@@ -144,6 +156,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     p25Price: 4480,
     p75Price: 6900,
     methodVersion: 'v1-median',
+    amountUnit: 'g',
     computedAt: '2026-10-20T00:00:00Z',
   },
   // 컵밥: 1차 분석 목 결과의 가격 참고와 같은 값(Figma 172:3236 예시 숫자).
@@ -155,6 +168,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     p25Price: 2500,
     p75Price: 6900,
     methodVersion: 'v1-median',
+    amountUnit: 'g',
     computedAt: '2026-10-27T00:00:00Z',
   },
 };

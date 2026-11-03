@@ -19,6 +19,8 @@ const DETAIL: ReviewDetail = {
     name: '매콤 닭가슴살 컵밥',
     categoryId: 201,
     price: 3900,
+    totalAmount: 250,
+    amountUnit: 'g',
     unitLabel: '250g · 1개',
     keywords: ['닭가슴살', '컵밥'],
     keyFeatures: '간편 조리 / 닭가슴살 사용 / 매콤한 맛',
@@ -202,6 +204,29 @@ describe('ROC-50 SCR-026 진열 요청 상세 검토', () => {
     expect(screen.getByText('가온식품 · 요청 2026.10.27 10:00 · 재요청')).toBeInTheDocument();
   });
 
+  it('ROC-51: 이미 처리된 요청을 다시 불러왔으면 검토 결과 위에 처리 실패 안내를 보인다', () => {
+    renderDetail({
+      detail: { ...DETAIL, status: 'approved', reviewedAt: '2026-10-27T02:00:00Z' },
+      decisionError: { message: '다른 운영자가 먼저 처리한 요청이에요.', requestId: 'req_1' },
+    });
+    const result = within(screen.getByRole('region', { name: '검토 결과' }));
+    expect(result.getByRole('alert')).toHaveTextContent('다른 운영자가 먼저 처리한 요청이에요.');
+    expect(result.getByRole('alert')).toHaveTextContent('req_1');
+  });
+
+  it('ROC-51: 서버가 거절한 반려 사유 문구는 사유 입력칸에 보이고, 사유를 고치면 지운다', () => {
+    renderDetail({
+      initialReason: '효능 표현을 빼 주세요.',
+      reasonServerError: { message: '반려 사유는 500자 이내로 입력해 주세요.' },
+    });
+    const field = screen.getByLabelText(/반려 사유/);
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field).toHaveAccessibleDescription(/반려 사유는 500자 이내로 입력해 주세요\./);
+
+    fireEvent.change(field, { target: { value: '효능 표현을 빼고 다시 요청해 주세요.' } });
+    expect(field).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('불러오는 중·없는 요청·조회 오류를 처리한다', () => {
     const { rerender } = renderDetail({ detail: undefined, isLoading: true });
     expect(screen.getByRole('status')).toHaveTextContent('진열 요청을 불러오는 중');
@@ -235,6 +260,7 @@ describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간)', () 
     p25Price: 2500,
     p75Price: 6900,
     methodVersion: 'v1-median',
+    amountUnit: 'g',
     computedAt: '2026-10-27T00:00:00Z',
   } as const;
 

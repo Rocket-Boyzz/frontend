@@ -1,8 +1,8 @@
 import type { ProductCheck } from '../../api/productCheck';
 
 /*
- * 운영자 진열 심사(SCR-025·026) 응답 모양. backend origin/develop의 실제 응답(ROC-114·130 확정 ADR)을 옮겼다.
- * ROC-50은 목데이터로 그리고, 실제 조회·승인·반려 연동은 ROC-51에서 같은 타입으로 한다.
+ * 운영자 진열 심사(SCR-025·026) 응답 모양. backend origin/develop의 실제 응답(OperatorProductReviewController,
+ * ROC-114·130·176 확정 ADR)을 옮겼다. 조회·승인·반려는 api/productReviews.ts(ROC-51)가 이 모양으로 받는다.
  */
 
 /** 심사 상태. pending 승인 대기 · approved 승인(진열) · rejected 반려 */
@@ -29,8 +29,8 @@ export interface ReviewListResponse {
 }
 
 /**
- * 상태별 건수. 건수 API는 BE ROC-176에서 정한다(경로·필드 미정, 예시 모양).
- * 화면은 값이 없으면(undefined) 카드 영역을 그리지 않는다.
+ * GET /api/v1/operator/product-reviews/counts. 심사가 없는 상태도 0으로 온다(BE ROC-176).
+ * 화면은 값이 없으면(불러오는 중·실패) 카드 영역을 그리지 않는다.
  */
 export interface ReviewCounts {
   pending: number;
@@ -39,16 +39,20 @@ export interface ReviewCounts {
 }
 
 /**
- * 심사 대상 수정본. 화면은 ADR-033 모양(description = 상품 상세 설명, keyFeatures 추가, companyDescription 없음)을 쓴다.
- * 실제 응답은 ROC-172 전까지 companyDescription이 있고 keyFeatures가 없다(ROC-51에서 맞춤).
+ * 심사 대상 수정본(ADR-033 모양: description = 상품 상세 설명, keyFeatures 있음, companyDescription 없음).
+ * V8 전 수정본은 totalAmount·amountUnit이 모두 null이다(backend RevisionResponse).
  */
 export interface ReviewRevision {
   id: string;
   revisionNo: number;
   name: string;
-  /** 소분류 id. 이름은 응답에 없어 목데이터로 찾는다(ROC-173 이후 교체). */
-  categoryId: number;
+  /** 소분류 id. 이름은 응답에 없어 GET /categories 목록에서 찾는다. 분류를 고르지 않은 수정본은 null. */
+  categoryId: number | null;
   price: number;
+  /** 전체 중량·용량(소수 둘째 자리까지). */
+  totalAmount: number | null;
+  /** g 또는 ml */
+  amountUnit: string | null;
   unitLabel: string;
   keywords: string[];
   keyFeatures: string;
@@ -96,4 +100,11 @@ export interface ApproveReviewResponse {
   productDraftStatus: 'approved';
   productId: string;
   listedAt: string;
+}
+
+/** POST …/{id}/reject 200 */
+export interface RejectReviewResponse {
+  productReviewId: string;
+  status: 'rejected';
+  productDraftStatus: 'rejected';
 }
