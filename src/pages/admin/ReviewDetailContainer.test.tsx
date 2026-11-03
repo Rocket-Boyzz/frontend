@@ -97,6 +97,8 @@ interface ServeOptions {
   detail?: (call: MockApiCall) => MockApiReply;
   approve?: (call: MockApiCall) => MockApiReply;
   reject?: (call: MockApiCall) => MockApiReply;
+  list?: (call: MockApiCall) => MockApiReply;
+  counts?: (call: MockApiCall) => MockApiReply;
 }
 
 /** 상세·분류·승인·반려·목록·건수 요청에 답하는 가짜 서버. */
@@ -104,14 +106,16 @@ function serve({
   detail = () => ({ status: 200, data: PENDING }),
   approve = () => APPROVE_OK,
   reject = () => REJECT_OK,
+  list = () => EMPTY_LIST,
+  counts = () => COUNTS,
 }: ServeOptions = {}) {
   server = mockApi((call) => {
     if (call.url === '/categories') return { status: 200, data: CATEGORIES };
     if (call.url === `${DETAIL_URL}/approve`) return approve(call);
     if (call.url === `${DETAIL_URL}/reject`) return reject(call);
     if (call.url === DETAIL_URL) return detail(call);
-    if (call.url === '/operator/product-reviews/counts') return COUNTS;
-    if (call.url.startsWith('/operator/product-reviews')) return EMPTY_LIST;
+    if (call.url === '/operator/product-reviews/counts') return counts(call);
+    if (call.url.startsWith('/operator/product-reviews')) return list(call);
     return { status: 404, data: errorBody('NOT_FOUND', '요청한 대상을 찾을 수 없습니다.') };
   });
   return server;
@@ -214,6 +218,46 @@ describe('ROC-51 진열 승인', () => {
     expect(callsTo('/operator/product-reviews/counts').length).toBeGreaterThanOrEqual(1);
   });
 
+  it('ROC-51: 목록·건수 응답이 오지 않아도 승인 성공 즉시 목록으로 이동하고, 이동한 목록이 목록·건수를 다시 받는다', async () => {
+    // 목록에서 상세로 들어온 상황이라 목록·건수 쿼리가 캐시에 있다. 승인 뒤 다시 받는 응답은 오지 않는다.
+    let isApproved = false;
+    const listItemOfReview = {
+      id: REVIEW_ID,
+      company: PENDING.company,
+      productName: '매콤 닭가슴살 컵밥',
+      status: 'pending',
+      submittedAt: PENDING.submittedAt,
+    };
+    serve({
+      approve: () => {
+        isApproved = true;
+        return APPROVE_OK;
+      },
+      list: () =>
+        isApproved
+          ? 'no-response'
+          : { status: 200, data: { items: [listItemOfReview], nextCursor: null } },
+      counts: () => (isApproved ? 'no-response' : COUNTS),
+    });
+    const queryClient = createTestQueryClient();
+    renderWithRouteSource('/admin', operator, { queryClient });
+    fireEvent.click(await screen.findByRole('link', { name: '매콤 닭가슴살 컵밥 검토' }));
+    await screen.findByRole('heading', { level: 1, name: '매콤 닭가슴살 컵밥' });
+    const listCallsBefore = callsTo('/operator/product-reviews').length;
+    const countsCallsBefore = callsTo('/operator/product-reviews/counts').length;
+
+    confirmApprove();
+
+    // 목록·건수 응답을 기다리지 않고 알림과 함께 이동한다.
+    expect(await screen.findByText(APPROVED_TOAST)).toBeInTheDocument();
+    expect(screen.getByTestId(LOCATION_TEST_ID)).toHaveTextContent(/^\/admin$/);
+    // 이동한 목록이 뒤에서 목록·건수를 다시 받는다.
+    await waitFor(() => {
+      expect(callsTo('/operator/product-reviews').length).toBeGreaterThan(listCallsBefore);
+      expect(callsTo('/operator/product-reviews/counts').length).toBeGreaterThan(countsCallsBefore);
+    });
+  });
+
   it('ROC-51: 처리 중에는 승인·반려 버튼을 막아 다시 보내지 않는다', async () => {
     serve({ approve: () => ({ ...APPROVE_OK, delayMs: 50 }) });
     await openDetail();
@@ -245,9 +289,7 @@ describe('ROC-51 진열 승인', () => {
 
     confirmApprove();
 
-    expect(
-      await screen.findByText('다른 운영자가 먼저 처리한 요청이에요. 지금 상태를 다시 불러왔어요.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('다른 운영자가 먼저 처리한 요청이에요.')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: '검토 결과' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '진열 승인' })).not.toBeInTheDocument();
     expect(screen.getByTestId(LOCATION_TEST_ID)).toHaveTextContent(`/admin/requests/${REVIEW_ID}`);
@@ -384,9 +426,7 @@ describe('ROC-51 진열 반려', () => {
     fireEvent.change(reasonField(), { target: { value: '효능 표현을 빼 주세요.' } });
     fireEvent.click(screen.getByRole('button', { name: '반려' }));
 
-    expect(
-      await screen.findByText('다른 운영자가 먼저 처리한 요청이에요. 지금 상태를 다시 불러왔어요.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('다른 운영자가 먼저 처리한 요청이에요.')).toBeInTheDocument();
     expect(await screen.findByText('다른 운영자 사유')).toBeInTheDocument();
   });
 });

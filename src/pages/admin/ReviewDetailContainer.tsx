@@ -39,10 +39,9 @@ function rejectedToast(productName: string): string {
 
 /**
  * 다른 운영자가 먼저 승인·반려한 요청(409 REVIEW_ALREADY_DECIDED) 안내. Figma·문서에 문구가 없어 정했다.
- * 상세를 다시 불러와 지금 상태(검토 결과)와 함께 보인다.
+ * 상세는 뒤에서 다시 불러오지만 실패할 수 있어, 문구는 '다시 불러왔다'고 단정하지 않는다.
  */
-export const ALREADY_DECIDED_MESSAGE =
-  '다른 운영자가 먼저 처리한 요청이에요. 지금 상태를 다시 불러왔어요.';
+export const ALREADY_DECIDED_MESSAGE = '다른 운영자가 먼저 처리한 요청이에요.';
 
 /** 분류 목록은 운영 중 거의 바뀌지 않아 상세를 오갈 때마다 다시 받지 않는다. */
 const CATEGORIES_STALE_TIME_MS = 10 * 60 * 1000;
@@ -103,13 +102,6 @@ function ReviewDetailView({ productReviewId }: { productReviewId: string }) {
       decision.kind === 'approve'
         ? approveProductReview(productReviewId)
         : rejectProductReview(productReviewId, decision.reason),
-    // 목록·건수를 다시 받은 뒤 돌아가야 목록이 처리 전 상태를 잠깐 보이지 않는다. 돌아가기 전까지 버튼은 계속 막힌다.
-    // 실패해도(오프라인 등) invalidateQueries는 던지지 않고, 목록 화면이 열리며 다시 조회한다.
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: REVIEW_LIST_QUERY_ROOT, refetchType: 'all' }),
-        queryClient.invalidateQueries({ queryKey: REVIEW_COUNTS_QUERY_KEY, refetchType: 'all' }),
-      ]),
     onError: (error) => {
       // 다른 운영자가 처리했거나(409) 요청이 사라졌으면(404) 지금 상태를 다시 불러온다. 목록·건수도 바뀌었다.
       if (error.code === REVIEW_ALREADY_DECIDED_CODE || error.code === REVIEW_NOT_FOUND_CODE) {
@@ -132,6 +124,11 @@ function ReviewDetailView({ productReviewId }: { productReviewId: string }) {
       onSuccess: () => {
         const state: ReviewListLocationState = { toast };
         void navigate(ROUTES.adminHome.path, { state });
+        // 목록·건수는 기다리지 않고 뒤에서 새로 받는다(응답이 느려도 상세에 오래 머물지 않게). 목록이 아직 열리기 전이라
+        // 기본(활성 쿼리만 즉시 조회)으로 두면 '오래된 것'으로 표시만 되고, 열리는 목록이 활성 쿼리로 다시 조회한다.
+        // 다른 상태 필터의 캐시까지 미리 받지 않는다. 실패해도(오프라인 등) invalidateQueries는 던지지 않는다.
+        void queryClient.invalidateQueries({ queryKey: REVIEW_LIST_QUERY_ROOT });
+        void queryClient.invalidateQueries({ queryKey: REVIEW_COUNTS_QUERY_KEY });
         // 다시 들어왔을 때 처리 전 상세(대기 중)를 잠깐 보이지 않게 캐시를 지운다.
         queryClient.removeQueries({ queryKey: detailQueryKey });
       },
@@ -163,7 +160,7 @@ function ReviewDetailView({ productReviewId }: { productReviewId: string }) {
 
 /**
  * SCR-026 진열 요청 상세 연동(ROC-51). GET /operator/product-reviews/{id}를 불러오고 승인·반려를 보낸다.
- * 분류 경로는 GET /categories 목록에서 만든다. 성공하면 목록·건수를 다시 받고 목록으로 돌아가 알림을 띄운다.
+ * 분류 경로는 GET /categories 목록에서 만든다. 성공하면 바로 목록으로 돌아가 알림을 띄우고, 목록·건수는 뒤에서 다시 받는다.
  * 404 NOT_FOUND와 uuid가 아닌 id는 찾을 수 없음 화면이다.
  *
  * 테스트 가격의 가격 참고(price-stats, ROC-183)는 보류했다. backend price-stats는 기업만 부를 수 있어(운영자 403)
