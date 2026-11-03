@@ -91,7 +91,7 @@ const STATS: PriceStatsOk = {
   medianPrice: 4350,
   p25Price: 1500,
   p75Price: 8900,
-  methodVersion: 'v0-minmax',
+  methodVersion: 'v1-median',
   computedAt: '2026-10-20T00:00:00Z',
 };
 

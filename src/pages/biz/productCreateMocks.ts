@@ -123,7 +123,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     medianPrice: 4350,
     p25Price: 1500,
     p75Price: 8900,
-    methodVersion: 'v0-minmax',
+    methodVersion: 'v1-median',
     computedAt: '2026-10-20T00:00:00Z',
   },
   102: {
@@ -133,7 +133,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     medianPrice: null,
     p25Price: null,
     p75Price: null,
-    methodVersion: 'v0-minmax',
+    methodVersion: 'v1-median',
     computedAt: '2026-10-20T00:00:00Z',
   },
   111: {
@@ -143,7 +143,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     medianPrice: 5464,
     p25Price: 4480,
     p75Price: 6900,
-    methodVersion: 'v0-minmax',
+    methodVersion: 'v1-median',
     computedAt: '2026-10-20T00:00:00Z',
   },
   // 컵밥: 1차 분석 목 결과의 가격 참고와 같은 값(Figma 172:3236 예시 숫자).
@@ -154,7 +154,7 @@ export const MOCK_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
     medianPrice: 4200,
     p25Price: 2500,
     p75Price: 6900,
-    methodVersion: 'v0-minmax',
+    methodVersion: 'v1-median',
     computedAt: '2026-10-27T00:00:00Z',
   },
 };
