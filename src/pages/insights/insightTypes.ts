@@ -30,10 +30,18 @@ export interface AiError {
   details?: { traceId?: string; attempts?: number };
 }
 
-/** 근거 지표 한 줄. value 단위(개수·비율·배수)는 명세에 없어 화면이 값 모양으로 표기한다(insightFormat 참고). */
+/** 근거 지표 값의 단위. count 개수, rate 0~1 비율, times 배수. */
+export type InsightEvidenceUnit = 'count' | 'rate' | 'times';
+
+/** 근거 지표 한 줄. 화면 표기는 unit으로 정한다(insightFormat). */
 export interface InsightEvidence {
   metric: string;
   value: number;
+  /**
+   * 값 단위. 명세 미반영·제안 중(ADR-030, 2026-11-03 사용자 결정으로 추가). §11은 value 숫자만 있다.
+   * 없거나 모르는 값이면 화면은 숫자를 그대로 보이고 단위를 추측하지 않는다.
+   */
+  unit?: InsightEvidenceUnit;
 }
 
 /**
@@ -41,7 +49,7 @@ export interface InsightEvidence {
  * BE-API §11·FR-042와 다른 점: conclusion이 더 있고, next가 문자열이 아니라 목록이다.
  */
 export interface Insight {
-  /** 한 줄 결론(ADR-030 제안, §11에 없음) */
+  /** 한 줄 결론. 명세 미반영·제안 중(ADR-030). §11에 없다. */
   conclusion: string;
   /** 1. 관심도·가상 구매 반응 요약 */
   summary: string;
@@ -55,18 +63,19 @@ export interface Insight {
   limit: string;
   /** 6. 위험 요인 */
   risk: string;
-  /** 7. 추가 검증 사항(ADR-030 제안: 목록, §11은 문자열) */
+  /** 7. 추가 검증 사항. 목록 모양은 명세 미반영·제안 중(ADR-030). §11은 문자열이다. */
   next: string[];
 }
 
 export type InsightCheckResult = 'pass' | 'fail';
 
-/** 출력 검사 결과(§11). judgement는 Figma 푸터의 "판정 일치"로, 명세에 없어 선택으로 두었다. */
+/** 출력 검사 결과(§11). 앞의 4개가 명세의 필수 검사다. */
 export interface InsightChecks {
   schema: InsightCheckResult;
   numbers: InsightCheckResult;
   bannedPhrases: InsightCheckResult;
   smallSample: InsightCheckResult;
+  /** Figma 푸터의 "판정 일치". 명세 미반영·제안 중(ADR-030)이라 선택이다. */
   judgement?: InsightCheckResult;
 }
 
@@ -77,7 +86,7 @@ export interface InsightResult {
   insight: Insight;
   checks: InsightChecks;
   failedAttempts?: { attempt: number; reasons: string[] }[];
-  /** 생성 시각 ISO UTC. Figma 푸터 "2026-10-26 09:12 생성"에 쓴다. 명세에 없어 선택이다(확인 필요). */
+  /** 생성 시각 ISO UTC. Figma 푸터 "2026-10-26 09:12 생성"에 쓴다. 명세 미반영·제안 중(ADR-030)이라 선택이다. */
   generatedAt?: string;
 }
 

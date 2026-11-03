@@ -399,7 +399,7 @@ function EvidenceTable({ result }: { result: InsightResult }) {
             >
               <td className="py-2.25 pl-3.5 break-keep text-fg">{item.metric}</td>
               <td className="py-2.25 pl-3 text-right text-body-sm-strong text-fg">
-                {formatEvidenceValue(item.value)}
+                {formatEvidenceValue(item)}
               </td>
               <td className="py-2.25 pr-3.5 pl-3 text-right text-body-sm-strong text-ok">
                 {isMatched && (

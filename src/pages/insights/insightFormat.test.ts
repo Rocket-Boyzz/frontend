@@ -9,7 +9,7 @@ import {
   runningStepIndex,
   traceIdOf,
 } from './insightFormat';
-import type { InsightChecks, InsightResult } from './insightTypes';
+import type { InsightChecks, InsightEvidence, InsightResult } from './insightTypes';
 
 const ALL_PASS: InsightChecks = {
   schema: 'pass',
@@ -20,12 +20,29 @@ const ALL_PASS: InsightChecks = {
 };
 
 describe('ROC-61 AI 인사이트 표기', () => {
-  it('근거 지표 값: 정수는 개수, 1보다 작은 소수는 비율(%), 그 밖의 소수는 배수(소수 둘째 자리)로 보인다(Figma 119:2397)', () => {
-    expect(formatEvidenceValue(214)).toBe('214');
-    expect(formatEvidenceValue(1234)).toBe('1,234');
-    expect(formatEvidenceValue(0.332)).toBe('33.2%');
-    expect(formatEvidenceValue(0.375)).toBe('37.5%');
-    expect(formatEvidenceValue(1.51)).toBe('1.51');
+  it('근거 지표 값은 unit으로 표기한다: count는 단위 없는 숫자, rate는 %, times는 배수(Figma 119:2397)', () => {
+    expect(formatEvidenceValue({ value: 214, unit: 'count' })).toBe('214');
+    expect(formatEvidenceValue({ value: 1234, unit: 'count' })).toBe('1,234');
+    expect(formatEvidenceValue({ value: 0.332, unit: 'rate' })).toBe('33.2%');
+    expect(formatEvidenceValue({ value: 1.51, unit: 'times' })).toBe('1.51배');
+  });
+
+  it('비율 0·1도 %로 보인다(값 모양으로 추정하지 않는다)', () => {
+    expect(formatEvidenceValue({ value: 0, unit: 'rate' })).toBe('0.0%');
+    expect(formatEvidenceValue({ value: 1, unit: 'rate' })).toBe('100.0%');
+  });
+
+  it('1보다 작은 배수도 배수로 보인다', () => {
+    expect(formatEvidenceValue({ value: 0.85, unit: 'times' })).toBe('0.85배');
+    expect(formatEvidenceValue({ value: 2, unit: 'times' })).toBe('2.00배');
+  });
+
+  it('단위가 없거나 모르는 값이면 추측하지 않고 숫자를 그대로 보인다', () => {
+    expect(formatEvidenceValue({ value: 0.332 })).toBe('0.332');
+    expect(formatEvidenceValue({ value: 214 })).toBe('214');
+    expect(
+      formatEvidenceValue({ value: 1.51, unit: 'percent' } as unknown as InsightEvidence),
+    ).toBe('1.51');
   });
 
   it('리포트 기간 길이: 7일 단위면 주, 아니면 일로 센다(Figma 245:3894 "3주")', () => {

@@ -1,6 +1,12 @@
-import { formatRate } from '../dashboard/dashboardFormat';
+import { formatRate, formatRatioTimes } from '../dashboard/dashboardFormat';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
-import type { AiJobStatus, InsightChecks, InsightJob, InsightResult } from './insightTypes';
+import type {
+  AiJobStatus,
+  InsightChecks,
+  InsightEvidence,
+  InsightJob,
+  InsightResult,
+} from './insightTypes';
 
 /*
  * AI 인사이트 표기(ROC-61). 숫자는 대시보드 표기(dashboardFormat)를 다시 쓴다.
@@ -12,14 +18,24 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_PER_WEEK = 7;
 
 /**
- * 근거 지표 값(Figma 119:2397: "214"·"33.2%"·"1.51"). 응답에 단위가 없어(§11 value는 숫자만) 값 모양으로 고른다:
- * 정수 → 개수, 1보다 작은 소수 → 비율(dashboardFormat의 %), 그 밖의 소수 → 배수(소수 둘째 자리).
- * 비율 0·1(0%·100%)은 정수라 개수로 보인다. 단위 필드가 정해지면 이 판단을 지운다(확인 필요).
+ * 근거 지표 값(Figma 119:2397). unit으로 표기를 정한다: count는 단위 없는 숫자("214"),
+ * rate는 대시보드 % 표기("33.2%", 0·1도 "0.0%"·"100.0%"), times는 대시보드 배수 표기("1.51배").
+ * unit이 없거나 모르는 값이면 단위를 추측하지 않고 숫자를 그대로 보인다.
  */
-export function formatEvidenceValue(value: number): string {
-  if (Number.isInteger(value)) return NUMBER.format(value);
-  if (Math.abs(value) < 1) return formatRate(value);
-  return value.toFixed(2);
+export function formatEvidenceValue({
+  value,
+  unit,
+}: Pick<InsightEvidence, 'value' | 'unit'>): string {
+  switch (unit) {
+    case 'count':
+      return NUMBER.format(value);
+    case 'rate':
+      return formatRate(value);
+    case 'times':
+      return formatRatioTimes(value);
+    default:
+      return String(value);
+  }
 }
 
 /** 리포트 기간 길이(Figma 245:3894 "3주"). 7일 단위면 주, 아니면 일 */

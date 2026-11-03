@@ -112,7 +112,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     const row = (name: string) => within(table.getByRole('row', { name: new RegExp(`^${name}`) }));
     expect(row('고유 조회자 수').getByText('214')).toBeInTheDocument();
     expect(row('가상 구매 전환율').getByText('33.2%')).toBeInTheDocument();
-    expect(row('기존 상품 대비 상대 반응').getByText('1.51')).toBeInTheDocument();
+    expect(row('기존 상품 대비 상대 반응').getByText('1.51배')).toBeInTheDocument();
     expect(row('고유 조회자 수').getByText('일치')).toBeInTheDocument();
     expect(table.getAllByRole('row')).toHaveLength(9);
 

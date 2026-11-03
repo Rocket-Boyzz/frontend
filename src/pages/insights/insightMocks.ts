@@ -22,14 +22,14 @@ export const MOCK_INSIGHT_RESULT: InsightResult = {
     summary:
       '3주 동안 조회자 214명 중 71명이 가상 구매해 전환율은 33.2%(95% 구간 27.2%~39.7%)입니다. 구간 하한도 비빔면 기존 상품 평균 22.0%보다 높아 ‘높음’으로 판정했고, 표본은 판정 가능 단계입니다.',
     evidence: [
-      { metric: '고유 조회자 수', value: 214 },
-      { metric: '고유 구매자 수', value: 71 },
-      { metric: '가상 구매 전환율', value: 0.332 },
-      { metric: '기존 상품 대비 상대 반응 (배)', value: 1.51 },
-      { metric: '다른 테스트 상품 평균 전환율', value: 0.239 },
-      { metric: '20대 여성 가상 구매 전환율', value: 0.542 },
-      { metric: '노출 대비 조회율', value: 0.274 },
-      { metric: '가격 평가 ‘비싸다’ 비율 (응답 52명)', value: 0.288 },
+      { metric: '고유 조회자 수', value: 214, unit: 'count' },
+      { metric: '고유 구매자 수', value: 71, unit: 'count' },
+      { metric: '가상 구매 전환율', value: 0.332, unit: 'rate' },
+      { metric: '기존 상품 대비 상대 반응 (배)', value: 1.51, unit: 'times' },
+      { metric: '다른 테스트 상품 평균 전환율', value: 0.239, unit: 'rate' },
+      { metric: '20대 여성 가상 구매 전환율', value: 0.542, unit: 'rate' },
+      { metric: '노출 대비 조회율', value: 0.274, unit: 'rate' },
+      { metric: '가격 평가 ‘비싸다’ 비율 (응답 52명)', value: 0.288, unit: 'rate' },
     ],
     target:
       '20대 여성이 핵심 타깃 후보입니다. 조회자 48명 중 54.2%가 구매해 전체의 1.63배이고, 구간 하한 40.3%도 전체 전환율보다 높습니다. 20대 전체(45.1%)도 후보이며, 20대 남성(32.4%)은 전체와 비슷합니다.',
