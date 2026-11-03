@@ -1038,9 +1038,15 @@ describe('ROC-44 임시 저장(브라우저)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
   });
 
-  it('아무것도 입력하지 않았으면 누를 수 없다', () => {
-    renderPage({ onSaveDraft: vi.fn(() => '2026-11-03T05:32:00.000Z') });
+  it('아무것도 입력하지 않았으면 저장하지 않고 알린다(Figma대로 버튼은 눌러진다)', () => {
+    const onSaveDraft = vi.fn(() => '2026-11-03T05:32:00.000Z');
+    renderPage({ onSaveDraft });
 
-    expect(screen.getByRole('button', { name: '임시 저장' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: '임시 저장' });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+
+    expect(onSaveDraft).not.toHaveBeenCalled();
+    expect(screen.getByText('입력한 내용이 없어 임시 저장하지 않았어요.')).toBeInTheDocument();
   });
 });

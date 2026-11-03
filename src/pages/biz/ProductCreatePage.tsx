@@ -63,6 +63,8 @@ const SCREEN_ID: Record<'edit' | 'final' | 'complete', string> = {
 const FIXED_TOP_CATEGORY_NAME = '가공식품';
 const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
 const SAVE_ERROR_MESSAGE = '상품 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
+/** Figma에 없는 상태. 입력한 것이 없을 때 임시 저장을 누르면 저장하지 않고 알린다. */
+const DRAFT_EMPTY_MESSAGE = '입력한 내용이 없어 임시 저장하지 않았어요.';
 const DRAFT_SAVE_FAILED_MESSAGE =
   '임시 저장하지 못했어요. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.';
 /** 전체 중량 도움말. 묶음이면 합계로 넣는다(backend ADR product-total-amount). */
@@ -245,6 +247,7 @@ export function ProductCreatePage({
   // 임시 저장(브라우저). 저장 시각이 있으면 안내를, 저장하지 못했으면 오류를 보인다.
   const [draftSavedAt, setDraftSavedAt] = useState<string>();
   const [isDraftSaveFailed, setIsDraftSaveFailed] = useState(false);
+  const [isDraftEmpty, setIsDraftEmpty] = useState(false);
   const [values, setValues] = useState<ProductCreateValues>({
     ...EMPTY_PRODUCT_CREATE_VALUES,
     ...initialValues,
@@ -469,6 +472,12 @@ export function ProductCreatePage({
   }
 
   function handleSaveDraft() {
+    setDraftSavedAt(undefined);
+    setIsDraftSaveFailed(false);
+    // 아무것도 입력하지 않았으면 저장하지 않는다(이전 임시 저장을 빈 값으로 덮어쓰지 않도록). 버튼은 Figma(193:3440)대로 눌러지게 둔다.
+    const isEmpty = isProductCreateEmpty(values);
+    setIsDraftEmpty(isEmpty);
+    if (isEmpty) return;
     const savedAt = onSaveDraft?.(values) ?? null;
     setDraftSavedAt(savedAt ?? undefined);
     setIsDraftSaveFailed(savedAt === null);
@@ -524,6 +533,7 @@ export function ProductCreatePage({
     setSavedCheck(undefined);
     setDraftSavedAt(undefined);
     setIsDraftSaveFailed(false);
+    setIsDraftEmpty(false);
     onRemoveImage?.();
     onSubCategoryChange?.(null);
     onNewProduct?.();
@@ -608,6 +618,7 @@ export function ProductCreatePage({
             )}
             {draftSavedAt && <Notice tone="success">{productDraftSavedText(draftSavedAt)}</Notice>}
             {isDraftSaveFailed && <Notice tone="error">{DRAFT_SAVE_FAILED_MESSAGE}</Notice>}
+            {isDraftEmpty && <Notice>{DRAFT_EMPTY_MESSAGE}</Notice>}
             <Notice>{routeNotice ?? DIRECT_ROUTE_NOTICE}</Notice>
 
             {/* 모바일은 칸 묶음마다 카드(53:1331), 데스크톱은 한 카드 안에 이어서 놓는다(xl:contents). */}
@@ -804,12 +815,8 @@ export function ProductCreatePage({
 
             {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
             <div className="flex gap-2 max-xl:order-1">
-              {/* 임시 저장은 서버에 두지 않고 브라우저에만 둔다(ADR-005). 비어 있으면 이전 임시 저장을 덮어쓰지 않도록 누를 수 없다. */}
-              <Button
-                className="min-w-0 flex-1"
-                onClick={handleSaveDraft}
-                disabled={isProductCreateEmpty(values)}
-              >
+              {/* 임시 저장은 서버에 두지 않고 브라우저에만 둔다(ADR-005). */}
+              <Button className="min-w-0 flex-1" onClick={handleSaveDraft}>
                 임시 저장
               </Button>
               <Button
