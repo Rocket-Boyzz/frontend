@@ -17,21 +17,24 @@ Figma SCR-016에는 시작 방식 선택이 없고 SCR-017·019 상단 탭만 �
   - `naeil.biz.ideaDraft`: SCR-017 한 줄 소개 임시 저장 `{oneLiner, savedAt}`
   - `naeil.biz.createRouteDraft`: 시작 방식 탭을 떠날 때 SCR-017·019의 텍스트·선택 입력을 자동으로 담고, 돌아오면 채운다. 모양은 `{ idea?: {oneLiner, savedAt}, product?: { idea?, direct? } }`(product 값은 SCR-019 입력 칸 값)이다. `saveRouteSwitchDraft`로 담고 `takeProductRouteSwitchDraft`로 꺼내며(꺼낸 값은 지움), SCR-017 처음 값은 `loadInitialOneLiner`가 임시 저장과 이 값 중 나중 것을 고른다.
 - 로그아웃과 세션 만료(`clearSession`의 reason `logout`·`expired`) 때 위 키를 모두 지운다. 정리 함수는 `src/auth/signOutCleanup.ts`에 등록하고, src/auth는 화면 쪽 키를 import하지 않는다.
+- 새로 로그인할 때(`signIn`: 로그인 화면, 소셜 콜백, 기업 가입, 소비자 가입 완료)도 위 키를 모두 지운다. 같은 계정이어도 이어서 쓰지 않는다. 정리 함수는 `src/auth/signInCleanup.ts`에 등록한다. 계정 id는 저장하지 않는다.
+- 새로고침·앱 시작의 세션 복원(`restoreSession` → `finishSessionRestore`)은 새 로그인이 아니라 지우지 않는다. 복원은 `signIn`을 거치지 않고 로그인 상태만 바꾼다.
 - 탭 전환 때 입력 처리 원칙: 사용자 조작 없이 자동으로 브라우저에 남길 수 있는 입력만 남기고, 남길 수 없는 입력(이미지 파일 등)은 지운다. 확인 창은 띄우지 않는다.
 - `/biz/create`는 1차(SCR-017)로 시작한다. "바로 만들기"는 상단 탭으로 바꾸고, 선택한 시작 방식은 주소에 남기지 않는다(새로고침하면 1차로 돌아간다).
 - SCR-019에는 1차 결과 중 분류(중분류·소분류)와 검색 키워드만 채우고, 상품명과 테스트 가격은 채우지 않는다.
 
 ## 고려한 대안
-- 키에 기업 계정 id를 넣어 계정별로 나누기: 남은 데이터가 계정 수만큼 쌓여 고르지 않았다. 대신 로그아웃·만료 때 지워 다른 계정에 보이는 경우를 줄였다. 다만 `clearSession`을 거치지 않는 경로는 남는다(아래 "확인 필요").
+- 키에 기업 계정 id를 넣어 계정별로 나누기: 남은 데이터가 계정 수만큼 쌓여 고르지 않았다.
+- 계정 id 기록 후 다른 계정일 때만 지우기: 한 브라우저를 여러 기업이 함께 쓸 일이 드물어 단순한 쪽(새 로그인마다 지우기)을 택했다.
 - 탭을 바꿀 때 확인 창 띄우기: 사용자 조작이 늘어나 고르지 않았다.
 - `?start=` 쿼리로 시작 방식 구분: Figma 탭 순서와 안내 문구가 1차 시작을 기본으로 두어 고르지 않았다.
 
 ## 영향
-- 바뀌는 것: `/biz/create` 흐름, `src/auth/session.ts`의 `clearSession`, 개발용 화면 상태 미리보기
+- 바뀌는 것: `/biz/create` 흐름, `src/auth/session.ts`의 `signIn`·`clearSession`·`finishSessionRestore`, 개발용 화면 상태 미리보기
 - 수정해야 할 문서: 없음
 - 후속 작업: ROC-44에서 SCR-019 사용자 임시 저장을 붙일 때 탭 전환 자동 보관 키와 합칠지 정한다. ROC-42에서 목을 실제 API로 바꾼다.
 
 ## 확인 필요
-- 로그아웃하지 않고 창을 닫은 뒤 다시 열 때, refreshToken 만료로 로그인 복원이 실패하거나(비로그인으로 시작) 다른 계정이 로그인하면 `clearSession`의 `logout`·`expired`를 거치지 않아 위 키가 남는다. 다음 기업 계정이 앞 계정의 결과·입력을 볼 수 있다. 이 경로를 막을지(예: 복원 실패·다른 계정 로그인 때 정리, 계정 id 확인)는 사용자 결정 대기이며 코드는 아직 바꾸지 않았다.
-- 개발용 인증 목(`VITE_DEV_AUTH_MOCK`)의 로그아웃은 `clearSession`을 거치지 않아 정리가 돌지 않는다.
+- 로그아웃 없이 창을 닫은 뒤 refreshToken 만료로 복원이 실패하면 위 키는 비로그인 상태 동안 남지만, 다음에 누가 로그인하든 `signIn`에서 지워지므로 다른 기업 계정에 보이지 않는다. 복원이 성공하면 같은 계정(refreshToken 쿠키의 주인)이라 그대로 쓴다.
+- 개발용 인증 목(`VITE_DEV_AUTH_MOCK`)의 로그인·로그아웃은 `signIn`·`clearSession`을 거치지 않아 정리가 돌지 않는다.
 - "이 키워드 다시 조회"는 공통 ADR(Confluence, 제안)로 따로 기록했다.
