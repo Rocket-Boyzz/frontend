@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { CLIENT_ERROR_CODES } from './apiError';
-import { uploadProductImage } from './productImages';
+import { apiClient } from './client';
+import { PRODUCT_IMAGE_UPLOAD_TIMEOUT_MS, uploadProductImage } from './productImages';
 
 let server: ReturnType<typeof mockApi> | undefined;
 
@@ -32,6 +33,17 @@ describe('대표 이미지 업로드 API (ROC-44)', () => {
     expect([...(body as FormData).keys()]).toEqual(['file']);
     expect(((body as FormData).get('file') as File).name).toBe('butter_squid.png');
     expect(image).toEqual(CREATED);
+  });
+
+  it('ROC-46: 업로드 요청에만 60초 시간 제한을 주고, 다른 요청은 기본 시간 제한을 쓴다', async () => {
+    server = mockApi(() => ({ status: 201, data: CREATED }));
+
+    await uploadProductImage(new File(['png'], 'a.png', { type: 'image/png' }));
+    await apiClient.get('/categories');
+
+    expect(PRODUCT_IMAGE_UPLOAD_TIMEOUT_MS).toBe(60_000);
+    expect(server.calls[0].timeout).toBe(60_000);
+    expect(server.calls[1].timeout).toBe(10_000);
   });
 
   it('ROC-44: 응답 모양이 다르면 UNEXPECTED_RESPONSE로 실패한다', async () => {
