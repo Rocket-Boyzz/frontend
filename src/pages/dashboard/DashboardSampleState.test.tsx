@@ -1,12 +1,13 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
-import { periodOptions } from './dashboardPeriods';
+import { DEFAULT_PERIOD_ID, periodOptions } from './dashboardPeriods';
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_HELD_PRODUCT,
   MOCK_NO_DATA_PRODUCT,
   MOCK_TODAY,
+  mockEmptyPeriodMetrics,
   mockProductMetrics,
 } from './dashboardMocks';
 import { DemandDashboard, type DemandDashboardProps } from './DemandDashboard';
@@ -63,6 +64,56 @@ describe('ROC-57 수집 데이터 없음(Figma 122:2114)', () => {
       />,
     );
     expect(screen.getByText(/^진열 중단 · 수집 시작 2026-10-24/)).toBeInTheDocument();
+  });
+});
+
+describe('ROC-181 고른 기간 반응 없음(Figma 399:4055)', () => {
+  /** 10/05 진열 상품에서 최근 1주(10/19~10/25)만 골랐는데 그 기간 반응이 0이다 */
+  function partialProps(onPeriodChange: (periodId: string) => void = () => {}) {
+    const props = propsFor(MOCK_COMPANY_PRODUCTS[0]);
+    const lastWeek = props.periods[props.periods.length - 1];
+    return {
+      ...props,
+      selectedPeriodId: lastWeek.id,
+      onPeriodChange,
+      metrics: mockEmptyPeriodMetrics(MOCK_COMPANY_PRODUCTS[0].id, lastWeek, 'week'),
+    };
+  }
+
+  it('진열일 이후부터 고른 기간에 반응이 없으면 고른 기간 기준 안내·일수·조회자 수를 보인다', () => {
+    renderInRouter(<DemandDashboard {...partialProps()} />);
+
+    expect(
+      screen.getByRole('heading', { name: '고른 기간에 수집된 반응이 없습니다.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('고른 기간 7일 · 조회자 0명')).toBeInTheDocument();
+    expect(screen.queryByText('아직 수집된 반응이 없습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/수집 시작/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '상품·진열 요청 보기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: '가상 구매 전환율' })).not.toBeInTheDocument();
+  });
+
+  it('"전체 기간 보기"를 누르면 기간 선택을 운영 기간 전체로 되돌린다', () => {
+    const onPeriodChange = vi.fn();
+    renderInRouter(<DemandDashboard {...partialProps(onPeriodChange)} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '전체 기간 보기' }));
+    expect(onPeriodChange).toHaveBeenCalledWith(DEFAULT_PERIOD_ID);
+  });
+
+  it('"전체 기간 보기"를 누르면 빈 상태 박스가 사라져도 포커스가 기간 선택으로 간다', () => {
+    renderInRouter(<DemandDashboard {...partialProps()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '전체 기간 보기' }));
+    expect(screen.getByLabelText('기간')).toHaveFocus();
+  });
+
+  it('진열일부터 고른 기간이면 지금 안내("아직 수집된 반응이 없습니다.")를 그대로 보인다', () => {
+    renderInRouter(<DemandDashboard {...propsFor(MOCK_NO_DATA_PRODUCT)} />);
+    expect(
+      screen.getByRole('heading', { name: '아직 수집된 반응이 없습니다.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '전체 기간 보기' })).not.toBeInTheDocument();
   });
 });
 

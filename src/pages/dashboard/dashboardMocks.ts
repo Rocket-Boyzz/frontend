@@ -431,6 +431,30 @@ function keyTarget(items: SegmentMetric[], overall: number | null): string[] {
   return best && (best.rate ?? 0) >= overall * KEY_TARGET_RATIO ? [best.group] : [];
 }
 
+/**
+ * 고른 기간에 반응이 없는 목 지표. core가 모두 0이고 추이는 빈 배열이다(지표 정의 4절).
+ * 수집 데이터 없음 상품(ROC-57)과, 앞선 기간에 반응이 있던 상품의 운영 기간 일부만 고른 경우(ROC-181 화면 상태 미리보기)에 쓴다.
+ * 없는 상품이면 undefined.
+ */
+export function mockEmptyPeriodMetrics(
+  productId: string,
+  period: DashboardPeriod,
+  unit: TrendUnit,
+): ProductMetrics | undefined {
+  const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === productId);
+  if (!product) return undefined;
+  return {
+    productId,
+    range: { from: period.from, to: period.to, unit, timezone: 'Asia/Seoul' },
+    collection: { listedAt: product.listedAt, basis: MOCK_COLLECTION_BASIS },
+    core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0, smallSample: true },
+    conversionRate: null,
+    trend: [],
+    // 고객군은 칸 수를 고정해 0명 칸으로 채운다(지표 정의 4절, 아래 mockSegments와 같은 규칙)
+    segments: mockSegments({ viewers: 0, buyers: 0 }),
+  };
+}
+
 /** 목 지표 조회. 없는 상품이면 undefined. */
 export function mockProductMetrics(
   productId: string,
@@ -439,22 +463,11 @@ export function mockProductMetrics(
 ): ProductMetrics | undefined {
   const base = BASES[productId];
   if (!base) return undefined;
+  // 수집 데이터 없음(ROC-57)
+  if (base.uniqueViewers === 0) return mockEmptyPeriodMetrics(productId, period, unit);
   const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === productId);
   const range = { from: period.from, to: period.to, unit, timezone: 'Asia/Seoul' };
   const collection = { listedAt: product?.listedAt ?? '', basis: MOCK_COLLECTION_BASIS };
-  if (base.uniqueViewers === 0) {
-    // 수집 데이터 없음(ROC-57): core가 모두 0이고 추이·고객군은 빈 배열(지표 정의 4절)
-    return {
-      productId,
-      range,
-      collection,
-      core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0, smallSample: true },
-      conversionRate: null,
-      trend: [],
-      // 고객군은 칸 수를 고정해 0명 칸으로 채운다(지표 정의 4절, 아래 mockSegments와 같은 규칙)
-      segments: mockSegments({ viewers: 0, buyers: 0 }),
-    };
-  }
   const scale = PERIOD_SCALE[period.id] ?? 1;
   const uniqueViewers = Math.round(base.uniqueViewers * scale);
   const uniqueBuyers = Math.round(base.uniqueBuyers * scale);

@@ -7,6 +7,7 @@ import {
 } from '../dashboard/DashboardProductBar';
 import { Takeaway } from '../dashboard/DashboardSummary';
 import { hasCollectedData, isSmallSample } from '../dashboard/dashboardGroups';
+import { isPartialPeriod } from '../dashboard/dashboardPeriods';
 import { DASHBOARD_LOAD_ERROR_MESSAGE } from '../dashboard/DemandDashboard';
 import type { CompanyProduct, DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
 import { InsightReportPanel } from './InsightReportPanel';
@@ -93,6 +94,7 @@ export function InsightsTab(props: InsightsTabProps) {
               onRetry={props.onRetryInsight}
               hasJudgements={judgements.length > 0}
               hasCollectedData={hasCollectedData(metrics.core)}
+              isPartialPeriod={isPartialPeriod(metrics.collection.listedAt, metrics.range)}
               // 고유 조회자 0명은 소표본이 아니라 데이터 없음이다(아래 hasCollectedData가 먼저).
               isSmallSample={hasCollectedData(metrics.core) && isSmallSample(metrics.core)}
             />

@@ -3,6 +3,7 @@ import {
   collectionDays,
   DEFAULT_PERIOD_ID,
   formatCollectionSpan,
+  isPartialPeriod,
   periodOptions,
   toSeoulDate,
 } from './dashboardPeriods';
@@ -35,6 +36,20 @@ describe('ROC-57 판정 보류 카드 둘째 줄: 진열일부터 고르면 수�
     expect(formatCollectionSpan(LISTED, { from: '2026-10-20', to: '2026-10-20' })).toBe(
       '수집 1일째',
     );
+  });
+});
+
+describe('ROC-181 고른 기간이 진열일 이후에 시작하는지(운영 기간 일부만 고름)', () => {
+  const LISTED = '2026-10-04T15:00:00Z'; // Asia/Seoul 2026-10-05
+
+  it('진열일보다 뒤에 시작하면 true', () => {
+    expect(isPartialPeriod(LISTED, { from: '2026-10-19', to: '2026-10-25' })).toBe(true);
+    expect(isPartialPeriod(LISTED, { from: '2026-10-06', to: '2026-10-06' })).toBe(true);
+  });
+
+  it('진열일(Asia/Seoul)에 시작하거나 그보다 이르면 false', () => {
+    expect(isPartialPeriod(LISTED, { from: '2026-10-05', to: '2026-10-25' })).toBe(false);
+    expect(isPartialPeriod(LISTED, { from: '2026-10-01', to: '2026-10-25' })).toBe(false);
   });
 });
 

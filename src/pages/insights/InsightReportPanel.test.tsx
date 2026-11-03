@@ -183,6 +183,15 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
+  it('ROC-181 운영 기간 일부(진열일 이후)를 골랐으면 반응 없음 안내가 "고른 기간에 수집된 반응이 없습니다."다', () => {
+    const { panel } = renderPanel(
+      { kind: 'rejected', error: MOCK_NO_DATA },
+      { isPartialPeriod: true },
+    );
+    expect(panel.getByText('고른 기간에 수집된 반응이 없습니다.')).toBeInTheDocument();
+    expect(panel.queryByText('아직 수집된 반응이 없습니다.')).not.toBeInTheDocument();
+  });
+
   it('운영자 알림 문구는 FAILED이면서 시도 횟수(attempts)가 있을 때만 보인다', () => {
     const failedWithout = {
       kind: 'job' as const,

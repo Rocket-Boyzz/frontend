@@ -33,6 +33,7 @@ import {
   MOCK_HELD_PRODUCT,
   MOCK_NO_DATA_PRODUCT,
   MOCK_TODAY,
+  mockEmptyPeriodMetrics,
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
 import { periodOptions } from '../dashboard/dashboardPeriods';
@@ -358,6 +359,16 @@ const bizInsightsSmallSampleScreen = (insight: InsightPanelState) =>
     metrics: DEV_SMALL_SAMPLE_METRICS,
     insight,
   });
+/**
+ * 고른 기간 반응 없음(ROC-181): 10/05 진열 상품에서 최근 1주(2026-10-19 ~ 2026-10-25)만 골랐는데 그 기간 반응이 0이다.
+ * 앞선 기간 반응은 목에 그대로 있고, 고른 기간 지표만 0으로 둔다(Figma 399:4055와 같은 조합).
+ */
+const DEV_PARTIAL_EMPTY_PERIOD = MOCK_DASHBOARD_PERIODS[MOCK_DASHBOARD_PERIODS.length - 1];
+const DEV_PARTIAL_EMPTY_METRICS = mockEmptyPeriodMetrics(
+  DEV_DASHBOARD_PRODUCT.id,
+  DEV_PARTIAL_EMPTY_PERIOD,
+  'week',
+);
 const insightJob = (job: Omit<InsightJob, 'jobId' | 'type'>): InsightPanelState => ({
   kind: 'job',
   job: { jobId: '9d1c7f20-0000-4000-8000-000000000001', type: 'insight', ...job },
@@ -1246,6 +1257,18 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizDashboardProductScreen(MOCK_NO_DATA_PRODUCT),
   },
   {
+    id: 'biz-dashboard-no-data-in-period',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 고른 기간 반응 없음(진열일 이후 최근 1주만 골랐고 그 기간 core 모두 0, 전체 기간 보기)',
+    figmaNodes: ['399:4055'],
+    render: () =>
+      bizDashboardScreen({
+        selectedPeriodId: DEV_PARTIAL_EMPTY_PERIOD.id,
+        metrics: DEV_PARTIAL_EMPTY_METRICS,
+      }),
+  },
+  {
     id: 'biz-dashboard-held',
     screenId: 'SCR-023',
     title: '수요 검증 대시보드 · 표본 부족(판정 보류, 고유 조회자 23명·수집 6일째)',
@@ -1331,6 +1354,18 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: 'AI 인사이트 · 반응 없음(NO_DATA, Figma에 없음)',
     figmaNodes: [],
     render: () => bizInsightsScreen({ insight: { kind: 'rejected', error: MOCK_NO_DATA } }),
+  },
+  {
+    id: 'biz-insights-no-data-in-period',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 고른 기간 반응 없음(진열일 이후 최근 1주, 대시보드와 같은 기준, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsScreen({
+        selectedPeriodId: DEV_PARTIAL_EMPTY_PERIOD.id,
+        metrics: DEV_PARTIAL_EMPTY_METRICS,
+      }),
   },
   {
     id: 'biz-insights-small-sample-idle',
