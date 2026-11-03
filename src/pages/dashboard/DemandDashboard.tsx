@@ -1,21 +1,17 @@
-import { type ReactNode, useId } from 'react';
-import { Link } from 'react-router';
-import { EmptyState } from '../../components/shop/EmptyState';
+import type { ReactNode } from 'react';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { formatPrice } from '../../components/shop/formatPrice';
-import { ProductImage } from '../../components/shop/ProductImage';
-import {
-  buttonClassName,
-  SelectField,
-  Skeleton,
-  SkeletonGroup,
-  TabChip,
-} from '../../components/ui';
+import { Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
-import { ROUTES } from '../../routes/paths';
 import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
 import { hasCollectedData, isSmallSample } from './dashboardGroups';
 import { formatCollectionSpan } from './dashboardPeriods';
+import {
+  DashboardProductBar,
+  DashboardProductBarSkeleton,
+  NoListedProducts,
+} from './DashboardProductBar';
+import { JudgementPill, Takeaway } from './DashboardSummary';
 import { RateText } from './RateText';
 import { SegmentPanels } from './SegmentPanels';
 import { TrendPanel } from './TrendPanel';
@@ -27,22 +23,15 @@ import {
   formatCountDelta,
   formatInterval,
   formatIntervalShort,
-  formatPeriod,
   formatPointDelta,
   formatRate,
   formatRatioTimes,
   formatSignedPercent,
   formatPriceRange,
   formatPriceRangeShort,
+  PRODUCT_STATUS_LABEL,
 } from './dashboardFormat';
-import type {
-  CompanyProduct,
-  DashboardPeriod,
-  Judgement,
-  JudgementTone,
-  ProductMetrics,
-  TrendUnit,
-} from './dashboardTypes';
+import type { CompanyProduct, DashboardPeriod, ProductMetrics, TrendUnit } from './dashboardTypes';
 
 export const DASHBOARD_LOAD_ERROR_MESSAGE =
   '대시보드를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
@@ -71,16 +60,6 @@ export interface DemandDashboardProps {
   onRetry?: () => void;
 }
 
-const STATUS_LABEL: Record<CompanyProduct['status'], string> = {
-  listed: '진열 중',
-  hidden: '진열 중단',
-};
-
-const UNIT_OPTIONS: readonly { unit: TrendUnit; label: string }[] = [
-  { unit: 'day', label: '일별' },
-  { unit: 'week', label: '주별' },
-];
-
 /** 데스크톱·모바일 문구가 다를 때(Figma 116:1935 · 123:2363). 모바일은 xl 미만. */
 function Responsive({ long, short }: { long: string; short?: string }) {
   if (short === undefined || short === long) return <>{long}</>;
@@ -104,25 +83,14 @@ export function DemandDashboard(props: DemandDashboardProps) {
 
   if (isLoading) return <DashboardSkeleton />;
 
-  if (products.length === 0) {
-    return (
-      <EmptyState
-        title="아직 진열된 상품이 없어요"
-        description="상품을 만들어 진열 요청하고 운영자 승인을 받으면 이곳에서 소비자 반응을 볼 수 있어요."
-      >
-        <Link to={ROUTES.bizCreate.path} className={buttonClassName({ variant: 'point' })}>
-          상품 생성 도우미로 가기
-        </Link>
-      </EmptyState>
-    );
-  }
+  if (products.length === 0) return <NoListedProducts />;
 
   const product = products.find((item) => item.id === selectedProductId) ?? products[0];
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <ProductBar {...props} product={product} />
+        <DashboardProductBar {...props} product={product} />
         {isMetricsLoading ? (
           <CollectionBasisSkeleton />
         ) : (
@@ -150,135 +118,12 @@ export function DemandDashboard(props: DemandDashboardProps) {
           </>
         ) : (
           <NoCollectedData
-            statusLabel={STATUS_LABEL[product.status]}
+            statusLabel={PRODUCT_STATUS_LABEL[product.status]}
             listedAt={metrics.collection.listedAt}
           />
         ))
       )}
     </div>
-  );
-}
-
-function ProductBar({
-  product,
-  products,
-  onProductChange,
-  periods,
-  selectedPeriodId,
-  onPeriodChange,
-  unit,
-  onUnitChange,
-}: DemandDashboardProps & { product: CompanyProduct }) {
-  const unitLabelId = useId();
-  const price = formatPrice(product.price);
-  const status = STATUS_LABEL[product.status];
-  const category = product.categoryPath;
-  // 모바일은 대분류를 빼고 "테스트 가격"도 뺀다(Figma 123:2363).
-  const shortCategory = category?.split(' > ').slice(1).join(' > ');
-  const meta = [category, `테스트 가격 ${price}`, status].filter(Boolean).join(' · ');
-  const shortMeta = [shortCategory, price, status].filter(Boolean).join(' · ');
-
-  return (
-    <div className="flex flex-col gap-4 pt-2 xl:flex-row xl:items-end xl:justify-between">
-      <div className="flex min-w-0 items-center gap-3.5">
-        <ProductImage
-          imageUrl={product.mainImageUrl ?? ''}
-          alt=""
-          size="S"
-          className="size-16 shrink-0"
-        />
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-body-strong break-keep text-fg xl:text-h3">{product.name}</h2>
-          <p className="text-body-sm text-sub max-xl:hidden">{meta}</p>
-          <p className="text-body-sm text-sub xl:hidden">{shortMeta}</p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full xl:w-50">
-          <SelectField
-            label="상품"
-            value={product.id}
-            onChange={(event) => onProductChange(event.target.value)}
-            labelHiddenBelow="xl"
-          >
-            {products.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <div className="min-w-0 flex-1 xl:w-60 xl:flex-none">
-          <SelectField
-            label="기간"
-            value={selectedPeriodId}
-            onChange={(event) => onPeriodChange(event.target.value)}
-            labelHiddenBelow="xl"
-          >
-            {periods.map((period) => (
-              <option key={period.id} value={period.id}>
-                {formatPeriod(period)}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span id={unitLabelId} className="text-body-sm-strong text-fg max-xl:sr-only">
-            추이 단위
-          </span>
-          <div role="group" aria-labelledby={unitLabelId} className="flex gap-1">
-            {UNIT_OPTIONS.map((option) => (
-              <TabChip
-                key={option.unit}
-                selected={unit === option.unit}
-                onClick={() => onUnitChange(option.unit)}
-              >
-                {option.label}
-              </TabChip>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** 한 줄 요약(Figma 116:2004). 서버/AI 결론 자리라 받은 문장을 그대로 보이고 강조 조각만 굵게 한다. */
-function Takeaway({ segments }: { segments: { text: string; emphasis?: boolean }[] }) {
-  return (
-    <p className="text-body-sm break-keep text-fg xl:text-body-lg">
-      {segments.map((segment, index) =>
-        segment.emphasis ? (
-          <strong key={index} className="text-body-sm-strong xl:text-body-strong">
-            {segment.text}
-          </strong>
-        ) : (
-          segment.text
-        ),
-      )}
-    </p>
-  );
-}
-
-const PILL_CLASS: Record<JudgementTone, string> = {
-  positive: 'bg-ok-tint text-ok',
-  neutral: 'bg-sunk2 text-fg2',
-  caution: 'bg-tint text-point-ink',
-  negative: 'bg-err text-on-ink',
-};
-
-/** Figma Judgement Pill(114:114) */
-function JudgementPill({ judgement }: { judgement: Judgement }) {
-  return (
-    <span
-      className={cx(
-        'inline-flex items-center rounded-[4px] px-1.5 py-0.5 text-badge',
-        PILL_CLASS[judgement.tone],
-      )}
-    >
-      {judgement.label}
-    </span>
   );
 }
 
@@ -450,18 +295,6 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
   );
 }
 
-/** 입력칸 자리(Figma 200:4267): 레이블 막대 + 테두리 칸 안의 글줄 막대. */
-function SkeletonField({ className }: { className: string }) {
-  return (
-    <div className={cx('flex flex-col gap-1.5', className)}>
-      <Skeleton className="h-3 w-8 max-xl:hidden" />
-      <div className="flex h-11 items-center rounded-sm border border-line2 bg-surface px-3">
-        <Skeleton className="h-3 w-4/5" />
-      </div>
-    </div>
-  );
-}
-
 /**
  * 불러오는 중(Figma 200:4267). 상품 요약·선택·요약 문장·카드 자리를 같은 배치로 둔다.
  * Figma는 페이지 제목·탭도 막대로 그렸지만, 제목·탭은 조회와 상관없이 바로 보여 실제 글자로 둔다.
@@ -470,28 +303,7 @@ function DashboardSkeleton() {
   return (
     <SkeletonGroup label="대시보드를 불러오는 중" className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-4 pt-2 xl:flex-row xl:items-end xl:justify-between">
-          <div className="flex items-center gap-3.5">
-            <Skeleton className="size-16 shrink-0" />
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-60 max-w-full" />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <SkeletonField className="w-full xl:w-50" />
-            <SkeletonField className="min-w-0 flex-1 xl:w-60 xl:flex-none" />
-            <div className="flex flex-col gap-1.5">
-              <Skeleton className="h-3 w-14 max-xl:hidden" />
-              <div className="flex gap-1">
-                <div className="flex h-9 w-14 items-center justify-center rounded-pill border border-line2 bg-surface">
-                  <Skeleton className="h-3 w-6" />
-                </div>
-                <Skeleton className="h-9 w-14 rounded-pill" />
-              </div>
-            </div>
-          </div>
-        </div>
+        <DashboardProductBarSkeleton />
         <CollectionBasisSkeleton />
       </div>
       <MetricsSkeletonBody />
