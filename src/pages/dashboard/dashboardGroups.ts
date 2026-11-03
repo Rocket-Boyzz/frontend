@@ -20,7 +20,7 @@ export function crossGroup(age: AgeGroup, gender: Gender): string {
 export const SMALL_SAMPLE_MIN_VIEWERS = 30;
 
 /**
- * 고유 조회자가 이만큼 모이면 표본 충분도가 "판정 가능"이다(ADR-029 제안, 30~99명은 예비).
+ * 고유 조회자가 이만큼 모이면 표본 충분도가 "판정 가능"이다(ADR-029 제안, 30~99명은 "표본 적음").
  * 판정은 서버 응답(proposed.sample)을 쓰고, 화면은 안내 문구에만 이 값을 쓴다.
  */
 export const SAMPLE_DECISION_MIN_VIEWERS = 100;

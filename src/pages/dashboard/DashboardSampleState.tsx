@@ -8,7 +8,7 @@ import type { ProductMetrics } from './dashboardTypes';
 
 /*
  * SCR-023 표본·수집 상태(ROC-57, FR-038·BR-009). 수집 데이터 없음(Figma 122:2114)과 표본 부족·판정 보류(122:2433).
- * 판정 기준(30명 미만 보류·30~99명 예비·100명 이상 판정)은 ADR-029 제안값이다.
+ * 판정 기준(30명 미만 보류·30~99명 표본 적음·100명 이상 판정)은 ADR-029 제안값이다.
  */
 
 export interface NoCollectedDataProps {
