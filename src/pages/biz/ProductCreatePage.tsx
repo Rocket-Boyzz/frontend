@@ -392,10 +392,14 @@ export function ProductCreatePage({
     const error = validateImageFile(file);
     setImageSelectionError(error);
     setImageSelectionAttempt((attempt) => attempt + 1);
-    if (!error) onSelectImage?.(file);
+    if (error) return;
+    // 이미지를 고르면 '입력 없음' 임시 저장 안내는 더 이상 맞지 않는다. 저장 성공 안내·실패 오류는 이미지와 관계없어 그대로 둔다.
+    setIsDraftEmpty(false);
+    onSelectImage?.(file);
   }
 
   function handleRemoveImage() {
+    setIsDraftEmpty(false);
     setServerImageError(undefined);
     setImageSelectionError(null);
     onRemoveImage?.();

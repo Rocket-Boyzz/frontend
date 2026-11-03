@@ -1108,6 +1108,80 @@ describe('ROC-44 임시 저장(브라우저)', () => {
       ).not.toBeInTheDocument();
     });
 
+    describe('대표 이미지를 고르거나 제거하면 입력 없음 안내만 숨긴다', () => {
+      const EMPTY_NOTICE = '입력한 내용이 없어 임시 저장하지 않았어요.';
+      const PNG = new File(['png'], 'butter_squid.png', { type: 'image/png' });
+
+      function renderEmptyAndSave(props: Partial<ProductCreatePageProps> = {}) {
+        renderPage({ onSaveDraft: () => '2026-11-03T05:32:00.000Z', ...props });
+        fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+        expect(screen.getByText(EMPTY_NOTICE)).toBeInTheDocument();
+      }
+
+      it('이미지를 고르면 사라진다', () => {
+        renderEmptyAndSave();
+
+        fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [PNG] } });
+
+        expect(screen.queryByText(EMPTY_NOTICE)).not.toBeInTheDocument();
+      });
+
+      it('이미지를 끌어 놓아도 사라진다', () => {
+        renderEmptyAndSave();
+
+        fireEvent.drop(screen.getByRole('button', { name: /대표 이미지를 끌어 놓거나/ }), {
+          dataTransfer: { files: [PNG] },
+        });
+
+        expect(screen.queryByText(EMPTY_NOTICE)).not.toBeInTheDocument();
+      });
+
+      it('이미지를 제거하면 사라진다', () => {
+        renderEmptyAndSave({ image: UPLOADED_IMAGE });
+
+        fireEvent.click(screen.getByRole('button', { name: '제거' }));
+
+        expect(screen.queryByText(EMPTY_NOTICE)).not.toBeInTheDocument();
+      });
+
+      it('허용하지 않는 파일은 이미지가 바뀌지 않아 안내가 남는다', () => {
+        renderEmptyAndSave();
+
+        fireEvent.change(screen.getByLabelText('대표 이미지 파일'), {
+          target: { files: [new File(['gif'], 'a.gif', { type: 'image/gif' })] },
+        });
+
+        expect(screen.getByText(EMPTY_NOTICE)).toBeInTheDocument();
+      });
+
+      it('저장 성공 안내는 이미지를 바꿔도 남는다', () => {
+        renderPage({
+          onSaveDraft: () => '2026-11-03T05:32:00.000Z',
+          initialValues: FILLED_VALUES,
+          image: UPLOADED_IMAGE,
+        });
+        fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+
+        fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [PNG] } });
+
+        expect(screen.getByRole('status')).toHaveTextContent(/^임시 저장했어요/);
+      });
+
+      it('저장 실패 오류는 이미지를 바꾸거나 제거해도 남는다', () => {
+        renderPage({
+          onSaveDraft: () => null,
+          initialValues: FILLED_VALUES,
+          image: UPLOADED_IMAGE,
+        });
+        fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+
+        fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [PNG] } });
+        fireEvent.click(screen.getByRole('button', { name: '제거' }));
+
+        expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
+      });
+    });
+
     it('저장 실패 오류는 입력을 고쳐도 남는다(저장되지 않은 사실은 그대로라서)', () => {
       renderPage({ onSaveDraft: () => null, initialValues: FILLED_VALUES });
       fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
