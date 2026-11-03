@@ -108,7 +108,9 @@ describe('ROC-41 /biz/create 1차 흐름(SCR-017 → 018 → 019)', () => {
     expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toHaveTextContent(
       '테스트 가격을 직접 입력해 주세요.',
     );
-    expect(screen.getByText(/^가격 참고\(같은 소분류 기준\): 중앙값 4,200원/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^가격 참고\(같은 소분류 기준\): 100g당 중앙값 4,200원/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1차 · 아이디어 사전 분석' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -237,7 +239,9 @@ describe('ROC-41 시작 방식 탭을 바꿀 때 입력 자동 보관(사용자 
     expect(screen.getByLabelText(/중분류/)).toHaveValue('10');
     expect(screen.getByLabelText(/소분류/)).toHaveValue('101');
     expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,900');
-    expect(screen.getByText(/^가격 참고\(같은 소분류 기준\): 중앙값 4,350원/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^가격 참고\(같은 소분류 기준\): 100g당 중앙값 4,350원/),
+    ).toBeInTheDocument();
     expect(screen.queryByText('butter_squid.png')).not.toBeInTheDocument();
   });
 
@@ -344,7 +348,9 @@ describe('ROC-43 SCR-019 목데이터 연결', () => {
 
     choose(/중분류/, '10');
     choose(/소분류/, '101');
-    expect(screen.getByText(/^가격 참고\(같은 소분류 기준\): 중앙값 4,350원/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^가격 참고\(같은 소분류 기준\): 100g당 중앙값 4,350원/),
+    ).toBeInTheDocument();
 
     choose(/소분류/, '102');
     expect(screen.getByText(/같은 소분류 상품이 2개뿐이라/)).toBeInTheDocument();

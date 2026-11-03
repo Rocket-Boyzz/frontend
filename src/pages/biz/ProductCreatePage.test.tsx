@@ -98,7 +98,7 @@ const STATS: PriceStatsOk = {
   medianPrice: 4350,
   p25Price: 1500,
   p75Price: 8900,
-  methodVersion: 'v1-median',
+  methodVersion: 'v1-per100-median-iqr',
   amountUnit: 'g',
   computedAt: '2026-10-20T00:00:00Z',
 };
@@ -188,11 +188,11 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       );
     });
 
-    it('정상이면 중앙값·25~75% 구간·비교 상품 수·비교 기준·갱신 시점을 보이고 테스트 가격은 채우지 않는다', () => {
+    it('정상이면 100g당 중앙값·25~75% 구간·비교 상품 수·비교 기준·기준 시점을 보이고 테스트 가격은 채우지 않는다', () => {
       renderPage({ priceReference: { status: 'ok', stats: STATS } });
       expect(
         screen.getByText(
-          '가격 참고(같은 소분류 기준): 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
+          '가격 참고(같은 소분류 기준): 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 기준 시점 2026. 10. 20.',
         ),
       ).toBeInTheDocument();
       expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('');
@@ -277,7 +277,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       });
       expect(
         screen.getByText(
-          '테스트 가격을 100원 이상으로 입력해 주세요. 가격 참고: 중앙값 4,350원 · 25~75% 1,500~8,900원',
+          '테스트 가격을 100원 이상으로 입력해 주세요. 가격 참고: 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원',
         ),
       ).toBeInTheDocument();
     });
@@ -646,11 +646,11 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
     it('가격 참고 정상 문구는 모바일에서 짧은 형식, 데스크톱에서 전체 형식으로 보인다', () => {
       renderPage({ priceReference: { status: 'ok', stats: STATS } });
       expect(
-        screen.getByText('가격 참고: 중앙값 4,350원 · 25~75% 1,500~8,900원 · 12개'),
+        screen.getByText('가격 참고: 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원 · 12개'),
       ).toHaveClass('xl:hidden');
       expect(
         screen.getByText(
-          '가격 참고(같은 소분류 기준): 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 갱신 2026. 10. 20.',
+          '가격 참고(같은 소분류 기준): 100g당 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개 · 기준 시점 2026. 10. 20.',
         ),
       ).toHaveClass('max-xl:hidden');
     });

@@ -259,7 +259,7 @@ describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간)', () 
     medianPrice: 4200,
     p25Price: 2500,
     p75Price: 6900,
-    methodVersion: 'v1-median',
+    methodVersion: 'v1-per100-median-iqr',
     amountUnit: 'g',
     computedAt: '2026-10-27T00:00:00Z',
   } as const;
