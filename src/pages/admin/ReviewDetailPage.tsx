@@ -53,7 +53,7 @@ const APPROVE_NOTE =
 
 export interface ReviewDetailPageProps {
   detail?: ReviewDetail;
-  /** "가공식품 > 중분류 > 소분류". 응답에 분류 이름이 없어 화면 밖에서 찾아 넘긴다(ROC-173 이후 교체). */
+  /** "가공식품 > 중분류 > 소분류". 응답에 분류 이름이 없어 화면 밖(GET /categories 목록)에서 만들어 넘긴다. */
   categoryPath?: string;
   isLoading?: boolean;
   /** 404 NOT_FOUND */
@@ -66,15 +66,20 @@ export interface ReviewDetailPageProps {
   onReject: (reason: string) => void;
   /** 승인·반려 요청 중 */
   isSubmitting?: boolean;
-  /** 승인·반려 실패(409 REVIEW_ALREADY_DECIDED 등 서버 message). */
+  /**
+   * 승인·반려 실패. 대기 중이면 검토 결정 패널에, 이미 처리된 요청을 다시 불러왔으면(409 REVIEW_ALREADY_DECIDED)
+   * 검토 결과 패널에 보인다.
+   */
   decisionError?: LoadError;
+  /** 반려 사유를 서버가 거절한 문구(400 REASON_REQUIRED·INVALID_INPUT reason). 사유 입력칸에 보이고, 사유를 고치면 지운다. */
+  reasonServerError?: LoadError;
   /** 상태 미리보기용 처음 값. */
   initialReason?: string;
   initialShowRequiredError?: boolean;
   initialIsConfirmOpen?: boolean;
   /**
    * 테스트 가격의 가격 참고(같은 소분류 중앙값·25~75% 구간, ROC-183). 없으면 테스트 가격만 보인다.
-   * 값은 수정본 소분류의 price-stats 조회 결과다.
+   * 값은 수정본 소분류의 price-stats 조회 결과다. 운영자는 price-stats를 부를 수 없어(403) 실제 화면은 아직 넘기지 않는다(ROC-51 보류).
    */
   priceReference?: PriceReferenceState;
   onRetryPriceReference?: () => void;
@@ -176,7 +181,13 @@ function CheckPanel({ detail }: { detail: ReviewDetail }) {
   );
 }
 
-function ResultPanel({ detail }: { detail: ReviewDetail }) {
+function ResultPanel({
+  detail,
+  decisionError,
+}: {
+  detail: ReviewDetail;
+  decisionError?: LoadError;
+}) {
   const headingId = useId();
   return (
     <section
@@ -186,6 +197,12 @@ function ResultPanel({ detail }: { detail: ReviewDetail }) {
       <h2 id={headingId} className="text-panel text-fg">
         검토 결과
       </h2>
+      {/* 승인·반려가 실패하고 다시 불러오니 이미 처리돼 있던 경우(Figma에 없음, 검토 결정 패널의 오류와 같은 Notice). */}
+      {decisionError && (
+        <Notice tone="error" requestId={decisionError.requestId}>
+          {decisionError.message}
+        </Notice>
+      )}
       <div className="flex items-center gap-2">
         <ReviewStatusBadge status={detail.status} />
         {detail.reviewedAt && (
@@ -210,6 +227,7 @@ interface DecisionPanelProps {
   onReject: (reason: string) => void;
   isSubmitting: boolean;
   decisionError?: LoadError;
+  reasonServerError?: LoadError;
   initialReason: string;
   initialShowRequiredError: boolean;
   initialIsConfirmOpen: boolean;
@@ -222,6 +240,7 @@ function DecisionPanel({
   onReject,
   isSubmitting,
   decisionError,
+  reasonServerError,
   initialReason,
   initialShowRequiredError,
   initialIsConfirmOpen,
@@ -231,15 +250,22 @@ function DecisionPanel({
   // 빈 사유 오류(Figma 143:273)를 보일지. 빈 사유로 반려를 눌렀거나, 썼다가 모두 지웠을 때 켠다.
   const [shouldShowRequired, setShouldShowRequired] = useState(initialShowRequiredError);
   const [isConfirmOpen, setIsConfirmOpen] = useState(initialIsConfirmOpen);
+  // 사유를 고친 뒤에는 그 서버 오류를 지운다. 같은 실패 객체인 동안만 지운 상태로 본다(다시 실패하면 새 객체).
+  const [dismissedServerError, setDismissedServerError] = useState<LoadError>();
   const reasonError = validateRejectReason(reason);
+  const serverReasonMessage =
+    reasonServerError && reasonServerError !== dismissedServerError
+      ? reasonServerError.message
+      : undefined;
   const visibleError =
     reasonError === 'tooLong' || (reasonError === 'required' && shouldShowRequired)
       ? REJECT_REASON_MESSAGES[reasonError]
-      : undefined;
+      : serverReasonMessage;
   const isRejectBlocked = reasonError !== null || isSubmitting;
 
   function handleReasonChange(next: string) {
     if (reasonLength(reason) > 0 && reasonLength(next) === 0) setShouldShowRequired(true);
+    if (reasonServerError) setDismissedServerError(reasonServerError);
     setReason(next);
   }
 
@@ -490,6 +516,7 @@ export function ReviewDetailPage({
   onReject,
   isSubmitting = false,
   decisionError,
+  reasonServerError,
   initialReason = '',
   initialShowRequiredError = false,
   initialIsConfirmOpen = false,
@@ -556,12 +583,13 @@ export function ReviewDetailPage({
                 onReject={onReject}
                 isSubmitting={isSubmitting}
                 decisionError={decisionError}
+                reasonServerError={reasonServerError}
                 initialReason={initialReason}
                 initialShowRequiredError={initialShowRequiredError}
                 initialIsConfirmOpen={initialIsConfirmOpen}
               />
             ) : (
-              <ResultPanel detail={detail} />
+              <ResultPanel detail={detail} decisionError={decisionError} />
             )
           }
         />
