@@ -1,6 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
+import { MOCK_INSIGHT_STEP_MS } from '../insights/useMockInsightJob';
 import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 
 function tabs() {
@@ -59,7 +60,43 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     expect(screen.getByRole('main')).toHaveAttribute('data-screen-id', 'SCR-023');
     fireEvent.click(tabs().getByRole('button', { name: 'AI 인사이트' }));
     expect(screen.queryByRole('group', { name: '가상 구매 전환율' })).not.toBeInTheDocument();
-    expect(screen.getByText('AI 인사이트는 준비 중이에요.')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveAttribute('data-screen-id', 'SCR-023');
+    expect(tabs().getByRole('button', { name: 'AI 인사이트' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('ROC-61: ?tab=insights면 판정 카드와 리포트 칸을 보이고, 리포트 만들기를 누르면 생성 중을 거쳐 리포트가 나온다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
+      expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
+      const panel = within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' }));
+      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
+
+      fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
+      expect(panel.getByRole('button', { name: '생성 중…' })).toBeDisabled();
+      await act(() => vi.advanceTimersByTimeAsync(MOCK_INSIGHT_STEP_MS));
+      expect(panel.getByText(/^실행 ID run-a7k3m9x2p4/)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(MOCK_INSIGHT_STEP_MS * 2));
+      expect(panel.getByText('한 줄 결론')).toBeInTheDocument();
+      expect(panel.getByRole('button', { name: '다시 만들기' })).toBeInTheDocument();
+
+      // 상품을 바꾸면 그 상품은 아직 요청 전이다
+      fireEvent.change(screen.getByLabelText('상품'), {
+        target: { value: MOCK_COMPANY_PRODUCTS[1].id },
+      });
+      expect(
+        await within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' })).findByRole(
+          'button',
+          { name: '리포트 만들기' },
+        ),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('추이 단위·기간·상품을 바꾸면 지표를 다시 불러와 바뀌고, 그동안 조건 선택과 포커스는 그대로다', async () => {

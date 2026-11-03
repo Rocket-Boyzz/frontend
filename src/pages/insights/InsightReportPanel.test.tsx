@@ -1,0 +1,180 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { renderInRouter } from '../../test/renderInRouter';
+import { InsightReportPanel, type InsightReportPanelProps } from './InsightReportPanel';
+import {
+  MOCK_BUDGET_EXCEEDED,
+  MOCK_INSIGHT_RESULT,
+  MOCK_NO_DATA,
+  MOCK_RUNNING_TRACE_ID,
+  MOCK_VALIDATION_FAILED,
+} from './insightMocks';
+import type { InsightPanelState } from './insightTypes';
+
+const REPORT_META: InsightReportPanelProps['reportMeta'] = {
+  productName: '불향 마라 비빔면',
+  range: { from: '2026-10-05', to: '2026-10-25' },
+  uniqueViewers: 214,
+  price: 4900,
+};
+
+function renderPanel(state: InsightPanelState, props: Partial<InsightReportPanelProps> = {}) {
+  const onCreate = vi.fn();
+  const onRetry = vi.fn();
+  renderInRouter(
+    <InsightReportPanel
+      state={state}
+      reportMeta={REPORT_META}
+      onCreate={onCreate}
+      onRetry={onRetry}
+      {...props}
+    />,
+  );
+  return {
+    onCreate,
+    onRetry,
+    panel: within(screen.getByRole('region', { name: 'AI 인사이트 리포트' })),
+  };
+}
+
+const COMPLETED: InsightPanelState = {
+  kind: 'job',
+  job: {
+    jobId: 'job-1',
+    status: 'COMPLETED',
+    traceId: 'run-q8w2e5r1t9',
+    result: MOCK_INSIGHT_RESULT,
+  },
+};
+
+describe('ROC-61 AI 인사이트 리포트 칸', () => {
+  it('요청 전에는 "리포트 만들기" 버튼을 보이고 누르면 알린다', () => {
+    const { onCreate, panel } = renderPanel({ kind: 'idle' });
+    fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
+    expect(onCreate).toHaveBeenCalledOnce();
+  });
+
+  it('생성 중(RUNNING)이면 단계 진행과 실행 ID를 보이고 버튼은 누를 수 없다(Figma 122:2797)', () => {
+    const { panel } = renderPanel({
+      kind: 'job',
+      job: { jobId: 'job-1', status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID },
+    });
+    expect(panel.getByRole('button', { name: '생성 중…' })).toBeDisabled();
+    const steps = within(panel.getByRole('list', { name: '리포트 생성 단계' }));
+    expect(steps.getAllByRole('listitem')).toHaveLength(4);
+    expect(steps.getByText('리포트 문장 작성').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+    expect(
+      panel.getByText(
+        '실행 ID run-a7k3m9x2p4 · 보통 30초 안에 끝나요. 그동안 대시보드 탭에서 지표를 직접 볼 수 있어요.',
+      ),
+    ).toBeInTheDocument();
+    expect(panel.queryByText('한 줄 결론')).not.toBeInTheDocument();
+  });
+
+  it('접수 직후(CREATED)에는 1단계가 현재이고, 실행 ID가 아직 없으면 안내만 보인다', () => {
+    const { panel } = renderPanel({ kind: 'job', job: { jobId: 'job-1', status: 'CREATED' } });
+    expect(panel.getByText('지표 집계 · 서버 판정 불러오기').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
+    expect(panel.getByText(/^보통 30초 안에 끝나요/)).toBeInTheDocument();
+    expect(panel.queryByText(/실행 ID/)).not.toBeInTheDocument();
+  });
+
+  it('완료면 한 줄 결론과 7개 항목·근거 표·추가 검증 목록·실행 ID와 검사 통과를 보인다(Figma 119:2382)', () => {
+    const { onCreate, panel } = renderPanel(COMPLETED);
+
+    fireEvent.click(panel.getByRole('button', { name: '다시 만들기' }));
+    expect(onCreate).toHaveBeenCalledOnce();
+    expect(
+      panel.getByRole('heading', { name: '불향 마라 비빔면 수요 검증 리포트' }),
+    ).toBeInTheDocument();
+    expect(
+      panel.getByText('2026-10-05 ~ 2026-10-25 · 3주 · 고유 조회자 214명 · 테스트 가격 4,900원'),
+    ).toBeInTheDocument();
+    expect(panel.getByText('한 줄 결론')).toBeInTheDocument();
+    expect(panel.getByText(/^출시 검토를 이어 갈 근거는 있습니다/)).toBeInTheDocument();
+    expect(panel.getAllByRole('heading', { level: 5 }).map((h) => h.textContent)).toEqual([
+      '1. 관심도 · 가상 구매 반응 요약',
+      '2. 근거 지표 · 집계 대조 일치',
+      '3. 핵심 타깃',
+      '4. 가격 개선 방향',
+      '5. 표본 한계',
+      '6. 위험 요인',
+      '7. 추가 검증 사항',
+    ]);
+
+    const table = within(panel.getByRole('table'));
+    const row = (name: string) => within(table.getByRole('row', { name: new RegExp(`^${name}`) }));
+    expect(row('고유 조회자 수').getByText('214')).toBeInTheDocument();
+    expect(row('가상 구매 전환율').getByText('33.2%')).toBeInTheDocument();
+    expect(row('기존 상품 대비 상대 반응').getByText('1.51')).toBeInTheDocument();
+    expect(row('고유 조회자 수').getByText('일치')).toBeInTheDocument();
+    expect(table.getAllByRole('row')).toHaveLength(9);
+
+    const next = within(panel.getByRole('list', { name: '추가 검증 사항' }));
+    expect(next.getAllByRole('listitem')).toHaveLength(3);
+    expect(
+      panel.getByText(
+        '실행 ID run-q8w2e5r1t9 · 스키마 · 인용 수치 · 금지 표현 · 소표본 근거 · 판정 일치 검사 통과 · 2026-10-26 09:12 생성',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('완료여도 검사를 통과하지 못한 인사이트는 그리지 않고 실패로 보인다(AIR-006)', () => {
+    const { panel } = renderPanel({
+      kind: 'job',
+      job: {
+        ...COMPLETED.job,
+        result: {
+          ...MOCK_INSIGHT_RESULT,
+          checks: { ...MOCK_INSIGHT_RESULT.checks, numbers: 'fail' },
+        },
+      },
+    });
+    expect(panel.queryByText('한 줄 결론')).not.toBeInTheDocument();
+    expect(panel.getByRole('alert')).toHaveTextContent('리포트를 만들지 못했어요.');
+  });
+
+  it('실패(INSIGHT_VALIDATION_FAILED)면 인사이트 대신 실행 ID·다시 시도·대시보드 경로를 보인다(AC-12, Figma 122:2965)', () => {
+    const { onRetry, panel } = renderPanel({
+      kind: 'job',
+      job: {
+        jobId: 'job-1',
+        status: 'FAILED',
+        traceId: MOCK_RUNNING_TRACE_ID,
+        error: MOCK_VALIDATION_FAILED,
+      },
+    });
+    expect(panel.getByRole('alert')).toHaveTextContent(
+      '리포트를 만들지 못했어요. 3번 시도 모두 검사를 통과하지 못했습니다.',
+    );
+    expect(panel.getByText('실행 ID run-a7k3m9x2p4 — 문의할 때 알려 주세요.')).toBeInTheDocument();
+    expect(panel.getByText('운영자에게 실패 알림을 보냈어요.')).toBeInTheDocument();
+    const retries = panel.getAllByRole('button', { name: '다시 시도' });
+    expect(retries).toHaveLength(2);
+    fireEvent.click(retries[1]);
+    expect(onRetry).toHaveBeenCalledOnce();
+    expect(panel.getByRole('link', { name: '대시보드에서 지표 보기' })).toHaveAttribute(
+      'href',
+      '/biz/admin?tab=dashboard',
+    );
+    expect(panel.queryByText('한 줄 결론')).not.toBeInTheDocument();
+  });
+
+  it('월 예산 상한이면 생성 일시 중단 안내와 대시보드 경로만 보인다(재시도 없음)', () => {
+    const { panel } = renderPanel({ kind: 'rejected', error: MOCK_BUDGET_EXCEEDED });
+    expect(panel.getByText(/^리포트 생성을 일시 중단했어요\./)).toBeInTheDocument();
+    expect(panel.getByRole('link', { name: '대시보드에서 지표 보기' })).toBeInTheDocument();
+    expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+
+  it('반응이 없으면(NO_DATA) "아직 수집된 반응이 없습니다."를 보인다', () => {
+    const { panel } = renderPanel({ kind: 'rejected', error: MOCK_NO_DATA });
+    expect(panel.getByText('아직 수집된 반응이 없습니다.')).toBeInTheDocument();
+    expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+});

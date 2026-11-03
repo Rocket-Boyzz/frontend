@@ -3,10 +3,9 @@ import { useAuth } from '../../auth/useAuth';
 import { getSession } from '../../auth/session';
 import { ROUTES } from '../../routes/paths';
 import { DemandDashboardContainer } from '../dashboard/DemandDashboardContainer';
+import { InsightsContainer } from '../insights/InsightsContainer';
 import { BizAdminPage } from './BizAdminPage';
-import { BIZ_ADMIN_TABS, type BizAdminTab } from './bizAdminTabs';
-
-const TAB_PARAM = 'tab';
+import { BIZ_ADMIN_TAB_PARAM as TAB_PARAM, BIZ_ADMIN_TABS, type BizAdminTab } from './bizAdminTabs';
 
 function readTab(value: string | null): BizAdminTab {
   return BIZ_ADMIN_TABS.find((item) => item.tab === value)?.tab ?? 'products';
@@ -21,7 +20,7 @@ function useCompanyName(): string | undefined {
 
 /**
  * 기업 관리자 페이지(/biz/admin). SCR-016·023이 같은 주소를 써서 탭을 ?tab=으로 고른다(ROC-53).
- * 없거나 모르는 값이면 상품·진열 요청 탭이다. 상품·진열 요청(SCR-016)과 AI 인사이트(ROC-61)는 아직 자리만 둔다.
+ * 없거나 모르는 값이면 상품·진열 요청 탭이다. 상품·진열 요청(SCR-016)은 아직 자리만 둔다.
  */
 export function BizAdminContainer() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -43,7 +42,7 @@ export function BizAdminContainer() {
           </Link>
         </div>
       )}
-      {tab === 'insights' && <p className="text-body-lg text-fg2">AI 인사이트는 준비 중이에요.</p>}
+      {tab === 'insights' && <InsightsContainer />}
     </BizAdminPage>
   );
 }
