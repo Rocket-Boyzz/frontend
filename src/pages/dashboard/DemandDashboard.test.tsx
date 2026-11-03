@@ -114,6 +114,20 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(label('기존 비빔면 평균 대비')).not.toHaveClass('xl:whitespace-nowrap');
   });
 
+  it('ROC-182: 표본 문구 줄만 데스크톱에서 줄바꿈하지 않아 대체 글꼴로 그려도 카드 높이가 Figma(134)와 같다', () => {
+    renderDashboard();
+    // "표본 판정 가능 (100명 이상)"은 Noto Sans KR 약 137.3px이지만 대체 글꼴(맑은 고딕)은 약 148.4px로 내용 폭 148을 넘는다.
+    const sampleLine = card('조회한 사람 (표본 수)')
+      .getByText('표본 판정 가능 (100명 이상)')
+      .closest('p');
+    expect(sampleLine).toHaveClass('xl:whitespace-nowrap');
+    // 다른 카드 보조 줄은 그대로 둔다(가격 위치 카드 포함).
+    const intervalLine = card('가상 구매 전환율').getByText('95% 구간 27.2% ~ 39.7%').closest('p');
+    expect(intervalLine).not.toHaveClass('xl:whitespace-nowrap');
+    const priceLine = card('가격 위치 (카테고리 평균 대비)').getByText('평균 4,480원').closest('p');
+    expect(priceLine).not.toHaveClass('xl:whitespace-nowrap');
+  });
+
   it('모바일 짧은 문구·크기는 Figma 123:2363을 따른다', () => {
     renderDashboard();
     expect(card('가상 구매 전환율').getByText('95% 27.2~39.7%')).toBeInTheDocument();
