@@ -1,9 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
+import { createSubmitAttempts } from '../../api/productSubmitAttempts';
+import { IDEMPOTENCY_KEY_HEADER } from '../../api/idempotency';
 import { ROUTES } from '../../routes/paths';
+import { errorBody, mockApi, type MockApiReply } from '../../test/mockApi';
 import { createTestQueryClient } from '../../test/renderWithRoute';
 import { MOCK_REJECTED_DRAFT_DETAIL, MOCK_REJECTED_DRAFT_ID } from './companyProductMocks';
 import { bizProductEditPath } from './bizProductPaths';
@@ -279,5 +282,115 @@ describe('ROC-47 SCR-022 반려가 아닌 등록 건은 고치지 않는다(BR-0
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
 
     expect(await findForm()).toBeInTheDocument();
+  });
+});
+
+/*
+ * 진열 요청 Idempotency-Key 흐름(frontend ADR 2026-11-04-product-submit-idempotency-key).
+ * 키는 실제 createSubmitAttempts가 정하고, 가짜 서버(mockApi)가 진열 요청 응답을 돌려준다.
+ */
+describe('ROC-47 SCR-022 재요청의 Idempotency-Key', () => {
+  const SUBMITTED = {
+    productReviewId: '9a1d2c3b-0000-4000-8000-000000000002',
+    productDraftId: MOCK_REJECTED_DRAFT_ID,
+    status: 'pending',
+    message: '운영자 승인 후 장보기에 진열됩니다.',
+  };
+  const created: MockApiReply = { status: 201, data: SUBMITTED };
+  let server: ReturnType<typeof mockApi> | undefined;
+
+  afterEach(() => {
+    server?.restore();
+    server = undefined;
+  });
+
+  function setup(...replies: MockApiReply[]) {
+    let index = 0;
+    server = mockApi(() => replies[Math.min(index++, replies.length - 1)]);
+    const attempts = createSubmitAttempts();
+    const saveRevision = vi.fn<ProductResubmitSource['saveRevision']>(() =>
+      Promise.resolve({ productCheck: null }),
+    );
+    renderResubmit(
+      MOCK_REJECTED_DRAFT_ID,
+      sourceWith({
+        saveRevision,
+        submit: async (id) => {
+          await attempts.submit(id);
+        },
+        resetSubmitKey: attempts.reset,
+      }),
+    );
+    return { saveRevision };
+  }
+
+  const sentKeys = () =>
+    server?.calls.map((call) => call.headers.get(IDEMPOTENCY_KEY_HEADER)) ?? [];
+
+  /** 누르고, 진열 요청 응답이 오고 버튼이 다시 눌릴 수 있을 때까지 기다린다. */
+  async function pressAndSettle(expectedCalls: number) {
+    fireEvent.click(await screen.findByRole('button', { name: '수정하고 재요청' }));
+    await waitFor(() => expect(server?.calls).toHaveLength(expectedCalls));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '수정하고 재요청' })).toBeEnabled(),
+    );
+  }
+
+  it.each([
+    ['연결 실패', 'network-error' as MockApiReply],
+    ['5xx', { status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') } as MockApiReply],
+  ])(
+    '제출 결과를 모르는 상태(%s)에서 그대로 다시 누르면 저장하지 않고 같은 키로 제출한다',
+    async (_name, unknown) => {
+      const { saveRevision } = setup(unknown, created);
+
+      await findForm();
+      await pressAndSettle(1);
+      fireEvent.click(screen.getByRole('button', { name: '수정하고 재요청' }));
+
+      expect(
+        await screen.findByRole('heading', { name: '진열 요청을 보냈어요' }),
+      ).toBeInTheDocument();
+      expect(saveRevision).toHaveBeenCalledTimes(1);
+      const [first, second] = sentKeys();
+      expect(server?.calls).toHaveLength(2);
+      expect(second).toBe(first);
+    },
+  );
+
+  it('결과를 모른 뒤 입력을 고치면 다시 저장하고 새 키로 제출한다', async () => {
+    const { saveRevision } = setup('network-error', created);
+
+    await findForm();
+    await pressAndSettle(1);
+    fireEvent.change(screen.getByRole('textbox', { name: '상품 상세 설명' }), {
+      target: { value: '당을 줄인 초코 그래놀라바. 고쳐 쓴 설명입니다.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '수정하고 재요청' }));
+
+    expect(
+      await screen.findByRole('heading', { name: '진열 요청을 보냈어요' }),
+    ).toBeInTheDocument();
+    expect(saveRevision).toHaveBeenCalledTimes(2);
+    const [first, second] = sentKeys();
+    expect(second).not.toBe(first);
+  });
+
+  it('업무 오류(4xx)를 받은 뒤에는 다시 저장하고 새 키로 제출한다', async () => {
+    const { saveRevision } = setup(
+      { status: 409, data: errorBody('CONFLICT', '요청을 처리할 수 없는 상태입니다.') },
+      created,
+    );
+
+    await findForm();
+    await pressAndSettle(1);
+    fireEvent.click(screen.getByRole('button', { name: '수정하고 재요청' }));
+
+    expect(
+      await screen.findByRole('heading', { name: '진열 요청을 보냈어요' }),
+    ).toBeInTheDocument();
+    expect(saveRevision).toHaveBeenCalledTimes(2);
+    const [first, second] = sentKeys();
+    expect(second).not.toBe(first);
   });
 });

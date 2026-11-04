@@ -1,4 +1,5 @@
 import { type ApiError, getApiErrorMessage, toApiError } from '../../api/apiError';
+import { isResultUnknown } from '../../api/idempotency';
 import { type ContentHit, type ProductCheck, readContentHit } from '../../api/productCheck';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
 import { DRAFT_NOT_FOUND_CODE } from './productDraftErrors';
@@ -62,6 +63,12 @@ export interface SubmitFailure {
   check?: ProductCheck;
   /** 등록 건이 없다는 오류(404 DRAFT_NOT_FOUND). 다음 저장에서 등록 건을 새로 만들어야 한다. */
   isDraftMissing: boolean;
+  /**
+   * 서버가 요청을 처리했는지 알 수 없는 실패(연결 실패·5xx·2xx인데 본문 모양이 틀림, isResultUnknown).
+   * 이때 진열 요청 키가 남으므로, 같은 수정본으로 다시 보낼 때는 저장하지 않고 같은 키로 보낸다
+   * (frontend ADR 2026-11-04-product-submit-idempotency-key).
+   */
+  isResultUnknown?: boolean;
 }
 
 function readHits(apiError: ApiError): ContentHit[] {
@@ -108,6 +115,7 @@ export function toSubmitFailure(error: unknown, now: Date = new Date()): SubmitF
       return {
         check: { result: 'fail', hits, checkedAt: now.toISOString() },
         isDraftMissing,
+        isResultUnknown: false,
       };
     }
   }
@@ -123,5 +131,6 @@ export function toSubmitFailure(error: unknown, now: Date = new Date()): SubmitF
   return {
     error: { message, ...(apiError.requestId && { requestId: apiError.requestId }) },
     isDraftMissing,
+    isResultUnknown: isResultUnknown(apiError),
   };
 }

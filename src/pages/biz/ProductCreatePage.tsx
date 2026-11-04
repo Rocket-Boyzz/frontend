@@ -310,6 +310,14 @@ export function ProductCreatePage({
   const [submitError, setSubmitError] = useState<LoadError>();
   // isSubmitting은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 클릭은 이 ref로 막는다.
   const submitInFlightRef = useRef(false);
+  /*
+   * 재요청(SCR-022)의 키 흐름(frontend ADR 2026-11-04-product-submit-idempotency-key). 이벤트 처리에서만 읽고 쓴다.
+   * - lastSavedRef: 마지막으로 저장에 성공한 수정본 입력(JSON). 저장하면 진열 요청 키가 버려진다.
+   * - unknownSubmitRef: 저장한 수정본의 진열 요청 결과를 모르는 상태(연결 실패·5xx 등)일 때 그 입력(JSON).
+   *   다시 눌렀을 때 입력이 이와 같으면 저장 없이 같은 키로 보내고, 고쳤으면 저장해 새 키로 보낸다.
+   */
+  const lastSavedRef = useRef<string | null>(null);
+  const unknownSubmitRef = useRef<string | null>(null);
   // 임시 저장(브라우저). 저장 시각이 있으면 안내를, 저장하지 못했으면 오류를 보인다.
   const [draftSavedAt, setDraftSavedAt] = useState<string>();
   const [isDraftSaveFailed, setIsDraftSaveFailed] = useState(false);
@@ -520,7 +528,13 @@ export function ProductCreatePage({
     setSubmitError(undefined);
     let isPassed = false;
     try {
-      isPassed = applySaveOutcome(await request);
+      const outcome = await request;
+      isPassed = applySaveOutcome(outcome);
+      // 새 수정본이 저장됐다. 남아 있던 진열 요청 키는 버려졌으므로 결과를 모르는 상태도 끝난다(금지어가 걸려도 저장은 됐다).
+      if (outcome.status === 'saved') {
+        lastSavedRef.current = JSON.stringify(draft);
+        unknownSubmitRef.current = null;
+      }
     } catch (error) {
       console.warn('[product-create] 수정본 저장 요청이 예기치 않게 실패했습니다.', error);
       applySaveOutcome({ status: 'failed', failure: toSaveFailure(error) });
@@ -548,6 +562,11 @@ export function ProductCreatePage({
     }
     const draft = toProductDraftInput(values, image.image.id);
     if (!draft) return;
+    // 재요청: 저장한 수정본의 진열 요청 결과를 모르는 채 같은 내용으로 다시 누르면 저장하지 않고 같은 키로 다시 보낸다.
+    if (resubmit && unknownSubmitRef.current === JSON.stringify(draft)) {
+      void handleFinalSubmit(draft);
+      return;
+    }
     const request = onRequestPreview?.(draft);
     // 저장 요청이 없으면(저장 없는 상태 미리보기) 저장 없이 다음 단계로 간다. 입력값·이미지 상태는 이 화면이 그대로 들고 있다.
     if (!request) {
@@ -583,10 +602,13 @@ export function ProductCreatePage({
 
   function applySubmitOutcome(outcome: SubmitOutcome) {
     if (outcome.status === 'submitted') {
+      unknownSubmitRef.current = null;
       setStep('complete');
       return;
     }
-    const { check, error } = outcome.failure;
+    const { check, error, isResultUnknown } = outcome.failure;
+    // 결과를 모르면 저장한 수정본을 기억한다. 업무 오류(4xx)면 키가 버려져 다음 요청은 새 키라 기억하지 않는다.
+    unknownSubmitRef.current = isResultUnknown ? lastSavedRef.current : null;
     // 금지어 검사 미통과는 최종 미리보기의 검사 상태(Figma 51:1061)로 보인다. 입력은 그대로 남는다.
     if (check) setSavedCheck(check);
     setSubmitError(check ? undefined : error);
