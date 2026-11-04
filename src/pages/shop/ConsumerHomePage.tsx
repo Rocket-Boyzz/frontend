@@ -18,7 +18,7 @@ const SCREEN_ID = 'SCR-005';
 /** 모바일은 섹션마다 앞의 2개만 보인다(102:974). */
 const MOBILE_SECTION_SIZE = 2;
 
-/** 홈 상단 배너 한 장(96:52·102:967). 배너 내용을 어디서 받는지는 문서에 없다(보고 참고). */
+/** 홈 상단 배너 한 장(96:52·102:967). 내용은 프론트 고정값이다(`homeBanners.ts`). */
 export interface HomeBanner {
   id: string;
   /** 머리말. 예: "오늘의 장보기 · 간편조리식품" */
