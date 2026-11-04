@@ -25,6 +25,15 @@ import {
   mockReviewPriceStats,
 } from '../admin/reviewMocks';
 import { BizAdminPage } from '../biz/BizAdminPage';
+import { bizAdminTabPath } from '../biz/bizAdminTabs';
+import {
+  MOCK_COMPANY_PRODUCT_ROWS,
+  MOCK_REJECTED_DRAFT_DETAIL,
+  MOCK_REJECTED_DRAFT_REVISION,
+} from '../biz/companyProductMocks';
+import { countCompanyProducts } from '../biz/companyProductRows';
+import { CompanyProductsPage, type CompanyProductsPageProps } from '../biz/CompanyProductsPage';
+import { toResubmitValues } from '../biz/productResubmit';
 import { ProductCreatePage, type ProductCreatePageProps } from '../biz/ProductCreatePage';
 import { DemandDashboard, type DemandDashboardProps } from '../dashboard/DemandDashboard';
 import {
@@ -193,6 +202,49 @@ const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
     <ProductCreatePage
       categories={MOCK_CATEGORIES.items}
       priceReference={{ status: 'idle' }}
+      {...props}
+    />
+  </BusinessLayout>
+);
+
+/*
+ * SCR-016 기업 상품·진열 요청 관리(ROC-47). 기업 레이아웃의 /biz/admin 상품·진열 요청 탭 안에 그린다. 값은 목데이터(Figma 예시 값)다.
+ * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ */
+const DEV_LISTED_ROW = MOCK_COMPANY_PRODUCT_ROWS[2];
+const bizProductsScreen = (props: Partial<CompanyProductsPageProps> = {}) => (
+  <BusinessLayout onLogout={noop}>
+    <BizAdminPage companyName="가온식품" tab="products" onTabChange={noop}>
+      <CompanyProductsPage
+        rows={MOCK_COMPANY_PRODUCT_ROWS}
+        counts={countCompanyProducts(MOCK_COMPANY_PRODUCT_ROWS)}
+        onHide={() => Promise.resolve({ status: 'hidden' })}
+        {...props}
+      />
+    </BizAdminPage>
+  </BusinessLayout>
+);
+
+/*
+ * SCR-022 반려 상품 재요청(ROC-47). SCR-019 작성 화면(ProductCreatePage)을 재요청 모드로 그린다. 값은 목데이터(Figma 50:935 예시 값)다.
+ * 대표 이미지는 Figma가 기본 이미지(D7)로 대신 보이므로 개발용 사진을 쓴다.
+ */
+const [DEV_REJECTION_REVIEW] = MOCK_REJECTED_DRAFT_DETAIL.reviews;
+const bizResubmitScreen = (props: Partial<ProductCreatePageProps> = {}) => (
+  <BusinessLayout onLogout={noop}>
+    <ProductCreatePage
+      categories={MOCK_CATEGORIES.items}
+      priceReference={{ status: 'ok', stats: DEV_SNACK_STATS }}
+      resubmit={{
+        rejectionReason: DEV_REJECTION_REVIEW.reason,
+        rejectedAt: DEV_REJECTION_REVIEW.reviewedAt,
+        cancelTo: bizAdminTabPath('products'),
+        onNewProduct: noop,
+      }}
+      routeNotice="반려 전 입력한 내용을 불러왔어요 · 분류 과자/떡/베이커리 > 쿠키. 고친 부분만 다시 검토돼요."
+      initialValues={toResubmitValues(MOCK_REJECTED_DRAFT_REVISION, MOCK_CATEGORIES.items)}
+      image={DEV_UPLOADED_IMAGE}
+      onRemoveImage={noop}
       {...props}
     />
   </BusinessLayout>
@@ -1212,6 +1264,83 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '진열 요청 완료 · 기본(모바일은 171:3525, 단계 3 완료가 현재)',
     figmaNodes: ['171:3376', '171:3525'],
     render: () => bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'complete' }),
+  },
+  {
+    id: 'biz-products',
+    screenId: 'SCR-016',
+    title:
+      '기업 상품·진열 요청 · 기본(진열 중 수정 요청·수정 검수 중은 BR-018로 제외, 요청 내용 보기·내린 상품 줄 추가)',
+    figmaNodes: ['49:919', '53:1157'],
+    render: () => bizProductsScreen(),
+  },
+  {
+    id: 'biz-products-empty',
+    screenId: 'SCR-016',
+    title: '기업 상품·진열 요청 · 빈 상태(등록한 상품 없음)',
+    figmaNodes: ['49:1100'],
+    render: () => bizProductsScreen({ rows: [], counts: countCompanyProducts([]) }),
+  },
+  {
+    id: 'biz-products-loading',
+    screenId: 'SCR-016',
+    title: '기업 상품·진열 요청 · 불러오는 중(제목·탭은 그대로 두고 건수·목록만 자리표시)',
+    figmaNodes: ['200:3865'],
+    render: () => bizProductsScreen({ rows: undefined, counts: undefined, isLoading: true }),
+  },
+  {
+    id: 'biz-products-error',
+    screenId: 'SCR-016',
+    title: '기업 상품·진열 요청 · 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizProductsScreen({
+        rows: undefined,
+        counts: undefined,
+        error: DEV_LOAD_ERROR,
+        onRetry: noop,
+      }),
+  },
+  {
+    id: 'biz-products-hide-confirm',
+    screenId: 'SCR-016',
+    title: '기업 상품·진열 요청 · 진열 중단 확인(모달)',
+    figmaNodes: ['49:1268'],
+    render: () => bizProductsScreen({ initialHideDraftId: DEV_LISTED_ROW.draftId }),
+  },
+  {
+    id: 'biz-products-hide-failed',
+    screenId: 'SCR-016',
+    title: '기업 상품·진열 요청 · 진열 중단 실패(모달 안 서버 안내, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizProductsScreen({
+        initialHideDraftId: DEV_LISTED_ROW.draftId,
+        initialHideError: {
+          message: '다른 기업의 상품은 내릴 수 없습니다.',
+          requestId: 'req_7f3c21',
+        },
+      }),
+  },
+  {
+    id: 'biz-resubmit',
+    screenId: 'SCR-022',
+    title: '반려 상품 재요청 · 기본(반려 사유 + 이전 입력 채움, 전체 중량은 Figma 이후 추가)',
+    figmaNodes: ['50:935', '195:3732'],
+    render: () => bizResubmitScreen(),
+  },
+  {
+    id: 'biz-resubmit-error',
+    screenId: 'SCR-022',
+    title: '반려 상품 재요청 · 입력 오류(상품명을 지우고 재요청, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizResubmitScreen({
+        initialValues: {
+          ...toResubmitValues(MOCK_REJECTED_DRAFT_REVISION, MOCK_CATEGORIES.items),
+          name: '',
+        },
+        initialHasSubmitAttempt: true,
+      }),
   },
   {
     id: 'biz-dashboard',
