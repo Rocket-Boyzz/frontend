@@ -295,6 +295,12 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 <TabChip selected={categoryId === null} onClick={() => onSelect(null)}>전체</TabChip>
 ```
 
+페이지 이동은 `<button>`이 아니라 링크로 만듭니다. 칩 모양이 필요하면 `tabChipClassName`으로 같은 클래스를 붙입니다(`selected`·`className`).
+
+```tsx
+<Link to={shopCategoryPath(2)} className={tabChipClassName()}>과자/떡/베이커리</Link>
+```
+
 ## QtyStepper (Figma `Qty Stepper` 93:189)
 
 | props           | 설명                                                                                                  |

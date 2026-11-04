@@ -1,16 +1,31 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toApiError } from '../../api/apiError';
 import { getProducts } from '../../api/products';
+import { middleCategoryChips, middleCategoryIdOf } from '../../components/shop/categoryTree';
 import { toLoadError } from '../../components/shop/loadError';
+import { parseShopSearch, shopSearchPath } from '../../components/shop/productPaths';
 import { PRODUCT_LIST_QUERY_KEY } from './productQueryKeys';
 import { ShopPage } from './ShopPage';
+import { useShopCategories } from './useShopCategories';
 
 /**
  * SCR-006 장보기 조회 연동(ROC-32). GET /products를 cursor로 이어 받아 ShopPage에 넘긴다.
  * size는 보내지 않고 서버 기본값(20)을 쓴다. 전체 상품 수는 응답에 없어 넘기지 않는다.
- * 분류 칩(GET /categories는 백엔드에 없음)·검색은 ROC-35·36, 노출(impression) 이벤트는 ROC-76.
+ *
+ * 검색·분류 조건(ROC-35)은 주소 쿼리(`/shop?categoryId=…&keyword=…`)가 원본이다. 헤더 검색창·카테고리 메뉴·홈 배너가 같은 주소로 들어온다.
+ * 이 화면은 쿼리를 읽어 분류 칩·제목에 반영하고, 칩을 누르면 쿼리를 바꾼다. 분류 목록은 목 데이터(useShopCategories)다.
+ * 조건으로 실제 조회하는 일은 ROC-36에서 한다. 그 전까지 목록 조회는 조건 없이 전체를 받는다(아래 queryFn).
+ * 노출(impression) 이벤트는 ROC-76.
  */
 export function ShopContainer() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { categoryId, keyword } = parseShopSearch(searchParams);
+  const { categories } = useShopCategories();
+  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+
   const query = useInfiniteQuery({
     queryKey: PRODUCT_LIST_QUERY_KEY,
     queryFn: ({ pageParam }) => getProducts(pageParam ? { cursor: pageParam } : {}),
@@ -22,6 +37,11 @@ export function ShopContainer() {
   const products = query.data?.pages.flatMap((page) => page.items) ?? [];
   // 화면 전체 오류는 받은 목록이 없을 때만 보인다. 더 보기·다시 조회(창 포커스 등)가 실패해도 받은 목록은 그대로 둔다.
   const error = query.data ? undefined : toLoadError(query.error);
+
+  // 분류 칩을 눌러도 검색어는 유지한다. 칩이 아닌 소분류로 들어온 경우 부모 중분류 칩을 고른 것으로 보여 준다.
+  function handleSelectCategory(nextCategoryId: number | null) {
+    void navigate(shopSearchPath({ categoryId: nextCategoryId, keyword }));
+  }
 
   function handleLoadMore() {
     // 실패하면 다음 페이지가 그대로 남아 '상품 더 보기' 버튼이 다시 보이고, 누르면 다시 부른다.
@@ -35,6 +55,16 @@ export function ShopContainer() {
 
   return (
     <ShopPage
+      categories={middleCategoryChips(categories)}
+      selectedCategoryId={
+        categoryId === null ? null : (middleCategoryIdOf(categories, categoryId) ?? categoryId)
+      }
+      onSelectCategory={handleSelectCategory}
+      keyword={keyword}
+      categoryItems={categories}
+      isCategoryMenuOpen={isCategoryMenuOpen}
+      onOpenCategoryMenu={() => setIsCategoryMenuOpen(true)}
+      onCloseCategoryMenu={() => setIsCategoryMenuOpen(false)}
       products={products}
       isLoading={query.isPending}
       error={error}

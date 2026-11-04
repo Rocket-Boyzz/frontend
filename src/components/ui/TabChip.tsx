@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { cx, FOCUS_RING } from './classNames';
+import { tabChipClassName } from './tabChipStyles';
 
 export interface TabChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
   /**
@@ -8,14 +8,6 @@ export interface TabChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElemen
    */
   selected?: boolean;
 }
-
-/*
- * hover는 공통 hover 규칙(README "hover 규칙")을 따른다.
- * 고르지 않은 칩: 흰 바탕 → bg/sunken(규칙 2) / 고른 칩: 색 바탕이라 상태 레이어(state-dim, 규칙 3)
- */
-const SELECTED_CLASS = 'bg-ink text-body-sm-strong text-on-ink not-disabled:hover:state-dim';
-const UNSELECTED_CLASS =
-  'border border-line2 bg-surface text-body-sm text-fg2 not-disabled:hover:bg-sunk';
 
 /**
  * Figma Tab Chip(29:53). 높이 36, 좌우 14, radius/pill. 고른 칩은 action/ink 바탕에 굵은 글자.
@@ -26,13 +18,7 @@ export function TabChip({ selected, className, children, ...buttonProps }: TabCh
     <button
       type="button"
       aria-pressed={selected}
-      className={cx(
-        'inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-pill px-3.5 whitespace-nowrap',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        FOCUS_RING,
-        selected ? SELECTED_CLASS : UNSELECTED_CLASS,
-        className,
-      )}
+      className={tabChipClassName({ selected, className })}
       {...buttonProps}
     >
       {children}

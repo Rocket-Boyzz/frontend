@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProductCategory, ProductSummary } from '../../components/shop/productTypes';
 import { renderInRouter } from '../../test/renderInRouter';
+import { SHOP_CATEGORY_MOCKS } from './categoryMocks';
 import { ShopPage, type ShopPageProps } from './ShopPage';
 
 function inRouter(props: ShopPageProps) {
@@ -129,5 +130,117 @@ describe('ShopPage(SCR-006)', () => {
     rerender(inRouter({ products: PRODUCTS, hasMore: false }));
     expect(screen.queryByRole('button', { name: '상품 더 보기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
+
+describe('ShopPage 검색 결과·결과 없음 (ROC-35, Figma 97:251)', () => {
+  it('ROC-35: 검색어가 있으면 제목을 “검색어” 검색 결과로 바꾸고 상품 수를 제목 아래에 보여 준다', () => {
+    renderInRouter(
+      <ShopPage categories={CATEGORIES} products={PRODUCTS} keyword="트러플 라면" totalCount={2} />,
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: '“트러플 라면” 검색 결과' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('상품 2개')).toBeInTheDocument();
+    expect(screen.queryByText('분류별로 상품을 둘러보고 비교해 보세요.')).not.toBeInTheDocument();
+  });
+
+  it('ROC-35: 검색어가 없으면 기본 제목과 안내 문구를 그대로 보여 준다', () => {
+    renderInRouter(<ShopPage categories={CATEGORIES} products={PRODUCTS} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: '장보기' })).toBeInTheDocument();
+    expect(screen.getByText('분류별로 상품을 둘러보고 비교해 보세요.')).toBeInTheDocument();
+  });
+
+  it('ROC-35: 검색 결과 없음이면 “조건에 맞는 상품이 없습니다.”와 상품 0개, 분류 바로가기를 보여 준다', () => {
+    renderInRouter(<ShopPage categories={CATEGORIES} products={[]} keyword="트러플 라면" />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: '“트러플 라면” 검색 결과' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('상품 0개')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: '조건에 맞는 상품이 없습니다.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('검색어를 바꾸거나 아래 분류에서 둘러보세요.')).toBeInTheDocument();
+    expect(screen.queryByText('아직 진열된 상품이 없어요')).not.toBeInTheDocument();
+
+    const shortcuts = within(screen.getByRole('region', { name: '조건에 맞는 상품이 없습니다.' }));
+    expect(
+      shortcuts.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['라면/면류', '/shop?categoryId=1'],
+      ['음료', '/shop?categoryId=3'],
+      ['전체 상품 보기', '/shop'],
+    ]);
+  });
+
+  it('ROC-35: 분류만 고른 결과가 없을 때도 같은 결과 없음 안내를 보여 주고 제목은 그대로다', () => {
+    renderInRouter(
+      <ShopPage categories={CATEGORIES} selectedCategoryId={3} products={[]} totalCount={0} />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1, name: '장보기' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: '조건에 맞는 상품이 없습니다.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('아직 진열된 상품이 없어요')).not.toBeInTheDocument();
+  });
+
+  it('ROC-35: 검색 중 불러오는 동안에는 제목만 보이고 상품 수와 결과 없음 안내는 숨긴다', () => {
+    renderInRouter(<ShopPage categories={CATEGORIES} keyword="비빔면" totalCount={0} isLoading />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: '“비빔면” 검색 결과' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('상품 0개')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('상품 목록을 불러오는 중');
+    expect(screen.queryByText('조건에 맞는 상품이 없습니다.')).not.toBeInTheDocument();
+  });
+
+  it('ROC-35: 검색 중 조회가 실패하면 결과 없음이 아니라 오류 안내를 보여 준다', () => {
+    renderInRouter(<ShopPage categories={CATEGORIES} keyword="비빔면" error={{}} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('상품을 불러오지 못했어요.');
+    expect(screen.queryByText('조건에 맞는 상품이 없습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^상품 \d+개$/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ShopPage 모바일 카테고리 전체 화면 (ROC-35, Figma 187:2159)', () => {
+  const CATEGORY_ITEMS = SHOP_CATEGORY_MOCKS.items;
+
+  it('ROC-35: 카테고리 칩을 누르면 열어 달라고 알리고, 닫혀 있으면 전체 화면을 그리지 않는다', () => {
+    const handleOpenMenu = vi.fn();
+    renderInRouter(
+      <ShopPage
+        categories={CATEGORIES}
+        categoryItems={CATEGORY_ITEMS}
+        products={PRODUCTS}
+        onOpenCategoryMenu={handleOpenMenu}
+      />,
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '카테고리' }));
+    expect(handleOpenMenu).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-35: 열려 있으면 카테고리 전체 화면을 그리고 닫기를 알린다', () => {
+    const handleClose = vi.fn();
+    renderInRouter(
+      <ShopPage
+        categories={CATEGORIES}
+        categoryItems={CATEGORY_ITEMS}
+        products={PRODUCTS}
+        isCategoryMenuOpen
+        onCloseCategoryMenu={handleClose}
+      />,
+    );
+
+    expect(screen.getByRole('dialog', { name: '카테고리' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
+    expect(handleClose).toHaveBeenCalledTimes(1);
   });
 });
