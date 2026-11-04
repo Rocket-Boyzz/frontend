@@ -9,11 +9,13 @@ import type {
   CompletedOrder,
   PriceRatingItem,
 } from '../../components/checkout/checkoutTypes';
+import { middleCategoryChips } from '../../components/shop/categoryTree';
 import type {
   ProductCategory,
   ProductDetail,
   ProductSummary,
 } from '../../components/shop/productTypes';
+import { SHOP_CATEGORY_MOCKS } from '../shop/categoryMocks';
 import { HOME_PRODUCT_MOCKS } from '../shop/homeProductMocks';
 import {
   HOME_SECTION_DEFINITIONS,
@@ -23,13 +25,13 @@ import {
 // Figma Image/Product Default(47:22) 원본(1186×1326 PNG, 2.1MB)을 가로 1040px JPEG로 줄인 파일. 개발 미리보기에만 쓴다.
 import productDefaultImage from './assets/product-default.jpg';
 
-export const DEV_CATEGORIES: readonly ProductCategory[] = [
-  { id: 1, name: '라면/면류' },
-  { id: 2, name: '과자/떡/베이커리' },
-  { id: 3, name: '음료' },
-  { id: 4, name: '간편조리식품' },
-  { id: 5, name: '소스/드레싱' },
-];
+/** Figma 장보기 프레임(97:116·97:251)의 분류 칩 5개와 같은 순서. 분류 목 데이터(categoryMocks)의 중분류 id다. */
+const FIGMA_CHIP_CATEGORY_IDS = [1, 2, 3, 4, 5];
+
+const MIDDLE_CHIPS = middleCategoryChips(SHOP_CATEGORY_MOCKS.items);
+export const DEV_CATEGORIES: readonly ProductCategory[] = FIGMA_CHIP_CATEGORY_IDS.flatMap((id) =>
+  MIDDLE_CHIPS.filter((chip) => chip.id === id),
+);
 
 function product(
   id: string,
@@ -141,4 +143,9 @@ export const DEV_PRICE_RATING_ITEMS: readonly PriceRatingItem[] = [COLA, GIMBAP]
 }));
 
 /** 소비자 헤더 예시(Header/Consumer 93:52). */
-export const DEV_CONSUMER_HEADER = { nickname: '장보는곰', cartCount: 3 } as const;
+export const DEV_CONSUMER_HEADER = {
+  nickname: '장보는곰',
+  cartCount: 3,
+  // 헤더 카테고리 메뉴(마우스를 올리면 펼쳐짐)가 미리보기에서도 동작하도록 분류 목 데이터를 넘긴다.
+  categories: SHOP_CATEGORY_MOCKS.items,
+} as const;
