@@ -88,7 +88,7 @@ export function periodOptions(listedAt: string, endDate: string): DashboardPerio
 
 /**
  * 상품의 운영 기간 끝 날짜(Asia/Seoul). 내린 상품은 내린 날(hiddenAt의 날짜), 진열 중이면 오늘이다(지표 정의 3.1).
- * 서버(KstDateRange.operatingPeriod)와 같은 규칙으로 맞춘다: hiddenAt 값만 보고(상태는 보지 않는다),
+ * 서버(KstDateRange.operatingPeriod)와 같은 규칙이다: hiddenAt 값만 보고(상태는 보지 않는다) min(내린 날, 오늘)로 자르고,
  * 끝이 진열일보다 앞서면(시계 차이) 진열일 하루로 본다. 내렸는데 hiddenAt이 null이면 서버처럼 오늘이다.
  * @param today 오늘(Asia/Seoul YYYY-MM-DD) — todaySeoul()
  */
@@ -96,7 +96,9 @@ export function operatingEndDate(
   product: Pick<CompanyProduct, 'listedAt' | 'hiddenAt'>,
   today: string,
 ): string {
-  const end = product.hiddenAt ? toSeoulDate(product.hiddenAt) : today;
+  const hiddenDate = product.hiddenAt ? toSeoulDate(product.hiddenAt) : null;
+  // 내린 날이 오늘보다 앞일 때만 그 날로 자른다(오늘보다 뒤면 오늘, 서버의 min(내린 날, 오늘)).
+  const end = hiddenDate !== null && hiddenDate < today ? hiddenDate : today;
   const start = toSeoulDate(product.listedAt);
   return end < start ? start : end;
 }

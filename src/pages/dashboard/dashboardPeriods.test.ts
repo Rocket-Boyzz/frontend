@@ -132,6 +132,29 @@ describe('ROC-54 상품의 운영 기간 끝: 내린 상품은 내린 날, 진�
     );
   });
 
+  it('hiddenAt이 오늘보다 뒤면(브라우저 시계가 느림) 끝은 오늘이다(서버 KstDateRange.operatingPeriod의 min(내린 날, 오늘))', () => {
+    expect(operatingEndDate({ listedAt: LISTED, hiddenAt: '2026-10-27T03:00:00Z' }, TODAY)).toBe(
+      '2026-10-25',
+    );
+    // 내린 날이 오늘과 같으면 그대로, 내일 0시(Asia/Seoul)면 오늘로 자른다
+    expect(operatingEndDate({ listedAt: LISTED, hiddenAt: '2026-10-25T14:59:59Z' }, TODAY)).toBe(
+      '2026-10-25',
+    );
+    expect(operatingEndDate({ listedAt: LISTED, hiddenAt: '2026-10-25T15:00:00Z' }, TODAY)).toBe(
+      '2026-10-25',
+    );
+  });
+
+  it('hiddenAt이 오늘보다 뒤여도 기간 선택지는 오늘까지만 만든다', () => {
+    expect(
+      productPeriodOptions({ listedAt: LISTED, hiddenAt: '2026-10-30T03:00:00Z' }, TODAY),
+    ).toEqual([
+      { id: 'all', from: '2026-10-05', to: '2026-10-25' },
+      { id: 'last-2-weeks', from: '2026-10-12', to: '2026-10-25' },
+      { id: 'last-week', from: '2026-10-19', to: '2026-10-25' },
+    ]);
+  });
+
   it('끝이 진열일보다 앞서면(시계 차이) 진열일 하루로 본다(서버 KstDateRange와 같다)', () => {
     expect(operatingEndDate({ listedAt: LISTED, hiddenAt: '2026-10-04T10:00:00Z' }, TODAY)).toBe(
       '2026-10-05',
