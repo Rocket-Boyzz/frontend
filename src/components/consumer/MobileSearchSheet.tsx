@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { Icon, ModalFrame } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import { useCloseAtDesktopWidth } from './useCloseAtDesktopWidth';
 import { SearchField } from './SearchField';
 
 export interface MobileSearchSheetProps {
@@ -20,6 +21,7 @@ export interface MobileSearchSheetProps {
  * 최근 검색어·추천은 근거가 없어 두지 않는다.
  */
 export function MobileSearchSheet({ keyword, onSubmit, onClose }: MobileSearchSheetProps) {
+  useCloseAtDesktopWidth(onClose);
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 

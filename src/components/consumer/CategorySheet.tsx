@@ -5,6 +5,7 @@ import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categ
 import { shopCategoryPath } from '../shop/productPaths';
 import { Icon, ModalFrame, TabChip } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import { useCloseAtDesktopWidth } from './useCloseAtDesktopWidth';
 
 export interface CategorySheetProps {
   /** GET /categories 응답의 items(평평한 목록). */
@@ -20,6 +21,7 @@ export interface CategorySheetProps {
  * 대화상자 동작(포커스 가두기·Esc·배경 스크롤 막기)은 ModalFrame이 맡는다.
  */
 export function CategorySheet({ categories, onClose }: CategorySheetProps) {
+  useCloseAtDesktopWidth(onClose);
   const [activeMiddleId, setActiveMiddleId] = useState<number>();
   const titleId = useId();
 
