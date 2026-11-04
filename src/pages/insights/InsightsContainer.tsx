@@ -10,7 +10,7 @@ export interface InsightsContainerProps {
 }
 
 /**
- * SCR-023 AI 인사이트 탭 연결(ROC-61). 상품·기간·지표는 대시보드와 같은 목 조회(useProductMetrics)를 쓰고,
+ * SCR-023 AI 인사이트 탭 연결(ROC-61). 상품·기간·지표는 대시보드와 같은 조회(useProductMetrics, 지표는 실제 API·상품 목록은 목)를 쓰고,
  * 리포트는 접수(202 + jobId) → 2초 간격 작업 조회 흐름(useInsightJob)을 목 API로 돌린다.
  * 인사이트 연동은 ROC-62, 재시도 연동은 ROC-63·64. 이 탭에는 추이 단위 선택이 없어 지표는 주별로 조회한다.
  */
