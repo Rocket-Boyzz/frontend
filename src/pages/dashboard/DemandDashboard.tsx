@@ -47,7 +47,7 @@ export interface DemandDashboardProps {
   onPeriodChange: (periodId: string) => void;
   unit: TrendUnit;
   onUnitChange: (unit: TrendUnit) => void;
-  /** 지표 응답(BE-API §10 + ADR-029 제안 필드). */
+  /** 지표 응답(BE-API §10, 실제 API). proposed(ADR-029 제안 필드)는 서버에 아직 없어 보통 비어 있다. */
   metrics: ProductMetrics | undefined;
   /** 상품 목록을 처음 불러오는 중. 화면 전체를 자리표시로 그린다(Figma 200:4267). */
   isLoading?: boolean;
@@ -73,7 +73,7 @@ function Responsive({ long, short }: { long: string; short?: string }) {
 }
 
 /**
- * SCR-023 수요 검증 대시보드 상단과 핵심 지표(ROC-53).
+ * SCR-023 수요 검증 대시보드 상단과 핵심 지표(ROC-53). 값은 실제 지표 API 응답(ROC-58)이고, 상품 목록만 아직 목이다(ROC-54).
  * 상품 요약·상품/기간/추이 단위 선택·한 줄 요약·핵심 지표 카드까지 그린다.
  * 추이 차트·고객군(ROC-55)은 카드 아래에 이어 붙인다. 수집 데이터가 없으면 카드 대신 안내를,
  * 표본이 30명 미만이면 카드 위에 판정 보류 안내를 그린다(ROC-57).
