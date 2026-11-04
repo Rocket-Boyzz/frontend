@@ -322,6 +322,21 @@ describe('ROC-47 SCR-016 빈 결과·불러오는 중·오류', () => {
   });
 });
 
+describe('ROC-47 SCR-016 목록 다시 받기 실패', () => {
+  it('받아 둔 목록은 그대로 두고 최신이 아닐 수 있다는 안내와 다시 시도를 보인다', () => {
+    const onRetry = vi.fn();
+    renderPage({ refreshError: { requestId: 'req_7f3c21' }, onRetry });
+
+    expect(screen.getByText(/목록을 새로 불러오지 못했어요/)).toBeInTheDocument();
+    expect(screen.getByText(/req_7f3c21/)).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: '우리 회사 상품 목록' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '상태별 건수' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('ROC-47 SCR-016 진열 중 수정 요청은 만들지 않는다(BR-018)', () => {
   it('"수정 요청"·"수정 검수 중"·"요청 내용 보기"가 어디에도 없다', () => {
     renderPage();

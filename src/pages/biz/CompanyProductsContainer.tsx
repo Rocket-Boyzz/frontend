@@ -16,6 +16,7 @@ export interface CompanyProductsContainerProps {
  * 기업 관리자 페이지의 상품·진열 요청 탭(SCR-016) 연결. 데이터는 아직 목이다(ROC-47, 연동 ROC-48).
  * 상태별 건수는 기업용 건수 API가 없어 받은 목록에서 센다. 목록이 여러 쪽이 되면 지금 값은 맞지 않다.
  * 진열 중단에 성공하면 목록을 다시 받아 진열 상태를 맞춘다.
+ * 이미 받은 목록이 있으면 다시 받는 데 실패해도 오류 화면으로 바꾸지 않고, 목록 위에 작은 안내만 보인다.
  */
 export function CompanyProductsContainer({
   source = mockCompanyProductsSource,
@@ -39,7 +40,9 @@ export function CompanyProductsContainer({
       rows={rows}
       counts={rows && countCompanyProducts(rows)}
       isLoading={listQuery.isPending}
-      error={listQuery.isError ? toLoadError(listQuery.error) : undefined}
+      // 전체 오류는 받은 목록이 없을 때만 보인다. 받아 둔 목록이 있으면(진열 중단 뒤 다시 받기 실패 등) 그대로 둔다.
+      error={rows || !listQuery.isError ? undefined : toLoadError(listQuery.error)}
+      refreshError={rows && listQuery.isError ? (toLoadError(listQuery.error) ?? {}) : undefined}
       onRetry={() => void listQuery.refetch()}
       onHide={handleHide}
     />

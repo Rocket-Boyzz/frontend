@@ -25,6 +25,9 @@ import type {
 import { DisplayStatusBadge, RequestStatusBadge } from './ProductStatusBadge';
 
 const LOAD_ERROR_MESSAGE = '상품 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+/** 목록을 다시 받지 못했을 때(Figma에 없음). 진열 중단은 이미 적용됐을 수 있어 지금 보이는 상태가 최신이 아닐 수 있다고 알린다. */
+const REFRESH_FAILED_MESSAGE =
+  '목록을 새로 불러오지 못했어요. 지금 보이는 내용이 최신이 아닐 수 있어요. 다시 시도해 주세요.';
 const HIDE_FAILED_MESSAGE = '진열을 중단하지 못했어요. 잠시 후 다시 시도해 주세요.';
 const NO_DATE = '—';
 const DRAFT_DATE_NOTE = '임시 저장';
@@ -55,6 +58,8 @@ export interface CompanyProductsPageProps {
   counts?: CompanyProductCounts;
   isLoading?: boolean;
   error?: LoadError;
+  /** 받아 둔 목록이 있는 채로 다시 받기에 실패했다(진열 중단 뒤 등). 목록은 그대로 두고 작은 안내만 보인다. */
+  refreshError?: LoadError;
   onRetry?: () => void;
   /**
    * 진열 중단 확인을 눌렀을 때. 내리기 API(PATCH /company/products/{productId}, api/companyProducts.ts hideCompanyProduct)를 부른다.
@@ -422,6 +427,7 @@ export function CompanyProductsPage({
   counts,
   isLoading = false,
   error,
+  refreshError,
   onRetry,
   onHide,
   initialHideDraftId,
@@ -520,6 +526,21 @@ export function CompanyProductsPage({
             요청 상태와 진열 상태를 나눠 표시합니다
           </p>
         </div>
+        {rows && refreshError && (
+          <Notice
+            tone="warn"
+            requestId={refreshError.requestId}
+            actions={
+              onRetry && (
+                <Button size="sm" onClick={onRetry}>
+                  다시 시도
+                </Button>
+              )
+            }
+          >
+            {REFRESH_FAILED_MESSAGE}
+          </Notice>
+        )}
         {renderList()}
         {rows && rows.length > 0 && !error && (
           <Notice className="max-xl:hidden">

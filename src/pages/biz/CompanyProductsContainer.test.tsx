@@ -135,6 +135,27 @@ describe('ROC-47 상품·진열 요청 탭의 조회 상태', () => {
     expect(await screen.findByText('아직 등록한 상품이 없어요')).toBeInTheDocument();
   });
 
+  it('진열 중단 뒤 목록을 다시 받는 데 실패해도 받아 둔 목록을 지우지 않고 작은 안내만 보인다', async () => {
+    let attempt = 0;
+    renderWithSource({
+      load: () =>
+        ++attempt === 1
+          ? Promise.resolve([...MOCK_COMPANY_PRODUCT_ROWS])
+          : Promise.reject(new Error('network')),
+      hide: () => Promise.resolve({ status: 'hidden' }),
+    });
+    const table = await screen.findByRole('table', { name: '우리 회사 상품 목록' });
+    fireEvent.click(within(table).getByRole('button', { name: `${LISTED.name} 진열 중단` }));
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '진열 중단' }));
+
+    expect(await screen.findByText(/목록을 새로 불러오지 못했어요/)).toBeInTheDocument();
+    // 전체 오류 화면으로 바뀌지 않고 목록·건수가 그대로다.
+    expect(screen.getByRole('table', { name: '우리 회사 상품 목록' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '상태별 건수' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('내리기가 거부되면 모달이 열린 채 서버 안내를 보이고 목록은 그대로다', async () => {
     const load = vi.fn(() => Promise.resolve([...MOCK_COMPANY_PRODUCT_ROWS]));
     renderWithSource({
