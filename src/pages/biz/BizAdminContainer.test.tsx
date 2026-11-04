@@ -9,6 +9,12 @@ function tabs() {
   return within(screen.getByRole('group', { name: '기업 관리자 메뉴' }));
 }
 
+/**
+ * 조건을 여러 번 바꿔 다시 조회하는 테스트의 제한 시간. 혼자 돌리면 2초 안팎이지만 전체 테스트를 병렬로 돌리면 앱 전체를 그리는 질의가
+ * 느려져 기본 5초를 넘기는 일이 있었다(ROC-58 검증 중 확인). 실제로 기다리는 시간은 그대로이고 상한만 늘린다.
+ */
+const MULTI_STEP_TEST_TIMEOUT_MS = 20_000;
+
 describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
   // 지표는 실제 API(ROC-58)를 부른다. 가짜 서버가 서버 응답 모양(proposed 없음)으로 답한다.
   let server: ReturnType<typeof serveDashboardMetrics>;
@@ -77,103 +83,116 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     );
   });
 
-  it('ROC-61: ?tab=insights면 판정 카드와 리포트 칸을 보이고, 리포트 만들기를 누르면 생성 중을 거쳐 리포트가 나온다', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
-      expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
-      const panel = within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' }));
-      // 서버 판정 카드(proposed.judgements)는 서버 응답에 아직 없어 그리지 않는다.
-      expect(screen.queryByRole('list', { name: '서버 판정' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
+  it(
+    'ROC-61: ?tab=insights면 판정 카드와 리포트 칸을 보이고, 리포트 만들기를 누르면 생성 중을 거쳐 리포트가 나온다',
+    async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
+        expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
+        const panel = within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' }));
+        // 서버 판정 카드(proposed.judgements)는 서버 응답에 아직 없어 그리지 않는다.
+        expect(screen.queryByRole('list', { name: '서버 판정' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
 
-      fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
-      expect(panel.getByRole('button', { name: '생성 중…' })).toBeDisabled();
-      await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
-      expect(panel.getByText(/^실행 ID run-/)).toBeInTheDocument();
-      await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
-      expect(panel.getByText('한 줄 결론')).toBeInTheDocument();
-      expect(panel.getByRole('button', { name: '다시 만들기' })).toBeInTheDocument();
+        fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
+        expect(panel.getByRole('button', { name: '생성 중…' })).toBeDisabled();
+        await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
+        expect(panel.getByText(/^실행 ID run-/)).toBeInTheDocument();
+        await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
+        expect(panel.getByText('한 줄 결론')).toBeInTheDocument();
+        expect(panel.getByRole('button', { name: '다시 만들기' })).toBeInTheDocument();
 
-      // 상품을 바꾸면 그 상품은 아직 요청 전이다
+        // 상품을 바꾸면 그 상품은 아직 요청 전이다
+        fireEvent.change(screen.getByLabelText('상품'), {
+          target: { value: MOCK_COMPANY_PRODUCTS[1].id },
+        });
+        expect(
+          await within(
+            await screen.findByRole('region', { name: 'AI 인사이트 리포트' }),
+          ).findByRole('button', { name: '리포트 만들기' }),
+        ).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+    MULTI_STEP_TEST_TIMEOUT_MS,
+  );
+
+  it(
+    '추이 단위·기간·상품을 바꾸면 지표를 다시 불러와 바뀌고, 그동안 조건 선택과 포커스는 그대로다',
+    async () => {
+      // 단위를 바꾸면 값이 바뀌는지 보이도록 일별 전환율만 다르게 돌려준다.
+      server.restore();
+      server = serveDashboardMetrics((request) => {
+        const body = metricsWireBody(request.productId, request.from, request.to, request.unit);
+        return (
+          body && {
+            status: 200,
+            data: { ...body, conversionRate: request.unit === 'day' ? 0.2 : 0.332 },
+          }
+        );
+      });
+      renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
+      const conversion = async () =>
+        within(await screen.findByRole('group', { name: '가상 구매 전환율' }));
+      expect((await conversion()).getByText('33.2%')).toBeInTheDocument();
+
+      const daily = screen.getByRole('button', { name: '일별' });
+      daily.focus();
+      fireEvent.click(daily);
+      expect(screen.getByText('지표를 불러오는 중')).toBeInTheDocument();
+      expect(daily).toHaveFocus();
+      expect(daily).toHaveAttribute('aria-pressed', 'true');
+      expect((await conversion()).getByText('20.0%')).toBeInTheDocument();
+      expect(screen.queryByText('33.2%')).not.toBeInTheDocument();
+      expect(screen.getByText('일 단위 · Asia/Seoul 기준')).toBeInTheDocument();
+      expect(daily).toHaveFocus();
+
+      const period = screen.getByLabelText('기간');
+      period.focus();
+      fireEvent.change(period, { target: { value: 'last-week' } });
+      expect(period).toHaveFocus();
+      expect(
+        within(await screen.findByRole('group', { name: '조회한 사람 (표본 수)' })).getByText(
+          '71명',
+        ),
+      ).toBeInTheDocument();
+
       fireEvent.change(screen.getByLabelText('상품'), {
         target: { value: MOCK_COMPANY_PRODUCTS[1].id },
       });
       expect(
-        await within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' })).findByRole(
-          'button',
-          { name: '리포트 만들기' },
-        ),
+        screen.getByRole('heading', { name: MOCK_COMPANY_PRODUCTS[1].name }),
       ).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('추이 단위·기간·상품을 바꾸면 지표를 다시 불러와 바뀌고, 그동안 조건 선택과 포커스는 그대로다', async () => {
-    // 단위를 바꾸면 값이 바뀌는지 보이도록 일별 전환율만 다르게 돌려준다.
-    server.restore();
-    server = serveDashboardMetrics((request) => {
-      const body = metricsWireBody(request.productId, request.from, request.to, request.unit);
-      return (
-        body && {
-          status: 200,
-          data: { ...body, conversionRate: request.unit === 'day' ? 0.2 : 0.332 },
-        }
+      await conversion();
+      expect(server.calls.at(-1)?.url).toContain(
+        `/company/products/${MOCK_COMPANY_PRODUCTS[1].id}/metrics`,
       );
-    });
-    renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
-    const conversion = async () =>
-      within(await screen.findByRole('group', { name: '가상 구매 전환율' }));
-    expect((await conversion()).getByText('33.2%')).toBeInTheDocument();
+    },
+    MULTI_STEP_TEST_TIMEOUT_MS,
+  );
 
-    const daily = screen.getByRole('button', { name: '일별' });
-    daily.focus();
-    fireEvent.click(daily);
-    expect(screen.getByText('지표를 불러오는 중')).toBeInTheDocument();
-    expect(daily).toHaveFocus();
-    expect(daily).toHaveAttribute('aria-pressed', 'true');
-    expect((await conversion()).getByText('20.0%')).toBeInTheDocument();
-    expect(screen.queryByText('33.2%')).not.toBeInTheDocument();
-    expect(screen.getByText('일 단위 · Asia/Seoul 기준')).toBeInTheDocument();
-    expect(daily).toHaveFocus();
+  it(
+    'ROC-55: 추이 단위·기간을 바꾸면 기간별 추이와 고객군이 다시 그려진다',
+    async () => {
+      renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
+      const chart = async () => within(await screen.findByRole('group', { name: '기간별 추이' }));
+      expect((await chart()).getAllByText('1주차').length).toBeGreaterThan(0);
 
-    const period = screen.getByLabelText('기간');
-    period.focus();
-    fireEvent.change(period, { target: { value: 'last-week' } });
-    expect(period).toHaveFocus();
-    expect(
-      within(await screen.findByRole('group', { name: '조회한 사람 (표본 수)' })).getByText('71명'),
-    ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '일별' }));
+      expect((await chart()).getAllByText('10/5').length).toBeGreaterThan(0);
+      expect(screen.getByText('일 단위 · Asia/Seoul 기준')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('상품'), {
-      target: { value: MOCK_COMPANY_PRODUCTS[1].id },
-    });
-    expect(
-      screen.getByRole('heading', { name: MOCK_COMPANY_PRODUCTS[1].name }),
-    ).toBeInTheDocument();
-    await conversion();
-    expect(server.calls.at(-1)?.url).toContain(
-      `/company/products/${MOCK_COMPANY_PRODUCTS[1].id}/metrics`,
-    );
-  });
-
-  it('ROC-55: 추이 단위·기간을 바꾸면 기간별 추이와 고객군이 다시 그려진다', async () => {
-    renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
-    const chart = async () => within(await screen.findByRole('group', { name: '기간별 추이' }));
-    expect((await chart()).getAllByText('1주차').length).toBeGreaterThan(0);
-
-    fireEvent.click(screen.getByRole('button', { name: '일별' }));
-    expect((await chart()).getAllByText('10/5').length).toBeGreaterThan(0);
-    expect(screen.getByText('일 단위 · Asia/Seoul 기준')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('기간'), { target: { value: 'last-week' } });
-    await screen.findByText('지표를 불러오는 중');
-    expect((await chart()).queryAllByText('10/5')).toHaveLength(0);
-    expect((await chart()).getAllByText('10/19').length).toBeGreaterThan(0);
-    const forest = within(screen.getByRole('group', { name: '고객군별 반응 · 연령대 · 성별' }));
-    expect(forest.getByText('48.1% · 27명')).toBeInTheDocument();
-  });
+      fireEvent.change(screen.getByLabelText('기간'), { target: { value: 'last-week' } });
+      await screen.findByText('지표를 불러오는 중');
+      expect((await chart()).queryAllByText('10/5')).toHaveLength(0);
+      expect((await chart()).getAllByText('10/19').length).toBeGreaterThan(0);
+      const forest = within(screen.getByRole('group', { name: '고객군별 반응 · 연령대 · 성별' }));
+      expect(forest.getByText('48.1% · 27명')).toBeInTheDocument();
+    },
+    MULTI_STEP_TEST_TIMEOUT_MS,
+  );
 
   it('기간 선택지는 고른 상품의 운영 기간 안이고, 상품을 바꾸면 그 상품의 운영 기간 전체로 돌아간다', async () => {
     renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
