@@ -172,12 +172,64 @@ describe('getProductMetrics (ROC-58)', () => {
     expect(metrics.proposed).toBeUndefined();
   });
 
+  it.each([1.5, 10])(
+    'ROC-58: 전환율 %f처럼 1을 넘는 값도 받는다(조회 범위 밖에서 조회한 구매자 때문에 구매자가 조회자보다 많을 수 있다)',
+    async (rate) => {
+      const body = metricsBody();
+      server = mockApi(() => ({
+        status: 200,
+        data: {
+          ...body,
+          core: { ...body.core, uniqueViewers: 2, uniqueBuyers: 3 },
+          conversionRate: rate,
+          segments: {
+            ...body.segments,
+            ageGroup: [
+              { ...body.segments.ageGroup[0], uniqueViewers: 1, uniqueBuyers: 3, rate: 3 },
+            ],
+          },
+        },
+      }));
+
+      const metrics = await getProductMetrics(PRODUCT_ID, QUERY);
+
+      expect(metrics.conversionRate).toBe(rate);
+      expect(metrics.segments.ageGroup[0].rate).toBe(3);
+    },
+  );
+
   it.each([
     ['핵심 지표가 빠짐', { ...metricsBody(), core: undefined }],
     ['핵심 지표가 음수', { ...metricsBody(), core: { ...metricsBody().core, views: -1 } }],
     ['핵심 지표가 소수', { ...metricsBody(), core: { ...metricsBody().core, uniqueBuyers: 1.5 } }],
     ['전환율이 문자열', { ...metricsBody(), conversionRate: '0.332' }],
-    ['전환율이 1 초과', { ...metricsBody(), conversionRate: 33.2 }],
+    ['전환율이 음수', { ...metricsBody(), conversionRate: -0.1 }],
+    ['전환율이 NaN', { ...metricsBody(), conversionRate: Number.NaN }],
+    ['전환율이 Infinity', { ...metricsBody(), conversionRate: Number.POSITIVE_INFINITY }],
+    [
+      '고객군 rate가 음수',
+      {
+        ...metricsBody(),
+        segments: {
+          ...metricsBody().segments,
+          ageGroup: [{ ...metricsBody().segments.ageGroup[0], rate: -1 }],
+        },
+      },
+    ],
+    [
+      '고객군 rate가 문자열',
+      {
+        ...metricsBody(),
+        segments: {
+          ...metricsBody().segments,
+          gender: [{ ...metricsBody().segments.gender[0], rate: '1.5' }],
+        },
+      },
+    ],
+    [
+      '추이 칸 전환율이 1 초과(추이는 칸의 조회자 안에서만 세어 1을 넘지 않는다)',
+      { ...metricsBody(), trend: [{ ...metricsBody().trend[0], conversionRate: 1.5 }] },
+    ],
     ['전환율 키가 없음(null이 아님)', { ...metricsBody(), conversionRate: undefined }],
     [
       '단위가 day·week가 아님',

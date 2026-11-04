@@ -14,7 +14,8 @@ import { getJson } from './client';
  * 400 INVALID_RANGE(날짜 형식·순서), 400 INVALID_INPUT(unit).
  *
  * 응답 규칙(backend ADR dashboard-core-metrics·trend·segments·small-sample):
- * - 비율은 0~1 JSON 숫자(소수 셋째 자리 HALF_UP)이고 분모(고유 조회자)가 0이면 null이다. 화면이 다시 반올림하지 않는다.
+ * - 비율은 JSON 숫자(소수 셋째 자리 HALF_UP)이고 분모(고유 조회자)가 0이면 null이다. 화면이 다시 반올림하지 않는다.
+ *   core.conversionRate·segments[].rate는 1을 넘을 수 있고(조회 범위 밖에서 조회한 구매자), 추이 칸 전환율만 0~1이다.
  * - 데이터 없음이면 core는 모두 0(smallSample true), conversionRate null, trend 빈 배열, segments는 빈 배열 세 개다.
  *   그 밖에는 고객군이 5·2·10칸으로 고정이고 0명 칸도 빠지지 않는다.
  * - range는 서버가 실제 계산한 기간이라 요청과 다를 수 있다(운영 기간과 겹치는 부분만).
@@ -55,12 +56,21 @@ function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
-function isRatio(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+/**
+ * 전환율·고객군 rate(고유 구매자 ÷ 고유 조회자). 1을 넘을 수 있다: 구매자는 조회 범위 밖에서 조회했어도 범위 안에서
+ * 구매하면 세므로 구매자가 조회자보다 많을 수 있고, backend ConversionRate는 그 값(1.5, 10)을 그대로 준다.
+ * 그래서 유한한 0 이상 수 또는 null만 확인한다.
+ */
+function isNullableRate(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
 }
 
-function isNullableRatio(value: unknown): value is number | null {
-  return value === null || isRatio(value);
+/**
+ * 추이 칸 전환율. 칸의 조회자 중 전환한 사람만 세므로(backend TrendCells·ProductMetricsQuery TREND_SQL) 0~1이 보장된다.
+ * 그래서 1 초과는 형식 오류로 본다.
+ */
+function isNullableTrendRatio(value: unknown): value is number | null {
+  return isNullableRate(value) && (value === null || value <= 1);
 }
 
 function isTrendUnit(value: unknown): value is TrendUnit {
@@ -104,7 +114,7 @@ function readTrendPoint(value: unknown): TrendPoint | null {
     !isCount(value.purchases) ||
     !isCount(value.uniqueViewers) ||
     !isCount(value.uniqueBuyers) ||
-    !isNullableRatio(value.conversionRate) ||
+    !isNullableTrendRatio(value.conversionRate) ||
     !(value.days === undefined || isCount(value.days)) ||
     !isOptionalBoolean(value.smallSample)
   ) {
@@ -128,7 +138,7 @@ function readSegment(value: unknown): SegmentMetric | null {
     !isNonEmptyString(value.group) ||
     !isCount(value.uniqueViewers) ||
     !isCount(value.uniqueBuyers) ||
-    !isNullableRatio(value.rate) ||
+    !isNullableRate(value.rate) ||
     typeof value.smallSample !== 'boolean'
   ) {
     return null;
@@ -178,7 +188,7 @@ export function parseProductMetrics(data: unknown, status: number): ProductMetri
     !core ||
     // 분모가 0이면 키는 있고 값이 null이다. 키가 없으면 형식 오류로 본다.
     !('conversionRate' in data) ||
-    !isNullableRatio(data.conversionRate) ||
+    !isNullableRate(data.conversionRate) ||
     !trend ||
     !segments
   ) {

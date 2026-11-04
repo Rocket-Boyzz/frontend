@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, type MockApiReply } from '../../test/mockApi';
 import { renderDashboard } from '../../test/renderDashboard';
@@ -230,6 +230,34 @@ function renderAndText() {
     unmount: view.unmount,
   };
 }
+
+describe('ROC-58 1을 넘는 비율', () => {
+  // backend ConversionRate: 구매자가 조회 범위 밖에서 조회한 소비자일 수 있어 전환율이 1을 넘는 값(1.5, 10)도 정상이다.
+  it('ROC-58: 전환율 1.5는 150.0%로, 고객군 rate 3은 300.0%로 그리고 고객군 축이 그 값까지 늘어난다', async () => {
+    const body = firstMetrics();
+    serveWith({
+      ...body,
+      core: { views: 9, purchases: 4, uniqueViewers: 2, uniqueBuyers: 3, smallSample: true },
+      conversionRate: 1.5,
+      segments: {
+        ...body.segments,
+        ageGroup: body.segments.ageGroup.map((item) =>
+          item.group === '20대'
+            ? { ...item, uniqueViewers: 1, uniqueBuyers: 3, rate: 3, smallSample: true }
+            : item,
+        ),
+      },
+    });
+    await openDashboard();
+
+    const conversion = within(await screen.findByRole('group', { name: '가상 구매 전환율' }));
+    expect(conversion.getByText('150.0%')).toBeInTheDocument();
+    const forest = within(screen.getByRole('group', { name: '고객군별 반응 · 연령대 · 성별' }));
+    expect(forest.getByText('300.0% · 1명')).toBeInTheDocument();
+    // 고객군 축은 가장 큰 값(300%)까지 눈금을 그린다
+    expect(screen.getByTestId('forest-plot')).toHaveTextContent('300%');
+  });
+});
 
 describe('ROC-58 지표 조회 오류', () => {
   const RETRY = '다시 시도';
