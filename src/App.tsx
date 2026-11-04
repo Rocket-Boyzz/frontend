@@ -71,7 +71,7 @@ export default function App({ devRoutes }: AppProps) {
         />
       </Route>
 
-      {/* 장보기 목록·상품 상세는 API에 연결했다(ROC-32). 분류·검색 UI는 ROC-35(주소 쿼리로 연결), 조건 조회는 ROC-36, 담기·구매는 ROC-38·34. */}
+      {/* 장보기 목록·상품 상세는 API에 연결했다(ROC-32). 분류·검색 UI와 조건 조회는 ROC-35(주소 쿼리), 분류 API 연동은 ROC-36, 담기·구매는 ROC-38·34. */}
       <Route element={<RoleGuard group="consumerShop" allowedRoles={SHOP_VIEWERS} />}>
         <Route path={ROUTES.shop.path} element={<ShopContainer />} />
         <Route path={ROUTES.shopProduct.path} element={<ProductDetailContainer />} />

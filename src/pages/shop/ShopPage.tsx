@@ -121,7 +121,7 @@ function SkeletonCards({ count, mobileCount }: { count: number; mobileCount: num
  * SCR-006 장보기(Figma 97:116 데스크톱, 102:1054 모바일 390). 출시 예정·기존 상품을 한 목록에 섞어 보여 준다(FR-023).
  * 검색어가 있으면 검색 결과 화면(97:251)이다: 제목이 “검색어” 검색 결과로 바뀌고 상품 수는 제목 아래에 둔다.
  * 조건(검색어·분류)에 맞는 상품이 없으면 "조건에 맞는 상품이 없습니다."와 분류 바로가기를 보여 준다.
- * 검색·분류 조건은 주소 쿼리에서 읽어 props로 넘긴다(ShopContainer). 조회 연동은 ROC-32·36.
+ * 검색·분류 조건은 주소 쿼리에서 읽어 props로 넘긴다(ShopContainer). 목록 조회 연동은 ROC-32·35.
  * Figma의 정렬 선택(97:175 '신상 먼저')은 정렬 UI를 두지 않기로 한 결정에 따라 만들지 않았다.
  */
 export function ShopPage({
