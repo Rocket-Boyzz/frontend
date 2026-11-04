@@ -160,7 +160,7 @@ describe('자사 상품 목록 한 쪽 조회 (ROC-54)', () => {
     expect(page.nextCursor).toBe('next-1');
   });
 
-  it('ROC-54: 대표 이미지·분류가 없으면 null로 받는다(분류가 없는 상품은 빈 문자열도 null이다)', async () => {
+  it('ROC-54: 대표 이미지·분류가 없으면 null로 받는다', async () => {
     server = mockApi(() => ({
       status: 200,
       data: {
@@ -329,17 +329,47 @@ describe('자사 상품 목록 전체 받기 (ROC-54)', () => {
     expect(server.calls.length).toBeLessThanOrEqual(2);
   });
 
-  it(`ROC-54: 쪽 수 한도(${COMPANY_PRODUCT_PAGE_LIMIT}쪽)를 넘으면 받은 만큼만 돌려준다`, async () => {
+  it(`ROC-54: 쪽 수 한도(${COMPANY_PRODUCT_PAGE_LIMIT}쪽)에 닿으면 잘린 목록을 돌려주지 않고 UNEXPECTED_RESPONSE로 실패한다`, async () => {
     let page = 0;
     server = mockApi(() => {
       page += 1;
       return { status: 200, data: { items: [LISTED_ITEM], nextCursor: `c${page}` } };
     });
 
-    const products = await getAllCompanyProducts();
-
+    await expect(getAllCompanyProducts()).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
     expect(server.calls).toHaveLength(COMPANY_PRODUCT_PAGE_LIMIT);
-    expect(products).toHaveLength(COMPANY_PRODUCT_PAGE_LIMIT);
+  });
+
+  it('ROC-54: 한도 쪽이 마지막이면(nextCursor null) 한도만큼 받아도 정상이다', async () => {
+    let page = 0;
+    server = mockApi(() => {
+      page += 1;
+      const isLast = page === COMPANY_PRODUCT_PAGE_LIMIT;
+      return {
+        status: 200,
+        data: { items: [LISTED_ITEM], nextCursor: isLast ? null : `c${page}` },
+      };
+    });
+
+    await expect(getAllCompanyProducts()).resolves.toHaveLength(COMPANY_PRODUCT_PAGE_LIMIT);
+  });
+
+  it('ROC-54: 이미 받은 cursor가 돌아오면(A→B→A 순환) 한 바퀴 돌기 전에 UNEXPECTED_RESPONSE로 멈춘다', async () => {
+    const cursors = ['A', 'B', 'A'];
+    let call = 0;
+    server = mockApi(() => {
+      const nextCursor = cursors[call];
+      call += 1;
+      return { status: 200, data: { items: [LISTED_ITEM], nextCursor } };
+    });
+
+    await expect(getAllCompanyProducts()).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
+    // 첫 쪽(→A), A 쪽(→B), B 쪽(→A)에서 이미 본 A가 되돌아와 멈춘다
+    expect(server.calls).toHaveLength(3);
   });
 
   it('ROC-54: 요청을 취소하면 다음 쪽을 부르지 않는다', async () => {

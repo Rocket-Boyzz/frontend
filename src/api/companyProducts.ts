@@ -81,6 +81,7 @@ export const COMPANY_PRODUCT_PAGE_SIZE = 100;
 /**
  * 전체 받기에서 이어 받는 최대 쪽 수. 서버가 끝나지 않는 cursor를 돌려줘도 무한히 받지 않게 하는 안전장치다.
  * 100개씩 50쪽(5,000건)이면 선택 칸에 담기에도 이미 많아, 이 한도에 닿는 일은 없는 것으로 본다.
+ * 닿으면 받은 만큼만 돌려주지 않고 실패한다(getAllCompanyProducts).
  */
 export const COMPANY_PRODUCT_PAGE_LIMIT = 50;
 
@@ -176,12 +177,14 @@ export function getCompanyProductsPage(
  * 자사 상품을 모두 받는다. nextCursor가 null이 될 때까지 받은 cursor를 그대로 보내 이어 받고 순서(최근 진열 먼저)를 지킨다.
  * 상품 선택 칸(대시보드·AI 인사이트 탭)이 모든 상품을 담아야 하고 상품 수가 많지 않아(backend ADR) 첫 쪽만 받거나 "더 보기"를 두지 않는다.
  * 중간 쪽이 실패하면 받아 둔 쪽을 버리고 그 오류로 실패한다(일부 목록으로 상품이 빠진 채 보이지 않게).
- * 같은 cursor가 되돌아오면(끝나지 않는 목록) UNEXPECTED_RESPONSE로 멈추고, 쪽 수 한도에 닿으면 받은 만큼만 돌려준다.
+ * 이미 받은 cursor가 되돌아오거나(순환) 쪽 수 한도에 닿고도 다음 쪽이 남아 있으면(끝나지 않는 목록, 잘린 목록)
+ * UNEXPECTED_RESPONSE로 실패한다. 일부 목록을 정상처럼 돌려주지 않는다.
  */
 export async function getAllCompanyProducts(
   signal?: AbortSignal,
 ): Promise<CompanyProductListItem[]> {
   const products: CompanyProductListItem[] = [];
+  const seenCursors = new Set<string>();
   let cursor: string | undefined;
   for (let page = 0; page < COMPANY_PRODUCT_PAGE_LIMIT; page += 1) {
     // 화면을 떠나 취소됐으면 다음 쪽을 부르지 않는다(AbortError로 끝나고 TanStack Query는 이를 오류로 보이지 않는다).
@@ -192,8 +195,11 @@ export async function getAllCompanyProducts(
     );
     products.push(...result.items);
     if (result.nextCursor === null) return products;
-    if (result.nextCursor === cursor) throw unexpectedResponseError(200);
+    // 이미 받은 cursor가 다시 오면(A→B→A 같은 순환) 같은 쪽을 계속 받게 되므로 형식 오류로 본다.
+    if (seenCursors.has(result.nextCursor)) throw unexpectedResponseError(200);
+    seenCursors.add(result.nextCursor);
     cursor = result.nextCursor;
   }
-  return products;
+  // 한도까지 받았는데도 다음 쪽이 남았다. 잘린 목록을 정상처럼 보이면 상품이 선택 칸에서 빠지므로 실패로 본다.
+  throw unexpectedResponseError(200);
 }
