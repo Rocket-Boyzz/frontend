@@ -131,7 +131,8 @@ function readListItem(value: unknown): CompanyProductListItem | null {
     status: value.status,
     listedAt: value.listedAt,
     hiddenAt: value.hiddenAt,
-    categoryPath: value.categoryPath,
+    // 카테고리 이름이 빈 문자열이면 backend concat_ws가 빈 문자열을 준다(스키마가 막지 않는다). 분류 없음과 같게 null로 둔다.
+    categoryPath: value.categoryPath === '' ? null : value.categoryPath,
     mainImageUrl: value.mainImageUrl,
     productDraftId: value.productDraftId,
   };

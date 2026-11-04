@@ -160,6 +160,17 @@ describe('자사 상품 목록 한 쪽 조회 (ROC-54)', () => {
     expect(page.nextCursor).toBe('next-1');
   });
 
+  it('ROC-54: 분류 경로가 빈 문자열이면 null로 받는다(카테고리 이름이 빈 문자열이면 backend concat_ws가 빈 문자열을 준다)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { items: [{ ...LISTED_ITEM, categoryPath: '' }], nextCursor: null },
+    }));
+
+    const page = await getCompanyProductsPage();
+
+    expect(page.items[0].categoryPath).toBeNull();
+  });
+
   it('ROC-54: 대표 이미지·분류가 없으면 null로 받는다', async () => {
     server = mockApi(() => ({
       status: 200,
