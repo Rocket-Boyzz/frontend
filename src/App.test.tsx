@@ -288,7 +288,13 @@ describe('허용된 역할의 화면 표시', () => {
     ['소비자', consumerComplete, '/my/profile', ROUTES.myProfile.screenName, '소비자 메뉴'],
     ['기업', company, '/biz/admin', ROUTES.bizAdmin.screenName, '기업 메뉴'],
     ['기업', company, '/biz/create', ROUTES.bizCreate.screenName, '기업 메뉴'],
-    ['기업', company, '/biz/products/1/edit', ROUTES.bizProductEdit.screenName, '기업 메뉴'],
+    [
+      '기업',
+      company,
+      '/biz/products/a1000000-0000-4000-8000-000000000002/edit',
+      ROUTES.bizProductEdit.screenName,
+      '기업 메뉴',
+    ],
     ['운영자', operator, '/admin', ROUTES.adminHome.screenName, '운영자 메뉴'],
     // 목데이터(ROC-50)에 없는 요청이라 상세 대신 '찾을 수 없음' 안내가 운영자 레이아웃 안에 보인다.
     ['운영자', operator, '/admin/requests/1', '진열 요청을 찾을 수 없어요', '운영자 메뉴'],
@@ -421,19 +427,20 @@ describe('없는 주소(404)', () => {
 });
 
 describe('상품 생성 도우미 진입', () => {
-  it('기업 상단 메뉴와 관리자 페이지 안의 링크가 모두 /biz/create 로 간다', () => {
+  it('기업 상단 메뉴와 관리자 페이지 안의 링크가 모두 /biz/create 로 간다', async () => {
     renderWithRoute('/biz/admin', company);
 
     const headerLink = within(screen.getByRole('navigation', { name: '기업 메뉴' })).getByRole(
       'link',
       { name: '상품 생성 도우미' },
     );
-    const pageLink = within(screen.getByRole('main')).getByRole('link', {
-      name: '상품 생성 도우미',
+    // 목록(목데이터)의 요청 전 상품 "이어서 작성"이 상품 생성 도우미로 간다(ROC-47). 표(데스크톱)와 카드(모바일)에 하나씩 있다.
+    const pageLinks = await within(screen.getByRole('main')).findAllByRole('link', {
+      name: '흑임자 두유 라떼 이어서 작성',
     });
 
     expect(headerLink).toHaveAttribute('href', '/biz/create');
-    expect(pageLink).toHaveAttribute('href', '/biz/create');
+    for (const pageLink of pageLinks) expect(pageLink).toHaveAttribute('href', '/biz/create');
   });
 });
 
