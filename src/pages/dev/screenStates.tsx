@@ -1155,6 +1155,43 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
+    id: 'biz-final-submit-failed',
+    screenId: 'SCR-020',
+    title: '최종 미리보기·기업 확인 · 진열 요청 실패(409, "확정 및 진열 요청"을 누르면 나타남)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateImageScreen({
+        image: DEV_UPLOADED_IMAGE,
+        initialStep: 'final',
+        initialIsAgreed: true,
+        onSubmit: async () => ({
+          status: 'failed',
+          failure: {
+            error: {
+              message: '이미 심사 대기 중인 진열 요청이 있습니다.',
+              requestId: 'req_7f3c21',
+            },
+            isDraftMissing: false,
+          },
+        }),
+      }),
+  },
+  {
+    id: 'biz-final-submitting',
+    screenId: 'SCR-020',
+    title:
+      '최종 미리보기·기업 확인 · 진열 요청 중(Figma에 없음, "확정 및 진열 요청"을 누르면 나타남)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateImageScreen({
+        image: DEV_UPLOADED_IMAGE,
+        initialStep: 'final',
+        initialIsAgreed: true,
+        // 응답하지 않는 요청. 요청하는 동안 버튼이 막힌 모습을 보인다.
+        onSubmit: () => new Promise<never>(() => {}),
+      }),
+  },
+  {
     id: 'biz-final-before-agree',
     screenId: 'SCR-020',
     title: '최종 미리보기·기업 확인 · 확인 동의 전',

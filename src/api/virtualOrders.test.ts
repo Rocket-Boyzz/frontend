@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
-import { createVirtualOrder, IDEMPOTENCY_KEY_HEADER, VIRTUAL_ORDERS_PATH } from './virtualOrders';
+import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
+import { createVirtualOrder, VIRTUAL_ORDERS_PATH } from './virtualOrders';
 
 const PRODUCT_ID = '3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42';
 const IDEMPOTENCY_KEY = '0b7c6f4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f';

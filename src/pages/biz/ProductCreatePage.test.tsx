@@ -6,6 +6,7 @@ import { PRODUCT_CREATE_MESSAGES, TOTAL_AMOUNT_INVALID_MESSAGE } from './product
 import {
   type PreviewSaveOutcome,
   ProductCreatePage,
+  type SubmitOutcome,
   type ProductCreatePageProps,
 } from './ProductCreatePage';
 import type {
@@ -611,7 +612,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       expect(screen.getByRole('button', { name: '최종 미리보기' })).toHaveFocus();
     });
 
-    it('동의하고 확정하면 서버 값 규칙으로 바꾼 입력을 넘긴다(실제 요청은 ROC-49)', () => {
+    it('동의하고 확정하면 서버 값 규칙으로 바꾼 입력을 넘긴다', () => {
       const onSubmit = vi.fn();
       renderPage({ image: UPLOADED_IMAGE, onSubmit });
       fillAll();
@@ -662,7 +663,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       expect(screen.getByRole('heading', { level: 1 })).not.toHaveClass('max-xl:sr-only');
     });
 
-    it('ROC-174: 진열 요청이 실패하면(ROC-49가 넘기는 Promise 거부) 최종 미리보기에 머문다', async () => {
+    it('ROC-174: 진열 요청이 거부되면 최종 미리보기에 머문다', async () => {
       goToComplete({ onSubmit: () => Promise.reject(new Error('409')) });
       await Promise.resolve();
       expect(
@@ -1190,5 +1191,151 @@ describe('ROC-44 임시 저장(브라우저)', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
     });
+  });
+});
+
+describe('ROC-49 SCR-020 확정 및 진열 요청(결과 반영)', () => {
+  const SUBMIT_BUTTON = /확정 및 진열 요청|요청하는 중/;
+
+  function renderFinal(props: Partial<ProductCreatePageProps> = {}) {
+    return renderPage({
+      image: UPLOADED_IMAGE,
+      initialValues: FILLED_VALUES,
+      initialStep: 'final',
+      initialIsAgreed: true,
+      productCheck: { result: 'pass', hits: [], checkedAt: '2026-11-04T01:00:00Z' },
+      ...props,
+    });
+  }
+
+  function clickSubmit() {
+    fireEvent.click(screen.getByRole('button', { name: SUBMIT_BUTTON }));
+  }
+
+  /** 응답을 직접 풀어 줄 수 있는 진열 요청. */
+  function deferredSubmit() {
+    let resolve!: (outcome: SubmitOutcome) => void;
+    const promise = new Promise<SubmitOutcome>((done) => {
+      resolve = done;
+    });
+    return { onSubmit: vi.fn(() => promise), resolve };
+  }
+
+  it('접수되면 완료(SCR-021)로 넘어간다', async () => {
+    const { container } = renderFinal({ onSubmit: async () => ({ status: 'submitted' }) });
+
+    clickSubmit();
+
+    await screen.findByRole('heading', { name: '진열 요청을 보냈어요' });
+    expect(container.querySelector('[data-screen-id="SCR-021"]')).toBeInTheDocument();
+  });
+
+  it('요청하는 동안 버튼을 막고 중복 클릭은 한 번만 보낸다', async () => {
+    const submit = deferredSubmit();
+    renderFinal({ onSubmit: submit.onSubmit });
+
+    clickSubmit();
+    clickSubmit();
+    const busy = screen.getByRole('button', { name: /요청하는 중/ });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '수정' })).toBeDisabled();
+    clickSubmit();
+    expect(submit.onSubmit).toHaveBeenCalledTimes(1);
+
+    await act(async () => submit.resolve({ status: 'submitted' }));
+
+    expect(screen.getByRole('heading', { name: '진열 요청을 보냈어요' })).toBeInTheDocument();
+  });
+
+  it('실패하면 SCR-020에 머물며 서버 문구와 요청 ID를 보이고, 다시 누를 수 있다', async () => {
+    const onSubmit = vi
+      .fn<NonNullable<ProductCreatePageProps['onSubmit']>>()
+      .mockResolvedValueOnce({
+        status: 'failed',
+        failure: {
+          error: { message: '이미 심사 대기 중인 진열 요청이 있습니다.', requestId: 'req_409' },
+          isDraftMissing: false,
+        },
+      })
+      .mockResolvedValueOnce({ status: 'submitted' });
+    renderFinal({ onSubmit });
+
+    clickSubmit();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('이미 심사 대기 중인 진열 요청이 있습니다.');
+    expect(alert).toHaveTextContent('req_409');
+    expect(
+      screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '확정 및 진열 요청' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
+
+    clickSubmit();
+
+    await screen.findByRole('heading', { name: '진열 요청을 보냈어요' });
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
+  it('요청이 예기치 않게 거부되면 다시 시도 문구를 보이고 머문다', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    renderFinal({ onSubmit: () => Promise.reject(new Error('boom')) });
+
+    clickSubmit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    );
+    expect(
+      screen.getByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }),
+    ).toBeInTheDocument();
+  });
+
+  it('금지어 검사 미통과(400 CONTENT_CHECK_FAILED)면 검사 미통과 상태(Figma 51:1061)로 바꾼다', async () => {
+    const check: ProductCheck = {
+      result: 'fail',
+      hits: [{ text: '비비고', field: 'description', start: 0, end: 3 }],
+      checkedAt: '2026-11-04T01:00:00Z',
+    };
+    renderFinal({
+      onSubmit: async () => ({ status: 'failed', failure: { check, isDraftMissing: false } }),
+    });
+
+    clickSubmit();
+
+    expect(await screen.findByText('최신 수정본 금지어 검사 미통과')).toBeInTheDocument();
+    expect(screen.getByText(/‘비비고’ 감지/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '검사를 통과하지 못해 진열 요청을 보낼 수 없어요.',
+    );
+    expect(screen.getByRole('button', { name: '확정 및 진열 요청' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('수정으로 돌아가 다시 저장하면 이전 진열 요청 오류를 지운다', async () => {
+    const onRequestPreview = vi.fn(async (): Promise<PreviewSaveOutcome> => ({
+      status: 'saved',
+      productCheck: { result: 'pass', hits: [], checkedAt: '2026-11-04T02:00:00Z' },
+    }));
+    renderFinal({
+      onRequestPreview,
+      onSubmit: async () => ({
+        status: 'failed',
+        failure: { error: { message: '저장된 수정본이 없습니다.' }, isDraftMissing: false },
+      }),
+    });
+    clickSubmit();
+    await screen.findByText('저장된 수정본이 없습니다.');
+
+    fireEvent.click(screen.getByRole('button', { name: '수정' }));
+    fireEvent.click(screen.getByRole('button', { name: '최종 미리보기' }));
+    await screen.findByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' });
+
+    expect(screen.queryByText('저장된 수정본이 없습니다.')).not.toBeInTheDocument();
   });
 });
