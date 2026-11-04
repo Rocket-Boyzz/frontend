@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
+import { proposedWire } from '../test/proposedWire';
 import { getProductMetrics, productMetricsPath } from './productMetrics';
 
 const PRODUCT_ID = '2b6f0e10-0000-4000-8000-000000000001';
@@ -161,15 +162,16 @@ describe('getProductMetrics (ROC-58)', () => {
     expect(metrics.trend[0].smallSample).toBeUndefined();
   });
 
-  it('ROC-58: 서버에 없는 proposed(ADR-040 서버 판정)는 응답에 있어도 옮기지 않는다', async () => {
-    server = mockApi(() => ({
-      status: 200,
-      data: { ...metricsBody(), proposed: { conversionInterval: { lower: 0.2, upper: 0.4 } } },
-    }));
+  it('ROC-54: proposed가 없거나 null이거나 객체가 아니어도 지표는 받고 proposed만 비운다', async () => {
+    for (const proposed of [undefined, null, 'x', [], 3]) {
+      server?.restore();
+      server = mockApi(() => ({ status: 200, data: { ...metricsBody(), proposed } }));
 
-    const metrics = await getProductMetrics(PRODUCT_ID, QUERY);
+      const metrics = await getProductMetrics(PRODUCT_ID, QUERY);
 
-    expect(metrics.proposed).toBeUndefined();
+      expect(metrics.proposed).toBeUndefined();
+      expect(metrics.conversionRate).toBe(0.332);
+    }
   });
 
   it.each([1.5, 10])(
@@ -277,6 +279,188 @@ describe('getProductMetrics (ROC-58)', () => {
     await expect(getProductMetrics(PRODUCT_ID, QUERY)).rejects.toMatchObject({
       status: null,
       code: CLIENT_ERROR_CODES.network,
+    });
+  });
+});
+
+/*
+ * ROC-54 서버 판정 proposed(backend ROC-138 ProductMetricsResponse.Proposed). 이름은 backend 구현을 따른다:
+ * impression.uniqueImpressed(ADR-040 제안은 uniqueViewers), judgement.code, pricePosition.unitPrice·amountUnit.
+ * 블록마다 따로 읽는다: null이거나 모양이 다른 블록은 그 블록만 비우고 지표 전체는 거절하지 않는다.
+ * core·trend·segments가 틀리면 지금처럼 전체를 거절한다(위 describe).
+ */
+describe('getProductMetrics proposed (ROC-54)', () => {
+  async function fetchProposed(proposed: unknown) {
+    server?.restore();
+    server = mockApi(() => ({ status: 200, data: { ...metricsBody(), proposed } }));
+    return getProductMetrics(PRODUCT_ID, QUERY);
+  }
+
+  it('ROC-54: 서버가 보내는 판정 값을 이름 그대로 옮긴다', async () => {
+    const { proposed } = await fetchProposed(proposedWire());
+
+    expect(proposed?.conversionInterval).toEqual({ lower: 0.272, upper: 0.397 });
+    expect(proposed?.previous).toEqual({
+      conversionRate: 0.279,
+      uniqueBuyers: 24,
+      uniqueViewers: 86,
+      viewRate: null,
+    });
+    expect(proposed?.impression).toEqual({ uniqueImpressed: 780, viewRate: 0.274 });
+    expect(proposed?.pricePosition).toEqual({
+      diffRate: 0.094,
+      medianPrice: 4480,
+      p25Price: 3900,
+      p75Price: 5200,
+      unitPrice: 4900,
+      amountUnit: 'g',
+    });
+    expect(proposed?.sample).toEqual({
+      judgement: { code: 'judgeable', tone: 'positive', label: '판정 가능' },
+      label: '표본 판정 가능 (100명 이상)',
+      shortLabel: '판정 가능',
+    });
+    expect(proposed?.keyTargetGroups).toEqual(['20대', '20대·여']);
+    expect(proposed?.judgements?.map((card) => card.key)).toEqual(['sample', 'trend', 'target']);
+    expect(proposed?.judgements?.[2]).toEqual(proposedWire().judgements[2]);
+  });
+
+  it('ROC-54: 서버가 안 보내는 categoryBaseline·summary는 비어 있다', async () => {
+    const { proposed } = await fetchProposed(proposedWire());
+
+    expect(proposed?.categoryBaseline).toBeUndefined();
+    expect(proposed?.summary).toBeUndefined();
+  });
+
+  it('ROC-54: 추이·고객군 구간은 조회자 0명 칸(lower·upper null)을 빼고 나머지를 period·group으로 짝지을 수 있게 둔다', async () => {
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      trendIntervals: [
+        { period: '2026-10-05', lower: 0.239, upper: 0.422 },
+        { period: '2026-10-12', lower: null, upper: null },
+      ],
+    });
+
+    expect(proposed?.trendIntervals).toEqual([
+      { period: '2026-10-05', lower: 0.239, upper: 0.422 },
+    ]);
+    expect(proposed?.segmentIntervals?.map((item) => item.group)).toEqual([
+      '10대',
+      '20대',
+      '30대',
+      '40대',
+      '여',
+      '남',
+    ]);
+  });
+
+  it('ROC-54: 데이터 없음 응답처럼 블록이 null·빈 배열이어도 받는다(키는 남고 값만 비어 있다)', async () => {
+    const { proposed } = await fetchProposed({
+      conversionInterval: null,
+      previous: null,
+      impression: null,
+      pricePosition: null,
+      sample: proposedWire().sample,
+      trendIntervals: [],
+      segmentIntervals: [],
+      keyTargetGroups: [],
+      judgements: proposedWire().judgements,
+    });
+
+    expect(proposed?.conversionInterval).toBeUndefined();
+    expect(proposed?.previous).toBeUndefined();
+    expect(proposed?.impression).toBeUndefined();
+    expect(proposed?.pricePosition).toBeUndefined();
+    expect(proposed?.trendIntervals).toEqual([]);
+    expect(proposed?.segmentIntervals).toEqual([]);
+    expect(proposed?.keyTargetGroups).toEqual([]);
+    expect(proposed?.sample?.label).toBe('표본 판정 가능 (100명 이상)');
+  });
+
+  it('ROC-54: 직전 칸 값이 일부 null이어도(조회자 0명 칸의 전환율, 칸별 노출 집계 없음) 받는다', async () => {
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      previous: { conversionRate: null, uniqueBuyers: 0, uniqueViewers: 0, viewRate: null },
+    });
+
+    expect(proposed?.previous).toEqual({
+      conversionRate: null,
+      uniqueBuyers: 0,
+      uniqueViewers: 0,
+      viewRate: null,
+    });
+  });
+
+  it('ROC-54: 가격 위치는 음수·1 초과 diffRate도 받는다(중앙값보다 싸면 음수, 3배면 2)', async () => {
+    for (const diffRate of [-0.35, 2]) {
+      const { proposed } = await fetchProposed({
+        ...proposedWire(),
+        pricePosition: { ...proposedWire().pricePosition, diffRate },
+      });
+
+      expect(proposed?.pricePosition?.diffRate).toBe(diffRate);
+    }
+  });
+
+  it.each<[string, string, unknown]>([
+    ['conversionInterval', '구간 값이 문자열', { lower: '0.2', upper: 0.4 }],
+    ['conversionInterval', '구간 하한이 상한보다 큼', { lower: 0.5, upper: 0.4 }],
+    ['conversionInterval', '구간이 0~1 밖', { lower: 0.2, upper: 1.4 }],
+    ['previous', '조회자 수가 음수', { ...proposedWire().previous, uniqueViewers: -1 }],
+    ['previous', '전환율이 문자열', { ...proposedWire().previous, conversionRate: '0.3' }],
+    ['impression', '노출자 수가 소수', { uniqueImpressed: 1.5, viewRate: 0.2 }],
+    [
+      'impression',
+      'ADR-040 제안 이름(uniqueViewers)만 있음',
+      { uniqueViewers: 780, viewRate: 0.274 },
+    ],
+    ['impression', '조회율이 NaN', { uniqueImpressed: 10, viewRate: Number.NaN }],
+    ['pricePosition', '중앙값이 문자열', { ...proposedWire().pricePosition, medianPrice: '4480' }],
+    ['pricePosition', '단위가 g·ml이 아님', { ...proposedWire().pricePosition, amountUnit: 'kg' }],
+    ['pricePosition', 'diffRate가 NaN', { ...proposedWire().pricePosition, diffRate: Number.NaN }],
+    [
+      'sample',
+      '판정 tone이 모르는 값',
+      { ...proposedWire().sample, judgement: { code: 'x', tone: 'great', label: '좋음' } },
+    ],
+    ['sample', '문구가 없음', { judgement: proposedWire().sample.judgement }],
+    ['trendIntervals', '배열이 아님', {}],
+    ['trendIntervals', '칸의 기간 형식이 다름', [{ period: '10/5', lower: 0.1, upper: 0.2 }]],
+    ['trendIntervals', '칸의 한쪽만 null', [{ period: '2026-10-05', lower: null, upper: 0.2 }]],
+    ['segmentIntervals', '칸의 이름이 없음', [{ lower: 0.1, upper: 0.2 }]],
+    ['keyTargetGroups', '문자열이 아닌 값이 섞임', ['20대', 3]],
+    ['judgements', '카드의 판정이 없음', [{ key: 'sample', label: '표본 충분도', basis: '근거' }]],
+    [
+      'judgements',
+      '한 장이라도 모양이 다름',
+      [proposedWire().judgements[0], { ...proposedWire().judgements[1], basis: 3 }],
+    ],
+  ])(
+    'ROC-54: %s 블록이 틀리면(%s) 그 블록만 비우고 나머지와 지표는 받는다',
+    async (block, _, value) => {
+      const metrics = await fetchProposed({ ...proposedWire(), [block]: value });
+
+      type Proposed = NonNullable<typeof metrics.proposed>;
+      expect(metrics.proposed).toBeDefined();
+      expect(metrics.proposed?.[block as keyof Proposed]).toBeUndefined();
+      // 다른 블록은 그대로다
+      for (const key of Object.keys(proposedWire()).filter((name) => name !== block)) {
+        expect(metrics.proposed?.[key as keyof Proposed]).toBeDefined();
+      }
+      expect(metrics.core.uniqueViewers).toBe(214);
+      expect(metrics.trend).toHaveLength(2);
+    },
+  );
+
+  it('ROC-54: proposed가 맞아도 core가 틀리면 지금처럼 전체를 거절한다', async () => {
+    server?.restore();
+    server = mockApi(() => ({
+      status: 200,
+      data: { ...metricsBody(), core: undefined, proposed: proposedWire() },
+    }));
+
+    await expect(getProductMetrics(PRODUCT_ID, QUERY)).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
     });
   });
 });

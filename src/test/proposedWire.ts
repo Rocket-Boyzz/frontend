@@ -1,0 +1,65 @@
+/**
+ * 서버가 보내는 proposed(서버 판정 묶음)의 실제 모양. backend develop ProductMetricsResponse.Proposed·
+ * ProposedMetricsBuilder(ROC-138)와 ADR `2026-11-03-dashboard-judgements`를 옮겼다.
+ * 서버가 안 보내는 것: categoryBaseline(ROC-161)·summary(한 줄 요약)·판정 카드 category·price.
+ * 판정 카드는 늘 3장(sample → trend → target)이고, 판정에는 code가 더해져 있다.
+ * 값은 214명·71명 상품의 주별(3주) 지표(src/pages/dashboard/dashboardMocks.ts 첫 상품)와 맞춘다.
+ */
+export function proposedWire() {
+  return {
+    conversionInterval: { lower: 0.272, upper: 0.397 },
+    previous: { conversionRate: 0.279, uniqueBuyers: 24, uniqueViewers: 86, viewRate: null },
+    impression: { uniqueImpressed: 780, viewRate: 0.274 },
+    pricePosition: {
+      diffRate: 0.094,
+      medianPrice: 4480,
+      p25Price: 3900,
+      p75Price: 5200,
+      unitPrice: 4900,
+      amountUnit: 'g',
+    },
+    sample: {
+      judgement: { code: 'judgeable', tone: 'positive', label: '판정 가능' },
+      label: '표본 판정 가능 (100명 이상)',
+      shortLabel: '판정 가능',
+    },
+    trendIntervals: [
+      { period: '2026-10-05', lower: 0.239, upper: 0.422 },
+      { period: '2026-10-12', lower: 0.195, upper: 0.376 },
+      { period: '2026-10-19', lower: 0.145, upper: 0.337 },
+    ],
+    segmentIntervals: [
+      { group: '10대', lower: 0.1, upper: 0.4 },
+      { group: '20대', lower: 0.3, upper: 0.5 },
+      { group: '30대', lower: 0.2, upper: 0.4 },
+      { group: '40대', lower: 0.1, upper: 0.3 },
+      { group: '50대+', lower: null, upper: null },
+      { group: '여', lower: 0.2, upper: 0.4 },
+      { group: '남', lower: 0.2, upper: 0.4 },
+    ],
+    keyTargetGroups: ['20대', '20대·여'],
+    judgements: [
+      {
+        key: 'sample',
+        label: '표본 충분도',
+        judgement: { code: 'judgeable', tone: 'positive', label: '판정 가능' },
+        basis:
+          '고른 기간의 고유 조회자 214명입니다. 30명 미만은 판정 보류, 30명 이상 100명 미만은 예비, 100명 이상은 판정 가능입니다.',
+      },
+      {
+        key: 'trend',
+        label: '기간 추이',
+        judgement: { code: 'flat', tone: 'neutral', label: '변화 판정 없음' },
+        basis:
+          '첫 주(2026-10-05 주) 32.3%(23.9~42.2%)와 마지막 주(2026-10-19 주) 22.9%(14.5~33.7%)의 전환율 95% 구간이 겹쳐 변화를 판정하지 않습니다.',
+      },
+      {
+        key: 'target',
+        label: '핵심 타깃',
+        judgement: { code: 'candidates', tone: 'positive', label: '후보 2개' },
+        basis:
+          '20대, 20대·여: 조회자 30명 이상, 전체 전환율 대비 1.2배 이상, 95% 구간 하한이 전체 전환율(33.2%)보다 높습니다.',
+      },
+    ],
+  };
+}
