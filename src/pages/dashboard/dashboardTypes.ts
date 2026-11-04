@@ -1,5 +1,6 @@
 /*
- * SCR-023 수요 검증 대시보드 응답 모양(ROC-53). ROC-53은 목데이터로 그리고 실제 조회는 후속 작업에서 같은 타입으로 한다.
+ * SCR-023 수요 검증 대시보드 응답 모양(ROC-53). 지표 응답은 api/productMetrics.ts가 이 타입으로 받는다(ROC-58·56).
+ * 필드 규칙은 backend ProductMetricsResponse와 backend ADR(dashboard-core-metrics·trend·segments·small-sample) 기준이다.
  */
 
 /**
@@ -30,7 +31,7 @@ export type TrendUnit = 'day' | 'week';
  * uniqueBuyers는 "그 칸에서 처음 조회한 뒤 7일 안에 구매한 조회자"라 core의 구매자와 뜻이 다르다.
  */
 export interface TrendPoint {
-  /** 칸 시작일 YYYY-MM-DD(Asia/Seoul). 주별이면 월요일. 형식은 §10 확인 필요 */
+  /** 칸 시작일 YYYY-MM-DD(Asia/Seoul). 주별이면 월요일이라 고른 기간이 주 중간에 시작하면 진열일·시작일보다 앞 날짜일 수 있다. */
   period: string;
   views: number;
   purchases: number;
@@ -38,15 +39,16 @@ export interface TrendPoint {
   uniqueBuyers: number;
   /** 고유 조회자 0명이면 null */
   conversionRate: Ratio | null;
-  /** 기간 경계에 일부만 걸친 주에서 센 날 수(선택). 화면 표시는 정하지 않았다. */
+  /** 이 칸에서 센 날 수(서버는 항상 보낸다. 일별 1, 주별 1~7). 기간 경계에 일부만 걸친 주면 7 미만이다. 화면 표시는 정하지 않았다. */
   days?: number;
-  /** 고유 조회자 30명 미만 서버 판정(선택, 지표 문서 8절에 요청). 없으면 화면이 조회자 수로 판단한다. */
+  /** 이 칸의 고유 조회자 30명 미만 서버 판정(서버는 항상 보낸다). 없으면 화면이 조회자 수로 판단한다. */
   smallSample?: boolean;
 }
 
 /**
- * 고객군 한 칸(지표 정의 4절). 순서·칸 수가 고정이고 조회자 0명 고객군도 빠지지 않는다
- * (uniqueViewers 0, rate null, smallSample true). 상품 전체에 데이터가 없을 때만 빈 배열이다.
+ * 고객군 한 칸(지표 정의 4절). 순서·칸 수가 고정이고(연령대 5·성별 2·교차 10) 조회자 0명 고객군도 빠지지 않는다
+ * (uniqueViewers 0, rate null, smallSample true). 상품 전체에 데이터가 없을 때(core 모두 0)만 서버가 세 배열을 모두 빈 배열로 보낸다.
+ * 화면은 데이터 없음 안내가 먼저라 빈 배열이어도 0명 칸으로 채워져 있어도 같다.
  */
 export interface SegmentMetric {
   /** 연령대 "10대"~"50대+", 성별 "여"·"남", 연령대×성별 "30대·여" */
@@ -59,7 +61,8 @@ export interface SegmentMetric {
 }
 
 /**
- * 비율은 0~1 소수로 받는다(예: 0.332 = 33.2%). §10 명세에 단위가 적혀 있지 않아 정한 가정이다(확인 필요).
+ * 비율은 0~1 소수로 받는다(예: 0.332 = 33.2%). 서버가 소수 셋째 자리로 한 번만 반올림해 보내고(HALF_UP),
+ * 화면은 ×100 소수 첫째 자리로 보이기만 한다.
  */
 export type Ratio = number;
 
