@@ -61,6 +61,12 @@ const IMAGE_BODY = {
   url: '',
   createdAt: '2026-11-03T01:00:00Z',
 };
+const SUBMITTED_BODY = {
+  productReviewId: '9a1d2c3b-0000-4000-8000-000000000002',
+  productDraftId: DRAFT_ID,
+  status: 'pending',
+  message: '운영자 승인 후 장보기에 진열됩니다.',
+};
 const PASS_CHECK = { result: 'pass', hits: [], checkedAt: '2026-11-03T01:00:01Z' };
 
 /** 소분류별 가격 참고 응답. 101은 정상(g), 105는 정상(ml), 102는 표본 2개, 그 밖은 표본 0개다. */
@@ -116,6 +122,7 @@ interface ApiOverrides {
   upload?: ReplyOverride<[MockApiCall]>;
   createDraft?: ReplyOverride<[MockApiCall]>;
   revision?: ReplyOverride<[MockApiCall]>;
+  submit?: ReplyOverride<[MockApiCall]>;
 }
 
 /** 기업 화면이 부르는 API를 가짜 서버로 대신한다. 테스트가 끝나면 afterEach가 되돌린다. */
@@ -158,6 +165,9 @@ function installApi(overrides: ApiOverrides = {}) {
           },
         }
       );
+    }
+    if (method === 'POST' && /^\/product-drafts\/[^/]+\/submit$/.test(url)) {
+      return overrides.submit?.(call) ?? { status: 201, data: SUBMITTED_BODY };
     }
     return { status: 404, data: errorBody('NOT_FOUND', '없는 요청이에요.') };
   });
@@ -773,8 +783,14 @@ describe('ROC-44 등록 건 생성·수정본 저장(POST /product-drafts, …/r
     mainProductImageId: IMAGE_BODY.id,
   };
 
+  // 등록 건 생성·수정본 저장 요청만 센다(진열 요청은 ROC-49 블록의 submits).
   const writes = (server: ReturnType<typeof installApi>) =>
-    server.calls.filter((call) => call.method === 'POST' && call.url.startsWith('/product-drafts'));
+    server.calls.filter(
+      (call) =>
+        call.method === 'POST' &&
+        call.url.startsWith('/product-drafts') &&
+        !call.url.endsWith('/submit'),
+    );
 
   it('처음 최종 미리보기에서 등록 건(entryPath direct)을 만들고 이어서 수정본을 저장한다', async () => {
     const server = installApi();
@@ -1006,7 +1022,7 @@ describe('ROC-44 등록 건 생성·수정본 저장(POST /product-drafts, …/r
       screen.getByRole('checkbox', { name: '상품 정보와 테스트 가격을 확인했어요.' }),
     );
     fireEvent.click(screen.getByRole('button', { name: '확정 및 진열 요청' }));
-    fireEvent.click(screen.getByRole('button', { name: /새 상품 만들기/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /새 상품 만들기/ }));
 
     await fillDirectForm();
     clickPreview();
@@ -1117,7 +1133,7 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
     );
     fireEvent.click(screen.getByRole('button', { name: '확정 및 진열 요청' }));
 
-    fireEvent.click(screen.getByRole('button', { name: /새 상품 만들기/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /새 상품 만들기/ }));
 
     expect(window.localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY)).toBeNull();
   });
@@ -1135,5 +1151,227 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
+  });
+});
+
+describe('ROC-49 SCR-020 확정 및 진열 요청(POST /product-drafts/{id}/submit)', () => {
+  const SUBMIT_URL = `/product-drafts/${DRAFT_ID}/submit`;
+  const AGREE = { name: '상품 정보와 테스트 가격을 확인했어요.' };
+
+  const submits = (server: ReturnType<typeof installApi>) =>
+    server.calls.filter((call) => call.method === 'POST' && call.url === SUBMIT_URL);
+  const keysOf = (server: ReturnType<typeof installApi>) =>
+    submits(server).map((call) => call.headers.get('Idempotency-Key'));
+
+  /** 입력을 채워 최종 미리보기(SCR-020)까지 간다. */
+  async function renderFinal() {
+    const view = renderDirect();
+    await fillDirectForm();
+    clickPreview();
+    await waitFor(() =>
+      expect(view.container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument(),
+    );
+    return view;
+  }
+
+  const clickSubmit = () =>
+    fireEvent.click(screen.getByRole('button', { name: /확정 및 진열 요청|요청하는 중/ }));
+  const agreeAndSubmit = () => {
+    fireEvent.click(screen.getByRole('checkbox', AGREE));
+    clickSubmit();
+  };
+
+  it('접수(201)되면 본문 없이 Idempotency-Key(submit-uuid)로 보내고 SCR-021로 이동한다', async () => {
+    const server = installApi();
+    const { container } = await renderFinal();
+
+    agreeAndSubmit();
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-screen-id="SCR-021"]')).toBeInTheDocument(),
+    );
+    expect(screen.getByRole('heading', { name: '진열 요청을 보냈어요' })).toBeInTheDocument();
+    const [call] = submits(server);
+    expect(call.body).toBeUndefined();
+    expect(call.headers.get('Idempotency-Key')).toMatch(/^submit-[0-9a-f-]{36}$/);
+    expect(submits(server)).toHaveLength(1);
+  });
+
+  it('요청하는 동안 버튼이 막히고 중복 클릭은 한 번만 보낸다', async () => {
+    const server = installApi({
+      submit: () => ({ status: 201, data: SUBMITTED_BODY, delayMs: 20 }),
+    });
+    const { container } = await renderFinal();
+
+    fireEvent.click(screen.getByRole('checkbox', AGREE));
+    clickSubmit();
+    clickSubmit();
+    const busy = await screen.findByRole('button', { name: /요청하는 중/ });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    clickSubmit();
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-screen-id="SCR-021"]')).toBeInTheDocument(),
+    );
+    expect(submits(server)).toHaveLength(1);
+  });
+
+  it.each([
+    ['409 REVIEW_ALREADY_PENDING', 409, '이미 심사 대기 중인 진열 요청이 있습니다.'],
+    ['409 PRODUCT_LISTED', 409, '승인된 상품은 내용을 바꾸거나 다시 진열 요청할 수 없습니다.'],
+    ['409 CONFLICT', 409, '요청을 처리할 수 없는 상태입니다.'],
+    ['400 NO_REVISION', 400, '저장된 수정본이 없습니다. 상품 정보를 먼저 저장해 주세요.'],
+    ['403 FORBIDDEN_COMPANY', 403, '다른 기업의 등록 건입니다.'],
+  ])('%s면 SCR-020에 머물며 서버 문구와 요청 ID를 보인다', async (label, status, message) => {
+    const code = label.split(' ')[1];
+    installApi({ submit: () => ({ status, data: errorBody(code, message) }) });
+    const { container } = await renderFinal();
+
+    agreeAndSubmit();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    expect(alert).toHaveTextContent('req_test');
+    expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '진열 요청을 보냈어요' })).not.toBeInTheDocument();
+  });
+
+  it('400 REQUIRED_FIELD_MISSING이면 빠진 항목을 안내한다', async () => {
+    installApi({
+      submit: () => ({
+        status: 400,
+        data: errorBody('REQUIRED_FIELD_MISSING', '필수 항목이 비어 있습니다.', {
+          fields: [
+            { field: 'name', reason: '상품명을 입력해 주세요.' },
+            { field: 'mainProductImageId', reason: '대표 이미지를 올려 주세요.' },
+          ],
+        }),
+      }),
+    });
+    await renderFinal();
+
+    agreeAndSubmit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '필수 항목이 비어 있습니다. 빠진 항목: 상품명, 대표 이미지. ‘← 수정’에서 채워 주세요.',
+    );
+  });
+
+  it('400 CONTENT_CHECK_FAILED면 검사 미통과 상태로 바꿔 감지 표현을 보이고 요청을 막는다', async () => {
+    const server = installApi({
+      submit: () => ({
+        status: 400,
+        data: errorBody('CONTENT_CHECK_FAILED', '최신 수정본에 금지어가 남아 있습니다.', {
+          hits: [{ text: '비비고', field: 'description', start: 0, end: 3 }],
+        }),
+      }),
+    });
+    const { container } = await renderFinal();
+
+    agreeAndSubmit();
+
+    expect(await screen.findByText('최신 수정본 금지어 검사 미통과')).toBeInTheDocument();
+    expect(screen.getByText(/‘비비고’ 감지/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '검사를 통과하지 못해 진열 요청을 보낼 수 없어요.',
+    );
+    expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument();
+    // 미통과 상태에서는 다시 눌러도 요청을 보내지 않는다. 고친 뒤 다시 저장해야 풀린다.
+    clickSubmit();
+    expect(submits(server)).toHaveLength(1);
+  });
+
+  it('연결 실패면 다시 시도 문구를 보이고, 다시 누르면 같은 키로 보낸다', async () => {
+    let attempt = 0;
+    const server = installApi({
+      submit: () => (++attempt === 1 ? 'network-error' : { status: 201, data: SUBMITTED_BODY }),
+    });
+    const { container } = await renderFinal();
+
+    agreeAndSubmit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    );
+    clickSubmit();
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-screen-id="SCR-021"]')).toBeInTheDocument(),
+    );
+    const [first, second] = keysOf(server);
+    expect(first).toBeTruthy();
+    expect(second).toBe(first);
+  });
+
+  it('업무 오류(409)를 받은 뒤 다시 누르면 새 키로 보낸다', async () => {
+    let attempt = 0;
+    const server = installApi({
+      submit: () =>
+        ++attempt === 1
+          ? { status: 409, data: errorBody('CONFLICT', '요청을 처리할 수 없는 상태입니다.') }
+          : { status: 201, data: SUBMITTED_BODY },
+    });
+    const { container } = await renderFinal();
+
+    agreeAndSubmit();
+    await screen.findByRole('alert');
+    clickSubmit();
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-screen-id="SCR-021"]')).toBeInTheDocument(),
+    );
+    const [first, second] = keysOf(server);
+    expect(second).toBeTruthy();
+    expect(second).not.toBe(first);
+  });
+
+  it('응답을 못 받은 뒤 수정본을 새로 저장했다면 새 키로 보낸다', async () => {
+    let attempt = 0;
+    const server = installApi({
+      submit: () => (++attempt === 1 ? 'timeout' : { status: 201, data: SUBMITTED_BODY }),
+    });
+    const { container } = await renderFinal();
+    agreeAndSubmit();
+    await screen.findByRole('alert');
+
+    clickEdit();
+    fireEvent.change(screen.getByLabelText(/상품명/), { target: { value: '버터풍미 오징어채 2' } });
+    clickPreview();
+    await waitFor(() =>
+      expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument(),
+    );
+    // 수정으로 돌아갔다 오면 이전 오류는 사라진다.
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    agreeAndSubmit();
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-screen-id="SCR-021"]')).toBeInTheDocument(),
+    );
+    const [first, second] = keysOf(server);
+    expect(second).not.toBe(first);
+  });
+
+  it('404 DRAFT_NOT_FOUND면 안내하고, 다시 저장하면 등록 건을 새로 만든다', async () => {
+    let missing = true;
+    const server = installApi({
+      submit: () =>
+        missing
+          ? { status: 404, data: errorBody('DRAFT_NOT_FOUND', '등록 건을 찾을 수 없습니다.') }
+          : { status: 201, data: SUBMITTED_BODY },
+    });
+    const { container } = await renderFinal();
+    agreeAndSubmit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('등록 건을 찾을 수 없습니다.');
+
+    missing = false;
+    clickEdit();
+    clickPreview();
+    await waitFor(() =>
+      expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument(),
+    );
+
+    const creates = server.calls.filter(
+      (call) => call.method === 'POST' && call.url === '/product-drafts',
+    );
+    expect(creates).toHaveLength(2);
   });
 });

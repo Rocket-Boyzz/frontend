@@ -43,6 +43,7 @@ import {
   validateProductCreate,
 } from './productCreateForm';
 import { type SaveFailure, toSaveFailure } from './productDraftErrors';
+import { type SubmitFailure, toSubmitFailure } from './productSubmitErrors';
 import type {
   CategoryItem,
   ForbiddenHit,
@@ -114,6 +115,13 @@ export type PreviewSaveOutcome =
   | { status: 'saved'; productCheck: ProductCheck | null }
   | { status: 'failed'; failure: SaveFailure };
 
+/**
+ * 진열 요청 결과(컨테이너가 돌려준다).
+ * - submitted: 접수됨(201). 완료(SCR-021)로 넘어간다.
+ * - failed: 접수되지 않음. SCR-020에 머물며 failure를 보인다(금지어 검사 미통과는 검사 상태로, 나머지는 오류 안내로, productSubmitErrors.ts).
+ */
+export type SubmitOutcome = { status: 'submitted' } | { status: 'failed'; failure: SubmitFailure };
+
 /** 서버에 올라간 이미지만 유효하다. 없거나 실패면 missing, 올리는 중이면 uploading. */
 function imageIssueOf(image: ProductImageState): ImageIssue | undefined {
   if (image.status === 'uploaded') return undefined;
@@ -163,8 +171,12 @@ export interface ProductCreatePageProps {
   onRetryImageUpload?: () => void;
   /** 처음부터 형식·크기 위반을 보인다(상태 미리보기용). */
   initialImageSelectionError?: ImageSelectionError;
-  /** SCR-020 "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다. 실제 요청(POST …/submit)은 ROC-49. */
-  onSubmit?: (draft: ProductDraftInput) => Promise<void> | void;
+  /**
+   * SCR-020 "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다.
+   * Promise를 돌려주면 요청하는 동안 버튼을 막고, 접수됐을 때만 완료(SCR-021)로 넘어간다. 실패는 SCR-020에서 보인다.
+   * 아무것도 돌려주지 않으면(요청 없는 상태 미리보기) 바로 완료로 넘어간다.
+   */
+  onSubmit?: (draft: ProductDraftInput) => Promise<SubmitOutcome> | void;
   /**
    * 최신 수정본 문구 검사 결과(상태 미리보기용). 방금 저장한 응답의 검사 결과가 있으면 그것을 먼저 쓰고,
    * 둘 다 없으면 forbiddenHits(목 상태)에서 만든다: 걸린 표현이 없으면 통과.
@@ -244,6 +256,11 @@ export function ProductCreatePage({
   const [saveError, setSaveError] = useState<LoadError>();
   const [serverHits, setServerHits] = useState<readonly ForbiddenHit[]>();
   const [savedCheck, setSavedCheck] = useState<ProductCheck | null>();
+  // 진열 요청 상태(SCR-020). 요청하는 동안 버튼을 막고, 실패하면 서버 오류 안내를 보인다.
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<LoadError>();
+  // isSubmitting은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 클릭은 이 ref로 막는다.
+  const submitInFlightRef = useRef(false);
   // 임시 저장(브라우저). 저장 시각이 있으면 안내를, 저장하지 못했으면 오류를 보인다.
   const [draftSavedAt, setDraftSavedAt] = useState<string>();
   const [isDraftSaveFailed, setIsDraftSaveFailed] = useState(false);
@@ -281,6 +298,8 @@ export function ProductCreatePage({
 
   function handleEdit() {
     focusOnEditRef.current = previewButtonId;
+    // 진열 요청 오류는 고치기 전 내용에 대한 것이라 지운다. 금지어 검사 결과는 다시 저장해야 바뀐다.
+    setSubmitError(undefined);
     setStep('edit');
   }
 
@@ -502,24 +521,41 @@ export function ProductCreatePage({
         ? productCheck
         : mockProductCheck(previewForbiddenHits, values, mockCheckedAt);
 
-  /*
-   * 확정 및 진열 요청. 지금은 목 성공으로 바로 완료(SCR-021)로 넘어간다.
-   * ROC-49가 onSubmit에서 실제 요청(POST …/submit)을 Promise로 돌려주면 성공한 뒤에만 넘어가고,
-   * 실패(409 등)면 최종 미리보기에 머문다. 실패 표시는 ROC-49에서 붙인다.
-   */
-  function handleFinalSubmit() {
-    if (!finalDraft) return;
-    const result = onSubmit?.(finalDraft);
-    if (!result) {
+  function applySubmitOutcome(outcome: SubmitOutcome) {
+    if (outcome.status === 'submitted') {
       setStep('complete');
       return;
     }
-    result.then(
-      () => setStep('complete'),
-      (error: unknown) => {
-        console.warn('[product-create] 진열 요청이 실패해 최종 미리보기에 머뭅니다.', error);
-      },
-    );
+    const { check, error } = outcome.failure;
+    // 금지어 검사 미통과는 최종 미리보기의 검사 상태(Figma 51:1061)로 보인다. 입력은 그대로 남는다.
+    if (check) setSavedCheck(check);
+    setSubmitError(check ? undefined : error);
+  }
+
+  /*
+   * 확정 및 진열 요청. onSubmit이 Promise를 돌려주면 요청하는 동안 버튼을 막고,
+   * 접수됐을 때만 완료(SCR-021)로 넘어간다. 실패(400·409 등)면 최종 미리보기에 머물며 오류를 보인다.
+   * onSubmit이 없으면(요청 없는 상태 미리보기) 바로 완료로 넘어간다.
+   */
+  async function handleFinalSubmit() {
+    if (!finalDraft || submitInFlightRef.current) return;
+    const request = onSubmit?.(finalDraft);
+    if (!request) {
+      setStep('complete');
+      return;
+    }
+    submitInFlightRef.current = true;
+    setIsSubmitting(true);
+    setSubmitError(undefined);
+    try {
+      applySubmitOutcome(await request);
+    } catch (error) {
+      console.warn('[product-create] 진열 요청이 예기치 않게 실패했습니다.', error);
+      applySubmitOutcome({ status: 'failed', failure: toSubmitFailure(error) });
+    } finally {
+      submitInFlightRef.current = false;
+      setIsSubmitting(false);
+    }
   }
 
   /*
@@ -603,7 +639,9 @@ export function ProductCreatePage({
           hasImage={image.status === 'uploaded'}
           productCheck={finalProductCheck}
           onEdit={handleEdit}
-          onSubmit={handleFinalSubmit}
+          onSubmit={() => void handleFinalSubmit()}
+          isSubmitting={isSubmitting}
+          submitError={submitError}
           initialIsAgreed={initialIsAgreed}
         />
       ) : (

@@ -1,5 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ApiError } from '../../api/apiError';
 import {
   CATEGORIES_QUERY_KEY,
   CATEGORIES_STALE_TIME_MS,
@@ -8,6 +9,7 @@ import {
   getCategoryPriceStats,
 } from '../../api/categories';
 import { createProductDraft, saveProductRevision } from '../../api/productDrafts';
+import { createSubmitAttempts } from '../../api/productSubmitAttempts';
 import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
 import type { CreateRoute } from './createFlow';
@@ -36,14 +38,19 @@ import type { IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { IdeaResultPage } from './IdeaResultPage';
 import { toPriceReferenceErrorState, toPriceReferenceState } from './priceReferenceText';
 import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
-import { type PreviewSaveOutcome, ProductCreatePage } from './ProductCreatePage';
+import {
+  type PreviewSaveOutcome,
+  ProductCreatePage,
+  type SubmitOutcome,
+} from './ProductCreatePage';
 import type {
   PriceReferenceState,
   PriceStatsResponse,
   ProductDraftInput,
 } from './productCreateTypes';
-import { toSaveFailure } from './productDraftErrors';
+import { DRAFT_NOT_FOUND_CODE, toSaveFailure } from './productDraftErrors';
 import { clearProductDraft, loadProductDraft, saveProductDraft } from './productDraftStorage';
+import { toSubmitFailure } from './productSubmitErrors';
 import { type IdeaAnalysisApi, type IdeaAnalysisState, useIdeaAnalysis } from './useIdeaAnalysis';
 import { useProductImageUpload } from './useProductImageUpload';
 
@@ -105,6 +112,8 @@ export interface ProductCreateContainerProps {
  * - 분류 목록·가격 참고: GET /categories·GET /categories/{id}/price-stats, 대표 이미지: POST /product-images (ROC-44)
  * - 등록 건: 처음 "최종 미리보기"에서 POST /product-drafts로 만들고 이어서 POST …/revisions로 수정본을 저장한다.
  *   그 뒤에는 같은 등록 건에 수정본만 저장한다. 등록 건 id는 화면 메모리에만 두어, 새로고침하면 다음 저장에서 새로 만든다.
+ * - 진열 요청(SCR-020 "확정 및 진열 요청", ROC-49): 저장해 둔 최신 수정본으로 POST …/submit을 보낸다.
+ *   Idempotency-Key는 시도마다 새로 만들고 응답을 못 받았을 때만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
  * - 임시 저장은 브라우저(naeil.biz.productDraft)에만 두고, 바로 만들기를 열 때 채운다(탭 전환 자동 보관이 있으면 그것이 먼저).
  */
 export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContainerProps) {
@@ -129,6 +138,8 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const image = useProductImageUpload(uploadProductImage);
   // 시작 방식별로 만든 등록 건 id. 이벤트 처리에서만 읽고 쓴다(화면에 그리지 않는다).
   const draftIdsRef = useRef<Partial<Record<CreateRoute, string>>>({});
+  // 진열 요청 Idempotency-Key(등록 건별). 응답을 못 받았을 때만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
+  const [submitAttempts] = useState(createSubmitAttempts);
   const categoriesQuery = useQuery({
     queryKey: CATEGORIES_QUERY_KEY,
     queryFn: getCategories,
@@ -296,9 +307,32 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
         draftIdsRef.current[entryRoute] = draftId;
       }
       const saved = await saveProductRevision(draftId, draft);
+      // 새 수정본이 최신이 됐다. 응답을 못 받은 이전 진열 요청 키로 다시 보내면 처음 요청의 결과가 재생되므로 버린다.
+      submitAttempts.reset(draftId);
       return { status: 'saved', productCheck: saved.productCheck };
     } catch (error) {
       const failure = toSaveFailure(error);
+      // 서버에 등록 건이 없다고 하면 id를 버려 다음 저장에서 새로 만든다.
+      if (failure.isDraftMissing) delete draftIdsRef.current[entryRoute];
+      return { status: 'failed', failure };
+    }
+  }
+
+  /**
+   * 확정 및 진열 요청(SCR-020): 저장해 둔 최신 수정본으로 POST …/submit을 보낸다. 접수되면 SCR-021로 간다.
+   * 실패는 오류 안내로 나눠 돌려주고(금지어 검사 미통과는 검사 상태로), 화면은 SCR-020에 머문다.
+   * Idempotency-Key는 submitAttempts가 정한다: 응답을 못 받았을 때만 같은 키로 다시 보낸다.
+   */
+  async function handleSubmit(): Promise<SubmitOutcome> {
+    const entryRoute = route;
+    const draftId = draftIdsRef.current[entryRoute];
+    try {
+      // 수정본을 저장해야 SCR-020에 올 수 있으므로 등록 건 id는 있다. 없으면(404 뒤 등) 없는 등록 건과 같게 안내한다.
+      if (!draftId) throw new ApiError({ status: 404, code: DRAFT_NOT_FOUND_CODE, message: '' });
+      await submitAttempts.submit(draftId);
+      return { status: 'submitted' };
+    } catch (error) {
+      const failure = toSubmitFailure(error);
       // 서버에 등록 건이 없다고 하면 id를 버려 다음 저장에서 새로 만든다.
       if (failure.isDraftMissing) delete draftIdsRef.current[entryRoute];
       return { status: 'failed', failure };
@@ -387,6 +421,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
       onRetryPriceReference={() => void priceStatsQuery.refetch()}
       onSubCategoryChange={setSubCategoryId}
       onRequestPreview={handleRequestPreview}
+      onSubmit={handleSubmit}
       onSaveDraft={(values) => saveProductDraft(values)}
       onNewProduct={handleNewProduct}
       image={image.state}

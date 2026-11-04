@@ -9,6 +9,7 @@ import { cx } from '../../components/ui/classNames';
 import iconCheck from '../../components/ui/icons/notice-check.svg';
 import iconX from '../../components/ui/icons/notice-x.svg';
 import type { ProductCheck } from '../../api/productCheck';
+import type { LoadError } from '../../components/shop/LoadErrorNotice';
 
 /*
  * 문구는 Figma SCR-020(51:962 기본·51:1061 검사 미통과·51:1169 확인 동의 전·53:1451 모바일)에서 옮겼다.
@@ -91,9 +92,12 @@ export interface ProductFinalReviewProps {
   productCheck: ProductCheck | null;
   /** "← 수정": 입력값을 그대로 둔 채 상품 정보 입력(SCR-019)으로 돌아간다. */
   onEdit: () => void;
-  /** "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다. 실제 요청은 ROC-49. */
+  /** "확정 및 진열 요청". 검사 통과·확인 동의일 때만 부른다. */
   onSubmit: () => void;
+  /** 진열 요청을 보내는 중. 버튼을 막아 중복 요청을 막는다. */
   isSubmitting?: boolean;
+  /** 진열 요청 실패 안내(서버 오류 문구와 요청 ID). 금지어 검사 미통과는 productCheck로 보이므로 여기에 넣지 않는다. */
+  submitError?: LoadError;
   /** 상태 미리보기용 처음 동의 값. */
   initialIsAgreed?: boolean;
 }
@@ -110,6 +114,7 @@ export function ProductFinalReview({
   onEdit,
   onSubmit,
   isSubmitting = false,
+  submitError,
   initialIsAgreed = false,
 }: ProductFinalReviewProps) {
   const previewHeadingId = useId();
@@ -202,6 +207,12 @@ export function ProductFinalReview({
               {FLOW_NOTICE_TAIL}
             </Notice>
           )}
+          {/* Figma에 서버 오류(409 등) 프레임이 없어 공통 Notice(error)로 보인다. */}
+          {submitError && (
+            <Notice tone="error" requestId={submitError.requestId}>
+              {submitError.message}
+            </Notice>
+          )}
         </section>
 
         <div className="flex gap-2">
@@ -218,7 +229,7 @@ export function ProductFinalReview({
             aria-busy={isSubmitting || undefined}
             onClick={handleSubmit}
           >
-            확정 및 진열 요청
+            {isSubmitting ? '요청하는 중…' : '확정 및 진열 요청'}
           </Button>
         </div>
       </div>
