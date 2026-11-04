@@ -1,4 +1,6 @@
+import { Link } from 'react-router';
 import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
+import { CategorySheet } from '../../components/consumer/CategorySheet';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { EmptyState } from '../../components/shop/EmptyState';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
@@ -7,9 +9,18 @@ import {
   ProductCard,
   ProductCardSkeleton,
 } from '../../components/shop/ProductCard';
+import { shopCategoryPath } from '../../components/shop/productPaths';
 import type { ProductCategory, ProductSummary } from '../../components/shop/productTypes';
-import { Button, SkeletonGroup, TabChip } from '../../components/ui';
+import {
+  Button,
+  buttonClassName,
+  SkeletonGroup,
+  TabChip,
+  tabChipClassName,
+} from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
+import { ROUTES } from '../../routes/paths';
+import type { CategoryItem } from '../biz/productCreateTypes';
 
 const SCREEN_ID = 'SCR-006';
 
@@ -21,16 +32,24 @@ const LOADING_MORE_CARD_COUNT = 4;
 const MOBILE_LOADING_MORE_CARD_COUNT = 2;
 
 export interface ShopPageProps {
-  /** 분류 칩. '전체' 칩은 화면이 맨 앞에 둔다. 분류 목록은 GET /categories(ROC-32). */
+  /** 분류 칩(네이버 중분류, D3). '전체' 칩은 화면이 맨 앞에 둔다. 분류 목록은 GET /categories. */
   categories?: readonly ProductCategory[];
   /** 고른 분류 id. null이면 '전체'. */
   selectedCategoryId?: number | null;
-  /** 분류 칩 선택. null은 '전체'. 분류 선택 동작은 ROC-35. */
+  /** 분류 칩 선택. null은 '전체'. */
   onSelectCategory?: (categoryId: number | null) => void;
-  /** 모바일 '카테고리' 칩(카테고리 전체 화면 열기). 전체 화면은 ROC-35. */
+  /** 지금 검색 중인 검색어(앞뒤 공백 없음). 있으면 제목이 “검색어” 검색 결과로 바뀐다(Figma 97:251). */
+  keyword?: string;
+  /** 모바일 '카테고리' 칩을 눌렀을 때. 열림 상태는 부모가 정한다(isCategoryMenuOpen). */
   onOpenCategoryMenu?: () => void;
+  /** 모바일 카테고리 전체 화면(Figma 187:2159)에 보여 줄 분류 전체(GET /categories의 items). */
+  categoryItems?: readonly CategoryItem[];
+  /** 카테고리 전체 화면이 열려 있으면 true. */
+  isCategoryMenuOpen?: boolean;
+  /** 카테고리 전체 화면 닫기(X·Esc·분류 링크). */
+  onCloseCategoryMenu?: () => void;
   products?: readonly ProductSummary[];
-  /** 전체 상품 수. 있으면 "상품 N개"로 보여 준다. 목록 API 응답에 있는지는 문서에 없다. */
+  /** 전체 상품 수. 있으면 "상품 N개"로 보여 준다. 목록 API 응답에는 없다. 검색 결과 없음이면 0으로 안다. */
   totalCount?: number;
   /** 첫 페이지 불러오는 중. */
   isLoading?: boolean;
@@ -100,14 +119,20 @@ function SkeletonCards({ count, mobileCount }: { count: number; mobileCount: num
 
 /**
  * SCR-006 장보기(Figma 97:116 데스크톱, 102:1054 모바일 390). 출시 예정·기존 상품을 한 목록에 섞어 보여 준다(FR-023).
- * 검색 결과 없음(97:251)·검색 동작·카테고리 메뉴는 ROC-35, 조회 연동은 ROC-32에서 props로 넘긴다.
+ * 검색어가 있으면 검색 결과 화면(97:251)이다: 제목이 “검색어” 검색 결과로 바뀌고 상품 수는 제목 아래에 둔다.
+ * 조건(검색어·분류)에 맞는 상품이 없으면 "조건에 맞는 상품이 없습니다."와 분류 바로가기를 보여 준다.
+ * 검색·분류 조건은 주소 쿼리에서 읽어 props로 넘긴다(ShopContainer). 목록 조회 연동은 ROC-32·35.
  * Figma의 정렬 선택(97:175 '신상 먼저')은 정렬 UI를 두지 않기로 한 결정에 따라 만들지 않았다.
  */
 export function ShopPage({
   categories = [],
   selectedCategoryId = null,
   onSelectCategory,
+  keyword = '',
   onOpenCategoryMenu,
+  categoryItems,
+  isCategoryMenuOpen = false,
+  onCloseCategoryMenu,
   products = [],
   totalCount,
   isLoading = false,
@@ -117,6 +142,9 @@ export function ShopPage({
   isLoadingMore = false,
   onLoadMore,
 }: ShopPageProps) {
+  const isSearching = keyword !== '';
+  const hasCondition = isSearching || selectedCategoryId !== null;
+
   function renderList() {
     if (isLoading) {
       return (
@@ -130,8 +158,36 @@ export function ShopPage({
     if (error) {
       return <LoadErrorNotice error={error} onRetry={onRetry} />;
     }
+    if (products.length === 0 && hasCondition) {
+      // Figma 97:307 empty. 분류 바로가기는 검색어 없이 그 분류를 둘러본다. 분류만 고른 경우의 안내 문구는 Figma에 없어 만들었다.
+      return (
+        <EmptyState
+          title="조건에 맞는 상품이 없습니다."
+          description={
+            isSearching
+              ? '검색어를 바꾸거나 아래 분류에서 둘러보세요.'
+              : '다른 분류에서 둘러보세요.'
+          }
+        >
+          {categories.length > 0 && (
+            <ul className="flex flex-wrap justify-center gap-2">
+              {categories.map((category) => (
+                <li key={category.id}>
+                  <Link to={shopCategoryPath(category.id)} className={tabChipClassName()}>
+                    {category.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link to={ROUTES.shop.path} className={buttonClassName()}>
+            전체 상품 보기
+          </Link>
+        </EmptyState>
+      );
+    }
     if (products.length === 0) {
-      // Figma에 없는 상태(전체 목록이 빈 경우). 검색 결과 없음 상자 모양으로 만들었다.
+      // Figma에 없는 상태(조건 없이 전체 목록이 빈 경우). 검색 결과 없음 상자 모양으로 만들었다.
       return (
         <EmptyState
           title="아직 진열된 상품이 없어요"
@@ -169,7 +225,10 @@ export function ShopPage({
     );
   }
 
-  const showCount = totalCount !== undefined && !isLoading && !error;
+  const isSettled = !isLoading && !error;
+  // 검색 결과 없음이면 상품 수는 0으로 안다. 그 밖에는 응답에 전체 수가 없어 넘겨받은 값만 보여 준다.
+  const resultCount = totalCount ?? (products.length === 0 ? 0 : undefined);
+  const showCount = totalCount !== undefined && isSettled;
 
   return (
     <main
@@ -180,10 +239,20 @@ export function ShopPage({
       )}
     >
       <div className="flex flex-col gap-0.5 xl:gap-1">
-        <h1 className="text-h2 text-fg xl:text-h1">장보기</h1>
-        <p className="text-caption text-sub xl:text-body">
-          분류별로 상품을 둘러보고 비교해 보세요.
-        </p>
+        <h1 className="text-h2 break-words text-fg xl:text-h1">
+          {isSearching ? `“${keyword}” 검색 결과` : '장보기'}
+        </h1>
+        {isSearching ? (
+          // 검색 결과에서는 상품 수가 제목 아래에 있다(Figma 97:293). 불러오는 중·오류에는 수를 모르므로 숨긴다.
+          isSettled &&
+          resultCount !== undefined && (
+            <p className="text-caption text-sub xl:text-body">상품 {resultCount}개</p>
+          )
+        ) : (
+          <p className="text-caption text-sub xl:text-body">
+            분류별로 상품을 둘러보고 비교해 보세요.
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
         <CategoryChips
@@ -192,11 +261,14 @@ export function ShopPage({
           onSelectCategory={onSelectCategory}
           onOpenCategoryMenu={onOpenCategoryMenu}
         />
-        {showCount && (
+        {showCount && !isSearching && (
           <p className="shrink-0 text-caption text-sub xl:text-body-sm">상품 {totalCount}개</p>
         )}
       </div>
       {renderList()}
+      {isCategoryMenuOpen && categoryItems && (
+        <CategorySheet categories={categoryItems} onClose={() => onCloseCategoryMenu?.()} />
+      )}
     </main>
   );
 }

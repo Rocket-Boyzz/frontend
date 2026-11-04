@@ -4,7 +4,7 @@ import type { HomeBanner } from './ConsumerHomePage';
 /**
  * 홈 배너 5장(카테고리 소개). 문구는 프론트 고정값이다(API 없음).
  * 1장(간편조리식품)만 Figma(96:52)에 있고, 2~5장은 같은 형식으로 정한 임시 문구라 기획 확인 뒤 바꾼다.
- * categoryId는 장보기 분류 칩 예시 데이터(shopFixtures DEV_CATEGORIES)의 id이며, 실제 GET /categories의 id와 맞춰야 한다.
+ * categoryId는 장보기 분류 목 데이터(categoryMocks)의 중분류 id이며, 실제 GET /categories의 id와 맞춰야 한다.
  */
 export const HOME_BANNERS: readonly HomeBanner[] = [
   {

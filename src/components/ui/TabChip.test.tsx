@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TabChip } from './TabChip';
+import { tabChipClassName } from './tabChipStyles';
 
 describe('TabChip', () => {
   it('고른 칩은 aria-pressed=true와 ink 바탕, 고르지 않은 칩은 false와 흰 바탕이다', () => {
@@ -24,5 +25,12 @@ describe('TabChip', () => {
     render(<TabChip>카테고리</TabChip>);
 
     expect(screen.getByRole('button', { name: '카테고리' })).not.toHaveAttribute('aria-pressed');
+  });
+
+  it('ROC-35: 링크에 붙이는 클래스는 칩과 같은 모양이다', () => {
+    expect(tabChipClassName()).toContain('rounded-pill');
+    expect(tabChipClassName()).toContain('bg-surface');
+    expect(tabChipClassName({ selected: true, className: 'mt-2' })).toContain('bg-ink');
+    expect(tabChipClassName({ className: 'mt-2' })).toContain('mt-2');
   });
 });

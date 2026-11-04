@@ -1,13 +1,14 @@
-import type { FormEvent } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
+import type { CategoryItem } from '../../pages/biz/productCreateTypes';
 import { ROUTES } from '../../routes/paths';
 import { Icon, Logo } from '../ui';
 import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS } from '../ui/classNames';
+import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
 import { CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
+import { MobileSearchSheet } from './MobileSearchSheet';
+import { SearchField } from './SearchField';
 import { isCurrentMenu, useCurrentMenuPath } from './useCurrentMenuPath';
-
-/** 검색창 안내 문구(Header/Consumer 93:65). */
-export const CONSUMER_SEARCH_PLACEHOLDER = '어떤 상품을 찾고 계신가요?';
 
 export interface ConsumerHeaderProps {
   /** 사용자 닉네임. 있으면 "{닉네임} 님"으로 보여 준다. */
@@ -18,12 +19,16 @@ export interface ConsumerHeaderProps {
   onOpenCart?: () => void;
   /** 로그아웃 버튼. 로그아웃 처리는 ROC-30. */
   onLogout?: () => void;
-  /** 데스크톱 검색창 제출. 앞뒤 공백을 지운 검색어를 넘긴다. 검색 동작은 ROC-35. */
+  /** 지금 검색 중인 검색어. 있으면 검색창에 채워 보여 준다(Figma 97:252). 바뀌면 입력 중인 글자를 이 값으로 바꾼다. */
+  searchKeyword?: string;
+  /** 데스크톱 검색창 제출. 앞뒤 공백을 지운 검색어를 넘긴다. 빈 검색어는 넘기지 않는다. */
   onSearchSubmit?: (keyword: string) => void;
-  /** 모바일 검색 아이콘. 모바일 검색 화면은 ROC-35. */
-  onOpenSearch?: () => void;
-  /** 데스크톱 '카테고리' 버튼. 카테고리 메뉴 펼침은 ROC-35. */
-  onOpenCategoryMenu?: () => void;
+  /** 데스크톱 '카테고리' 펼침 메뉴의 분류(GET /categories의 items). 없으면 빈 메뉴가 열린다. */
+  categories?: readonly CategoryItem[];
+  /** 화면 상태 미리보기용: 카테고리 메뉴를 열린 채로 그린다. */
+  categoryMenuPreview?: CategoryMenuProps['preview'];
+  /** 화면 상태 미리보기용: 모바일 검색 전체 화면을 열린 채로 그린다. */
+  isMobileSearchPreview?: boolean;
 }
 
 // 현재 메뉴는 포인트 밑줄 3px(Nav Item 30:97). 다른 메뉴는 밑줄이 없어 Figma처럼 높이가 3px 작다.
@@ -88,15 +93,11 @@ function DesktopHeader({
   cartCount,
   onOpenCart,
   onLogout,
+  searchKeyword,
   onSearchSubmit,
-  onOpenCategoryMenu,
+  categories = [],
+  categoryMenuPreview,
 }: ConsumerHeaderProps & { currentPath: string }) {
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const keyword = new FormData(event.currentTarget).get('keyword');
-    onSearchSubmit?.(typeof keyword === 'string' ? keyword.trim() : '');
-  }
-
   return (
     <header className="hidden flex-col border-b border-line3 bg-surface xl:flex">
       <p className="bg-strip-bg py-2 text-center text-caption text-strip-fg">
@@ -115,46 +116,12 @@ function DesktopHeader({
         <Link to={ROUTES.consumerHome.path} className={cx('shrink-0 rounded-xs', FOCUS_RING)}>
           <Logo variant="horizontal" className="h-10 w-36.5" />
         </Link>
-        <form
-          role="search"
-          onSubmit={handleSearchSubmit}
-          className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-point bg-surface pr-2 pl-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
-        >
-          <input
-            type="text"
-            enterKeyHint="search"
-            name="keyword"
-            aria-label="상품 검색"
-            placeholder={CONSUMER_SEARCH_PLACEHOLDER}
-            className="min-w-0 flex-1 bg-transparent text-body-lg text-fg outline-none placeholder:text-cap"
-          />
-          <button
-            type="submit"
-            aria-label="검색"
-            // hover 규칙 1(action/primary-hover).
-            className={cx(
-              'flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary hover:bg-primary-d',
-              FOCUS_RING,
-            )}
-          >
-            <Icon name="search" />
-          </button>
-        </form>
+        {/* 검색어가 바뀌면 입력칸을 새로 만들어 입력 중이던 글자 대신 지금 검색어를 보여 준다. */}
+        <SearchField key={searchKeyword ?? ''} keyword={searchKeyword} onSubmit={onSearchSubmit} />
         <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-1" />
       </div>
       <div className="flex items-center gap-7 px-12">
-        <button
-          type="button"
-          onClick={onOpenCategoryMenu}
-          // 색 바탕 조작 요소라 hover는 상태 레이어(규칙 3).
-          className={cx(
-            'flex shrink-0 items-center gap-2 bg-ink px-5 py-3 text-nav text-on-ink hover:state-dim',
-            FOCUS_RING,
-          )}
-        >
-          <Icon name="menu" />
-          카테고리
-        </button>
+        <CategoryMenu categories={categories} preview={categoryMenuPreview} />
         <nav aria-label={CONSUMER_MENU_LABEL}>
           <ul className="flex items-center gap-7">
             <li>
@@ -180,7 +147,15 @@ function DesktopHeader({
  * 모바일 헤더(Header/Consumer Mobile 93:88, 390 기준·최소 360). 메뉴 이동은 하단 탭이 맡는다.
  * 소비자 레이아웃 밖에서 모바일 헤더만 그리는 화면(내 정보 수정 모바일 199:2247)도 쓴다.
  */
-export function ConsumerMobileHeader({ cartCount, onOpenCart, onOpenSearch }: ConsumerHeaderProps) {
+export function ConsumerMobileHeader({
+  cartCount,
+  onOpenCart,
+  searchKeyword,
+  onSearchSubmit,
+  isMobileSearchPreview = false,
+}: ConsumerHeaderProps) {
+  const [isSearchOpen, setIsSearchOpen] = useState(isMobileSearchPreview);
+
   return (
     <header className="border-b border-line3 bg-surface xl:hidden">
       <p className="bg-strip-bg px-4 py-1.5 text-center text-caption text-strip-fg">
@@ -197,20 +172,30 @@ export function ConsumerMobileHeader({ cartCount, onOpenCart, onOpenSearch }: Co
         <button
           type="button"
           aria-label="상품 검색"
-          onClick={onOpenSearch}
+          onClick={() => setIsSearchOpen(true)}
           className={cx('flex shrink-0 rounded-xs hover:bg-sunk', FOCUS_RING)}
         >
           <Icon name="search" className="text-fg" />
         </button>
         <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-0.5" />
       </div>
+      {isSearchOpen && (
+        <MobileSearchSheet
+          keyword={searchKeyword}
+          onSubmit={(keyword) => {
+            setIsSearchOpen(false);
+            onSearchSubmit?.(keyword);
+          }}
+          onClose={() => setIsSearchOpen(false)}
+        />
+      )}
     </header>
   );
 }
 
 /**
  * 소비자 화면 상단. 1280px 이상은 데스크톱 헤더, 그보다 좁으면 모바일 헤더를 보여 준다(랜딩과 같은 기준).
- * 검색·카테고리·장바구니·로그아웃은 모양만 두고 동작은 콜백으로 연다.
+ * 검색·장바구니·로그아웃은 콜백으로 연다. 카테고리 펼침 메뉴는 헤더 안에서 동작하고 분류만 받는다.
  */
 export function ConsumerHeader({
   activePath,

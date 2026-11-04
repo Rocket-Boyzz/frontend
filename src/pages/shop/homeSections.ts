@@ -12,7 +12,7 @@ export interface HomeSectionDefinition {
 
 /**
  * 홈 상품 섹션 두 개. 섹션은 분류 하나로 정의하고, 섹션 안에서는 출시 예정·기존 상품을 섞어 보여 준다(FR-023).
- * 분류는 홈 배너(homeBanners.ts)의 분류 중에서 골랐고, id는 실제 GET /categories와 맞춰야 한다.
+ * 분류는 홈 배너(homeBanners.ts)의 분류 중에서 골랐고, id는 분류 목 데이터(categoryMocks)의 중분류 id이고, 실제 GET /categories와 맞춰야 한다.
  * 제목·부제는 Figma(96:69·96:115) 문구("20대가 좋아할 신상품"·"함께 비교해 보세요")를 사용자 결정으로 바꾼 문구다.
  */
 export const HOME_SECTION_DEFINITIONS: readonly HomeSectionDefinition[] = [

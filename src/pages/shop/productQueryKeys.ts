@@ -1,5 +1,12 @@
-/** 장보기 조회 쿼리 키. 로그아웃·만료하면 clearQueriesOnSignOut이 다른 캐시와 함께 비운다. */
-export const PRODUCT_LIST_QUERY_KEY = ['products', 'list'] as const;
+import type { ShopSearch } from '../../components/shop/productPaths';
+
+/**
+ * 장보기 조회 쿼리 키(검색 조건별). 분류·검색어가 바뀌면 다른 키라 새로 조회한다.
+ * 로그아웃·만료하면 clearQueriesOnSignOut이 다른 캐시와 함께 비운다.
+ */
+export function productListQueryKey({ categoryId, keyword }: ShopSearch) {
+  return ['products', 'list', { categoryId, keyword }] as const;
+}
 
 export function productDetailQueryKey(productId: string) {
   return ['products', 'detail', productId] as const;

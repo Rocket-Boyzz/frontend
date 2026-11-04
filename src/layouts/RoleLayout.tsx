@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { logOut } from '../auth/logout';
 import { getSession } from '../auth/session';
 import type { Role } from '../auth/types';
 import { useAuth } from '../auth/useAuth';
+import { parseShopSearch, shopSearchPath } from '../components/shop/productPaths';
+import { useShopCategories } from '../pages/shop/useShopCategories';
 import { BusinessLayout } from './BusinessLayout';
 import { ConsumerLayout } from './ConsumerLayout';
 import { OperatorLayout } from './OperatorLayout';
@@ -28,15 +31,30 @@ function useConsumerNickname(): string | undefined {
 /**
  * 보는 사람의 역할에 맞는 레이아웃을 고른다.
  * 화면 주인이 아니라 보는 사람 기준이라, 운영자가 장보기를 보거나 다른 역할 화면에서 접근 불가 안내를 볼 때도 자기 헤더가 유지된다.
- * 헤더의 로그아웃 버튼과 소비자 닉네임을 세션에 연결한다(ROC-30).
+ * 헤더의 로그아웃 버튼과 소비자 닉네임을 세션에 연결한다(ROC-30). 소비자 헤더의 검색창·카테고리 메뉴는 장보기 검색 조건 주소에 연결한다(ROC-35).
  */
 export function RoleLayout({ role, children }: RoleLayoutProps) {
   const nickname = useConsumerNickname();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { categories } = useShopCategories();
 
   switch (role) {
     case 'consumer':
       return (
-        <ConsumerLayout header={{ nickname, onLogout: handleLogout }}>{children}</ConsumerLayout>
+        <ConsumerLayout
+          header={{
+            nickname,
+            onLogout: handleLogout,
+            categories,
+            // 검색어는 주소(/shop?keyword=…)가 원본이라 장보기 검색 결과에서는 검색창에 채워진다.
+            searchKeyword: parseShopSearch(searchParams).keyword,
+            // 검색은 분류를 풀고 검색어만 건다(Figma 97:251은 전체 분류에서의 검색 결과).
+            onSearchSubmit: (keyword) => void navigate(shopSearchPath({ keyword })),
+          }}
+        >
+          {children}
+        </ConsumerLayout>
       );
     case 'company':
       return <BusinessLayout onLogout={handleLogout}>{children}</BusinessLayout>;

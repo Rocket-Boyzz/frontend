@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 interface EmptyStateProps {
   title: string;
@@ -13,9 +13,15 @@ interface EmptyStateProps {
  * 모바일 프레임이 없어 좁은 화면에서도 같은 값을 쓰고 글은 줄바꿈한다.
  */
 export function EmptyState({ title, description, children }: EmptyStateProps) {
+  const titleId = useId();
   return (
-    <section className="flex flex-col items-center gap-3 rounded-md border border-line3 bg-surface px-6 py-14 text-center break-keep">
-      <h2 className="text-h3 text-fg">{title}</h2>
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col items-center gap-3 rounded-md border border-line3 bg-surface px-6 py-14 text-center break-keep"
+    >
+      <h2 id={titleId} className="text-h3 text-fg">
+        {title}
+      </h2>
       {description && <p className="text-body text-sub">{description}</p>}
       {children}
     </section>

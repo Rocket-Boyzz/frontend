@@ -12,6 +12,7 @@ import { ConsumerLoginPage } from '../auth/ConsumerLoginPage';
 import { JoinPage, type JoinPageProps } from '../auth/JoinPage';
 import type { SocialConsentProps } from '../auth/SocialConsent';
 import { BusinessLayout } from '../../layouts/BusinessLayout';
+import type { ConsumerHeaderProps } from '../../components/consumer/ConsumerHeader';
 import { ConsumerLayout } from '../../layouts/ConsumerLayout';
 import { MOCK_CATEGORIES, MOCK_PRICE_STATS } from '../biz/productCreateMocks';
 import { OperatorLayout } from '../../layouts/OperatorLayout';
@@ -60,6 +61,7 @@ import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPag
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { HOME_BANNERS } from '../shop/homeBanners';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
+import { SHOP_CATEGORY_MOCKS } from '../shop/categoryMocks';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
 import { CartPreview } from './CartPreview';
 import { IdeaInputPreview } from './IdeaInputPreview';
@@ -117,16 +119,18 @@ const VERIFIED_COMPANY = { name: '가온식품', maskedBizRegNo: '123-45-*****' 
  * 미리보기 주소(/__dev/screens/...) 대신 실제 화면 주소를 activePath로 줘서 헤더·하단 탭의 현재 메뉴 표시가 Figma와 같게 한다.
  * <Routes location>으로 주소를 바꾸면 상위 라우트(/__dev/screens/:stateId)와 맞지 않아 react-router가 오류를 낸다.
  */
-function withConsumerLayout(path: string, page: ReactNode) {
+function withConsumerLayout(path: string, page: ReactNode, header: ConsumerHeaderProps = {}) {
   return (
-    <ConsumerLayout header={DEV_CONSUMER_HEADER} activePath={path}>
+    <ConsumerLayout header={{ ...DEV_CONSUMER_HEADER, ...header }} activePath={path}>
       {page}
     </ConsumerLayout>
   );
 }
 
-const homeScreen = (page: ReactNode) => withConsumerLayout(ROUTES.consumerHome.path, page);
-const shopScreen = (page: ReactNode) => withConsumerLayout(ROUTES.shop.path, page);
+const homeScreen = (page: ReactNode, header?: ConsumerHeaderProps) =>
+  withConsumerLayout(ROUTES.consumerHome.path, page, header);
+const shopScreen = (page: ReactNode, header?: ConsumerHeaderProps) =>
+  withConsumerLayout(ROUTES.shop.path, page, header);
 const detailScreen = (page: ReactNode) =>
   withConsumerLayout(productDetailPath(DEV_PRODUCT_DETAIL.id), page);
 
@@ -600,6 +604,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => homeScreen(<ConsumerHomePage error={DEV_LOAD_ERROR} onRetry={() => {}} />),
   },
   {
+    id: 'consumer-home-category-menu',
+    screenId: 'SCR-005',
+    title: '소비자 홈 · 카테고리 메뉴 펼침(마우스 오버)',
+    figmaNodes: ['187:1756'],
+    render: () => homeScreen(homeDefaultPage(), { categoryMenuPreview: { activeCategoryId: 1 } }),
+  },
+  {
     id: 'consumer-home-empty',
     screenId: 'SCR-005',
     title: '소비자 홈 · 진열 상품 없음(Figma에 없음)',
@@ -636,6 +647,72 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '장보기 · 진열 상품 없음(Figma에 없음)',
     figmaNodes: [],
     render: () => shopScreen(<ShopPage categories={DEV_CATEGORIES} products={[]} totalCount={0} />),
+  },
+  {
+    id: 'shop-search-empty',
+    screenId: 'SCR-006',
+    title: '장보기 · 검색 결과 없음',
+    figmaNodes: ['97:251'],
+    render: () =>
+      shopScreen(
+        <ShopPage categories={DEV_CATEGORIES} keyword="트러플 라면" products={[]} totalCount={0} />,
+        { searchKeyword: '트러플 라면' },
+      ),
+  },
+  {
+    id: 'shop-search-result',
+    screenId: 'SCR-006',
+    title: '장보기 · 검색 결과(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      shopScreen(<ShopPage {...SHOP_DEFAULT} keyword="비빔면" totalCount={3} />, {
+        searchKeyword: '비빔면',
+      }),
+  },
+  {
+    id: 'shop-category-empty',
+    screenId: 'SCR-006',
+    title: '장보기 · 분류 결과 없음(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      shopScreen(
+        <ShopPage
+          categories={DEV_CATEGORIES}
+          selectedCategoryId={3}
+          products={[]}
+          totalCount={0}
+        />,
+      ),
+  },
+  {
+    id: 'shop-category-menu',
+    screenId: 'SCR-006',
+    title: '장보기 · 카테고리 메뉴 펼침(과자/떡/베이커리 오버)',
+    figmaNodes: ['187:1965'],
+    render: () =>
+      shopScreen(<ShopPage {...SHOP_DEFAULT} />, { categoryMenuPreview: { activeCategoryId: 2 } }),
+  },
+  {
+    id: 'shop-mobile-search',
+    screenId: 'SCR-006',
+    title: '장보기 · 모바일 검색 전체 화면(새로 디자인, ROC-35)',
+    figmaNodes: ['424:2933'],
+    render: () => shopScreen(<ShopPage {...SHOP_DEFAULT} />, { isMobileSearchPreview: true }),
+  },
+  {
+    id: 'shop-category-sheet',
+    screenId: 'SCR-006',
+    title: '장보기 · 모바일 카테고리 전체 화면',
+    figmaNodes: ['187:2159'],
+    render: () =>
+      shopScreen(
+        <ShopPage
+          {...SHOP_DEFAULT}
+          categoryItems={SHOP_CATEGORY_MOCKS.items}
+          isCategoryMenuOpen
+          onCloseCategoryMenu={() => {}}
+        />,
+      ),
   },
   {
     id: 'shop-has-more',
