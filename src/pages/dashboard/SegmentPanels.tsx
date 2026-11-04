@@ -120,8 +120,13 @@ interface RowsProps {
 function ForestPanel({ ageRows, genderRows, overall }: RowsProps & { overall: Ratio | null }) {
   const titleId = useId();
   const rows = [...ageRows, ...genderRows];
+  // 구간(0~1로 잘린 윌슨 구간)과 점(rate)을 둘 다 본다. 구매자가 조회자보다 많은 칸은 rate가 1을 넘어 구간 밖에 놓인다(ROC-54).
   const axis = forestAxis(
-    Math.max(0, overall ?? 0, ...rows.map((row) => row.interval?.upper ?? row.item.rate ?? 0)),
+    Math.max(
+      0,
+      overall ?? 0,
+      ...rows.flatMap((row) => [row.interval?.upper ?? 0, row.item.rate ?? 0]),
+    ),
   );
   const xOf = (value: number) => scaleLinear(value, axis.max, AXIS_LEFT, AXIS_RIGHT);
 

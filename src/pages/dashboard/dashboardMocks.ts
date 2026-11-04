@@ -20,8 +20,8 @@ import type {
 } from './dashboardTypes';
 
 /*
- * ROC-53 목데이터. 지표(§10)는 ROC-58로 실제 API를 부르고, 이 값은 상품 목록(BE-API §7, ROC-54) 자리와
- * 화면 상태 미리보기·테스트의 가짜 서버 본문에만 쓴다. 상품 목록 연동 때 지운다.
+ * ROC-53 목데이터. 지표(§10)는 ROC-58, 상품 목록(BE-API §7)은 ROC-54로 실제 API를 부른다.
+ * 이 값은 화면 상태 미리보기(pages/dev)·컴포넌트 테스트의 입력과 테스트 가짜 서버(src/test/dashboardMetricsApi.ts)의 본문 원본에만 쓴다.
  * 첫 상품의 전체 기간 값은 Figma SCR-023(116:1935 주별·124:2441 일별) 예시 숫자를 그대로 옮겼다.
  * 이미지 주소는 비워 썸네일 바탕만 보인다(Figma의 '마라' 글자는 예시 표기, Guide H).
  */
@@ -34,6 +34,8 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
     status: 'listed',
     listedAt: '2026-10-04T15:00:00Z',
     productDraftId: '5c2b0a10-0000-4000-8000-000000000011',
+    hiddenAt: null,
+    mainImageUrl: null,
     categoryPath: '가공식품 > 라면/면류 > 비빔면',
   },
   {
@@ -43,6 +45,8 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
     status: 'listed',
     listedAt: '2026-10-11T15:00:00Z',
     productDraftId: '5c2b0a10-0000-4000-8000-000000000012',
+    hiddenAt: null,
+    mainImageUrl: null,
     categoryPath: '가공식품 > 과자/떡/베이커리 > 쿠키',
   },
   {
@@ -52,6 +56,9 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
     status: 'hidden',
     listedAt: '2026-10-04T15:00:00Z',
     productDraftId: '5c2b0a10-0000-4000-8000-000000000013',
+    // 내린 날(Asia/Seoul 10/20)까지가 운영 기간이다.
+    hiddenAt: '2026-10-20T03:00:00Z',
+    mainImageUrl: null,
     categoryPath: '가공식품 > 우유/두유/요거트 > 두유',
   },
   {
@@ -62,6 +69,8 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
     status: 'listed',
     listedAt: '2026-10-19T15:00:00Z',
     productDraftId: '5c2b0a10-0000-4000-8000-000000000014',
+    hiddenAt: null,
+    mainImageUrl: null,
     categoryPath: '가공식품 > 라면/면류 > 막국수',
   },
   {
@@ -72,6 +81,8 @@ export const MOCK_COMPANY_PRODUCTS: readonly CompanyProduct[] = [
     status: 'listed',
     listedAt: '2026-10-23T15:00:00Z',
     productDraftId: '5c2b0a10-0000-4000-8000-000000000015',
+    hiddenAt: null,
+    mainImageUrl: null,
     categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
   },
 ];
@@ -90,7 +101,10 @@ export const MOCK_NO_DATA_PRODUCT = mockProductById('2b6f0e10-0000-4000-8000-000
 /** 수집 기준(BE-API §10 collection.basis 예시 문구) */
 const MOCK_COLLECTION_BASIS = '로그인한 소비자의 상세 조회·가상 구매';
 
-/** 목 기준 '오늘'(Asia/Seoul). 운영 기간 끝으로 쓴다. 목 상품에는 내린 날이 없어 숨김 상품도 오늘까지다. */
+/**
+ * 목 기준 '오늘'(Asia/Seoul). 진열 중 목 상품의 운영 기간 끝이다. 내린 목 상품은 hiddenAt까지다.
+ * 실제 화면은 시스템 날짜를 쓰므로(useProductMetrics), 테스트는 vi.setSystemTime으로 이 날짜에 맞춘다(test/dashboardMetricsApi.ts).
+ */
 export const MOCK_TODAY = '2026-10-25';
 
 /** 첫 상품(10/05 진열)의 기간 선택지: 전체·최근 2주·최근 1주 */
@@ -105,11 +119,6 @@ interface MockBase {
   purchases: number;
   views: number;
   impressionViewers: number;
-  /** 직전 기간 대비 변화(주별·일별) */
-  delta: Record<
-    TrendUnit,
-    { conversion: number; buyers: number; viewers: number; viewRate: number }
-  >;
   baseline?: { categoryName: string; conversionRate: number };
   pricePosition?: ProposedDashboardMetrics['pricePosition'];
   /**
@@ -124,6 +133,16 @@ interface MockBase {
   cross?: readonly (readonly (readonly [number, number])[])[];
 }
 
+/** 가격은 100g당 원이다(ADR-041). 서버는 테스트 상품의 100g당 가격 unitPrice와 단위 amountUnit도 준다. */
+const MOCK_PRICE_POSITION = {
+  diffRate: 0.094,
+  medianPrice: 4480,
+  p25Price: 3900,
+  p75Price: 5200,
+  unitPrice: 4900,
+  amountUnit: 'g',
+} as const;
+
 const BASES: Record<string, MockBase> = {
   [MOCK_COMPANY_PRODUCTS[0].id]: {
     uniqueViewers: 214,
@@ -131,12 +150,8 @@ const BASES: Record<string, MockBase> = {
     purchases: 81,
     views: 268,
     impressionViewers: 780,
-    delta: {
-      week: { conversion: -0.051, buyers: -8, viewers: -16, viewRate: -0.003 },
-      day: { conversion: 0.039, buyers: 2, viewers: 12, viewRate: 0.197 },
-    },
     baseline: { categoryName: '비빔면', conversionRate: 0.22 },
-    pricePosition: { diffRate: 0.094, medianPrice: 4480, p25Price: 3900, p75Price: 5200 },
+    pricePosition: { ...MOCK_PRICE_POSITION },
   },
   [MOCK_COMPANY_PRODUCTS[1].id]: {
     uniqueViewers: 96,
@@ -144,10 +159,6 @@ const BASES: Record<string, MockBase> = {
     purchases: 19,
     views: 120,
     impressionViewers: 410,
-    delta: {
-      week: { conversion: 0.021, buyers: 3, viewers: 9, viewRate: 0.012 },
-      day: { conversion: -0.012, buyers: -1, viewers: -2, viewRate: -0.04 },
-    },
     baseline: { categoryName: '쿠키', conversionRate: 0.21 },
     // 가격 위치는 비워 "카드 일부 없음" 모양을 보인다(해당 카드를 그리지 않음).
   },
@@ -157,10 +168,6 @@ const BASES: Record<string, MockBase> = {
     purchases: 9,
     views: 70,
     impressionViewers: 300,
-    delta: {
-      week: { conversion: -0.01, buyers: -1, viewers: -4, viewRate: -0.01 },
-      day: { conversion: 0, buyers: 0, viewers: 1, viewRate: 0.002 },
-    },
   },
   // Figma 122:2433 숫자(21.7%·5명·가상 구매 6건·23명·노출 125명·0.99배·+9.4%)
   [MOCK_HELD_PRODUCT.id]: {
@@ -169,12 +176,8 @@ const BASES: Record<string, MockBase> = {
     purchases: 6,
     views: 29,
     impressionViewers: 125,
-    delta: {
-      week: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
-      day: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
-    },
     baseline: { categoryName: '막국수', conversionRate: 0.22 },
-    pricePosition: { diffRate: 0.094, medianPrice: 4480, p25Price: 3900, p75Price: 5200 },
+    pricePosition: { ...MOCK_PRICE_POSITION },
     // 10/20(화) 진열이라 주별은 10/19 주 한 칸(6일)이 core와 같다. 일별은 하루 고유 조회자라 합이 core보다 클 수 있다.
     trend: {
       week: [[23, 5]],
@@ -217,10 +220,6 @@ const BASES: Record<string, MockBase> = {
     purchases: 0,
     views: 0,
     impressionViewers: 0,
-    delta: {
-      week: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
-      day: { conversion: 0, buyers: 0, viewers: 0, viewRate: 0 },
-    },
   },
 };
 
@@ -491,17 +490,18 @@ export function mockProductMetrics(
         viewers: (base.uniqueViewers / SOURCE_VIEWERS) * scale,
         buyers: (base.uniqueBuyers / SOURCE_BUYERS) * scale,
       });
-  const delta = base.delta[unit];
+  // 직전 칸은 서버처럼 trend의 끝에서 두 번째 칸 그대로다(칸이 둘 미만이면 없다). 칸별 노출 집계가 없어 viewRate는 늘 null이다.
+  const previousCell = trend.length >= 2 ? trend[trend.length - 2] : undefined;
 
   const proposed: ProposedDashboardMetrics = {
     conversionInterval: wilsonInterval(uniqueBuyers, uniqueViewers),
-    previous: {
-      conversionRate: conversionRate === null ? null : round3(conversionRate - delta.conversion),
-      uniqueBuyers: uniqueBuyers - delta.buyers,
-      uniqueViewers: uniqueViewers - delta.viewers,
-      viewRate: viewRate === null ? null : round3(viewRate - delta.viewRate),
+    previous: previousCell && {
+      conversionRate: previousCell.conversionRate,
+      uniqueBuyers: previousCell.uniqueBuyers,
+      uniqueViewers: previousCell.uniqueViewers,
+      viewRate: null,
     },
-    impression: { uniqueViewers: impressionViewers, viewRate },
+    impression: { uniqueImpressed: impressionViewers, viewRate },
     pricePosition: base.pricePosition,
     sample: sampleFor(uniqueViewers),
     trendIntervals: trend.flatMap((point) => {
@@ -660,15 +660,3 @@ const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
     basis: '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
   },
 ];
-
-/** 목 조회 지연. 실제 조회처럼 로딩 상태가 잠깐 보이게 한다. */
-const MOCK_DELAY_MS = 300;
-
-function delay<T>(value: T): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(value), MOCK_DELAY_MS));
-}
-
-/** 목 상품 목록 조회(BE-API §7 GET /company/products 자리). */
-export function fetchMockCompanyProducts(): Promise<readonly CompanyProduct[]> {
-  return delay(MOCK_COMPANY_PRODUCTS);
-}

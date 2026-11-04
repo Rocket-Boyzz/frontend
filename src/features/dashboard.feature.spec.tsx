@@ -8,7 +8,7 @@ import { renderWithRoute, TEST_AUTH_STATES } from '../test/renderWithRoute';
 const feature = await loadFeature('./dashboard.feature');
 
 /**
- * `.feature`의 상품 A. 상품 목록은 아직 목(ROC-54)이라 화면이 처음 고르는 목 상품이 상품 A다.
+ * `.feature`의 상품 A. 상품 목록은 가짜 서버가 목 상품을 서버 응답 모양으로 돌려주고, 화면이 처음 고르는 첫 상품(최근 진열)이 상품 A다.
  * 지표는 가짜 서버가 이 상품 id의 실제 API 응답 모양으로 돌려준다.
  */
 const [PRODUCT_A] = MOCK_COMPANY_PRODUCTS;

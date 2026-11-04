@@ -1,4 +1,4 @@
-import type { DashboardPeriod } from './dashboardTypes';
+import type { CompanyProduct, DashboardPeriod } from './dashboardTypes';
 
 /*
  * 기간 선택지(지표 정의 3.1·3.2). 고를 수 있는 날짜는 상품의 운영 기간(진열일 ~ 오늘 또는 내린 날) 안이고,
@@ -9,6 +9,14 @@ export const DEFAULT_PERIOD_ID = 'all';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/**
+ * 오늘의 Asia/Seoul 날짜. 운영 기간 끝(진열 중 상품)에 쓴다.
+ * @param now 현재 시각. 테스트가 날짜를 고정할 수 있게 바꿔 끼운다(기본은 시스템 시각, vi.setSystemTime으로도 고정된다)
+ */
+export function todaySeoul(now: () => Date = () => new Date()): string {
+  return toSeoulDate(now().toISOString());
+}
 
 /** ISO 시각(UTC)의 Asia/Seoul 날짜 */
 export function toSeoulDate(iso: string): string {
@@ -76,4 +84,27 @@ export function periodOptions(listedAt: string, endDate: string): DashboardPerio
     to: endDate,
   })).filter((period) => period.from > start);
   return [all, ...recent];
+}
+
+/**
+ * 상품의 운영 기간 끝 날짜(Asia/Seoul). 내린 상품은 내린 날(hiddenAt의 날짜), 진열 중이면 오늘이다(지표 정의 3.1).
+ * 서버(KstDateRange.operatingPeriod)와 같은 규칙으로 맞춘다: hiddenAt 값만 보고(상태는 보지 않는다),
+ * 끝이 진열일보다 앞서면(시계 차이) 진열일 하루로 본다. 내렸는데 hiddenAt이 null이면 서버처럼 오늘이다.
+ * @param today 오늘(Asia/Seoul YYYY-MM-DD) — todaySeoul()
+ */
+export function operatingEndDate(
+  product: Pick<CompanyProduct, 'listedAt' | 'hiddenAt'>,
+  today: string,
+): string {
+  const end = product.hiddenAt ? toSeoulDate(product.hiddenAt) : today;
+  const start = toSeoulDate(product.listedAt);
+  return end < start ? start : end;
+}
+
+/** 상품의 기간 선택지: 진열일 ~ 오늘(내린 상품은 내린 날) 안의 전체·최근 2주·최근 1주. */
+export function productPeriodOptions(
+  product: Pick<CompanyProduct, 'listedAt' | 'hiddenAt'>,
+  today: string,
+): DashboardPeriod[] {
+  return periodOptions(product.listedAt, operatingEndDate(product, today));
 }
