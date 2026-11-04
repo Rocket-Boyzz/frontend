@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
 import { AI_JOB_POLL_INTERVAL_MS } from '../insights/useInsightJob';
+import { serveDashboardMetrics } from '../../test/dashboardMetricsApi';
 import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 
 function tabs() {
@@ -9,6 +10,15 @@ function tabs() {
 }
 
 describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
+  // 지표는 실제 API(ROC-58)를 부른다. 가짜 서버가 서버 응답 모양(proposed 없음)으로 답한다.
+  let server: ReturnType<typeof serveDashboardMetrics>;
+  beforeEach(() => {
+    server = serveDashboardMetrics();
+  });
+  afterEach(() => {
+    server.restore();
+  });
+
   it('제목·안내와 세 탭을 보이고, 처음에는 상품·진열 요청 탭이다', () => {
     renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
     expect(
@@ -73,7 +83,8 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
       renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
       expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
       const panel = within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' }));
-      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+      // 서버 판정 카드(proposed.judgements)는 서버 응답에 아직 없어 그리지 않는다.
+      expect(screen.queryByRole('list', { name: '서버 판정' })).not.toBeInTheDocument();
       expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
 
       fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
@@ -103,7 +114,7 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
     const conversion = async () =>
       within(await screen.findByRole('group', { name: '가상 구매 전환율' }));
-    expect((await conversion()).getByText('−5.1%p')).toBeInTheDocument();
+    expect((await conversion()).getByText('33.2%')).toBeInTheDocument();
 
     const daily = screen.getByRole('button', { name: '일별' });
     daily.focus();
@@ -111,7 +122,8 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     expect(screen.getByText('지표를 불러오는 중')).toBeInTheDocument();
     expect(daily).toHaveFocus();
     expect(daily).toHaveAttribute('aria-pressed', 'true');
-    expect((await conversion()).getByText('+3.9%p')).toBeInTheDocument();
+    expect((await conversion()).getByText('33.2%')).toBeInTheDocument();
+    expect(screen.getByText('일 단위 · Asia/Seoul 기준')).toBeInTheDocument();
     expect(daily).toHaveFocus();
 
     const period = screen.getByLabelText('기간');
@@ -129,7 +141,9 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
       screen.getByRole('heading', { name: MOCK_COMPANY_PRODUCTS[1].name }),
     ).toBeInTheDocument();
     await conversion();
-    expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
+    expect(server.calls.at(-1)?.url).toContain(
+      `/company/products/${MOCK_COMPANY_PRODUCTS[1].id}/metrics`,
+    );
   });
 
   it('ROC-55: 추이 단위·기간을 바꾸면 기간별 추이와 고객군이 다시 그려진다', async () => {

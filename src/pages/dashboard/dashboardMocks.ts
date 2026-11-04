@@ -20,7 +20,8 @@ import type {
 } from './dashboardTypes';
 
 /*
- * ROC-53 목데이터. API를 부르지 않고 화면만 그리기 위한 값이며, 상품 목록(BE-API §7)·지표(§10) 연동 때 지운다.
+ * ROC-53 목데이터. 지표(§10)는 ROC-58로 실제 API를 부르고, 이 값은 상품 목록(BE-API §7, ROC-54) 자리와
+ * 화면 상태 미리보기·테스트의 가짜 서버 본문에만 쓴다. 상품 목록 연동 때 지운다.
  * 첫 상품의 전체 기간 값은 Figma SCR-023(116:1935 주별·124:2441 일별) 예시 숫자를 그대로 옮겼다.
  * 이미지 주소는 비워 썸네일 바탕만 보인다(Figma의 '마라' 글자는 예시 표기, Guide H).
  */
@@ -670,13 +671,4 @@ function delay<T>(value: T): Promise<T> {
 /** 목 상품 목록 조회(BE-API §7 GET /company/products 자리). */
 export function fetchMockCompanyProducts(): Promise<readonly CompanyProduct[]> {
   return delay(MOCK_COMPANY_PRODUCTS);
-}
-
-/** 목 지표 조회(BE-API §10 GET /company/products/{productId}/metrics 자리). 없는 상품이면 null. */
-export function fetchMockProductMetrics(
-  productId: string,
-  period: DashboardPeriod,
-  unit: TrendUnit,
-): Promise<ProductMetrics | null> {
-  return delay(mockProductMetrics(productId, period, unit) ?? null);
 }
