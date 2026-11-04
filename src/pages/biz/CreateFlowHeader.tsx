@@ -11,6 +11,8 @@ const ROUTE_TABS: ReadonlyArray<{ route: CreateRoute; label: string; shortLabel:
   { route: 'direct', label: '2차 · 상품 페이지 바로 만들기', shortLabel: '바로 만들기' },
 ];
 
+const DEFAULT_DESCRIPTION = '한 줄 아이디어를 분석하고, 테스트할 상품 페이지까지 만들어 보세요.';
+
 /** 모바일(xl 미만)에서 보일 요소. Figma 모바일 프레임마다 다르다. */
 export interface CreateFlowHeaderMobile {
   /** "← 기업 관리자 페이지" */
@@ -23,6 +25,14 @@ export interface CreateFlowHeaderMobile {
 
 export interface CreateFlowHeaderProps {
   route: CreateRoute;
+  /** 제목. 기본은 상품 생성 도우미. 반려 상품 재요청(SCR-022)처럼 같은 작성 화면을 다른 제목으로 쓸 때 넘긴다. */
+  title?: string;
+  /** 제목 아래 안내(데스크톱만). 기본은 상품 생성 도우미 안내, null이면 두지 않는다. */
+  description?: string | null;
+  /** 시작 방식 탭을 둘지. 반려 상품 재요청(Figma 50:935)에는 없다. */
+  hasRouteTabs?: boolean;
+  /** 단계 표시를 모바일에만 둘지(재요청 모바일 195:3732에는 현재 단계만 있고 데스크톱 50:935에는 없다). */
+  isStepsMobileOnly?: boolean;
   /** 시작 방식 탭을 누르면 알린다. 지금 방식을 다시 누르면 부르지 않는다. */
   onRouteChange?: (route: CreateRoute) => void;
   steps: readonly string[];
@@ -121,6 +131,10 @@ function CreateSteps({
  */
 export function CreateFlowHeader({
   route,
+  title = ROUTES.bizCreate.screenName,
+  description = DEFAULT_DESCRIPTION,
+  hasRouteTabs = true,
+  isStepsMobileOnly = false,
   onRouteChange,
   steps,
   currentStepIndex,
@@ -148,25 +162,25 @@ export function CreateFlowHeader({
             !mobile.title && 'max-xl:sr-only',
           )}
         >
-          {ROUTES.bizCreate.screenName}
+          {title}
         </h1>
-        <p className="text-body text-sub max-xl:hidden">
-          한 줄 아이디어를 분석하고, 테스트할 상품 페이지까지 만들어 보세요.
-        </p>
+        {description && <p className="text-body text-sub max-xl:hidden">{description}</p>}
       </div>
-      <RouteTabs
-        route={route}
-        onRouteChange={onRouteChange}
-        isShort={false}
-        className="hidden xl:flex"
-      />
-      {mobile.routeTabs && (
+      {hasRouteTabs && (
+        <RouteTabs
+          route={route}
+          onRouteChange={onRouteChange}
+          isShort={false}
+          className="hidden xl:flex"
+        />
+      )}
+      {hasRouteTabs && mobile.routeTabs && (
         <RouteTabs route={route} onRouteChange={onRouteChange} isShort className="flex xl:hidden" />
       )}
       <CreateSteps
         steps={steps}
         currentIndex={currentStepIndex}
-        className={mobile.steps ? undefined : 'max-xl:hidden'}
+        className={isStepsMobileOnly ? 'xl:hidden' : mobile.steps ? undefined : 'max-xl:hidden'}
       />
     </>
   );

@@ -11,6 +11,7 @@ import { LandingContainer } from './pages/landing/LandingContainer';
 import { ReviewDetailContainer } from './pages/admin/ReviewDetailContainer';
 import { ReviewListContainer } from './pages/admin/ReviewListContainer';
 import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
+import { ProductResubmitContainer } from './pages/biz/ProductResubmitContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { BizAdminContainer } from './pages/biz/BizAdminContainer';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -85,10 +86,8 @@ export default function App({ devRoutes }: AppProps) {
           바로 만들기(SCR-019, ROC-43)로 갈 수 있다. 모두 목데이터로 그린다. API 연동은 ROC-42·44.
         */}
         <Route path={ROUTES.bizCreate.path} element={<ProductCreateContainer />} />
-        <Route
-          path={ROUTES.bizProductEdit.path}
-          element={<PlaceholderPage screen={ROUTES.bizProductEdit} />}
-        />
+        {/* 반려 상품 재요청(SCR-022). 등록 건 id(productDraftId)로 연다. 목데이터로 그린다(ROC-47, 연동 ROC-48). */}
+        <Route path={ROUTES.bizProductEdit.path} element={<ProductResubmitContainer />} />
       </Route>
 
       <Route element={<RoleGuard group="operator" allowedRoles={OPERATOR_ONLY} />}>

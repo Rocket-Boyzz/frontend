@@ -14,8 +14,12 @@ export type UploadProductImage = (file: File) => Promise<ProductImageResponse>;
  * - 다른 파일로 바꾸거나, 지우거나, 화면을 떠나면 이전 로컬 주소를 해제한다.
  * - 바꾸거나 지운 뒤 늦게 온 응답은 무시한다.
  */
-export function useProductImageUpload(upload: UploadProductImage) {
-  const [state, setState] = useState<ProductImageState>({ status: 'empty' });
+export function useProductImageUpload(
+  upload: UploadProductImage,
+  /** 처음 상태. 반려 상품 재요청(SCR-022)이 이전에 올린 대표 이미지로 시작할 때 넘긴다. 기본은 비어 있음. */
+  initialState: ProductImageState = { status: 'empty' },
+) {
+  const [state, setState] = useState<ProductImageState>(initialState);
   // 지금 쓰는 로컬 주소와 마지막 요청 번호. 화면에 그리지 않는 값이라 ref에 둔다.
   const previewUrlRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
