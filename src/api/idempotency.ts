@@ -1,4 +1,4 @@
-import type { ApiError } from './apiError';
+import { type ApiError, CLIENT_ERROR_CODES } from './apiError';
 import { createUuidV4 } from '../utils/uuid';
 
 /*
@@ -16,13 +16,19 @@ export function createIdempotencyKey(prefix: string): string {
   return `${prefix}-${createUuidV4()}`;
 }
 
-/** 응답이 없거나 게이트웨이가 대신 낸 오류라 서버가 요청을 처리했는지 알 수 없는 상태 코드. */
-const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+/** 5xx(서버 내부 오류·게이트웨이 오류)의 하한. */
+const SERVER_ERROR_MIN_STATUS = 500;
 
 /**
- * 요청 결과를 알 수 없는지(연결 실패·시간 초과·게이트웨이 오류).
- * 이때만 같은 키로 다시 보내 처음 요청과 같은 요청임을 알린다. 서버가 응답한 4xx·500은 롤백된 오류라 새 키를 쓴다.
+ * 서버가 요청을 처리했는지(커밋했는지) 알 수 없는 상태인지.
+ * - 응답을 못 받음(연결 실패·시간 초과): status가 null.
+ * - 5xx(500 포함): 롤백됐을 수도, 커밋 뒤 응답만 실패했을 수도 있다.
+ * - 2xx인데 응답 본문 모양이 틀림(UNEXPECTED_RESPONSE): 서버는 처리했지만 결과를 읽지 못했다.
+ * 이때는 같은 키로 다시 보낸다. 롤백됐으면 다시 실행되고 커밋됐으면 처음 결과가 재생되므로 중복 심사가 생기지 않는다.
+ * 서버가 업무 오류(4xx)로 응답했으면 그 키의 기록은 롤백되었으므로 결과를 아는 것이고, 새 키를 쓴다.
  */
-export function isResponseLost(error: ApiError): boolean {
-  return error.status === null || GATEWAY_STATUSES.has(error.status);
+export function isResultUnknown(error: ApiError): boolean {
+  if (error.status === null) return true;
+  if (error.status >= SERVER_ERROR_MIN_STATUS) return true;
+  return error.code === CLIENT_ERROR_CODES.unexpectedResponse && error.status < 300;
 }

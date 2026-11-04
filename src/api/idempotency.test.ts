@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
-import { createIdempotencyKey, IDEMPOTENCY_KEY_HEADER, isResponseLost } from './idempotency';
+import { createIdempotencyKey, IDEMPOTENCY_KEY_HEADER, isResultUnknown } from './idempotency';
 
 describe('Idempotency-Key 공용 규칙 (ROC-49)', () => {
   it('ROC-49: 헤더 이름은 Idempotency-Key다', () => {
@@ -23,16 +23,38 @@ describe('Idempotency-Key 공용 규칙 (ROC-49)', () => {
       message: '',
       isTimeout: true,
     });
-    expect(isResponseLost(network)).toBe(true);
-    expect(isResponseLost(timeout)).toBe(true);
+    expect(isResultUnknown(network)).toBe(true);
+    expect(isResultUnknown(timeout)).toBe(true);
     for (const status of [502, 503, 504]) {
-      expect(isResponseLost(new ApiError({ status, code: 'X', message: '' }))).toBe(true);
+      expect(isResultUnknown(new ApiError({ status, code: 'X', message: '' }))).toBe(true);
     }
   });
 
-  it('ROC-49: 업무 오류와 500은 결과를 안다(서버가 롤백)', () => {
-    for (const status of [400, 403, 404, 409, 422, 429, 500]) {
-      expect(isResponseLost(new ApiError({ status, code: 'X', message: '' }))).toBe(false);
+  it('ROC-49: 500 등 5xx도 서버가 처리했는지 모르므로 결과를 모른다', () => {
+    for (const status of [500, 501, 502, 503, 504]) {
+      expect(isResultUnknown(new ApiError({ status, code: 'X', message: '' }))).toBe(true);
     }
+  });
+
+  it('ROC-49: 2xx인데 응답 본문 모양이 틀리면(UNEXPECTED_RESPONSE) 결과를 모른다', () => {
+    const error = new ApiError({
+      status: 201,
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+      message: '',
+    });
+    expect(isResultUnknown(error)).toBe(true);
+  });
+
+  it('ROC-49: 서버가 업무 오류(4xx)로 응답했으면 결과를 안다(롤백됨)', () => {
+    for (const status of [400, 403, 404, 409, 422, 429]) {
+      expect(isResultUnknown(new ApiError({ status, code: 'X', message: '' }))).toBe(false);
+    }
+    // 프록시가 4xx로 돌려준 형식 밖 응답도 서버가 처리하지 않은 것이다.
+    const proxy4xx = new ApiError({
+      status: 400,
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+      message: '',
+    });
+    expect(isResultUnknown(proxy4xx)).toBe(false);
   });
 });

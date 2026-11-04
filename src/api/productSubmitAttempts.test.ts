@@ -95,11 +95,36 @@ describe('진열 요청 Idempotency-Key 규칙 (ROC-49)', () => {
     expect(new Set(sentKeys()).size).toBe(3);
   });
 
-  it('ROC-49: 500은 서버가 롤백한 오류라 새 키를 쓴다', async () => {
+  it('ROC-49: 500도 커밋 여부를 모르므로 같은 키로 다시 보낸다(롤백이면 재실행, 커밋이면 재생)', async () => {
     installReplies(failure(500, 'INTERNAL_ERROR'), created);
     const attempts = createSubmitAttempts();
 
     await expect(attempts.submit(DRAFT_A)).rejects.toMatchObject({ status: 500 });
+    await expect(attempts.submit(DRAFT_A)).resolves.toEqual(SUBMITTED);
+
+    expect(sentKeys()).toHaveLength(2);
+    expect(new Set(sentKeys()).size).toBe(1);
+  });
+
+  it('ROC-49: 2xx인데 응답 본문 모양이 틀려도(UNEXPECTED_RESPONSE) 같은 키로 다시 보낸다', async () => {
+    installReplies({ status: 201, data: { productDraftId: DRAFT_A } }, created);
+    const attempts = createSubmitAttempts();
+
+    await expect(attempts.submit(DRAFT_A)).rejects.toMatchObject({
+      code: 'UNEXPECTED_RESPONSE',
+      status: 201,
+    });
+    await attempts.submit(DRAFT_A);
+
+    expect(new Set(sentKeys()).size).toBe(1);
+  });
+
+  it('ROC-49: 500 뒤라도 수정본을 새로 저장했다면(reset) 새 키를 쓴다', async () => {
+    installReplies(failure(500, 'INTERNAL_ERROR'), created);
+    const attempts = createSubmitAttempts();
+
+    await expect(attempts.submit(DRAFT_A)).rejects.toBeDefined();
+    attempts.reset(DRAFT_A);
     await attempts.submit(DRAFT_A);
 
     expect(new Set(sentKeys()).size).toBe(2);
