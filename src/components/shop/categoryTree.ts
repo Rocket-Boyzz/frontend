@@ -1,0 +1,82 @@
+import type { CategoryItem } from '../../pages/biz/productCreateTypes';
+import type { ProductCategory } from './productTypes';
+
+/** 분류 트리의 한 칸. 대분류(depth 1) → 중분류(2) → 소분류(3) 순서로 children이 이어진다. */
+export interface CategoryNode {
+  category: CategoryItem;
+  children: readonly CategoryNode[];
+}
+
+function byOrder(a: CategoryItem, b: CategoryItem): number {
+  return a.sortOrder - b.sortOrder || a.id - b.id;
+}
+
+/**
+ * GET /categories의 평평한 목록을 3단 트리로 묶는다(공통 ADR-023). 같은 단계는 sortOrder, id 순서로 놓는다.
+ * 부모를 찾을 수 없는 항목은 어디에도 넣지 않는다.
+ */
+export function buildCategoryTree(items: readonly CategoryItem[]): CategoryNode[] {
+  const childrenByParent = new Map<number, CategoryItem[]>();
+  for (const item of items) {
+    if (item.parentCategoryId === null) continue;
+    const siblings = childrenByParent.get(item.parentCategoryId) ?? [];
+    siblings.push(item);
+    childrenByParent.set(item.parentCategoryId, siblings);
+  }
+
+  function toNode(category: CategoryItem): CategoryNode {
+    const children = (childrenByParent.get(category.id) ?? []).toSorted(byOrder).map(toNode);
+    return { category, children };
+  }
+
+  return items
+    .filter((item) => item.parentCategoryId === null)
+    .toSorted(byOrder)
+    .map(toNode);
+}
+
+/**
+ * 장보기 분류 칩(결정 D3: 네이버 중분류). 운영 중인(isOpen) 대분류의 운영 중인 중분류만 순서대로 낸다.
+ * "준비 중" 분류는 칩으로 고를 수 없어 뺀다.
+ */
+export function middleCategoryChips(items: readonly CategoryItem[]): ProductCategory[] {
+  return buildCategoryTree(items)
+    .filter((major) => major.category.isOpen)
+    .flatMap((major) => major.children)
+    .filter((middle) => middle.category.isOpen)
+    .map(({ category }) => ({ id: category.id, name: category.name }));
+}
+
+/** 운영 중인(isOpen) 하위 분류만. "준비 중"인 중분류·소분류는 메뉴에 보이지 않는다. */
+export function openChildren(node: CategoryNode): CategoryNode[] {
+  return node.children.filter((child) => child.category.isOpen);
+}
+
+/**
+ * 카테고리 메뉴에서 소분류를 보여 줄 중분류. 고른 중분류가 있으면 그것을,
+ * 없으면 소분류가 있는 첫 중분류(Figma 홈 187:1756의 라면/면류)를, 그것도 없으면 첫 중분류를 쓴다.
+ */
+export function pickActiveMiddle(
+  middles: readonly CategoryNode[],
+  activeId: number | undefined,
+): CategoryNode | undefined {
+  return (
+    middles.find((middle) => middle.category.id === activeId) ??
+    middles.find((middle) => openChildren(middle).length > 0) ??
+    middles[0]
+  );
+}
+
+/**
+ * 분류 칩에서 고른 것으로 표시할 중분류 id. 중분류는 그대로, 소분류는 부모 중분류로 바꾼다.
+ * 대분류이거나 목록에 없는 id는 칩에 해당하는 것이 없어 null이다.
+ */
+export function middleCategoryIdOf(
+  items: readonly CategoryItem[],
+  categoryId: number,
+): number | null {
+  const category = items.find((item) => item.id === categoryId);
+  if (category?.depth === 2) return category.id;
+  if (category?.depth === 3) return category.parentCategoryId;
+  return null;
+}
