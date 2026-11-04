@@ -290,7 +290,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       label: '가격 위치 (중앙값 대비)',
       shortLabel: '가격 위치',
       value: formatSignedPercent(price.diffRate),
-      // 가격은 100g(ml)당 원이다(ADR-041). Figma 문구에는 단위가 없어 서버가 준 단위를 앞에 붙인다.
+      // 가격은 100g(ml)당 원이다(공통 ADR-041 제안, backend ADR dashboard-judgements). Figma 문구에는 단위가 없어 서버가 준 단위를 앞에 붙인다.
       line1: {
         long: `${price.amountUnit ? `100${price.amountUnit}당 ` : ''}중앙값 ${formatPrice(price.medianPrice)}`,
       },

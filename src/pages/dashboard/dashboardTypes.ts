@@ -109,7 +109,7 @@ export interface ProposedDashboardMetrics {
   };
   /**
    * 테스트 가격의 카테고리 안 위치. 기준은 같은 소분류 기존 상품 가격의 중앙값과 25%~75% 값이다
-   * (공통 ADR-035·ADR-040 제안, 사용자 결정 2026-11-03). 가격은 모두 100g(ml)당 원 정수다(ADR-041).
+   * (공통 ADR-035·ADR-040 제안, 사용자 결정 2026-11-03). 가격은 모두 100g(ml)당 원 정수다(공통 ADR-041 제안, backend ADR dashboard-judgements).
    */
   pricePosition?: {
     /** (테스트 상품 100g(ml)당 가격 − 카테고리 중앙값) ÷ 중앙값. 음수·1 초과일 수 있다. */

@@ -133,7 +133,7 @@ interface MockBase {
   cross?: readonly (readonly (readonly [number, number])[])[];
 }
 
-/** 가격은 100g당 원이다(ADR-041). 서버는 테스트 상품의 100g당 가격 unitPrice와 단위 amountUnit도 준다. */
+/** 가격은 100g당 원이다(공통 ADR-041 제안, backend ADR dashboard-judgements). 서버는 테스트 상품의 100g당 가격 unitPrice와 단위 amountUnit도 준다. */
 const MOCK_PRICE_POSITION = {
   diffRate: 0.094,
   medianPrice: 4480,
