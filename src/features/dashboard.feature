@@ -9,7 +9,7 @@ Feature: 대시보드 지표
     Given 기업 K의 상품 A가 2026-10-26부터 진열 중이다
 
   # AC-09: 스키마 문서 검증 사례와 같은 값
-  @TC-DASH-004 @P0 @FR-034 @BR-007 @AC-09 @NFR-003 @BE @FE @API @E2E @todo
+  @TC-DASH-004 @P0 @FR-034 @BR-007 @AC-09 @NFR-003 @BE @FE @API @E2E
   Scenario: 고유 조회자 100명 중 15명이 구매하면 전환율은 15%다
     Given 상품 A의 고유 조회자가 100명이고
     And 그중 15명이 가상 구매를 했고
@@ -27,7 +27,7 @@ Feature: 대시보드 지표
     And 가상 구매 전환율 카드는 보이지 않는다
     And 화면에 0.0%는 보이지 않는다
 
-  @TC-DASH-004 @P0 @FR-034 @BR-007 @FE @todo
+  @TC-DASH-004 @P0 @FR-034 @BR-007 @FE
   Scenario Outline: 화면은 전환율을 다시 반올림하지 않고 퍼센트 소수 첫째 자리로 보여준다
     Given 상품 A의 가상 구매 전환율이 <전환율>이고
     When 기업 K가 상품 A의 대시보드 화면을 열면
