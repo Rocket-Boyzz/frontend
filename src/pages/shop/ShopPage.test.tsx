@@ -146,6 +146,14 @@ describe('ShopPage 검색 결과·결과 없음 (ROC-35, Figma 97:251)', () => {
     expect(screen.queryByText('분류별로 상품을 둘러보고 비교해 보세요.')).not.toBeInTheDocument();
   });
 
+  it('ROC-35: 띄어쓰기 없는 긴 검색어도 제목이 줄바꿈되어 모바일 화면 밖으로 넘치지 않는다', () => {
+    renderInRouter(
+      <ShopPage categories={CATEGORIES} products={PRODUCTS} keyword={'a'.repeat(60)} />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('break-words');
+  });
+
   it('ROC-35: 검색어가 없으면 기본 제목과 안내 문구를 그대로 보여 준다', () => {
     renderInRouter(<ShopPage categories={CATEGORIES} products={PRODUCTS} />);
 

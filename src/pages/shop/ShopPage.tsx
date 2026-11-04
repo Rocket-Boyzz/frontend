@@ -239,7 +239,7 @@ export function ShopPage({
       )}
     >
       <div className="flex flex-col gap-0.5 xl:gap-1">
-        <h1 className="text-h2 text-fg xl:text-h1">
+        <h1 className="text-h2 break-words text-fg xl:text-h1">
           {isSearching ? `“${keyword}” 검색 결과` : '장보기'}
         </h1>
         {isSearching ? (
