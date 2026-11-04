@@ -28,6 +28,12 @@ describe('ConsumerHeader 검색창 (ROC-35, Figma Header/Consumer 93:52·97:252)
     expect(handleSubmit).toHaveBeenCalledExactlyOnceWith('트러플 라면');
   });
 
+  it('ROC-35: 검색창은 서버 한도에 맞춰 검색어를 50자까지만 입력받는다', () => {
+    renderHeader();
+
+    expect(searchInput()).toHaveAttribute('maxLength', '50');
+  });
+
   it('ROC-35: 빈 검색어(공백만 포함)는 검색하지 않고 입력칸을 비운 채 포커스를 둔다', () => {
     const handleSubmit = vi.fn();
     renderHeader({ onSearchSubmit: handleSubmit });

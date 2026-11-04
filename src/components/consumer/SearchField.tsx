@@ -1,4 +1,5 @@
 import { type FormEvent, type Ref } from 'react';
+import { MAX_KEYWORD_LENGTH } from '../shop/productPaths';
 import { Icon } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
 
@@ -44,6 +45,8 @@ export function SearchField({ keyword, onSubmit, inputRef }: SearchFieldProps) {
         type="text"
         enterKeyHint="search"
         name="keyword"
+        // 서버가 50자를 넘는 검색어를 400으로 거절한다. 입력칸 단위(UTF-16)라 이모지는 더 일찍 막히지만 서버 한도를 넘지는 않는다.
+        maxLength={MAX_KEYWORD_LENGTH}
         defaultValue={keyword}
         aria-label="상품 검색"
         placeholder={CONSUMER_SEARCH_PLACEHOLDER}

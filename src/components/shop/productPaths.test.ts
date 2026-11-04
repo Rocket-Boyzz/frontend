@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_KEYWORD_LENGTH,
   parseShopSearch,
   productDetailPath,
   shopCategoryPath,
@@ -63,5 +64,30 @@ describe('장보기 검색 조건 주소 (ROC-35)', () => {
     const path = shopSearchPath({ categoryId: 7, keyword: 'a&b=c' });
     const search = parseShopSearch(new URL(path, 'http://x').searchParams);
     expect(search).toEqual({ categoryId: 7, keyword: 'a&b=c' });
+  });
+
+  it('ROC-35: 검색어는 서버 한도(50자)까지만 읽는다. 주소로 들어온 더 긴 값은 앞 50자로 자른다', () => {
+    expect(MAX_KEYWORD_LENGTH).toBe(50);
+    const exact = 'a'.repeat(50);
+    expect(parseShopSearch(new URLSearchParams({ keyword: exact })).keyword).toBe(exact);
+    expect(parseShopSearch(new URLSearchParams({ keyword: `  ${'b'.repeat(80)} ` })).keyword).toBe(
+      'b'.repeat(50),
+    );
+  });
+
+  it('ROC-35: 50자는 서버처럼 글자(코드 포인트) 수로 세어 이모지 한 글자를 반으로 자르지 않는다', () => {
+    const keyword = '😀'.repeat(60);
+
+    expect(parseShopSearch(new URLSearchParams({ keyword })).keyword).toBe('😀'.repeat(50));
+  });
+
+  it('ROC-35: 자른 뒤 끝에 남은 공백은 지운다', () => {
+    const keyword = `${'a'.repeat(49)} bbbb`;
+
+    expect(parseShopSearch(new URLSearchParams({ keyword })).keyword).toBe('a'.repeat(49));
+  });
+
+  it('ROC-35: 주소를 만들 때도 50자를 넘는 검색어는 자른다', () => {
+    expect(shopSearchPath({ keyword: 'c'.repeat(70) })).toBe(`/shop?keyword=${'c'.repeat(50)}`);
   });
 });
