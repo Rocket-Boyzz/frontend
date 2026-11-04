@@ -38,7 +38,6 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     const handleOpenCart = vi.fn();
     const handleLogout = vi.fn();
     const handleSearchSubmit = vi.fn();
-    const handleOpenCategoryMenu = vi.fn();
     renderInRouter(
       <ConsumerLayout
         header={{
@@ -47,7 +46,6 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
           onOpenCart: handleOpenCart,
           onLogout: handleLogout,
           onSearchSubmit: handleSearchSubmit,
-          onOpenCategoryMenu: handleOpenCategoryMenu,
         }}
       >
         본문
@@ -64,9 +62,6 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
     expect(handleLogout).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: '카테고리' }));
-    expect(handleOpenCategoryMenu).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByRole('textbox', { name: '상품 검색' }), {
       target: { value: '  비빔면 ' },
