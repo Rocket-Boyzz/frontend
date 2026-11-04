@@ -1,5 +1,6 @@
 import { unexpectedResponseError } from './apiError';
 import { postJson } from './client';
+import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
 
 /*
  * 가상 주문 API(백엔드 API 명세 §8, backend VirtualOrderController 기준). 실제 결제·배송은 없다(BR-001).
@@ -11,9 +12,6 @@ import { postJson } from './client';
  */
 
 export const VIRTUAL_ORDERS_PATH = '/virtual-orders';
-
-/** 쓰기 중복 방지 헤더(api-convention). 백엔드는 ROC-126부터 읽는다. */
-export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
 
 /** 바로 구매(direct)와 장바구니 결제(cart, ROC-40). */
 export type PurchasePath = 'direct' | 'cart';

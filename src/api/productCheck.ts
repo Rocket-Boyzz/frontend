@@ -23,3 +23,21 @@ export interface ProductCheck {
   /** ISO 8601 UTC */
   checkedAt: string;
 }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** 서버가 준 hit 하나를 읽는다. 모양이 다르면 null. */
+export function readContentHit(value: unknown): ContentHit | null {
+  if (
+    !isRecord(value) ||
+    typeof value.text !== 'string' ||
+    typeof value.field !== 'string' ||
+    typeof value.start !== 'number' ||
+    typeof value.end !== 'number'
+  ) {
+    return null;
+  }
+  return { text: value.text, field: value.field, start: value.start, end: value.end };
+}

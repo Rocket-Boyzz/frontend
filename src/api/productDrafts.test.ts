@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { CLIENT_ERROR_CODES } from './apiError';
-import { createProductDraft, saveProductRevision } from './productDrafts';
+import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
+import { createProductDraft, saveProductRevision, submitProductDraft } from './productDrafts';
 
 let server: ReturnType<typeof mockApi> | undefined;
 
@@ -171,6 +172,82 @@ describe('상품 등록 건 API (ROC-44)', () => {
           { field: 'categoryId', reason: '세부 카테고리를 선택해 주세요.' },
         ],
       },
+    });
+  });
+});
+
+describe('진열 요청 API (ROC-49)', () => {
+  const SUBMIT_URL = `/product-drafts/${DRAFT_ID}/submit`;
+  const KEY = 'submit-3f2b6c1e-0000-4000-8000-000000000001';
+  const SUBMITTED = {
+    productReviewId: '9a1d2c3b-0000-4000-8000-000000000002',
+    productDraftId: DRAFT_ID,
+    status: 'pending',
+    message: '운영자 승인 후 장보기에 진열됩니다.',
+  };
+
+  it('ROC-49: POST /product-drafts/{id}/submit 을 본문 없이 Idempotency-Key 헤더와 함께 보낸다', async () => {
+    server = mockApi(() => ({ status: 201, data: SUBMITTED }));
+
+    const submitted = await submitProductDraft(DRAFT_ID, KEY);
+
+    expect(server.calls[0]).toMatchObject({ method: 'POST', url: SUBMIT_URL, body: undefined });
+    expect(server.calls[0].headers.get(IDEMPOTENCY_KEY_HEADER)).toBe(KEY);
+    expect(submitted).toEqual(SUBMITTED);
+  });
+
+  it('ROC-49: 등록 건 id는 경로에 맞게 인코딩한다', async () => {
+    server = mockApi(() => ({ status: 201, data: SUBMITTED }));
+
+    await submitProductDraft('a/b', KEY);
+
+    expect(server.calls[0].url).toBe('/product-drafts/a%2Fb/submit');
+  });
+
+  it('ROC-49: 응답 형식이 다르면 UNEXPECTED_RESPONSE로 실패한다', async () => {
+    server = mockApi(() => ({ status: 201, data: { productDraftId: DRAFT_ID } }));
+    await expect(submitProductDraft(DRAFT_ID, KEY)).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+      status: 201,
+    });
+
+    server.restore();
+    server = mockApi(() => ({ status: 201, data: { ...SUBMITTED, status: 7 } }));
+    await expect(submitProductDraft(DRAFT_ID, KEY)).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
+  });
+
+  it('ROC-49: 400 CONTENT_CHECK_FAILED 는 details.hits를 그대로 던진다', async () => {
+    const hits = [{ text: '비비고', field: 'description', start: 0, end: 3 }];
+    server = mockApi(() => ({
+      status: 400,
+      data: errorBody('CONTENT_CHECK_FAILED', '최신 수정본에 금지어가 남아 있습니다.', { hits }),
+    }));
+
+    await expect(submitProductDraft(DRAFT_ID, KEY)).rejects.toMatchObject({
+      status: 400,
+      code: 'CONTENT_CHECK_FAILED',
+      requestId: 'req_test',
+      details: { hits },
+    });
+  });
+
+  it('ROC-49: 409 오류와 연결 실패를 ApiError로 던진다', async () => {
+    server = mockApi(() => ({
+      status: 409,
+      data: errorBody('REVIEW_ALREADY_PENDING', '이미 심사 대기 중인 진열 요청이 있습니다.'),
+    }));
+    await expect(submitProductDraft(DRAFT_ID, KEY)).rejects.toMatchObject({
+      status: 409,
+      code: 'REVIEW_ALREADY_PENDING',
+    });
+
+    server.restore();
+    server = mockApi(() => 'network-error');
+    await expect(submitProductDraft(DRAFT_ID, KEY)).rejects.toMatchObject({
+      status: null,
+      code: CLIENT_ERROR_CODES.network,
     });
   });
 });

@@ -65,6 +65,16 @@ export function putJson<T>(
   return requestJson({ ...config, method: 'PUT', url: path, data: body }, parse);
 }
 
+/** JSON 본문으로 PATCH한다. 일부 필드만 바꾸는 요청에 쓴다. config로 헤더 등을 더 넘길 수 있다. */
+export function patchJson<T>(
+  path: string,
+  body: unknown,
+  parse: (data: unknown, status: number) => T,
+  config: Omit<AxiosRequestConfig, 'method' | 'url' | 'data'> = {},
+): Promise<T> {
+  return requestJson({ ...config, method: 'PATCH', url: path, data: body }, parse);
+}
+
 /** GET한다. config로 헤더 등을 더 넘길 수 있다. */
 export function getJson<T>(
   path: string,
