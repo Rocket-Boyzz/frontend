@@ -31,4 +31,4 @@ Figma SCR-005에는 "20대가 좋아할 신상품"(테스트 상품)과 "함께 
 ## 확인 필요
 - ROC-191에서 임시로 정한 섹션: ① `categoryId` 4 "간편조리식품"(부제 "바쁜 날에도 든든한 한 끼를 비교해 보세요"), ② `categoryId` 1 "라면/면류"(부제 "국물부터 비빔까지 함께 비교해 보세요"). 정의 위치는 `src/pages/shop/homeSections.ts`다. id는 장보기 개발용 예시 분류에서 가져온 값이라 실제 `GET /categories` id와 맞춰야 한다(ROC-192).
 - 배너 2~5장 문구는 Figma에 없어 임시로 만들었다(`src/pages/shop/homeBanners.ts`). 확정이 필요하다.
-- 상위 카테고리를 `categoryId`로 넘겼을 때 하위 카테고리 상품까지 나오는지(ROC-192에서 백엔드 확인)
+- ~~상위 카테고리를 `categoryId`로 넘겼을 때 하위 카테고리 상품까지 나오는지~~ → 확인 완료(2026-11-04): 백엔드 `GET /products`의 `categoryId`는 그 카테고리와 모든 하위 카테고리의 상품을 찾는다(backend `ShoppingProductQuery`의 재귀 조회, 커밋 4842774 `[ROC-125]`). 중분류 id를 그대로 넘기면 된다. 장보기는 ROC-35에서 이 방식으로 연결했고, 홈 섹션(ROC-192)도 같다.
