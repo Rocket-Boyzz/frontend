@@ -37,8 +37,8 @@ export function isSmallSample(sample: SampleCount): boolean {
 }
 
 /**
- * 추이 칸 소표본 여부(Figma "빈 원 = 조회자 30명 미만").
- * TODO: trend[].smallSample 서버 판정 필드 요청(지표 문서 8절). 받으면 화면 판단을 지운다.
+ * 추이 칸 소표본 여부(Figma "빈 원 = 조회자 30명 미만"). 서버가 칸마다 trend[].smallSample을 보내므로 그 값을 쓰고,
+ * 없을 때만 화면 상수로 판단한다(isSmallSample).
  */
 export function isSmallTrendPoint(point: SampleCount): boolean {
   return isSmallSample(point);
