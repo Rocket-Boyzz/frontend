@@ -40,8 +40,9 @@ export interface ProductDraftReview {
 }
 
 /**
- * GET /company/products 200 · items[](ADR-040 1절, 제안. backend 구현 전이라 hiddenAt·categoryPath·mainImageUrl은 회신 대기).
+ * GET /company/products 200 · items[](공통 ADR-040 1절·ADR-047, backend ROC-194 CompanyProductListItem 아홉 필드).
  * 진열 상품(승인된 등록 건에서 만들어진 상품)만 있다. 등록 건과는 productDraftId로 잇는다.
+ * 수요 검증 대시보드·AI 인사이트 탭(ROC-54)도 이 모양을 그대로 쓴다(pages/dashboard/dashboardTypes.ts CompanyProduct).
  */
 export interface CompanyProductListItem {
   id: string;
@@ -55,7 +56,8 @@ export interface CompanyProductListItem {
   /** "가공식품 > 라면/면류 > 비빔면" */
   categoryPath: string | null;
   mainImageUrl: string | null;
-  productDraftId: string;
+  /** backend가 등록 건을 left join으로 잇기 때문에, 등록 건과 이어지지 않은 상품이면 null이다(내리기 응답과 같다). */
+  productDraftId: string | null;
 }
 
 /**

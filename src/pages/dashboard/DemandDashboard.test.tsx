@@ -78,7 +78,8 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     renderDashboard();
     expect(card('가상 구매 전환율').getByText('33.2%')).toBeInTheDocument();
     expect(card('가상 구매 전환율').getByText('95% 구간 27.2% ~ 39.7%')).toBeInTheDocument();
-    expect(card('가상 구매 전환율').getByText('−5.1%p')).toBeInTheDocument();
+    // 변화량은 trend 마지막 칸(3주차 22.9%)과 직전 칸(2주차 27.9%)의 차이다. 핵심 지표(고른 기간 전체)와 비교하지 않는다(ROC-54).
+    expect(card('가상 구매 전환율').getByText('−5.0%p')).toBeInTheDocument();
     expect(card('가상 구매 전환율').getAllByText('최근 주 vs 직전 주').length).toBeGreaterThan(0);
     expect(card('가상 구매자').getByText('71명')).toBeInTheDocument();
     expect(card('가상 구매자').getByText('가상 구매 81건')).toBeInTheDocument();
@@ -93,7 +94,7 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(card('기존 비빔면 평균 대비').getByText('기존 평균 22.0%')).toBeInTheDocument();
     expect(card('기존 비빔면 평균 대비').getByText('높음')).toBeInTheDocument();
     expect(card('가격 위치 (중앙값 대비)').getByText('+9.4%')).toBeInTheDocument();
-    expect(card('가격 위치 (중앙값 대비)').getByText('중앙값 4,480원')).toBeInTheDocument();
+    expect(card('가격 위치 (중앙값 대비)').getByText('100g당 중앙값 4,480원')).toBeInTheDocument();
     expect(card('가격 위치 (중앙값 대비)').getByText('25~75% 3,900 ~ 5,200원')).toBeInTheDocument();
   });
 

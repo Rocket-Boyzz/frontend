@@ -1,26 +1,14 @@
+import type { CompanyProductListItem } from '../biz/companyProductTypes';
+
 /*
  * SCR-023 수요 검증 대시보드 응답 모양(ROC-53). ROC-53은 목데이터로 그리고 실제 조회는 후속 작업에서 같은 타입으로 한다.
  */
 
 /**
- * 기업 상품 목록 항목. BE-API §7 GET /company/products 모양(API·Task 아직 없음).
- * mainImageUrl·categoryPath는 §7에 없지만 상품 요약(썸네일·분류)에 필요해 선택 필드로 두었다(확인 필요).
+ * 기업 상품 목록 항목(GET /company/products, backend ROC-194·공통 ADR-047). 대시보드·AI 인사이트 탭의 상품 선택에 쓴다.
+ * 기업 상품·진열 요청 탭(ROC-47)이 만든 CompanyProductListItem과 같은 모양이라 그것을 그대로 쓴다.
  */
-export interface CompanyProduct {
-  id: string;
-  name: string;
-  /** 원 단위 정수(테스트 가격) */
-  price: number;
-  /** listed 진열 중 · hidden 진열 중단 */
-  status: 'listed' | 'hidden';
-  /** ISO 8601 UTC */
-  listedAt: string;
-  productDraftId: string;
-  /** §7에 없음(확인 필요). 없으면 썸네일 바탕만 보인다. */
-  mainImageUrl?: string;
-  /** §7에 없음(확인 필요). "가공식품 > 라면/면류 > 비빔면" */
-  categoryPath?: string;
-}
+export type CompanyProduct = CompanyProductListItem;
 
 /** 추이 단위. 날짜·주 경계는 Asia/Seoul, 주는 월요일 시작. */
 export type TrendUnit = 'day' | 'week';
@@ -70,6 +58,11 @@ export interface Judgement {
   tone: JudgementTone;
   /** 높음·비슷·낮음·판정 가능 등 서버 문구 */
   label: string;
+  /**
+   * 서버 판정 코드(backend ROC-138: judgeable·preliminary·rising·flat·candidates 등). 문구가 바뀌어도 그대로다.
+   * 화면은 label을 보이고 코드로 분기하지 않는다. 없는 응답도 있다.
+   */
+  code?: string;
 }
 
 /** 한 줄 요약의 한 조각. emphasis면 굵게 보인다(Figma 116:2004). 서버/AI 결론 자리라 문장은 응답 그대로 쓴다. */
@@ -79,22 +72,32 @@ export interface SummarySegment {
 }
 
 /*
- * ===== ADR-029(제안) 필드 — 필드 이름 미정 =====
- * Figma 핵심 지표 카드에 필요한 값. §10 응답에는 아직 없어 모두 선택(optional)으로 두고,
- * 값이 없으면 해당 카드(또는 줄)를 그리지 않는다. 이름이 정해지면 이 블록만 바꾼다.
+ * ===== 서버 판정 묶음 proposed(ADR-029·040 제안, backend ROC-138 구현) =====
+ * Figma 핵심 지표 카드에 필요한 값. 이름은 backend 구현(ProductMetricsResponse.Proposed)을 따른다.
+ * 모두 선택(optional)이고, 서버가 null로 보내거나 모양이 틀린 블록은 비워 두며(api/productMetrics.ts), 값이 없으면 해당 카드(또는 줄)를 그리지 않는다.
+ * 서버가 아직 안 보내는 것: categoryBaseline(ROC-161)·summary(한 줄 요약)·판정 카드 category·price.
+ * 이 둘은 ADR-040 제안 모양을 그대로 두어, 서버가 보내면 같은 이름으로 읽는다.
  */
 export interface ProposedDashboardMetrics {
   /** 전환율 윌슨 95% 구간 */
   conversionInterval?: { lower: Ratio; upper: Ratio };
-  /** 직전 기간(주별: 직전 주, 일별: 전날) 값. 카드의 변화량 줄에 쓴다. */
+  /**
+   * 직전 칸(주별: 직전 주, 일별: 전날) 값. 응답 trend의 끝에서 두 번째 칸 그대로다(backend). 카드의 변화량 줄에 쓴다.
+   * 비교 대상(현재)은 trend의 마지막 칸이다. 핵심 지표(core)는 고른 기간 전체라 뜻이 달라 비교하지 않는다.
+   * viewRate는 칸별 노출 집계가 없어 서버가 늘 null이다.
+   */
   previous?: {
     conversionRate?: Ratio | null;
     uniqueBuyers?: number;
     uniqueViewers?: number;
     viewRate?: Ratio | null;
   };
-  /** 노출된 사람(고유)과 노출 대비 조회율 */
-  impression?: { uniqueViewers: number; viewRate: Ratio | null };
+  /**
+   * 고유 노출자와 노출 대비 조회율. ADR-044: 노출은 목록에 그려진 상품 기준이다.
+   * 서버 이름은 uniqueImpressed다(ADR-040 제안은 uniqueViewers였으나 상세 조회자와 헷갈려 backend가 바꿨다).
+   * viewRate는 노출과 조회가 모두 있는 소비자 ÷ 고유 노출자라 0~1이다.
+   */
+  impression?: { uniqueImpressed: number; viewRate: Ratio | null };
   /** 같은 소분류 기존 상품 평균 대비 */
   categoryBaseline?: {
     /** "비빔면"(소분류 이름) */
@@ -106,14 +109,18 @@ export interface ProposedDashboardMetrics {
   };
   /**
    * 테스트 가격의 카테고리 안 위치. 기준은 같은 소분류 기존 상품 가격의 중앙값과 25%~75% 값이다
-   * (공통 ADR-035·ADR-040 제안, 사용자 결정 2026-11-03).
+   * (공통 ADR-035·ADR-040 제안, 사용자 결정 2026-11-03). 가격은 모두 100g(ml)당 원 정수다(공통 ADR-041 제안, backend ADR dashboard-judgements).
    */
   pricePosition?: {
-    /** (테스트 가격 − 카테고리 중앙값) ÷ 중앙값 */
-    diffRate: Ratio;
+    /** (테스트 상품 100g(ml)당 가격 − 카테고리 중앙값) ÷ 중앙값. 음수·1 초과일 수 있다. */
+    diffRate: number;
     medianPrice: number;
     p25Price: number;
     p75Price: number;
+    /** 테스트 상품 100g(ml)당 가격(원). 서버가 주지만 Figma에 자리가 없어 아직 보이지 않는다. */
+    unitPrice?: number;
+    /** 가격의 단위. 없으면 "100g당" 표기를 붙이지 않는다. */
+    amountUnit?: 'g' | 'ml';
   };
   /** 표본 충분도. 조회자 수 카드의 보조 줄 */
   sample?: {
@@ -125,21 +132,22 @@ export interface ProposedDashboardMetrics {
   };
   /** 한 줄 요약(서버/AI 결론 자리) */
   summary?: SummarySegment[];
-  /** 추이 각 칸의 전환율 윌슨 95% 구간(ROC-55). period로 trend와 짝짓는다. */
+  /** 추이 각 칸의 전환율 윌슨 95% 구간(ROC-55). period로 trend와 짝짓는다. 조회자 0명 칸은 구간이 없어 빠진다. */
   trendIntervals?: { period: string; lower: Ratio; upper: Ratio }[];
   /** 연령대·성별 고객군의 전환율 윌슨 95% 구간(ROC-55). group으로 segments와 짝짓는다. */
   segmentIntervals?: { group: string; lower: Ratio; upper: Ratio }[];
   /** 핵심 타깃 후보 고객군 group(예: "20대", "20대·여"). 소표본 고객군은 들어가지 않는다. */
   keyTargetGroups?: string[];
   /**
-   * 서버 판정 카드(ROC-61, Figma 119:2356: 표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향).
+   * 서버 판정 카드(ROC-61, Figma 119:2356은 5장: 표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향).
    * AI 인사이트 탭 위에 받은 순서대로 그린다. 판정과 근거 문장은 서버가 만들고 AI는 계산하지 않는다.
-   * 명세 미반영·제안 중(ADR-037 제안, 2026-11-03).
+   * 서버(backend ROC-138)는 sample → trend → target 3장만 준다(category는 ROC-161, price는 가격 평가 범위 미정).
+   * 문구는 서버 임시 문구다.
    */
   judgements?: ServerJudgement[];
 }
 
-/** 서버 판정 카드 한 장. 명세 미반영·제안 중(ADR-037 제안, 2026-11-03). */
+/** 서버 판정 카드 한 장(ADR-037 제안, backend ROC-138 구현). */
 export interface ServerJudgement {
   /** "sample"·"category"·"trend"·"target"·"price" 같은 안정 식별자 */
   key: string;
@@ -175,7 +183,7 @@ export interface ProductMetrics {
   };
   /** 상품 간 비교(ROC-55·별도). 이번 화면에서는 쓰지 않는다. */
   comparison?: unknown;
-  /** ADR-029 제안, 필드 이름 미정 */
+  /** 서버 판정 묶음(backend ROC-138). 서버는 늘 객체로 보내지만 블록마다 값이 없을 수 있다. */
   proposed?: ProposedDashboardMetrics;
 }
 

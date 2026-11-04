@@ -11,8 +11,8 @@ import { MOCK_COMPANY_PRODUCTS, MOCK_NO_DATA_PRODUCT } from './dashboardMocks';
 import type { ProductMetrics, TrendUnit } from './dashboardTypes';
 
 /*
- * ROC-58·ROC-56 대시보드 지표 연동. 상품 목록은 아직 목(ROC-54)이고 지표만 GET /company/products/{id}/metrics로 받는다.
- * 가짜 서버가 서버 응답 모양(proposed 없음)을 돌려준다.
+ * ROC-58·ROC-56 대시보드 지표 연동. 상품 목록(GET /company/products)과 지표(GET /company/products/{id}/metrics)는
+ * 가짜 서버가 서버 응답 모양(proposed 포함)으로 돌려준다. 상품 목록·기간 선택지는 DashboardProducts.test.tsx, 서버 판정 값은 DashboardProposed.test.tsx에서 본다.
  */
 
 const [FIRST] = MOCK_COMPANY_PRODUCTS;
@@ -71,9 +71,11 @@ describe('ROC-58 지표 API 연결', () => {
     await screen.findByRole('group', { name: '가상 구매 전환율' });
 
     expect(metricsCalls()).toEqual([{ productId: FIRST.id, ...ALL, unit: 'week' }]);
-    expect(server.calls[0].url).toBe(
+    // 상품 목록을 받은 다음 그 첫 상품의 지표를 부른다.
+    expect(server.calls.map((call) => call.url)).toEqual([
+      '/company/products?size=100',
       `/company/products/${FIRST.id}/metrics?from=2026-10-05&to=2026-10-25&unit=week`,
-    );
+    ]);
   });
 
   it('ROC-58: 처음 불러오는 동안 대시보드 자리표시, 지표를 기다리는 동안 지표 자리표시를 보인다', async () => {

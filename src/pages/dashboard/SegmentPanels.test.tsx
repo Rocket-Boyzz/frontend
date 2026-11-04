@@ -46,6 +46,34 @@ describe('ROC-55 SCR-023 고객군별 반응(FR-036)', () => {
     expect(plot.querySelector('[data-group="30대"]')).toHaveAttribute('data-tone', 'normal');
   });
 
+  it('ROC-54: rate가 1을 넘는 칸은 95% 구간(0~1로 잘림)이 있어도 축이 점까지 늘어나고 점이 축 안에 놓인다', () => {
+    // 조회 범위 밖에서 조회한 구매자가 있어 20대는 조회자 1명·구매자 3명(rate 3)이다. 서버 구간은 [0, 1]로 잘려 온다.
+    const base = metrics();
+    const ageGroup = base.segments.ageGroup.map((item) =>
+      item.group === '20대'
+        ? { ...item, uniqueViewers: 1, uniqueBuyers: 3, rate: 3, smallSample: true }
+        : item,
+    );
+    const proposed = {
+      ...base.proposed,
+      segmentIntervals: [
+        ...(base.proposed?.segmentIntervals ?? []).filter((item) => item.group !== '20대'),
+        { group: '20대', lower: 0.2, upper: 1 },
+      ],
+    };
+    render(
+      <SegmentPanels metrics={{ ...base, segments: { ...base.segments, ageGroup }, proposed }} />,
+    );
+
+    const plot = forest().getByTestId('forest-plot');
+    // 구간 위끝(100%)만 보면 축이 120% 안팎에서 끝나 점(300%)이 축 밖에 놓인다. 점까지 눈금이 있어야 한다.
+    expect(within(plot).getByText('300%')).toBeInTheDocument();
+    const dot = plot.querySelector('[data-group="20대"] span.rounded-full') as HTMLElement;
+    const left = Number.parseFloat(dot.style.left);
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThanOrEqual(100);
+  });
+
   it('소표본 고객군은 핵심 타깃 후보로 와도 강조하지 않는다', () => {
     const base = metrics();
     render(

@@ -16,7 +16,7 @@ function tabs() {
 const MULTI_STEP_TEST_TIMEOUT_MS = 20_000;
 
 describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
-  // 지표는 실제 API(ROC-58)를 부른다. 가짜 서버가 서버 응답 모양(proposed 없음)으로 답한다.
+  // 상품 목록(ROC-54)과 지표(ROC-58)는 실제 API를 부른다. 가짜 서버가 서버 응답 모양(proposed 포함)으로 답한다.
   let server: ReturnType<typeof serveDashboardMetrics>;
   beforeEach(() => {
     server = serveDashboardMetrics();
@@ -91,8 +91,10 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
         renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
         expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
         const panel = within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' }));
-        // 서버 판정 카드(proposed.judgements)는 서버 응답에 아직 없어 그리지 않는다.
-        expect(screen.queryByRole('list', { name: '서버 판정' })).not.toBeInTheDocument();
+        // 서버 판정 카드(proposed.judgements)는 서버가 주는 3장(표본 충분도·기간 추이·핵심 타깃)이다.
+        const judgements = within(screen.getByRole('list', { name: '서버 판정' }));
+        expect(judgements.getAllByRole('listitem')).toHaveLength(3);
+        expect(judgements.getByText('표본 충분도')).toBeInTheDocument();
         expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
 
         fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));

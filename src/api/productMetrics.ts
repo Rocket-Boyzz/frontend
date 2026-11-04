@@ -6,6 +6,16 @@ import type {
 } from '../pages/dashboard/dashboardTypes';
 import { unexpectedResponseError } from './apiError';
 import { getJson } from './client';
+import { COMPANY_PRODUCTS_PATH } from './companyProducts';
+import {
+  isCount,
+  isDate,
+  isNonEmptyString,
+  isNullableRate,
+  isRecord,
+  readList,
+} from './metricsGuards';
+import { readProposed } from './productMetricsProposed';
 
 /*
  * 기업 대시보드 상품 지표 API(백엔드 API 명세 §10, backend develop ProductMetricsController·ProductMetricsResponse 기준).
@@ -19,10 +29,9 @@ import { getJson } from './client';
  * - 데이터 없음이면 core는 모두 0(smallSample true), conversionRate null, trend 빈 배열, segments는 빈 배열 세 개다.
  *   그 밖에는 고객군이 5·2·10칸으로 고정이고 0명 칸도 빠지지 않는다.
  * - range는 서버가 실제 계산한 기간이라 요청과 다를 수 있다(운영 기간과 겹치는 부분만).
- * - proposed(ADR-040 서버 판정)는 아직 서버 응답에 없어 읽지 않는다. 생기면 모양을 확인해 여기서 옮긴다.
+ * - proposed(서버 판정 묶음, backend ROC-138)는 productMetricsProposed.ts가 블록마다 따로 읽는다. 블록이 null이거나 모양이 틀리면
+ *   그 블록만 비우고 응답 전체는 거절하지 않는다. core·trend·segments가 틀리면 전체를 거절한다.
  */
-
-export const COMPANY_PRODUCTS_PATH = '/company/products';
 
 /** 기업이 아닌 계정(소비자·운영자)의 403 오류 코드. */
 export const METRICS_FORBIDDEN_CODE = 'FORBIDDEN';
@@ -42,29 +51,6 @@ export interface ProductMetricsQuery {
   unit: TrendUnit;
 }
 
-const DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0;
-}
-
-function isCount(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) >= 0;
-}
-
-/**
- * 전환율·고객군 rate(고유 구매자 ÷ 고유 조회자). 1을 넘을 수 있다: 구매자는 조회 범위 밖에서 조회했어도 범위 안에서
- * 구매하면 세므로 구매자가 조회자보다 많을 수 있고, backend ConversionRate는 그 값(1.5, 10)을 그대로 준다.
- * 그래서 유한한 0 이상 수 또는 null만 확인한다.
- */
-function isNullableRate(value: unknown): value is number | null {
-  return value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
-}
-
 /**
  * 추이 칸 전환율. 칸의 조회자 중 전환한 사람만 세므로(backend TrendCells·ProductMetricsQuery TREND_SQL) 0~1이 보장된다.
  * 그래서 1 초과는 형식 오류로 본다.
@@ -79,11 +65,6 @@ function isTrendUnit(value: unknown): value is TrendUnit {
 
 function isOptionalBoolean(value: unknown): value is boolean | undefined {
   return value === undefined || typeof value === 'boolean';
-}
-
-/** 칸 날짜 YYYY-MM-DD. 형식만 확인하고 달력 검증은 서버가 한다. */
-function isDate(value: unknown): value is string {
-  return typeof value === 'string' && DATE_FORMAT.test(value);
 }
 
 function readCore(value: unknown): ProductMetrics['core'] | null {
@@ -152,13 +133,6 @@ function readSegment(value: unknown): SegmentMetric | null {
   };
 }
 
-/** 배열의 모든 항목이 읽히면 그 목록, 하나라도 모양이 다르면 null. */
-function readList<T>(value: unknown, read: (item: unknown) => T | null): T[] | null {
-  if (!Array.isArray(value)) return null;
-  const items = value.map(read);
-  return items.every((item): item is T => item !== null) ? items : null;
-}
-
 function readSegments(value: unknown): ProductMetrics['segments'] | null {
   if (!isRecord(value)) return null;
   const ageGroup = readList(value.ageGroup, readSegment);
@@ -166,6 +140,12 @@ function readSegments(value: unknown): ProductMetrics['segments'] | null {
   const ageGroupGender = readList(value.ageGroupGender, readSegment);
   if (!ageGroup || !gender || !ageGroupGender) return null;
   return { ageGroup, gender, ageGroupGender };
+}
+
+/** proposed가 읽히면 { proposed }, 아니면 빈 객체. 키 자체를 두지 않아 "서버 판정 없음"과 같다. */
+function proposedBlock(value: unknown): Pick<ProductMetrics, 'proposed'> {
+  const proposed = readProposed(value);
+  return proposed ? { proposed } : {};
 }
 
 /** 응답을 화면 타입으로 옮긴다. 모양이 약속과 다르면 UNEXPECTED_RESPONSE 오류를 던진다. */
@@ -202,6 +182,7 @@ export function parseProductMetrics(data: unknown, status: number): ProductMetri
     conversionRate: data.conversionRate,
     trend,
     segments,
+    ...proposedBlock(data.proposed),
   };
 }
 

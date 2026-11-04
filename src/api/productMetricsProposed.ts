@@ -1,0 +1,250 @@
+import type {
+  Judgement,
+  JudgementTone,
+  ProposedDashboardMetrics,
+  ServerJudgement,
+  SummarySegment,
+} from '../pages/dashboard/dashboardTypes';
+import {
+  isCount,
+  isDate,
+  isNonEmptyString,
+  isNullableRate,
+  isRecord,
+  isUnitRatio,
+  readList,
+} from './metricsGuards';
+
+/*
+ * 지표 응답의 서버 판정 묶음 proposed 읽기(ROC-54, backend ROC-138 ProductMetricsResponse.Proposed·ProposedMetricsBuilder,
+ * backend ADR 2026-11-03-dashboard-judgements). 서버는 proposed를 늘 객체로 보내고, 계산할 수 없는 값은 null, 배열은 빈 배열이다.
+ *
+ * 블록마다 따로 읽는다. 블록이 null이거나 모양이 약속과 다르면 그 블록만 비우고 응답 전체는 거절하지 않는다:
+ * 판정 값은 보조 정보라 한 블록의 형식 오류 때문에 핵심 지표(core·trend·segments)까지 못 보게 하지 않는다.
+ * 비운 블록은 화면이 그리지 않는다(값이 없으면 해당 카드·줄을 그리지 않는 기존 동작).
+ * 배열 블록은 일부 칸만 버리면 칸의 짝(period·group)이 어긋나므로 한 칸이라도 틀리면 그 배열 전체를 비운다.
+ */
+
+const JUDGEMENT_TONES: ReadonlySet<string> = new Set<JudgementTone>([
+  'positive',
+  'neutral',
+  'caution',
+  'negative',
+]);
+
+function isJudgementTone(value: unknown): value is JudgementTone {
+  return typeof value === 'string' && JUDGEMENT_TONES.has(value);
+}
+
+function readJudgement(value: unknown): Judgement | null {
+  if (
+    !isRecord(value) ||
+    !isJudgementTone(value.tone) ||
+    typeof value.label !== 'string' ||
+    !(value.code === undefined || typeof value.code === 'string')
+  ) {
+    return null;
+  }
+  return {
+    tone: value.tone,
+    label: value.label,
+    ...(value.code !== undefined && { code: value.code }),
+  };
+}
+
+/** 윌슨 95% 구간 {lower, upper}(0~1, 하한 ≤ 상한). */
+function readInterval(value: unknown): { lower: number; upper: number } | null {
+  if (
+    !isRecord(value) ||
+    !isUnitRatio(value.lower) ||
+    !isUnitRatio(value.upper) ||
+    value.lower > value.upper
+  ) {
+    return null;
+  }
+  return { lower: value.lower, upper: value.upper };
+}
+
+function readPrevious(value: unknown): ProposedDashboardMetrics['previous'] {
+  if (
+    !isRecord(value) ||
+    !isNullableRate(value.conversionRate) ||
+    !isCount(value.uniqueBuyers) ||
+    !isCount(value.uniqueViewers) ||
+    // 칸별 노출 집계가 없어 서버가 늘 null이다. 키가 빠져도 같은 뜻으로 본다.
+    !(value.viewRate === undefined || isNullableRate(value.viewRate))
+  ) {
+    return undefined;
+  }
+  return {
+    conversionRate: value.conversionRate,
+    uniqueBuyers: value.uniqueBuyers,
+    uniqueViewers: value.uniqueViewers,
+    viewRate: value.viewRate ?? null,
+  };
+}
+
+function readImpression(value: unknown): ProposedDashboardMetrics['impression'] {
+  if (!isRecord(value) || !isCount(value.uniqueImpressed) || !isNullableRate(value.viewRate)) {
+    return undefined;
+  }
+  return { uniqueImpressed: value.uniqueImpressed, viewRate: value.viewRate };
+}
+
+function readPricePosition(value: unknown): ProposedDashboardMetrics['pricePosition'] {
+  if (
+    !isRecord(value) ||
+    // 중앙값보다 싸면 음수, 3배면 2라 0~1이 아니다.
+    typeof value.diffRate !== 'number' ||
+    !Number.isFinite(value.diffRate) ||
+    !isCount(value.medianPrice) ||
+    !isCount(value.p25Price) ||
+    !isCount(value.p75Price) ||
+    !(value.unitPrice === undefined || isCount(value.unitPrice)) ||
+    !(value.amountUnit === undefined || value.amountUnit === 'g' || value.amountUnit === 'ml')
+  ) {
+    return undefined;
+  }
+  return {
+    diffRate: value.diffRate,
+    medianPrice: value.medianPrice,
+    p25Price: value.p25Price,
+    p75Price: value.p75Price,
+    ...(value.unitPrice !== undefined && { unitPrice: value.unitPrice }),
+    ...(value.amountUnit !== undefined && { amountUnit: value.amountUnit }),
+  };
+}
+
+function readSample(value: unknown): ProposedDashboardMetrics['sample'] {
+  if (!isRecord(value)) return undefined;
+  const judgement = readJudgement(value.judgement);
+  if (
+    !judgement ||
+    typeof value.label !== 'string' ||
+    !(value.shortLabel === undefined || typeof value.shortLabel === 'string')
+  ) {
+    return undefined;
+  }
+  return {
+    judgement,
+    label: value.label,
+    ...(value.shortLabel !== undefined && { shortLabel: value.shortLabel }),
+  };
+}
+
+/**
+ * 칸 하나의 구간 읽기. 모양이 맞으면 {구간}, 조회자 0명이라 lower·upper가 둘 다 null이면 {구간 없음}, 그 밖에는 null(형식 오류).
+ * 구간이 없는 칸은 목록에서 빼도 화면이 period·group으로 짝짓기 때문에 어긋나지 않는다.
+ */
+function readCellInterval(
+  value: Record<string, unknown>,
+): { interval: { lower: number; upper: number } } | { interval: null } | null {
+  if (value.lower === null && value.upper === null) return { interval: null };
+  const interval = readInterval(value);
+  return interval && { interval };
+}
+
+function readTrendIntervals(value: unknown): ProposedDashboardMetrics['trendIntervals'] {
+  const cells = readList(value, (item) => {
+    if (!isRecord(item) || !isDate(item.period)) return null;
+    const cell = readCellInterval(item);
+    return cell && { period: item.period, interval: cell.interval };
+  });
+  if (!cells) return undefined;
+  return cells.flatMap(({ period, interval }) => (interval ? [{ period, ...interval }] : []));
+}
+
+function readSegmentIntervals(value: unknown): ProposedDashboardMetrics['segmentIntervals'] {
+  const cells = readList(value, (item) => {
+    if (!isRecord(item) || !isNonEmptyString(item.group)) return null;
+    const cell = readCellInterval(item);
+    return cell && { group: item.group, interval: cell.interval };
+  });
+  if (!cells) return undefined;
+  return cells.flatMap(({ group, interval }) => (interval ? [{ group, ...interval }] : []));
+}
+
+function readKeyTargetGroups(value: unknown): string[] | undefined {
+  return readList(value, (item) => (isNonEmptyString(item) ? item : null)) ?? undefined;
+}
+
+function readServerJudgement(value: unknown): ServerJudgement | null {
+  if (
+    !isRecord(value) ||
+    !isNonEmptyString(value.key) ||
+    typeof value.label !== 'string' ||
+    typeof value.basis !== 'string'
+  ) {
+    return null;
+  }
+  const judgement = readJudgement(value.judgement);
+  return judgement && { key: value.key, label: value.label, judgement, basis: value.basis };
+}
+
+function readJudgements(value: unknown): ServerJudgement[] | undefined {
+  return readList(value, readServerJudgement) ?? undefined;
+}
+
+/*
+ * 아래 둘은 서버가 아직 안 보낸다(backend ADR: categoryBaseline은 ROC-161, 한 줄 요약 summary는 넣지 않음).
+ * 공통 ADR-040 제안 모양으로 두어, 서버가 같은 이름으로 보내면 바로 읽힌다. 모양이 다르면 이 블록만 비운다.
+ */
+
+function readSummary(value: unknown): SummarySegment[] | undefined {
+  return (
+    readList(value, (item): SummarySegment | null =>
+      isRecord(item) &&
+      typeof item.text === 'string' &&
+      (item.emphasis === undefined || typeof item.emphasis === 'boolean')
+        ? { text: item.text, ...(item.emphasis !== undefined && { emphasis: item.emphasis }) }
+        : null,
+    ) ?? undefined
+  );
+}
+
+function readCategoryBaseline(value: unknown): ProposedDashboardMetrics['categoryBaseline'] {
+  if (!isRecord(value)) return undefined;
+  const judgement = readJudgement(value.judgement);
+  if (
+    !judgement ||
+    typeof value.categoryName !== 'string' ||
+    typeof value.conversionRate !== 'number' ||
+    !isNullableRate(value.conversionRate) ||
+    typeof value.ratio !== 'number' ||
+    !Number.isFinite(value.ratio) ||
+    value.ratio < 0
+  ) {
+    return undefined;
+  }
+  return {
+    categoryName: value.categoryName,
+    conversionRate: value.conversionRate,
+    ratio: value.ratio,
+    judgement,
+  };
+}
+
+/**
+ * proposed 묶음을 화면 타입으로 옮긴다. 묶음이 없거나 객체가 아니면 undefined이고, 블록마다 읽히는 것만 담는다.
+ * null·모양이 다른 블록은 키 자체를 두지 않는다(화면은 값이 없는 블록을 그리지 않는다).
+ */
+export function readProposed(value: unknown): ProposedDashboardMetrics | undefined {
+  if (!isRecord(value)) return undefined;
+  const blocks: ProposedDashboardMetrics = {
+    conversionInterval: readInterval(value.conversionInterval) ?? undefined,
+    previous: readPrevious(value.previous),
+    impression: readImpression(value.impression),
+    categoryBaseline: readCategoryBaseline(value.categoryBaseline),
+    pricePosition: readPricePosition(value.pricePosition),
+    sample: readSample(value.sample),
+    summary: readSummary(value.summary),
+    trendIntervals: readTrendIntervals(value.trendIntervals),
+    segmentIntervals: readSegmentIntervals(value.segmentIntervals),
+    keyTargetGroups: readKeyTargetGroups(value.keyTargetGroups),
+    judgements: readJudgements(value.judgements),
+  };
+  // 값이 없는 블록은 undefined 키가 아니라 아예 없는 키로 둔다(비교·직렬화가 키 유무를 구분한다).
+  return Object.fromEntries(
+    Object.entries(blocks).filter(([, block]) => block !== undefined),
+  ) as ProposedDashboardMetrics;
+}

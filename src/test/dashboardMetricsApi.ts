@@ -1,14 +1,22 @@
+import { vi } from 'vitest';
 import { METRICS_PRODUCT_NOT_FOUND_CODE } from '../api/productMetrics';
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_TODAY,
   mockProductMetrics,
 } from '../pages/dashboard/dashboardMocks';
-import { periodOptions } from '../pages/dashboard/dashboardPeriods';
-import type { ProductMetrics, TrendUnit } from '../pages/dashboard/dashboardTypes';
+import { productPeriodOptions } from '../pages/dashboard/dashboardPeriods';
+import type {
+  Judgement,
+  ProductMetrics,
+  ProposedDashboardMetrics,
+  ServerJudgement,
+  TrendUnit,
+} from '../pages/dashboard/dashboardTypes';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from './mockApi';
 
 const METRICS_URL = /^\/company\/products\/([^/]+)\/metrics\?(.*)$/;
+const PRODUCT_LIST_URL = /^\/company\/products(\?.*)?$/;
 
 /** 지표 요청의 상품 id와 조건. 지표 요청이 아니면 null. */
 export function parseMetricsCall(call: MockApiCall) {
@@ -23,9 +31,110 @@ export function parseMetricsCall(call: MockApiCall) {
   };
 }
 
+/** 상품 목록 요청이면 cursor·size, 아니면 null. */
+export function parseProductListCall(call: MockApiCall) {
+  const match = PRODUCT_LIST_URL.exec(call.url);
+  if (call.method !== 'GET' || !match) return null;
+  const params = new URLSearchParams(match[1]?.slice(1));
+  return { cursor: params.get('cursor'), size: params.get('size') };
+}
+
 /**
- * 서버가 보낼 모양의 지표 응답 본문. 목 지표에서 서버에 아직 없는 proposed를 빼고 JSON을 거쳐 값만 남긴다.
- * 요청 기간이 그 상품의 기간 선택지(전체·최근 2주·최근 1주)와 같으면 그 기간의 목 값이고, 아니면 없는 기간이라 undefined다.
+ * 서버(ProposedMetricsBuilder)가 sample에 담는 판정. 문구는 서버 임시 문구다:
+ * 30명 미만 판정 보류, 30~99명 예비, 100명 이상 판정 가능.
+ */
+function wireSampleJudgement(uniqueViewers: number): { judgement: Judgement; label: string } {
+  if (uniqueViewers >= 100) {
+    return {
+      judgement: { code: 'judgeable', tone: 'positive', label: '판정 가능' },
+      label: '표본 판정 가능 (100명 이상)',
+    };
+  }
+  if (uniqueViewers >= 30) {
+    return {
+      judgement: { code: 'preliminary', tone: 'neutral', label: '예비' },
+      label: '표본 예비 (30명 이상 100명 미만)',
+    };
+  }
+  return {
+    judgement: { code: 'insufficient', tone: 'caution', label: '판정 보류' },
+    label: '표본 판정 보류 (30명 미만)',
+  };
+}
+
+/** 서버가 늘 주는 판정 카드 3장(sample → trend → target). category·price는 서버가 주지 않는다. */
+function wireJudgements(
+  metrics: ProductMetrics,
+  proposed: ProposedDashboardMetrics,
+): ServerJudgement[] {
+  const { uniqueViewers } = metrics.core;
+  const sample = wireSampleJudgement(uniqueViewers).judgement;
+  const groups = proposed.keyTargetGroups ?? [];
+  const isHeld = uniqueViewers < 30;
+  const target: Judgement = isHeld
+    ? { code: 'insufficient', tone: 'neutral', label: '판정 보류' }
+    : groups.length > 0
+      ? { code: 'candidates', tone: 'positive', label: `후보 ${groups.length}개` }
+      : { code: 'none', tone: 'neutral', label: '후보 없음' };
+  return [
+    {
+      key: 'sample',
+      label: '표본 충분도',
+      judgement: sample,
+      basis: `고른 기간의 고유 조회자 ${uniqueViewers}명입니다.`,
+    },
+    {
+      key: 'trend',
+      label: '기간 추이',
+      judgement: { code: 'flat', tone: 'neutral', label: '변화 판정 없음' },
+      basis: '첫 주와 마지막 주의 전환율 95% 구간이 겹쳐 변화를 판정하지 않습니다.',
+    },
+    {
+      key: 'target',
+      label: '핵심 타깃',
+      judgement: target,
+      basis: groups.length > 0 ? groups.join(', ') : '고객군별 결론을 내리지 않습니다.',
+    },
+  ];
+}
+
+/**
+ * 목 지표(ADR-040 제안 모양)를 서버가 실제로 보내는 proposed 모양으로 바꾼다(backend ProductMetricsResponse.Proposed):
+ * impression은 uniqueImpressed, 판정에는 code, 가격 위치에는 단위가 있고, categoryBaseline·summary·판정 카드 category·price는 없다.
+ * 계산할 수 없는 블록은 키를 두고 null이다. 추이·고객군 구간은 조회자 0명 칸을 lower·upper null로 낸다.
+ */
+function wireProposed(metrics: ProductMetrics): unknown {
+  const proposed = metrics.proposed;
+  if (!proposed) return undefined;
+  const { judgement, label } = wireSampleJudgement(metrics.core.uniqueViewers);
+  const intervalOf = (period: string) => proposed.trendIntervals?.find((i) => i.period === period);
+  const groupInterval = (group: string) =>
+    proposed.segmentIntervals?.find((i) => i.group === group);
+  return {
+    conversionInterval: proposed.conversionInterval ?? null,
+    previous: proposed.previous ?? null,
+    impression: proposed.impression ?? null,
+    pricePosition: proposed.pricePosition ?? null,
+    sample: { judgement, label, shortLabel: judgement.label },
+    trendIntervals: metrics.trend.map((point) => ({
+      period: point.period,
+      lower: intervalOf(point.period)?.lower ?? null,
+      upper: intervalOf(point.period)?.upper ?? null,
+    })),
+    segmentIntervals: [...metrics.segments.ageGroup, ...metrics.segments.gender].map((cell) => ({
+      group: cell.group,
+      lower: groupInterval(cell.group)?.lower ?? null,
+      upper: groupInterval(cell.group)?.upper ?? null,
+    })),
+    keyTargetGroups: proposed.keyTargetGroups ?? [],
+    judgements: wireJudgements(metrics, proposed),
+  };
+}
+
+/**
+ * 서버가 보낼 모양의 지표 응답 본문. 목 지표를 JSON으로 거쳐 값만 남기고 proposed는 서버 모양(wireProposed)으로 바꾼다.
+ * 요청 기간이 그 상품의 기간 선택지(전체·최근 2주·최근 1주, 내린 상품은 내린 날까지)와 같으면 그 기간의 목 값이고,
+ * 아니면 없는 기간이라 undefined다.
  */
 export function metricsWireBody(
   productId: string,
@@ -35,27 +144,49 @@ export function metricsWireBody(
 ): ProductMetrics | undefined {
   const product = MOCK_COMPANY_PRODUCTS.find((item) => item.id === productId);
   if (!product) return undefined;
-  const period = periodOptions(product.listedAt, MOCK_TODAY).find(
+  const period = productPeriodOptions(product, MOCK_TODAY).find(
     (item) => item.from === from && item.to === to,
   );
   const metrics = period && mockProductMetrics(productId, period, unit);
   if (!metrics) return undefined;
   const wire = JSON.parse(JSON.stringify(metrics)) as ProductMetrics;
+  const proposed = wireProposed(wire);
   delete wire.proposed;
-  return wire;
+  return proposed ? ({ ...wire, proposed } as ProductMetrics) : wire;
+}
+
+/** 서버가 보낼 모양의 상품 목록 본문(한 쪽). 목 상품 전체를 한 쪽에 담고 nextCursor는 null이다. */
+export function productListWireBody() {
+  return { items: JSON.parse(JSON.stringify(MOCK_COMPANY_PRODUCTS)) as unknown, nextCursor: null };
+}
+
+export interface DashboardApiOptions {
+  /** 상품 목록 요청에 답한다. undefined를 돌려주면 기본 응답(목 상품 전체 한 쪽). */
+  products?: (
+    request: NonNullable<ReturnType<typeof parseProductListCall>>,
+    call: MockApiCall,
+  ) => MockApiReply | undefined;
 }
 
 /**
- * 대시보드 지표 가짜 서버. 목 상품 id의 지표를 돌려주고, 없는 상품·기간은 404 PRODUCT_NOT_FOUND다.
- * override가 응답을 돌려주면 그것을 쓴다(오류·특정 본문 시나리오).
+ * 대시보드 가짜 서버. 서버 시계를 목 기준일(MOCK_TODAY, Asia/Seoul 낮)로 고정하고(restore가 되돌린다, 날짜만 고정하고 타이머는 그대로),
+ * 상품 목록(GET /company/products)과 목 상품 id의 지표를 서버 응답 모양으로 돌려준다. 없는 상품·기간은 404 PRODUCT_NOT_FOUND다.
+ * override가 지표 요청에, options.products가 상품 목록 요청에 응답을 돌려주면 그것을 쓴다(오류·특정 본문 시나리오).
  */
 export function serveDashboardMetrics(
   override?: (
     request: NonNullable<ReturnType<typeof parseMetricsCall>>,
     call: MockApiCall,
   ) => MockApiReply | undefined,
+  options: DashboardApiOptions = {},
 ) {
-  return mockApi((call) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${MOCK_TODAY}T03:00:00Z`));
+  const api = mockApi((call) => {
+    const listRequest = parseProductListCall(call);
+    if (listRequest) {
+      return options.products?.(listRequest, call) ?? { status: 200, data: productListWireBody() };
+    }
     const request = parseMetricsCall(call);
     if (!request) throw new Error(`예상하지 못한 요청: ${call.method} ${call.url}`);
     const overridden = override?.(request, call);
@@ -68,4 +199,11 @@ export function serveDashboardMetrics(
           data: errorBody(METRICS_PRODUCT_NOT_FOUND_CODE, '상품을 찾을 수 없습니다.'),
         };
   });
+  return {
+    calls: api.calls,
+    restore() {
+      api.restore();
+      vi.useRealTimers();
+    },
+  };
 }

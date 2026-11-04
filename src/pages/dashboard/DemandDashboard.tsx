@@ -47,7 +47,7 @@ export interface DemandDashboardProps {
   onPeriodChange: (periodId: string) => void;
   unit: TrendUnit;
   onUnitChange: (unit: TrendUnit) => void;
-  /** 지표 응답(BE-API §10, 실제 API). proposed(ADR-029 제안 필드)는 서버에 아직 없어 보통 비어 있다. */
+  /** 지표 응답(BE-API §10, 실제 API). proposed(서버 판정 묶음, backend ROC-138)는 블록마다 비어 있을 수 있다. */
   metrics: ProductMetrics | undefined;
   /** 상품 목록을 처음 불러오는 중. 화면 전체를 자리표시로 그린다(Figma 200:4267). */
   isLoading?: boolean;
@@ -73,7 +73,7 @@ function Responsive({ long, short }: { long: string; short?: string }) {
 }
 
 /**
- * SCR-023 수요 검증 대시보드 상단과 핵심 지표(ROC-53). 값은 실제 지표 API 응답(ROC-58)이고, 상품 목록만 아직 목이다(ROC-54).
+ * SCR-023 수요 검증 대시보드 상단과 핵심 지표(ROC-53). 값은 실제 상품 목록(ROC-54)·지표 API(ROC-58) 응답이다.
  * 상품 요약·상품/기간/추이 단위 선택·한 줄 요약·핵심 지표 카드까지 그린다.
  * 추이 차트·고객군(ROC-55)은 카드 아래에 이어 붙인다. 수집 데이터가 없으면 카드 대신 안내를,
  * 표본이 30명 미만이면 카드 위에 판정 보류 안내를 그린다(ROC-57).
@@ -164,6 +164,8 @@ interface MetricCardDef {
    * 서버 문구가 길어지면 148을 넘어 카드 밖으로 넘칠 수 있으니 문구가 바뀔 때 다시 확인한다.
    */
   isLine1Unwrapped?: boolean;
+  /** 레이블에 마우스를 올리면 보이는 보충 설명(title). Figma에 자리가 없는 설명을 레이아웃 변화 없이 덧붙인다. */
+  hint?: string;
   value: ReactNode;
   line1?: { long: string; short?: string };
   line2?: ReactNode;
@@ -181,7 +183,16 @@ function compareLine(unit: TrendUnit, delta: string | null): ReactNode {
 }
 
 /**
- * 응답에 있는 값으로 카드 목록을 만든다. ADR-029 제안 필드가 없으면 그 카드는 빠진다.
+ * 노출은 목록에 그려진 상품 기준이라 화면에 실제로 보인 기준보다 조회율이 낮게 나온다(공통 ADR-044).
+ * Figma 문구에는 이 기준이 없어 레이블 보충 설명(title)으로만 밝힌다.
+ */
+export const IMPRESSION_BASIS_HINT =
+  '노출은 목록에 그려진 상품을 기준으로 세요. 화면에 실제로 보였는지는 따지지 않아요.';
+
+/**
+ * 응답에 있는 값으로 카드 목록을 만든다. proposed의 해당 블록이 없으면 그 카드는 빠진다.
+ * 변화량 줄(최근 주 vs 직전 주)은 응답 trend의 마지막 칸과 proposed.previous(끝에서 두 번째 칸)의 차이다.
+ * 핵심 지표(core)는 고른 기간 전체의 값이라 칸 하나인 previous와 비교하지 않는다.
  * 표본 보류(30명 미만)면 직전 기간 비교 대신 수집 일수(Figma 122:2433 "수집 6일째")를 보인다.
  * 운영 기간 일부만 고르면 "고른 기간 N일"이다(formatCollectionSpan, ROC-57).
  */
@@ -189,6 +200,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
   const { core, conversionRate } = metrics;
   const proposed = metrics.proposed ?? {};
   const previous = proposed.previous ?? {};
+  const latest = metrics.trend.at(-1);
   const cards: MetricCardDef[] = [];
   const heldLine = isSmallSample(core)
     ? formatCollectionSpan(metrics.collection.listedAt, metrics.range)
@@ -205,7 +217,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       long: formatInterval(interval),
       short: formatIntervalShort(interval),
     },
-    line2: compareOrHeld(() => formatPointDelta(conversionRate, previous.conversionRate)),
+    line2: compareOrHeld(() => formatPointDelta(latest?.conversionRate, previous.conversionRate)),
   });
   cards.push({
     key: 'buyers',
@@ -213,9 +225,9 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
     value: formatCount(core.uniqueBuyers),
     line1: { long: `가상 구매 ${formatCount(core.purchases, '건')}` },
     line2: compareOrHeld(() =>
-      previous.uniqueBuyers === undefined
+      latest === undefined || previous.uniqueBuyers === undefined
         ? null
-        : formatCountDelta(core.uniqueBuyers, previous.uniqueBuyers),
+        : formatCountDelta(latest.uniqueBuyers, previous.uniqueBuyers),
     ),
   });
   cards.push({
@@ -229,9 +241,9 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
     },
     isLine1Unwrapped: true,
     line2: compareOrHeld(() =>
-      previous.uniqueViewers === undefined
+      latest === undefined || previous.uniqueViewers === undefined
         ? null
-        : formatCountDelta(core.uniqueViewers, previous.uniqueViewers),
+        : formatCountDelta(latest.uniqueViewers, previous.uniqueViewers),
     ),
   });
   if (proposed.impression) {
@@ -239,12 +251,15 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
     cards.push({
       key: 'view-rate',
       label: '노출 대비 조회율',
+      hint: IMPRESSION_BASIS_HINT,
       value: <RateText rate={impression.viewRate} />,
       line1: {
-        long: `노출된 사람 ${formatCount(impression.uniqueViewers)}`,
-        short: `노출 ${formatCount(impression.uniqueViewers)}`,
+        long: `노출된 사람 ${formatCount(impression.uniqueImpressed)}`,
+        short: `노출 ${formatCount(impression.uniqueImpressed)}`,
       },
-      line2: compareOrHeld(() => formatPointDelta(impression.viewRate, previous.viewRate)),
+      // 서버는 칸별 노출 집계가 없어(previous.viewRate는 늘 null) 마지막 칸의 조회율이 없다.
+      // 기간 전체 조회율과 칸 하나의 값을 비교하지 않고 줄을 비운다.
+      line2: compareOrHeld(() => null),
     });
   }
   if (proposed.categoryBaseline) {
@@ -275,7 +290,10 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       label: '가격 위치 (중앙값 대비)',
       shortLabel: '가격 위치',
       value: formatSignedPercent(price.diffRate),
-      line1: { long: `중앙값 ${formatPrice(price.medianPrice)}` },
+      // 가격은 100g(ml)당 원이다(공통 ADR-041 제안, backend ADR dashboard-judgements). Figma 문구에는 단위가 없어 서버가 준 단위를 앞에 붙인다.
+      line1: {
+        long: `${price.amountUnit ? `100${price.amountUnit}당 ` : ''}중앙값 ${formatPrice(price.medianPrice)}`,
+      },
       line2: (
         <Responsive
           long={`25~75% ${formatPriceRange(price.p25Price, price.p75Price)}`}
@@ -299,6 +317,7 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
           className="flex min-w-0 flex-col gap-1 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
         >
           <p
+            title={card.hint}
             className={cx(
               'text-caption text-sub',
               !card.isLabelWrappable && 'xl:whitespace-nowrap',
