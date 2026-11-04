@@ -10,7 +10,7 @@ import {
 
 /*
  * ROC-35 검색·분류·카테고리 메뉴를 앱 라우트(RoleLayout 헤더 + /shop)에서 확인한다.
- * 목록 조회는 ROC-36에서 조건을 넘기므로 여기서는 조건과 상관없이 같은 응답을 준다.
+ * 앞쪽 테스트는 조건과 상관없이 같은 응답을 주고, 맨 아래 "검색 조건으로 목록 조회"가 요청 주소를 확인한다.
  */
 
 const PRODUCT_REPLY: MockApiReply = {
@@ -220,5 +220,110 @@ describe('카테고리 메뉴 (ROC-35, Figma 187:1756·187:1965·187:2159)', () 
 
     expectLocation('/shop', '?categoryId=212');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+function listItem(id: string, name: string) {
+  return {
+    id,
+    productType: 'existing',
+    categoryId: 1,
+    name,
+    price: 4500,
+    unitLabel: '130g×4',
+    imageUrl: '',
+  };
+}
+
+describe('검색 조건으로 목록 조회 (ROC-35)', () => {
+  const KEYWORD_QUERY = `keyword=${encodeURIComponent('라면')}`;
+
+  function calls() {
+    return (server?.calls ?? []).map((call) => `${call.method} ${call.url}`);
+  }
+
+  it('ROC-35: 주소의 분류·검색어를 GET /products에 넘긴다(중분류 id 그대로, 하위 분류는 서버가 포함)', async () => {
+    renderAt(`/shop?categoryId=2&${KEYWORD_QUERY}`);
+
+    await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
+    expect(calls()).toEqual([`GET /products?categoryId=2&${KEYWORD_QUERY}`]);
+  });
+
+  it('ROC-35: 조건이 없으면 쿼리 없이 조회한다', async () => {
+    renderAt('/shop');
+
+    await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
+    expect(calls()).toEqual(['GET /products']);
+  });
+
+  it('ROC-35: 더 보기도 같은 조건과 cursor로 이어 받는다', async () => {
+    server = mockApi((call) =>
+      call.url.includes('cursor=c-2')
+        ? { status: 200, data: { items: [listItem('p-3', '버터풍미 오징어채')], nextCursor: null } }
+        : {
+            status: 200,
+            data: { items: [listItem('p-1', '불맛 마라 비빔면')], nextCursor: 'c-2' },
+          },
+    );
+    renderWithRoute(`/shop?categoryId=2&${KEYWORD_QUERY}`, TEST_AUTH_STATES.consumerComplete);
+
+    fireEvent.click(await screen.findByRole('button', { name: '상품 더 보기' }));
+
+    await screen.findByRole('link', { name: /버터풍미 오징어채/ });
+    expect(calls()).toEqual([
+      `GET /products?categoryId=2&${KEYWORD_QUERY}`,
+      `GET /products?categoryId=2&${KEYWORD_QUERY}&cursor=c-2`,
+    ]);
+  });
+
+  it('ROC-35: 분류 칩을 바꾸면 그 조건으로 새로 조회하고, 결과가 없으면 결과 없음 안내가 나온다', async () => {
+    server = mockApi((call) =>
+      call.url === '/products?categoryId=3'
+        ? EMPTY_REPLY
+        : { status: 200, data: { items: [listItem('p-1', '불맛 마라 비빔면')], nextCursor: null } },
+    );
+    renderWithRoute('/shop', TEST_AUTH_STATES.consumerComplete);
+    await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
+
+    fireEvent.click(chips().getByRole('button', { name: '음료' }));
+
+    expect(
+      await screen.findByRole('heading', { name: '조건에 맞는 상품이 없습니다.' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /불맛 마라 비빔면/ })).not.toBeInTheDocument();
+    expect(calls()).toEqual(['GET /products', 'GET /products?categoryId=3']);
+  });
+
+  it('ROC-35: 헤더에서 새 검색어를 제출하면 그 검색어로 새로 조회한다', async () => {
+    server = mockApi((call) =>
+      call.url === `/products?${KEYWORD_QUERY}`
+        ? EMPTY_REPLY
+        : { status: 200, data: { items: [listItem('p-1', '불맛 마라 비빔면')], nextCursor: null } },
+    );
+    renderWithRoute('/shop', TEST_AUTH_STATES.consumerComplete);
+    await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
+
+    searchFor('라면');
+
+    expect(await screen.findByText('상품 0개')).toBeInTheDocument();
+    expect(calls()).toEqual(['GET /products', `GET /products?${KEYWORD_QUERY}`]);
+  });
+
+  it('ROC-35: 조건마다 목록을 따로 보여 준다(다른 조건의 상품이 남지 않는다)', async () => {
+    server = mockApi((call) =>
+      call.url === '/products?categoryId=3'
+        ? {
+            status: 200,
+            data: { items: [listItem('p-2', '콜라향 제로 탄산수')], nextCursor: null },
+          }
+        : { status: 200, data: { items: [listItem('p-1', '불맛 마라 비빔면')], nextCursor: null } },
+    );
+    renderWithRoute('/shop', TEST_AUTH_STATES.consumerComplete);
+    await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
+
+    fireEvent.click(chips().getByRole('button', { name: '음료' }));
+
+    expect(await screen.findByRole('link', { name: /콜라향 제로 탄산수/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /불맛 마라 비빔면/ })).not.toBeInTheDocument();
   });
 });

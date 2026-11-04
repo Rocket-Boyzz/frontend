@@ -6,7 +6,7 @@ import { getProducts } from '../../api/products';
 import { middleCategoryChips, middleCategoryIdOf } from '../../components/shop/categoryTree';
 import { toLoadError } from '../../components/shop/loadError';
 import { parseShopSearch, shopSearchPath } from '../../components/shop/productPaths';
-import { PRODUCT_LIST_QUERY_KEY } from './productQueryKeys';
+import { productListQueryKey } from './productQueryKeys';
 import { ShopPage } from './ShopPage';
 import { useShopCategories } from './useShopCategories';
 
@@ -15,8 +15,9 @@ import { useShopCategories } from './useShopCategories';
  * size는 보내지 않고 서버 기본값(20)을 쓴다. 전체 상품 수는 응답에 없어 넘기지 않는다.
  *
  * 검색·분류 조건(ROC-35)은 주소 쿼리(`/shop?categoryId=…&keyword=…`)가 원본이다. 헤더 검색창·카테고리 메뉴·홈 배너가 같은 주소로 들어온다.
- * 이 화면은 쿼리를 읽어 분류 칩·제목에 반영하고, 칩을 누르면 쿼리를 바꾼다. 분류 목록은 목 데이터(useShopCategories)다.
- * 조건으로 실제 조회하는 일은 ROC-36에서 한다. 그 전까지 목록 조회는 조건 없이 전체를 받는다(아래 queryFn).
+ * 이 화면은 쿼리를 읽어 분류 칩·제목에 반영하고, 칩을 누르면 쿼리를 바꾼다. 같은 조건을 GET /products에 넘긴다.
+ * 중분류 id를 그대로 넘기면 하위 분류 상품까지 서버가 찾는다(backend ROC-125). 조건이 바뀌면 조회 키가 달라 새로 조회한다.
+ * 분류 목록은 목 데이터(useShopCategories)다. 실제 GET /categories 연동은 ROC-36.
  * 노출(impression) 이벤트는 ROC-76.
  */
 export function ShopContainer() {
@@ -27,8 +28,14 @@ export function ShopContainer() {
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
 
   const query = useInfiniteQuery({
-    queryKey: PRODUCT_LIST_QUERY_KEY,
-    queryFn: ({ pageParam }) => getProducts(pageParam ? { cursor: pageParam } : {}),
+    queryKey: productListQueryKey({ categoryId, keyword }),
+    // 더 보기(cursor)도 같은 조건을 유지한다. 비어 있는 조건은 보내지 않는다.
+    queryFn: ({ pageParam }) =>
+      getProducts({
+        ...(categoryId !== null && { categoryId }),
+        ...(keyword && { keyword }),
+        ...(pageParam && { cursor: pageParam }),
+      }),
     // 첫 페이지는 cursor 없이 부른다. nextCursor가 null이면 다음 페이지가 없다.
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
