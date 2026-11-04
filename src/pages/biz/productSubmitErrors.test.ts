@@ -87,12 +87,10 @@ describe('ROC-49 진열 요청 오류를 안내로 나누기', () => {
     expect(failure.error?.message).toBe('필수 항목이 비어 있습니다.');
   });
 
-  it('서버 문구가 있으면 그것을 쓰고 requestId를 함께 둔다(NO_REVISION·409·403)', () => {
+  it('서버 문구만으로 다음 행동을 알 수 있는 코드는 서버 문구를 그대로 쓰고 requestId를 함께 둔다', () => {
     const cases = [
-      [400, 'NO_REVISION', '저장된 수정본이 없습니다. 상품 정보를 먼저 저장해 주세요.'],
       [409, 'REVIEW_ALREADY_PENDING', '이미 심사 대기 중인 진열 요청이 있습니다.'],
       [409, 'PRODUCT_LISTED', '승인된 상품은 내용을 바꾸거나 다시 진열 요청할 수 없습니다.'],
-      [409, 'CONFLICT', '요청을 처리할 수 없는 상태입니다.'],
       [403, 'FORBIDDEN_COMPANY', '다른 기업의 등록 건입니다.'],
     ] as const;
     for (const [status, code, message] of cases) {
@@ -100,6 +98,25 @@ describe('ROC-49 진열 요청 오류를 안내로 나누기', () => {
       expect(failure.error).toEqual({ message, requestId: 'req_49' });
       expect(failure.check).toBeUndefined();
     }
+  });
+
+  it('서버 문구가 있어도 다음 행동이 필요한 코드(CONFLICT·NO_REVISION)는 서버 문구 뒤에 안내를 덧붙인다', () => {
+    expect(
+      toSubmitFailure(apiError(409, 'CONFLICT', '요청을 처리할 수 없는 상태입니다.')).error,
+    ).toEqual({
+      message:
+        '요청을 처리할 수 없는 상태입니다. 반려된 내용 그대로라면 ‘← 수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
+      requestId: 'req_49',
+    });
+    expect(
+      toSubmitFailure(
+        apiError(400, 'NO_REVISION', '저장된 수정본이 없습니다. 상품 정보를 먼저 저장해 주세요.'),
+      ).error,
+    ).toEqual({
+      message:
+        '저장된 수정본이 없습니다. 상품 정보를 먼저 저장해 주세요. ‘← 수정’에서 저장한 뒤 다시 요청해 주세요.',
+      requestId: 'req_49',
+    });
   });
 
   it('서버 문구가 비어 있으면 코드별 기본 문구를 쓴다', () => {
@@ -123,7 +140,7 @@ describe('ROC-49 진열 요청 오류를 안내로 나누기', () => {
     );
     expect(failure.isDraftMissing).toBe(true);
     expect(failure.error).toEqual({
-      message: '등록 건을 찾을 수 없습니다.',
+      message: '등록 건을 찾을 수 없습니다. ‘← 수정’에서 다시 저장해 주세요.',
       requestId: 'req_49',
     });
   });

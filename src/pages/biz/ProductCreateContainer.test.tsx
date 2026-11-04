@@ -1324,6 +1324,31 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(POST /product-drafts/{id}/subm
     expect(second).not.toBe(first);
   });
 
+  it('500을 받은 뒤 다시 누르면 같은 키로 보내고, 409 CONFLICT는 서버 문구 뒤에 행동 안내를 보인다', async () => {
+    let attempt = 0;
+    const server = installApi({
+      submit: () =>
+        ++attempt === 1
+          ? { status: 500, data: errorBody('INTERNAL_ERROR', 'NullPointerException') }
+          : { status: 409, data: errorBody('CONFLICT', '요청을 처리할 수 없는 상태입니다.') },
+    });
+    await renderFinal();
+
+    agreeAndSubmit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    );
+    clickSubmit();
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '요청을 처리할 수 없는 상태입니다. 반려된 내용 그대로라면 ‘← 수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
+      ),
+    );
+    const [first, second] = keysOf(server);
+    expect(second).toBe(first);
+  });
+
   it('응답을 못 받은 뒤 수정본을 새로 저장했다면 새 키로 보낸다', async () => {
     let attempt = 0;
     const server = installApi({

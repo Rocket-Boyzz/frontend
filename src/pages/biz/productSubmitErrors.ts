@@ -9,7 +9,8 @@ import { DRAFT_NOT_FOUND_CODE } from './productDraftErrors';
  * - 400 CONTENT_CHECK_FAILED: details.hits를 검사 미통과 상태(Figma 51:1061)로 바꿔 감지 표현과 수정 안내를 보인다.
  * - 400 REQUIRED_FIELD_MISSING: 서버 문구 뒤에 details.fields의 빠진 항목 이름을 붙인다.
  * - 그 밖(NO_REVISION, 409 REVIEW_ALREADY_PENDING·PRODUCT_LISTED·CONFLICT, 403 FORBIDDEN_COMPANY, 404 DRAFT_NOT_FOUND 등)은
- *   서버 message를 그대로 쓰고 requestId를 함께 보인다. message가 비어 있을 때만 코드별 기본 문구를 쓴다.
+ *   서버 message와 requestId를 보인다. 다음 행동이 필요한 코드(NO_REVISION·CONFLICT·DRAFT_NOT_FOUND)는 message 뒤에 행동 안내를 덧붙인다.
+ *   message가 비어 있을 때만 코드별 기본 문구를 쓴다.
  * - 연결 실패·5xx는 getApiErrorMessage의 다시 시도 문구를 쓴다.
  * 서버 오류 안내는 Figma에 프레임이 없어 공통 Notice(error)로 만든다.
  */
@@ -27,6 +28,16 @@ const FALLBACK_MESSAGES: Readonly<Record<string, string>> = {
   REQUIRED_FIELD_MISSING: '필수 항목이 비어 있어요.',
   FORBIDDEN_COMPANY: '다른 기업의 등록 건이라 진열 요청을 보낼 수 없어요.',
   [DRAFT_NOT_FOUND_CODE]: '등록 건을 찾을 수 없어요. ‘← 수정’에서 다시 저장해 주세요.',
+};
+
+/**
+ * 서버 문구만으로는 다음 행동을 알기 어려운 코드에 서버 문구 뒤로 덧붙이는 행동 안내(Figma 없음).
+ * REVIEW_ALREADY_PENDING·PRODUCT_LISTED·FORBIDDEN_COMPANY는 사용자가 할 수 있는 일이 없어 서버 문구만 보인다.
+ */
+const ACTION_GUIDANCE: Readonly<Record<string, string>> = {
+  NO_REVISION: '‘← 수정’에서 저장한 뒤 다시 요청해 주세요.',
+  CONFLICT: '반려된 내용 그대로라면 ‘← 수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
+  [DRAFT_NOT_FOUND_CODE]: '‘← 수정’에서 다시 저장해 주세요.',
 };
 
 /** 서버 요청 필드 이름 → 안내에 쓰는 항목 이름. keywords[0]처럼 위치가 붙은 이름은 위치를 뗀 뒤 찾는다. */
@@ -79,10 +90,12 @@ function missingFieldNames(apiError: ApiError): string[] {
 
 function messageOf(apiError: ApiError): string {
   const message = getApiErrorMessage(apiError);
-  // 업무 오류인데 서버 문구가 없어 다시 시도 문구로 떨어진 경우만 코드별 기본 문구로 바꾼다.
+  // 서버 문구가 없으면 코드별 기본 문구로, 있으면 다음 행동이 필요한 코드에 한해 행동 안내를 덧붙인다.
   const isBusinessError = apiError.status !== null && apiError.status < 500;
-  if (isBusinessError && !apiError.message) return FALLBACK_MESSAGES[apiError.code] ?? message;
-  return message;
+  if (!isBusinessError) return message;
+  if (!apiError.message) return FALLBACK_MESSAGES[apiError.code] ?? message;
+  const guidance = ACTION_GUIDANCE[apiError.code];
+  return guidance ? `${message} ${guidance}` : message;
 }
 
 export function toSubmitFailure(error: unknown, now: Date = new Date()): SubmitFailure {

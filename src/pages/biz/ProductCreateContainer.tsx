@@ -113,7 +113,7 @@ export interface ProductCreateContainerProps {
  * - 등록 건: 처음 "최종 미리보기"에서 POST /product-drafts로 만들고 이어서 POST …/revisions로 수정본을 저장한다.
  *   그 뒤에는 같은 등록 건에 수정본만 저장한다. 등록 건 id는 화면 메모리에만 두어, 새로고침하면 다음 저장에서 새로 만든다.
  * - 진열 요청(SCR-020 "확정 및 진열 요청", ROC-49): 저장해 둔 최신 수정본으로 POST …/submit을 보낸다.
- *   Idempotency-Key는 시도마다 새로 만들고 응답을 못 받았을 때만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
+ *   Idempotency-Key는 시도마다 새로 만들고 서버 처리 여부를 모를 때(연결 실패·5xx 등)만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
  * - 임시 저장은 브라우저(naeil.biz.productDraft)에만 두고, 바로 만들기를 열 때 채운다(탭 전환 자동 보관이 있으면 그것이 먼저).
  */
 export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContainerProps) {
@@ -138,7 +138,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const image = useProductImageUpload(uploadProductImage);
   // 시작 방식별로 만든 등록 건 id. 이벤트 처리에서만 읽고 쓴다(화면에 그리지 않는다).
   const draftIdsRef = useRef<Partial<Record<CreateRoute, string>>>({});
-  // 진열 요청 Idempotency-Key(등록 건별). 응답을 못 받았을 때만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
+  // 진열 요청 Idempotency-Key(등록 건별). 서버 처리 여부를 모를 때만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
   const [submitAttempts] = useState(createSubmitAttempts);
   const categoriesQuery = useQuery({
     queryKey: CATEGORIES_QUERY_KEY,
@@ -307,7 +307,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
         draftIdsRef.current[entryRoute] = draftId;
       }
       const saved = await saveProductRevision(draftId, draft);
-      // 새 수정본이 최신이 됐다. 응답을 못 받은 이전 진열 요청 키로 다시 보내면 처음 요청의 결과가 재생되므로 버린다.
+      // 새 수정본이 최신이 됐다. 결과를 모르는 채 남은 이전 진열 요청 키로 다시 보내면 처음 요청의 결과가 재생되므로 버린다.
       submitAttempts.reset(draftId);
       return { status: 'saved', productCheck: saved.productCheck };
     } catch (error) {
@@ -321,7 +321,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   /**
    * 확정 및 진열 요청(SCR-020): 저장해 둔 최신 수정본으로 POST …/submit을 보낸다. 접수되면 SCR-021로 간다.
    * 실패는 오류 안내로 나눠 돌려주고(금지어 검사 미통과는 검사 상태로), 화면은 SCR-020에 머문다.
-   * Idempotency-Key는 submitAttempts가 정한다: 응답을 못 받았을 때만 같은 키로 다시 보낸다.
+   * Idempotency-Key는 submitAttempts가 정한다: 서버 처리 여부를 모를 때(연결 실패·5xx 등)만 같은 키로 다시 보낸다.
    */
   async function handleSubmit(): Promise<SubmitOutcome> {
     const entryRoute = route;
