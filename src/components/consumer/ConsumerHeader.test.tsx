@@ -71,3 +71,54 @@ describe('ConsumerHeader 카테고리 메뉴 (ROC-35)', () => {
     );
   });
 });
+
+describe('ConsumerHeader 모바일 검색 (ROC-35, Figma 모바일 검색 390)', () => {
+  function searchIcon() {
+    return screen.getByRole('button', { name: '상품 검색' });
+  }
+
+  it('ROC-35: 모바일 헤더의 검색 아이콘을 누르면 검색 전체 화면이 열리고, 검색어를 제출하면 넘기고 닫힌다', () => {
+    const handleSubmit = vi.fn();
+    renderHeader({ onSearchSubmit: handleSubmit });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(searchIcon());
+    const dialog = within(screen.getByRole('dialog', { name: '상품 검색' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: '상품 검색' }), {
+      target: { value: ' 비빔면 ' },
+    });
+    fireEvent.submit(dialog.getByRole('search'));
+
+    expect(handleSubmit).toHaveBeenCalledExactlyOnceWith('비빔면');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('ROC-35: 빈 검색어를 제출하면 닫히지 않고 이동도 하지 않는다', () => {
+    const handleSubmit = vi.fn();
+    renderHeader({ onSearchSubmit: handleSubmit });
+    fireEvent.click(searchIcon());
+
+    fireEvent.submit(within(screen.getByRole('dialog')).getByRole('search'));
+
+    expect(handleSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('ROC-35: Esc로 닫으면 검색 아이콘으로 포커스가 돌아온다', () => {
+    renderHeader();
+    searchIcon().focus();
+    fireEvent.click(searchIcon());
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(searchIcon()).toHaveFocus();
+  });
+
+  it('ROC-35: 지금 검색어가 있으면 검색 화면 입력칸에 채워 연다', () => {
+    renderHeader({ searchKeyword: '마라' });
+    fireEvent.click(searchIcon());
+
+    expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('마라');
+  });
+});

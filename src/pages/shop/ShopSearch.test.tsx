@@ -84,6 +84,21 @@ describe('헤더 검색창 → 장보기 검색 결과 (ROC-35)', () => {
     );
   });
 
+  it('ROC-35: 모바일에서 검색 아이콘 → 전체 화면 검색에 제출하면 /shop?keyword= 로 가고 화면이 닫힌다', async () => {
+    renderAt('/home');
+    fireEvent.click(await screen.findByRole('button', { name: '상품 검색' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: '상품 검색' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: '상품 검색' }), {
+      target: { value: '콜라' },
+    });
+    fireEvent.submit(dialog.getByRole('search'));
+
+    await screen.findByRole('heading', { level: 1, name: '“콜라” 검색 결과' });
+    expectLocation('/shop', `?keyword=${encodeURIComponent('콜라')}`);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('ROC-35: 빈 검색어는 이동하지 않고 입력칸에 포커스를 둔다', async () => {
     renderAt('/home');
     await screen.findByRole('heading', { level: 1 });

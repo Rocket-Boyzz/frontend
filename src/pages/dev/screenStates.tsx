@@ -693,6 +693,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       shopScreen(<ShopPage {...SHOP_DEFAULT} />, { categoryMenuPreview: { activeCategoryId: 2 } }),
   },
   {
+    id: 'shop-mobile-search',
+    screenId: 'SCR-006',
+    title: '장보기 · 모바일 검색 전체 화면(새로 디자인, ROC-35)',
+    figmaNodes: ['424:2933'],
+    render: () => shopScreen(<ShopPage {...SHOP_DEFAULT} />, { isMobileSearchPreview: true }),
+  },
+  {
     id: 'shop-category-sheet',
     screenId: 'SCR-006',
     title: '장보기 · 모바일 카테고리 전체 화면',
