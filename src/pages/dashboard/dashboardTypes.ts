@@ -65,18 +65,12 @@ export interface Judgement {
   code?: string;
 }
 
-/** 한 줄 요약의 한 조각. emphasis면 굵게 보인다(Figma 116:2004). 서버/AI 결론 자리라 문장은 응답 그대로 쓴다. */
-export interface SummarySegment {
-  text: string;
-  emphasis?: boolean;
-}
-
 /*
  * ===== 서버 판정 묶음 proposed(ADR-029·040 제안, backend ROC-138 구현) =====
  * Figma 핵심 지표 카드에 필요한 값. 이름은 backend 구현(ProductMetricsResponse.Proposed)을 따른다.
  * 모두 선택(optional)이고, 서버가 null로 보내거나 모양이 틀린 블록은 비워 두며(api/productMetrics.ts), 값이 없으면 해당 카드(또는 줄)를 그리지 않는다.
- * 서버가 아직 안 보내는 것: categoryBaseline(ROC-161)·summary(한 줄 요약)·판정 카드 category·price.
- * 이 둘은 ADR-040 제안 모양을 그대로 두어, 서버가 보내면 같은 이름으로 읽는다.
+ * 서버가 아직 안 보내는 것: categoryBaseline(ROC-161)·판정 카드 category·price.
+ * 이것들은 ADR-040 제안 모양을 그대로 두어, 서버가 보내면 같은 이름으로 읽는다.
  */
 export interface ProposedDashboardMetrics {
   /** 전환율 윌슨 95% 구간 */
@@ -130,8 +124,6 @@ export interface ProposedDashboardMetrics {
     /** 모바일 짧은 문구 "판정 가능" */
     shortLabel?: string;
   };
-  /** 한 줄 요약(서버/AI 결론 자리) */
-  summary?: SummarySegment[];
   /** 추이 각 칸의 전환율 윌슨 95% 구간(ROC-55). period로 trend와 짝짓는다. 조회자 0명 칸은 구간이 없어 빠진다. */
   trendIntervals?: { period: string; lower: Ratio; upper: Ratio }[];
   /** 연령대·성별 고객군의 전환율 윌슨 95% 구간(ROC-55). group으로 segments와 짝짓는다. */

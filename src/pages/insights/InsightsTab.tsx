@@ -5,7 +5,6 @@ import {
   DashboardProductBarSkeleton,
   NoListedProducts,
 } from '../dashboard/DashboardProductBar';
-import { Takeaway } from '../dashboard/DashboardSummary';
 import { hasCollectedData, isSmallSample } from '../dashboard/dashboardGroups';
 import { isPartialPeriod } from '../dashboard/dashboardPeriods';
 import { DASHBOARD_LOAD_ERROR_MESSAGE } from '../dashboard/DemandDashboard';
@@ -21,7 +20,7 @@ export interface InsightsTabProps {
   periods: readonly DashboardPeriod[];
   selectedPeriodId: string;
   onPeriodChange: (periodId: string) => void;
-  /** 한 줄 요약·서버 판정 카드·리포트 머리 값을 가져오는 지표 응답(BE-API §10 + ADR-029 제안 필드) */
+  /** 서버 판정 카드·리포트 머리 값을 가져오는 지표 응답(BE-API §10 + ADR-029 제안 필드) */
   metrics: ProductMetrics | undefined;
   /** 상품 목록을 처음 불러오는 중 */
   isLoading?: boolean;
@@ -37,7 +36,7 @@ export interface InsightsTabProps {
 
 /**
  * SCR-023 AI 인사이트 탭(ROC-61, Figma 119:2023·122:2797·122:2965). 대시보드와 같은 상품·기간 선택(추이 단위 없음),
- * 한 줄 요약, 서버 판정 카드를 먼저 보이고 그 아래에 AI 인사이트 리포트 칸을 둔다.
+ * 서버 판정 카드를 먼저 보이고 그 아래에 AI 인사이트 리포트 칸을 둔다.
  * 모바일 프레임이 없어 대시보드 모바일(123:2363)의 상품 요약·카드 배치를 따른다.
  */
 export function InsightsTab(props: InsightsTabProps) {
@@ -80,7 +79,6 @@ export function InsightsTab(props: InsightsTabProps) {
       ) : (
         metrics && (
           <>
-            {metrics.proposed?.summary && <Takeaway segments={metrics.proposed.summary} />}
             {judgements.length > 0 && <JudgementCards judgements={judgements} />}
             <InsightReportPanel
               state={props.insight}
@@ -115,11 +113,10 @@ function MetricsLoadError({ error, onRetry }: { error: LoadError; onRetry?: () =
   );
 }
 
-/** 한 줄 요약·판정 카드 5장·리포트 칸 자리. Figma에 AI 인사이트 불러오는 중 프레임이 없어 대시보드 자리표시(200:4267) 모양을 따랐다. */
+/** 판정 카드 5장·리포트 칸 자리. Figma에 AI 인사이트 불러오는 중 프레임이 없어 대시보드 자리표시(200:4267) 모양을 따랐다. */
 function InsightsBodySkeleton() {
   return (
     <>
-      <Skeleton className="h-3.5 w-full" />
       <div className="grid grid-cols-2 gap-2.5 xl:flex xl:gap-3">
         {Array.from({ length: 5 }, (_, index) => (
           <div

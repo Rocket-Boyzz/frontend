@@ -100,7 +100,7 @@ function wireJudgements(
 
 /**
  * 목 지표(ADR-040 제안 모양)를 서버가 실제로 보내는 proposed 모양으로 바꾼다(backend ProductMetricsResponse.Proposed):
- * impression은 uniqueImpressed, 판정에는 code, 가격 위치에는 단위가 있고, categoryBaseline·summary·판정 카드 category·price는 없다.
+ * impression은 uniqueImpressed, 판정에는 code, 가격 위치에는 단위가 있고, categoryBaseline·판정 카드 category·price는 없다.
  * 계산할 수 없는 블록은 키를 두고 null이다. 추이·고객군 구간은 조회자 0명 칸을 lower·upper null로 낸다.
  */
 function wireProposed(metrics: ProductMetrics): unknown {

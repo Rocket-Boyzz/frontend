@@ -525,31 +525,7 @@ export function mockProductMetrics(
       judgement: judgementForRatio(ratio, isHeld),
     };
   }
-  if (isHeld) {
-    // Figma 122:2433 한 줄 요약(서버 결론 자리). 판정 보류라 결론 대신 참고 안내를 준다.
-    proposed.summary = [
-      {
-        text: `조회자가 ${uniqueViewers}명이라 아직 판정하지 않습니다. 수치는 참고로만 보고, 조회자 ${SMALL_SAMPLE_MIN_VIEWERS}명이 모이면 ‘표본 적음’ 표시와 함께 판정을 보여 드려요.`,
-      },
-    ];
-  }
   if (productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === 'all') {
-    // Figma 116:2004 한 줄 요약(서버/AI 결론 자리). 주별·일별 모두 같은 문장이다.
-    proposed.summary = [
-      { text: '조회자 ' },
-      { text: '214명', emphasis: true },
-      { text: ' 중 ' },
-      { text: '33.2%', emphasis: true },
-      { text: '가 가상 구매해 비빔면 기존 상품 평균의 ' },
-      { text: '1.51배', emphasis: true },
-      { text: ' 반응을 보였고 ' },
-      { text: '20대 여성', emphasis: true },
-      { text: '에서 가장 강했지만, 주별 전환율은 ' },
-      { text: '32.3%', emphasis: true },
-      { text: '에서 ' },
-      { text: '22.9%', emphasis: true },
-      { text: '로 매주 낮아졌습니다.' },
-    ];
     // Figma 119:2356 서버 판정 카드(ROC-61). 주별·일별 모두 같다.
     proposed.judgements = MOCK_SERVER_JUDGEMENTS;
   }

@@ -80,13 +80,6 @@ describe('ROC-57 목 표본 충분도·수집 기준', () => {
     }
   });
 
-  it('판정 보류 한 줄 요약은 Figma 122:2458 문구다', () => {
-    const held = mockProductMetrics(MOCK_HELD_PRODUCT.id, HELD_ALL, 'week')!;
-    expect(held.proposed?.summary?.map((segment) => segment.text).join('')).toBe(
-      '조회자가 23명이라 아직 판정하지 않습니다. 수치는 참고로만 보고, 조회자 30명이 모이면 ‘표본 적음’ 표시와 함께 판정을 보여 드려요.',
-    );
-  });
-
   it('수집 데이터가 없는 상품은 core가 모두 0이고 추이는 비고, 고객군은 칸 수를 고정해 0명 칸으로 채운다', () => {
     const empty = mockProductMetrics(MOCK_NO_DATA_PRODUCT.id, ALL, 'week')!;
     expect(empty.core).toEqual({

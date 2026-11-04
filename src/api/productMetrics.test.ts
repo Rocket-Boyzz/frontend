@@ -325,11 +325,10 @@ describe('getProductMetrics proposed (ROC-54)', () => {
     expect(proposed?.judgements?.[2]).toEqual(proposedWire().judgements[2]);
   });
 
-  it('ROC-54: 서버가 안 보내는 categoryBaseline·summary는 비어 있다', async () => {
+  it('ROC-54: 서버가 안 보내는 categoryBaseline은 비어 있다', async () => {
     const { proposed } = await fetchProposed(proposedWire());
 
     expect(proposed?.categoryBaseline).toBeUndefined();
-    expect(proposed?.summary).toBeUndefined();
   });
 
   it('ROC-54: 추이·고객군 구간은 조회자 0명 칸(lower·upper null)을 빼고 나머지를 period·group으로 짝지을 수 있게 둔다', async () => {
