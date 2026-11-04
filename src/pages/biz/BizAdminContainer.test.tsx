@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
 import { AI_JOB_POLL_INTERVAL_MS } from '../insights/useInsightJob';
-import { serveDashboardMetrics } from '../../test/dashboardMetricsApi';
+import { metricsWireBody, serveDashboardMetrics } from '../../test/dashboardMetricsApi';
 import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 
 function tabs() {
@@ -111,6 +111,17 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
   });
 
   it('추이 단위·기간·상품을 바꾸면 지표를 다시 불러와 바뀌고, 그동안 조건 선택과 포커스는 그대로다', async () => {
+    // 단위를 바꾸면 값이 바뀌는지 보이도록 일별 전환율만 다르게 돌려준다.
+    server.restore();
+    server = serveDashboardMetrics((request) => {
+      const body = metricsWireBody(request.productId, request.from, request.to, request.unit);
+      return (
+        body && {
+          status: 200,
+          data: { ...body, conversionRate: request.unit === 'day' ? 0.2 : 0.332 },
+        }
+      );
+    });
     renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
     const conversion = async () =>
       within(await screen.findByRole('group', { name: '가상 구매 전환율' }));
@@ -122,7 +133,8 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     expect(screen.getByText('지표를 불러오는 중')).toBeInTheDocument();
     expect(daily).toHaveFocus();
     expect(daily).toHaveAttribute('aria-pressed', 'true');
-    expect((await conversion()).getByText('33.2%')).toBeInTheDocument();
+    expect((await conversion()).getByText('20.0%')).toBeInTheDocument();
+    expect(screen.queryByText('33.2%')).not.toBeInTheDocument();
     expect(screen.getByText('일 단위 · Asia/Seoul 기준')).toBeInTheDocument();
     expect(daily).toHaveFocus();
 
