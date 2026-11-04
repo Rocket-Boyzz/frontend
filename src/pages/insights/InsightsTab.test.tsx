@@ -30,13 +30,13 @@ function renderTab(props: Partial<InsightsTabProps> = {}) {
 }
 
 describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
-  it('상품·기간 선택(추이 단위 없음), 한 줄 요약, 서버 판정 카드, 리포트 칸을 차례로 그린다', () => {
+  it('상품·기간 선택(추이 단위 없음), 서버 판정 카드, 리포트 칸을 차례로 그린다', () => {
     renderTab();
     expect(screen.getByRole('heading', { name: '불향 마라 비빔면' })).toBeInTheDocument();
     expect(screen.getByLabelText('상품')).toBeInTheDocument();
     expect(screen.getByLabelText('기간')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
-    expect(screen.getByText(/가 가상 구매해 비빔면 기존 상품 평균의/)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'AI 인사이트 리포트' })).toBeInTheDocument();
   });
 

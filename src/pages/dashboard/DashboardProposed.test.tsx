@@ -12,7 +12,7 @@ import type { ProductMetrics, TrendUnit } from './dashboardTypes';
 
 /*
  * ROC-54 서버 판정 proposed(backend ROC-138)를 연결한 화면. 가짜 서버가 서버 응답 모양(impression.uniqueImpressed,
- * judgement.code, 판정 카드 3장, categoryBaseline·summary 없음)으로 돌려주고, 블록이 비거나 틀릴 때 그 부분만 그리지 않는지 본다.
+ * judgement.code, 판정 카드 3장, categoryBaseline 없음)으로 돌려주고, 블록이 비거나 틀릴 때 그 부분만 그리지 않는지 본다.
  */
 
 const [FIRST] = MOCK_COMPANY_PRODUCTS;
@@ -55,7 +55,7 @@ const CARD_NAMES = [
 ];
 
 describe('ROC-54 서버 응답 모양의 proposed로 대시보드 카드를 그린다', () => {
-  it('ROC-54: 서버가 안 주는 기존 평균 대비 카드와 한 줄 요약은 그리지 않고 나머지 카드 다섯 장을 그린다', async () => {
+  it('ROC-54: 서버가 안 주는 기존 평균 대비 카드는 그리지 않고 나머지 카드 다섯 장을 그린다', async () => {
     server = serveDashboardMetrics();
     renderDashboard();
     await screen.findByRole('group', { name: '가상 구매 전환율' });
@@ -65,7 +65,6 @@ describe('ROC-54 서버 응답 모양의 proposed로 대시보드 카드를 그�
       .filter((element) => CARD_NAMES.includes(element.getAttribute('aria-label') ?? ''));
     expect(cards.map((element) => element.getAttribute('aria-label'))).toEqual(CARD_NAMES);
     expect(screen.queryByRole('group', { name: /평균 대비/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/가 가상 구매해/)).not.toBeInTheDocument();
   });
 
   it('ROC-54: 전환율 95% 구간과 직전 칸 대비 변화량(trend 마지막 칸 − 끝에서 두 번째 칸)을 보인다', async () => {
@@ -277,14 +276,6 @@ describe('ROC-54 AI 인사이트 탭의 서버 판정 카드', () => {
       expect(screen.queryByRole('list', { name: '서버 판정' })).not.toBeInTheDocument();
       view.unmount();
     }
-  });
-
-  it('ROC-54: 한 줄 요약(summary)은 서버가 안 주면 그리지 않는다', async () => {
-    server = serveDashboardMetrics();
-    renderInsights();
-    await screen.findByRole('list', { name: '서버 판정' });
-
-    expect(screen.queryByText(/가 가상 구매해/)).not.toBeInTheDocument();
   });
 });
 

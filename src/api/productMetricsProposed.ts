@@ -3,7 +3,6 @@ import type {
   JudgementTone,
   ProposedDashboardMetrics,
   ServerJudgement,
-  SummarySegment,
 } from '../pages/dashboard/dashboardTypes';
 import {
   isCount,
@@ -186,21 +185,9 @@ function readJudgements(value: unknown): ServerJudgement[] | undefined {
 }
 
 /*
- * 아래 둘은 서버가 아직 안 보낸다(backend ADR: categoryBaseline은 ROC-161, 한 줄 요약 summary는 넣지 않음).
+ * categoryBaseline은 서버가 아직 안 보낸다(backend ADR: ROC-161).
  * 공통 ADR-040 제안 모양으로 두어, 서버가 같은 이름으로 보내면 바로 읽힌다. 모양이 다르면 이 블록만 비운다.
  */
-
-function readSummary(value: unknown): SummarySegment[] | undefined {
-  return (
-    readList(value, (item): SummarySegment | null =>
-      isRecord(item) &&
-      typeof item.text === 'string' &&
-      (item.emphasis === undefined || typeof item.emphasis === 'boolean')
-        ? { text: item.text, ...(item.emphasis !== undefined && { emphasis: item.emphasis }) }
-        : null,
-    ) ?? undefined
-  );
-}
 
 function readCategoryBaseline(value: unknown): ProposedDashboardMetrics['categoryBaseline'] {
   if (!isRecord(value)) return undefined;
@@ -237,7 +224,6 @@ export function readProposed(value: unknown): ProposedDashboardMetrics | undefin
     categoryBaseline: readCategoryBaseline(value.categoryBaseline),
     pricePosition: readPricePosition(value.pricePosition),
     sample: readSample(value.sample),
-    summary: readSummary(value.summary),
     trendIntervals: readTrendIntervals(value.trendIntervals),
     segmentIntervals: readSegmentIntervals(value.segmentIntervals),
     keyTargetGroups: readKeyTargetGroups(value.keyTargetGroups),

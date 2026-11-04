@@ -1,7 +1,7 @@
 /**
  * 서버가 보내는 proposed(서버 판정 묶음)의 실제 모양. backend develop ProductMetricsResponse.Proposed·
  * ProposedMetricsBuilder(ROC-138)와 ADR `2026-11-03-dashboard-judgements`를 옮겼다.
- * 서버가 안 보내는 것: categoryBaseline(ROC-161)·summary(한 줄 요약)·판정 카드 category·price.
+ * 서버가 안 보내는 것: categoryBaseline(ROC-161)·판정 카드 category·price.
  * 판정 카드는 늘 3장(sample → trend → target)이고, 판정에는 code가 더해져 있다.
  * 값은 214명·71명 상품의 주별(3주) 지표(src/pages/dashboard/dashboardMocks.ts 첫 상품)와 맞춘다.
  */

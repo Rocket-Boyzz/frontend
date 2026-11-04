@@ -65,15 +65,6 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(onUnitChange).toHaveBeenCalledWith('day');
   });
 
-  it('한 줄 요약을 강조와 함께 보인다(서버/AI 결론 자리)', () => {
-    renderDashboard();
-    const summary = screen.getByText(/가 가상 구매해 비빔면 기존 상품 평균의/);
-    expect(summary).toHaveTextContent(
-      '조회자 214명 중 33.2%가 가상 구매해 비빔면 기존 상품 평균의 1.51배 반응을 보였고 20대 여성에서 가장 강했지만, 주별 전환율은 32.3%에서 22.9%로 매주 낮아졌습니다.',
-    );
-    expect(within(summary).getByText('1.51배').tagName).toBe('STRONG');
-  });
-
   it('핵심 지표 카드 6장을 Figma 표기대로 보인다(주별)', () => {
     renderDashboard();
     expect(card('가상 구매 전환율').getByText('33.2%')).toBeInTheDocument();
@@ -178,7 +169,6 @@ describe('ROC-53 SCR-023 수요 검증 대시보드 상단·핵심 지표', () =
     expect(screen.queryByRole('group', { name: '노출 대비 조회율' })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /평균 대비$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/가 가상 구매해/)).not.toBeInTheDocument();
   });
 
   // core가 모두 0이면 카드 대신 "수집 데이터 없음" 안내를 그린다(ROC-57, DashboardSampleState.test).

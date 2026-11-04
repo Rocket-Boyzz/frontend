@@ -1466,8 +1466,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-dashboard-partial',
     screenId: 'SCR-023',
-    title:
-      '수요 검증 대시보드 · 응답에 없는 지표 카드 빠짐(가격 위치·한 줄 요약 없음, Figma에 없음)',
+    title: '수요 검증 대시보드 · 응답에 없는 지표 카드 빠짐(가격 위치 없음, Figma에 없음)',
     figmaNodes: [],
     render: () => bizDashboardScreen({ selectedProductId: DEV_DASHBOARD_PARTIAL_PRODUCT.id }),
   },

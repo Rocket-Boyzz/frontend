@@ -12,7 +12,7 @@ import {
   NoListedProducts,
   PERIOD_SELECT_ID,
 } from './DashboardProductBar';
-import { JudgementPill, Takeaway } from './DashboardSummary';
+import { JudgementPill } from './DashboardSummary';
 import { RateText } from './RateText';
 import { SegmentPanels } from './SegmentPanels';
 import { TrendPanel } from './TrendPanel';
@@ -53,7 +53,7 @@ export interface DemandDashboardProps {
   isLoading?: boolean;
   /**
    * 지표만 불러오는 중(조건을 바꿔 다시 조회할 때 포함). 상품 요약·조건 선택은 그대로 두고
-   * 한 줄 요약·카드 자리만 자리표시로 바꾼다. 방금 조작한 선택 칸·칩과 포커스가 사라지지 않게 한다(NFR-012).
+   * 지표 카드 자리만 자리표시로 바꾼다. 방금 조작한 선택 칸·칩과 포커스가 사라지지 않게 한다(NFR-012).
    */
   isMetricsLoading?: boolean;
   /** 지표 조회 실패. 값이 있으면 오류 상태다. */
@@ -74,7 +74,7 @@ function Responsive({ long, short }: { long: string; short?: string }) {
 
 /**
  * SCR-023 수요 검증 대시보드 상단과 핵심 지표(ROC-53). 값은 실제 상품 목록(ROC-54)·지표 API(ROC-58) 응답이다.
- * 상품 요약·상품/기간/추이 단위 선택·한 줄 요약·핵심 지표 카드까지 그린다.
+ * 상품 요약·상품/기간/추이 단위 선택·핵심 지표 카드까지 그린다.
  * 추이 차트·고객군(ROC-55)은 카드 아래에 이어 붙인다. 수집 데이터가 없으면 카드 대신 안내를,
  * 표본이 30명 미만이면 카드 위에 판정 보류 안내를 그린다(ROC-57).
  */
@@ -119,7 +119,6 @@ export function DemandDashboard(props: DemandDashboardProps) {
         metrics &&
         (hasCollectedData(metrics.core) ? (
           <>
-            {metrics.proposed?.summary && <Takeaway segments={metrics.proposed.summary} />}
             {isSmallSample(metrics.core) && (
               <SampleHeldNotice uniqueViewers={metrics.core.uniqueViewers} />
             )}
@@ -348,7 +347,7 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
 }
 
 /**
- * 불러오는 중(Figma 200:4267). 상품 요약·선택·요약 문장·카드 자리를 같은 배치로 둔다.
+ * 불러오는 중(Figma 200:4267). 상품 요약·선택·카드 자리를 같은 배치로 둔다.
  * Figma는 페이지 제목·탭도 막대로 그렸지만, 제목·탭은 조회와 상관없이 바로 보여 실제 글자로 둔다.
  */
 function DashboardSkeleton() {
@@ -372,11 +371,10 @@ function CollectionBasisSkeleton() {
   );
 }
 
-/** 한 줄 요약·카드 자리(Figma 200:4267의 같은 부분). */
+/** 카드·추이·고객군 자리(Figma 200:4267의 같은 부분). */
 function MetricsSkeletonBody() {
   return (
     <>
-      <Skeleton className="h-3.5 w-full" />
       <div className="grid grid-cols-2 gap-2.5 xl:flex xl:gap-3">
         {Array.from({ length: 6 }, (_, index) => (
           <div
@@ -443,7 +441,7 @@ function SegmentPanelSkeleton() {
   );
 }
 
-/** 지표만 불러오는 중. 조건 영역 아래 한 줄 요약·카드 자리만 바꾼다. */
+/** 지표만 불러오는 중. 조건 영역 아래 카드·추이·고객군 자리만 바꾼다. */
 function MetricsSkeleton() {
   return (
     <SkeletonGroup label="지표를 불러오는 중" className="flex flex-col gap-5">
