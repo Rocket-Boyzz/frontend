@@ -7,11 +7,21 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Link } from 'react-router';
 import { LoadErrorNotice, type LoadError } from '../../components/shop/LoadErrorNotice';
-import { Button, Notice, SelectField, TextareaField, TextField } from '../../components/ui';
+import {
+  Button,
+  buttonClassName,
+  Notice,
+  SelectField,
+  TextareaField,
+  TextField,
+} from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import type { ContentHit, ProductCheck } from '../../api/productCheck';
 import { formatPrice } from '../../components/shop/formatPrice';
+import { ROUTES } from '../../routes/paths';
+import { formatReviewDay } from '../admin/reviewFormat';
 import { productDraftSavedText } from './ideaAnalysisText';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, DIRECT_ROUTE_STEPS, IDEA_ROUTE_STEPS } from './createFlow';
@@ -59,6 +69,18 @@ const SCREEN_ID: Record<'edit' | 'final' | 'complete', string> = {
   final: 'SCR-020',
   complete: 'SCR-021',
 };
+/** 반려 상품 재요청(SCR-022)이면 같은 화면 안의 단계와 관계없이 이 화면이다. */
+const RESUBMIT_SCREEN_ID = 'SCR-022';
+/** 재요청 안내(Figma 50:941). 데스크톱만 보인다. */
+const RESUBMIT_DESCRIPTION =
+  '상품 생성 도우미의 작성 화면을 그대로 써서 고칩니다. 이전 반려 사유는 운영자 재검토 때 함께 전달돼요.';
+const RESUBMIT_FORM_TITLE = '수정할 내용을 고쳐 주세요';
+/** 반려 사유 뒤에 붙는 안내(Figma 50:954). */
+const RESUBMIT_REJECTION_GUIDE =
+  '고친 뒤 ‘수정하고 재요청’을 누르면 다시 검사 후 운영자 승인 대기로 바뀌어요.';
+const REJECTION_WITHOUT_REASON = '사유가 적혀 있지 않아요.';
+/** 재요청 단계 표시는 1차부터 온 경로의 마지막 단계다(Figma 195:3732 "3/3 · 2차 · 상품 페이지 생성"). */
+const RESUBMIT_STEP_INDEX = 2;
 
 /** 대분류는 '가공식품' 하나로 고정한다(Figma 중분류 보조 설명). */
 const FIXED_TOP_CATEGORY_NAME = '가공식품';
@@ -135,7 +157,26 @@ function imagePreviewUrl(image: ProductImageState): string | undefined {
   return undefined;
 }
 
+/**
+ * 반려 상품 재요청(SCR-022, Figma 50:935·모바일 195:3732). 반려된 등록 건의 이전 입력(initialValues·image)을 이 작성 화면에서 고치고
+ * "수정하고 재요청"으로 다시 요청한다. 진열 중인 상품의 수정 요청은 BR-018(진열 중 수정·재심사는 MVP 제외)로 만들지 않는다.
+ * "수정하고 재요청"은 수정본 저장(onRequestPreview)과 진열 요청(onSubmit)을 이어서 부른다. 반려된 수정본 그대로면 서버가 409 CONFLICT로 거부하므로
+ * 새 수정본을 저장한 뒤 새 Idempotency-Key로 보낸다(api/productSubmitAttempts.ts: 저장하면 reset). 타겟 수정은 API·스키마에 필드가 없어 두지 않았다.
+ */
+export interface ProductResubmitConfig {
+  /** 반려 사유(최신 심사의 reason). 없으면 사유가 없다는 문구를 보인다. */
+  rejectionReason: string | null;
+  /** 반려한 시각(reviewedAt, ISO 8601 UTC). 없으면 날짜를 쓰지 않는다. */
+  rejectedAt: string | null;
+  /** "취소"가 돌아갈 주소(기업 관리자 페이지 SCR-016). */
+  cancelTo: string;
+  /** 재요청을 보낸 뒤 완료 카드의 "새 상품 만들기". */
+  onNewProduct: () => void;
+}
+
 export interface ProductCreatePageProps {
+  /** 있으면 반려 상품 재요청 화면(SCR-022)으로 그린다. 시작 방식 탭·임시 저장·최종 미리보기 단계가 없다. */
+  resubmit?: ProductResubmitConfig;
   /** GET /categories 목록(평평한 목록). 불러오는 중·실패면 비워 둔다. */
   categories?: readonly CategoryItem[];
   isCategoryLoading?: boolean;
@@ -196,6 +237,13 @@ export interface ProductCreatePageProps {
   onValuesChange?: (values: ProductCreateValues) => void;
 }
 
+/** 재요청 화면 맨 위 반려 사유(Figma 50:954). 운영자 이름은 응답에 없어 "운영자"로만 쓴다. */
+function rejectionText({ rejectionReason, rejectedAt }: ProductResubmitConfig): string {
+  const reason = rejectionReason?.trim() || REJECTION_WITHOUT_REASON;
+  const date = rejectedAt ? ` · ${formatReviewDay(rejectedAt)}` : '';
+  return `반려 사유 (운영자${date}): ${reason}`;
+}
+
 function sortByOrder(items: CategoryItem[]): CategoryItem[] {
   return items.sort((a, b) => a.sortOrder - b.sortOrder);
 }
@@ -245,6 +293,7 @@ export function ProductCreatePage({
   onRouteChange,
   routeNotice,
   onValuesChange,
+  resubmit,
 }: ProductCreatePageProps) {
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
   // 상태 미리보기용 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장 응답의 checkedAt이다.
@@ -261,6 +310,14 @@ export function ProductCreatePage({
   const [submitError, setSubmitError] = useState<LoadError>();
   // isSubmitting은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 클릭은 이 ref로 막는다.
   const submitInFlightRef = useRef(false);
+  /*
+   * 재요청(SCR-022)의 키 흐름(frontend ADR 2026-11-04-product-submit-idempotency-key). 이벤트 처리에서만 읽고 쓴다.
+   * - lastSavedRef: 마지막으로 저장에 성공한 수정본 입력(JSON). 저장하면 진열 요청 키가 버려진다.
+   * - unknownSubmitRef: 저장한 수정본의 진열 요청 결과를 모르는 상태(연결 실패·5xx 등)일 때 그 입력(JSON).
+   *   다시 눌렀을 때 입력이 이와 같으면 저장 없이 같은 키로 보내고, 고쳤으면 저장해 새 키로 보낸다.
+   */
+  const lastSavedRef = useRef<string | null>(null);
+  const unknownSubmitRef = useRef<string | null>(null);
   // 임시 저장(브라우저). 저장 시각이 있으면 안내를, 저장하지 못했으면 오류를 보인다.
   const [draftSavedAt, setDraftSavedAt] = useState<string>();
   const [isDraftSaveFailed, setIsDraftSaveFailed] = useState(false);
@@ -436,7 +493,8 @@ export function ProductCreatePage({
     else if (hasImageError) document.getElementById(imageFieldId)?.focus();
   }
 
-  function applySaveOutcome(outcome: PreviewSaveOutcome) {
+  /** 저장 결과를 화면에 반영한다. 저장됐고 문구 검사도 통과했을 때만 true(다음 단계로 갈 수 있다). */
+  function applySaveOutcome(outcome: PreviewSaveOutcome): boolean {
     if (outcome.status === 'failed') {
       const { fieldErrors, imageError, error } = outcome.failure;
       setServerErrors(fieldErrors);
@@ -444,7 +502,7 @@ export function ProductCreatePage({
       setSaveError(error);
       setServerHits(undefined);
       focusFirstProblemField(fieldErrors, [], imageError !== undefined);
-      return;
+      return false;
     }
     const { productCheck: check } = outcome;
     const hits = check ? toForbiddenHits(check.hits) : [];
@@ -453,24 +511,39 @@ export function ProductCreatePage({
     // 금지어가 있어도 저장은 됐다. SCR-019에 머물며 감지 단어를 보이고, 고친 뒤 다시 최종 미리보기를 누르면 다시 검사한다.
     if (check?.result === 'fail') {
       focusFirstProblemField({}, hits, false);
-      return;
+      return false;
     }
-    setStep('final');
+    return true;
   }
 
-  async function saveAndPreview(request: Promise<PreviewSaveOutcome>) {
+  /**
+   * 수정본을 저장한다. 통과하면 최종 미리보기(SCR-020)로 넘어간다.
+   * 재요청 화면(SCR-022)에는 최종 미리보기가 없어, 통과하면 바로 진열 요청을 보낸다.
+   */
+  async function saveAndContinue(request: Promise<PreviewSaveOutcome>, draft: ProductDraftInput) {
     setIsSaving(true);
     setSaveError(undefined);
     setServerErrors({});
     setServerImageError(undefined);
+    setSubmitError(undefined);
+    let isPassed = false;
     try {
-      applySaveOutcome(await request);
+      const outcome = await request;
+      isPassed = applySaveOutcome(outcome);
+      // 새 수정본이 저장됐다. 남아 있던 진열 요청 키는 버려졌으므로 결과를 모르는 상태도 끝난다(금지어가 걸려도 저장은 됐다).
+      if (outcome.status === 'saved') {
+        lastSavedRef.current = JSON.stringify(draft);
+        unknownSubmitRef.current = null;
+      }
     } catch (error) {
       console.warn('[product-create] 수정본 저장 요청이 예기치 않게 실패했습니다.', error);
       applySaveOutcome({ status: 'failed', failure: toSaveFailure(error) });
     } finally {
       setIsSaving(false);
     }
+    if (!isPassed) return;
+    if (resubmit) await handleFinalSubmit(draft);
+    else setStep('final');
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -489,13 +562,19 @@ export function ProductCreatePage({
     }
     const draft = toProductDraftInput(values, image.image.id);
     if (!draft) return;
-    const request = onRequestPreview?.(draft);
-    // 저장 요청이 없으면(저장 없는 상태 미리보기) 화면 단계만 바꾼다. 입력값·이미지 상태는 이 화면이 그대로 들고 있다.
-    if (!request) {
-      setStep('final');
+    // 재요청: 저장한 수정본의 진열 요청 결과를 모르는 채 같은 내용으로 다시 누르면 저장하지 않고 같은 키로 다시 보낸다.
+    if (resubmit && unknownSubmitRef.current === JSON.stringify(draft)) {
+      void handleFinalSubmit(draft);
       return;
     }
-    void saveAndPreview(request);
+    const request = onRequestPreview?.(draft);
+    // 저장 요청이 없으면(저장 없는 상태 미리보기) 저장 없이 다음 단계로 간다. 입력값·이미지 상태는 이 화면이 그대로 들고 있다.
+    if (!request) {
+      if (resubmit) void handleFinalSubmit(draft);
+      else setStep('final');
+      return;
+    }
+    void saveAndContinue(request, draft);
   }
 
   function handleSaveDraft() {
@@ -523,13 +602,22 @@ export function ProductCreatePage({
 
   function applySubmitOutcome(outcome: SubmitOutcome) {
     if (outcome.status === 'submitted') {
+      unknownSubmitRef.current = null;
       setStep('complete');
       return;
     }
-    const { check, error } = outcome.failure;
+    const { check, error, isResultUnknown } = outcome.failure;
+    // 결과를 모르면 저장한 수정본을 기억한다. 업무 오류(4xx)면 키가 버려져 다음 요청은 새 키라 기억하지 않는다.
+    unknownSubmitRef.current = isResultUnknown ? lastSavedRef.current : null;
     // 금지어 검사 미통과는 최종 미리보기의 검사 상태(Figma 51:1061)로 보인다. 입력은 그대로 남는다.
     if (check) setSavedCheck(check);
     setSubmitError(check ? undefined : error);
+    // 재요청 화면에는 검사 상태 화면이 없어, 감지된 표현을 해당 칸에 보이고 첫 칸으로 포커스를 옮긴다.
+    if (resubmit && check) {
+      const hits = toForbiddenHits(check.hits);
+      setServerHits(hits);
+      focusFirstProblemField({}, hits, false);
+    }
   }
 
   /*
@@ -537,9 +625,9 @@ export function ProductCreatePage({
    * 접수됐을 때만 완료(SCR-021)로 넘어간다. 실패(400·409 등)면 최종 미리보기에 머물며 오류를 보인다.
    * onSubmit이 없으면(요청 없는 상태 미리보기) 바로 완료로 넘어간다.
    */
-  async function handleFinalSubmit() {
-    if (!finalDraft || submitInFlightRef.current) return;
-    const request = onSubmit?.(finalDraft);
+  async function handleFinalSubmit(draft: ProductDraftInput | null = finalDraft) {
+    if (!draft || submitInFlightRef.current) return;
+    const request = onSubmit?.(draft);
     if (!request) {
       setStep('complete');
       return;
@@ -563,6 +651,7 @@ export function ProductCreatePage({
    * 완료 단계에서는 xl 미만에서 상단 링크·제목·단계 표시를 숨긴다. 데스크톱(171:3376)은 그대로다.
    */
   const isCompleteMobileCardOnly = step === 'complete';
+  const isBusy = isSaving || isSubmitting;
 
   /** 새 상품 만들기: 입력·대표 이미지·검사 상태를 비우고 상품 정보 입력으로 돌아간다(바로 만들기 경로). */
   function handleNewProduct() {
@@ -587,7 +676,7 @@ export function ProductCreatePage({
 
   return (
     <main
-      data-screen-id={SCREEN_ID[step]}
+      data-screen-id={resubmit ? RESUBMIT_SCREEN_ID : SCREEN_ID[step]}
       className={cx(
         'mx-auto flex w-full max-w-360 flex-col gap-4 px-4 pt-5 pb-6 xl:gap-5 xl:px-36 xl:pt-8 xl:pb-12',
         // SCR-021 모바일(171:3535)은 완료 카드가 위 16px부터 시작한다.
@@ -596,10 +685,20 @@ export function ProductCreatePage({
     >
       {/* 완료 단계 모바일은 제목을 화면에서만 숨겨 페이지 h1은 남긴다. 모바일 프레임(53:1312)에는 시작 방식 탭이 없다. */}
       <CreateFlowHeader
-        route={route}
+        route={resubmit ? 'idea' : route}
         onRouteChange={onRouteChange}
-        steps={route === 'idea' ? IDEA_ROUTE_STEPS : DIRECT_ROUTE_STEPS}
-        currentStepIndex={(route === 'idea' ? IDEA_STEP_INDEX : DIRECT_STEP_INDEX)[step]}
+        {...(resubmit && {
+          title: ROUTES.bizProductEdit.screenName,
+          description: RESUBMIT_DESCRIPTION,
+          hasRouteTabs: false,
+          isStepsMobileOnly: true,
+        })}
+        steps={route === 'idea' || resubmit ? IDEA_ROUTE_STEPS : DIRECT_ROUTE_STEPS}
+        currentStepIndex={
+          resubmit && step === 'edit'
+            ? RESUBMIT_STEP_INDEX
+            : (route === 'idea' ? IDEA_STEP_INDEX : DIRECT_STEP_INDEX)[step]
+        }
         mobile={{
           backLink: !isCompleteMobileCardOnly,
           title: !isCompleteMobileCardOnly,
@@ -620,7 +719,7 @@ export function ProductCreatePage({
               .filter(Boolean)
               .join(' · '),
           }}
-          onNewProduct={handleNewProduct}
+          onNewProduct={resubmit ? resubmit.onNewProduct : handleNewProduct}
         />
       ) : step === 'final' ? (
         <ProductFinalReview
@@ -654,9 +753,15 @@ export function ProductCreatePage({
             className="max-xl:contents xl:flex xl:min-w-0 xl:flex-1 xl:flex-col xl:gap-4 xl:rounded-md xl:border xl:border-line xl:bg-surface xl:p-5"
           >
             <h2 className="text-h3 text-fg max-xl:hidden">
-              상품 페이지에 들어갈 정보를 입력해 주세요
+              {resubmit ? RESUBMIT_FORM_TITLE : '상품 페이지에 들어갈 정보를 입력해 주세요'}
             </h2>
+            {resubmit && (
+              <Notice tone="error">
+                {rejectionText(resubmit)} — {RESUBMIT_REJECTION_GUIDE}
+              </Notice>
+            )}
             {errorSummary && <Notice tone="error">{errorSummary}</Notice>}
+            {resubmit && submitError && <LoadErrorNotice error={submitError} />}
             {saveError && (
               <LoadErrorNotice
                 error={{ ...saveError, message: saveError.message || SAVE_ERROR_MESSAGE }}
@@ -665,7 +770,12 @@ export function ProductCreatePage({
             {draftSavedAt && <Notice tone="success">{productDraftSavedText(draftSavedAt)}</Notice>}
             {isDraftSaveFailed && <Notice tone="error">{DRAFT_SAVE_FAILED_MESSAGE}</Notice>}
             {isDraftEmpty && <Notice>{DRAFT_EMPTY_MESSAGE}</Notice>}
-            <Notice>{routeNotice ?? DIRECT_ROUTE_NOTICE}</Notice>
+            {/* 재요청 데스크톱(Figma 50:935)에는 안내가 없고 모바일(195:3732)에만 불러온 입력 안내가 있다. */}
+            {resubmit ? (
+              routeNotice && <Notice className="xl:hidden">{routeNotice}</Notice>
+            ) : (
+              <Notice>{routeNotice ?? DIRECT_ROUTE_NOTICE}</Notice>
+            )}
 
             {/* 모바일은 칸 묶음마다 카드(53:1331), 데스크톱은 한 카드 안에 이어서 놓는다(xl:contents). */}
             <section
@@ -860,28 +970,49 @@ export function ProductCreatePage({
             </section>
 
             {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
-            <div className="flex gap-2 max-xl:order-1">
-              {/* 임시 저장은 서버에 두지 않고 브라우저에만 둔다(ADR-005). */}
-              <Button className="min-w-0 flex-1" onClick={handleSaveDraft}>
-                임시 저장
-              </Button>
-              <Button
-                id={previewButtonId}
-                type="submit"
-                variant="point"
-                className="min-w-0 flex-1"
-                disabled={isFormEmpty || isSaving}
-                aria-busy={isSaving || undefined}
-              >
-                {isSaving ? (
-                  <span>저장하는 중…</span>
-                ) : (
-                  <span>
-                    최종 미리보기<span aria-hidden="true"> →</span>
-                  </span>
-                )}
-              </Button>
-            </div>
+            {resubmit ? (
+              <div className="flex gap-2 max-xl:order-1">
+                <Link
+                  to={resubmit.cancelTo}
+                  className={buttonClassName({ className: 'min-w-0 flex-1' })}
+                >
+                  취소
+                </Link>
+                <Button
+                  id={previewButtonId}
+                  type="submit"
+                  variant="point"
+                  className="min-w-0 flex-1"
+                  disabled={isBusy}
+                  aria-busy={isBusy || undefined}
+                >
+                  {isSaving ? '저장하는 중…' : isSubmitting ? '재요청하는 중…' : '수정하고 재요청'}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex gap-2 max-xl:order-1">
+                {/* 임시 저장은 서버에 두지 않고 브라우저에만 둔다(ADR-005). */}
+                <Button className="min-w-0 flex-1" onClick={handleSaveDraft}>
+                  임시 저장
+                </Button>
+                <Button
+                  id={previewButtonId}
+                  type="submit"
+                  variant="point"
+                  className="min-w-0 flex-1"
+                  disabled={isFormEmpty || isSaving}
+                  aria-busy={isSaving || undefined}
+                >
+                  {isSaving ? (
+                    <span>저장하는 중…</span>
+                  ) : (
+                    <span>
+                      최종 미리보기<span aria-hidden="true"> →</span>
+                    </span>
+                  )}
+                </Button>
+              </div>
+            )}
           </form>
 
           <div className="flex flex-col gap-4 xl:w-110 xl:shrink-0">

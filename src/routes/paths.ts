@@ -75,9 +75,9 @@ export const ROUTES = {
     source: 'poc',
   },
   bizProductEdit: {
-    path: '/biz/products/:productId/edit',
+    path: '/biz/products/:productDraftId/edit',
     screenId: 'SCR-022',
-    screenName: '상품 수정',
+    screenName: '반려된 상품 수정 · 재요청',
     source: 'proposed',
   },
   adminHome: {

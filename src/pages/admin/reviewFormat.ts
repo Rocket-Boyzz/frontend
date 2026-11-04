@@ -33,6 +33,12 @@ export function formatReviewDate(iso: string): string {
   return `${month}.${day} ${hour}:${minute}`;
 }
 
+/** 날짜만. 기업 상품 목록(SCR-016)의 "2026.10.24 진열 시작". 시각 없이 Asia/Seoul 날짜다. */
+export function formatReviewDay(iso: string): string {
+  const { year, month, day } = seoulParts(iso);
+  return `${year}.${month}.${day}`;
+}
+
 /** 상세 요청·처리 시각. Figma 143:166 "2026.10.27 10:00" */
 export function formatReviewDateTime(iso: string): string {
   const { year, month, day, hour, minute } = seoulParts(iso);

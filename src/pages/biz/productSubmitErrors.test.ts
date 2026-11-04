@@ -157,3 +157,26 @@ describe('ROC-49 진열 요청 오류를 안내로 나누기', () => {
     expect(toSubmitFailure(new Error('boom')).error).toEqual({ message: RETRY_LATER_MESSAGE });
   });
 });
+
+describe('ROC-47 진열 요청 결과를 모르는 실패 표시(Idempotency-Key 유지 판단)', () => {
+  it.each<[string, unknown]>([
+    ['연결 실패', apiError(null, CLIENT_ERROR_CODES.network, '')],
+    ['5xx', apiError(500, 'INTERNAL_ERROR', '')],
+    ['2xx인데 본문 모양이 틀림', apiError(201, CLIENT_ERROR_CODES.unexpectedResponse, '')],
+  ])('%s는 결과를 모른다', (_name, error) => {
+    expect(toSubmitFailure(error).isResultUnknown).toBe(true);
+  });
+
+  it.each<[string, unknown]>([
+    ['409 CONFLICT', apiError(409, 'CONFLICT', '')],
+    ['409 REVIEW_ALREADY_PENDING', apiError(409, 'REVIEW_ALREADY_PENDING', '')],
+    [
+      '400 CONTENT_CHECK_FAILED',
+      apiError(400, 'CONTENT_CHECK_FAILED', '', {
+        hits: [{ text: '백설', field: 'description', start: 0, end: 2 }],
+      }),
+    ],
+  ])('%s는 업무 오류라 결과를 안다', (_name, error) => {
+    expect(toSubmitFailure(error).isResultUnknown).toBe(false);
+  });
+});
