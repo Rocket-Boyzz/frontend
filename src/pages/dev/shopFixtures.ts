@@ -14,7 +14,12 @@ import type {
   ProductDetail,
   ProductSummary,
 } from '../../components/shop/productTypes';
-import type { HomeBanner } from '../shop/ConsumerHomePage';
+import { HOME_PRODUCT_MOCKS } from '../shop/homeProductMocks';
+import {
+  HOME_SECTION_DEFINITIONS,
+  HOME_SECTION_SIZE,
+  type HomeSection,
+} from '../shop/homeSections';
 // Figma Image/Product Default(47:22) 원본(1186×1326 PNG, 2.1MB)을 가로 1040px JPEG로 줄인 파일. 개발 미리보기에만 쓴다.
 import productDefaultImage from './assets/product-default.jpg';
 
@@ -64,7 +69,6 @@ const CHIPS = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a05', '버터꿀 감자�
 const GIMBAP = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a06', '떡갈비 냉동 김밥', '230g', 3900, 4);
 const JJAJANG = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a07', '짜장 비빔면', '140g×4', 5280, 1);
 const TRUFFLE = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a08', '트러플 향 간장', '250ml', 9800, 5);
-const SAGOL = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a09', '진한 사골곰탕면', '110g×4', 4980, 1);
 
 /** SCR-006 장보기 기본(97:116) 순서. */
 export const DEV_SHOP_PRODUCTS: readonly ProductSummary[] = [
@@ -78,26 +82,15 @@ export const DEV_SHOP_PRODUCTS: readonly ProductSummary[] = [
   TRUFFLE,
 ];
 
-/** SCR-005 홈 신상품 섹션(96:69). */
-export const DEV_HOME_NEW_PRODUCTS: readonly ProductSummary[] = [SQUID, MALA, COLA, GIMBAP];
-/** SCR-005 홈 많이 찾는 상품 섹션(96:115). */
-export const DEV_HOME_POPULAR_PRODUCTS: readonly ProductSummary[] = [
-  SPICY_RAMEN,
-  CHIPS,
-  JJAJANG,
-  SAGOL,
-];
-
-/** SCR-005 배너(96:52). Figma 표기 '01 / 05'에 맞춰 다섯 장을 둔다(2~5장은 같은 내용의 예시). */
-export const DEV_HOME_BANNERS: readonly HomeBanner[] = Array.from({ length: 5 }, (_, index) => ({
-  id: `banner-${index + 1}`,
-  kicker: '오늘의 장보기 · 간편조리식품',
-  title: '간편한 한 끼,\n더 맛있는 일상',
-  description: '바쁜 하루에도 든든하게. 간편조리식품 신상을 먼저 만나 보세요.',
-  actionLabel: '간편조리식품 둘러보기',
-  mobileActionLabel: '둘러보기',
-  to: '/shop',
-}));
+/** SCR-005 홈 분류별 섹션(목 데이터와 같은 값). 불러오는 중·오류는 화면 상태 미리보기가 따로 그린다. */
+export const DEV_HOME_SECTIONS: readonly HomeSection[] = HOME_SECTION_DEFINITIONS.map(
+  (definition) => ({
+    ...definition,
+    products: HOME_PRODUCT_MOCKS.filter(
+      (product) => product.categoryId === definition.categoryId,
+    ).slice(0, HOME_SECTION_SIZE),
+  }),
+);
 
 /** SCR-007 상품 상세(98:268). */
 export const DEV_PRODUCT_DETAIL: ProductDetail = {

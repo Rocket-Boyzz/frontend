@@ -8,18 +8,17 @@ import {
   ProductCard,
   ProductCardSkeleton,
 } from '../../components/shop/ProductCard';
-import type { ProductSummary } from '../../components/shop/productTypes';
+import { shopCategoryPath } from '../../components/shop/productPaths';
 import { Button, buttonClassName, Icon, Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
-import { ROUTES } from '../../routes/paths';
+import { HOME_SECTION_SIZE, type HomeSection } from './homeSections';
 
 const SCREEN_ID = 'SCR-005';
 
-/** 홈 섹션 하나에 보여 줄 상품 수. 데스크톱 4개(1줄), 모바일은 앞의 2개만 보인다(96:69·102:974). */
-export const HOME_SECTION_SIZE = 4;
+/** 모바일은 섹션마다 앞의 2개만 보인다(102:974). */
 const MOBILE_SECTION_SIZE = 2;
 
-/** 홈 상단 배너 한 장(96:52·102:967). 배너 내용을 어디서 받는지는 문서에 없다(보고 참고). */
+/** 홈 상단 배너 한 장(96:52·102:967). 내용은 프론트 고정값이다(`homeBanners.ts`). */
 export interface HomeBanner {
   id: string;
   /** 머리말. 예: "오늘의 장보기 · 간편조리식품" */
@@ -38,23 +37,14 @@ export interface HomeBanner {
 
 export interface ConsumerHomePageProps {
   banners?: readonly HomeBanner[];
-  /** 신상품(출시 예정 상품) 섹션. 앞의 HOME_SECTION_SIZE개만 보여 준다. */
-  newProducts?: readonly ProductSummary[];
-  /** 많이 찾는 상품(기존 상품) 섹션. */
-  popularProducts?: readonly ProductSummary[];
-  /** 사용자 연령대. 있으면 신상품 제목을 "{연령대}가 좋아할 신상품"으로 쓴다. 예: "20대" */
-  ageGroupLabel?: string;
+  /** 분류별 상품 섹션(위에서 아래 순서). 섹션마다 앞의 HOME_SECTION_SIZE개만 보여 주고, 상품이 없는 섹션은 그리지 않는다. */
+  sections?: readonly HomeSection[];
   isLoading?: boolean;
   /** 조회 실패. 있으면 오류 상태다(message가 없으면 기본 문구). 서버 오류의 message·requestId를 넘긴다. */
   error?: LoadError;
   onRetry?: () => void;
   /** 신상 월드컵 참여. 월드컵 화면이 아직 없어 없으면 버튼을 aria-disabled(포커스는 남고 비활성 모양)로 둔다. */
   onJoinWorldCup?: () => void;
-}
-
-/** 신상품 섹션 제목. Figma 예시는 "20대가 좋아할 신상품"이다. 연령대가 없을 때 문구는 Figma에 없어 정했다. */
-function newProductsTitle(ageGroupLabel?: string): string {
-  return ageGroupLabel ? `${ageGroupLabel}가 좋아할 신상품` : '새로 나온 신상품';
 }
 
 function formatBannerIndex(value: number): string {
@@ -98,7 +88,7 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
           </Link>
           <Link
             to={current.to}
-            className={buttonClassName({ variant: 'primary', className: 'hidden xl:inline-flex' })}
+            className={buttonClassName({ variant: 'primary', className: 'max-xl:hidden' })}
           >
             {current.actionLabel}
           </Link>
@@ -136,15 +126,8 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
   );
 }
 
-interface ProductSectionProps {
-  id: string;
-  title: string;
-  description: { desktop: string; mobile: string };
-  products: readonly ProductSummary[];
-}
-
-function ProductSection({ id, title, description, products }: ProductSectionProps) {
-  const titleId = `${id}-title`;
+function ProductSection({ categoryId, title, subtitle, products }: HomeSection) {
+  const titleId = `home-section-${categoryId}-title`;
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 xl:gap-4">
       <div className="flex items-end justify-between gap-4">
@@ -152,11 +135,10 @@ function ProductSection({ id, title, description, products }: ProductSectionProp
           <h2 id={titleId} className="text-h3 text-fg xl:text-h2">
             {title}
           </h2>
-          <p className="text-caption text-sub xl:hidden">{description.mobile}</p>
-          <p className="hidden text-body-sm text-sub xl:block">{description.desktop}</p>
+          <p className="text-caption text-sub xl:text-body-sm">{subtitle}</p>
         </div>
         <Link
-          to={ROUTES.shop.path}
+          to={shopCategoryPath(categoryId)}
           aria-label={`${title} 전체보기`}
           className={cx(
             'shrink-0 rounded-xs text-body-sm-strong whitespace-nowrap text-fg2 hover:text-fg',
@@ -196,7 +178,7 @@ function WorldCupPromo({ onJoin }: { onJoin?: () => void }) {
       <Button size="sm" className="xl:hidden" {...buttonProps}>
         참여
       </Button>
-      <Button className="hidden xl:inline-flex" {...buttonProps}>
+      <Button className="max-xl:hidden" {...buttonProps}>
         참여하기
       </Button>
     </section>
@@ -270,20 +252,18 @@ function HomeSkeleton() {
 
 /**
  * SCR-005 소비자 홈(Figma 96:5 데스크톱, 102:944 모바일 390).
- * 신상품과 많이 찾는 상품을 섹션으로 나눈다. 상품 유형 배지·브랜드명은 두지 않는다(D21·D2).
- * 데이터 조회·노출 이벤트는 연동 Task(ROC-32·76)가 props로 넘긴다.
+ * 상품을 분류별 섹션으로 나눈다. 섹션 제목·부제는 homeSections.ts에서 정한다. 상품 유형 배지·브랜드명은 두지 않는다(D21·D2).
+ * 데이터 조회는 ConsumerHomeContainer, 노출 이벤트는 ROC-76이 props로 넘긴다.
  */
 export function ConsumerHomePage({
   banners = [],
-  newProducts = [],
-  popularProducts = [],
-  ageGroupLabel,
+  sections = [],
   isLoading = false,
   error,
   onRetry,
   onJoinWorldCup,
 }: ConsumerHomePageProps) {
-  const isEmpty = newProducts.length === 0 && popularProducts.length === 0;
+  const isEmpty = sections.every((section) => section.products.length === 0);
 
   function renderContent() {
     if (isLoading) return <HomeSkeleton />;
@@ -300,28 +280,11 @@ export function ConsumerHomePage({
             description="새 상품이 진열되면 여기에서 먼저 보여 드릴게요."
           />
         )}
-        {newProducts.length > 0 && (
-          <ProductSection
-            id="home-new"
-            title={newProductsTitle(ageGroupLabel)}
-            description={{
-              desktop: '아직 팔지 않는 신상, 먼저 담아 보세요',
-              mobile: '먼저 담아 보세요',
-            }}
-            products={newProducts}
-          />
-        )}
-        {popularProducts.length > 0 && (
-          <ProductSection
-            id="home-popular"
-            title="함께 비교해 보세요"
-            description={{
-              desktop: '같은 분류에서 많이 찾는 상품',
-              mobile: '같은 분류에서 많이 찾는 상품',
-            }}
-            products={popularProducts}
-          />
-        )}
+        {sections
+          .filter((section) => section.products.length > 0)
+          .map((section) => (
+            <ProductSection key={section.categoryId} {...section} />
+          ))}
         <WorldCupPromo onJoin={onJoinWorldCup} />
       </>
     );

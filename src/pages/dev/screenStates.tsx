@@ -58,6 +58,7 @@ import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
+import { HOME_BANNERS } from '../shop/homeBanners';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
 import { CartPreview } from './CartPreview';
@@ -83,9 +84,7 @@ import {
   DEV_CHECKOUT_ITEMS,
   DEV_COMPLETED_ORDER,
   DEV_CONSUMER_HEADER,
-  DEV_HOME_BANNERS,
-  DEV_HOME_NEW_PRODUCTS,
-  DEV_HOME_POPULAR_PRODUCTS,
+  DEV_HOME_SECTIONS,
   DEV_PRICE_RATING_ITEMS,
   DEV_PRODUCT_CATEGORY_NAME,
   DEV_PRODUCT_CATEGORY_PATH,
@@ -148,12 +147,7 @@ const DETAIL_DEFAULT: ProductDetailPageProps = {
 
 /** 소비자 홈 기본 화면. SCR-009·010 모달 프레임(100:500 등)의 배경도 이 화면이다. */
 const homeDefaultPage = () => (
-  <ConsumerHomePage
-    ageGroupLabel="20대"
-    banners={DEV_HOME_BANNERS}
-    newProducts={DEV_HOME_NEW_PRODUCTS}
-    popularProducts={DEV_HOME_POPULAR_PRODUCTS}
-  />
+  <ConsumerHomePage banners={HOME_BANNERS} sections={DEV_HOME_SECTIONS} />
 );
 
 /*
@@ -610,7 +604,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-005',
     title: '소비자 홈 · 진열 상품 없음(Figma에 없음)',
     figmaNodes: [],
-    render: () => homeScreen(<ConsumerHomePage banners={DEV_HOME_BANNERS} />),
+    render: () => homeScreen(<ConsumerHomePage banners={HOME_BANNERS} />),
   },
   {
     id: 'shop',
