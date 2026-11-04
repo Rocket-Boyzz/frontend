@@ -14,6 +14,7 @@ import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { BizAdminContainer } from './pages/biz/BizAdminContainer';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ConsumerHomeContainer } from './pages/shop/ConsumerHomeContainer';
 import { ProductDetailContainer } from './pages/shop/ProductDetailContainer';
 import { ShopContainer } from './pages/shop/ShopContainer';
 import { GuestOnlyGuard } from './routes/GuestOnlyGuard';
@@ -58,10 +59,8 @@ export default function App({ devRoutes }: AppProps) {
       </Route>
 
       <Route element={<RoleGuard group="consumerHome" allowedRoles={CONSUMER_ONLY} />}>
-        <Route
-          path={ROUTES.consumerHome.path}
-          element={<PlaceholderPage screen={ROUTES.consumerHome} />}
-        />
+        {/* 홈은 목 데이터로 그린다(ROC-191). 상품 조회 연동은 ROC-192. */}
+        <Route path={ROUTES.consumerHome.path} element={<ConsumerHomeContainer />} />
       </Route>
 
       <Route element={<RoleGuard group="consumerMyPage" allowedRoles={CONSUMER_ONLY} />}>
