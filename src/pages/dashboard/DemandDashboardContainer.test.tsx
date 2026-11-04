@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, type MockApiReply } from '../../test/mockApi';
-import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
+import { renderDashboard } from '../../test/renderDashboard';
 import {
   metricsWireBody,
   parseMetricsCall,
@@ -17,7 +17,6 @@ import type { ProductMetrics, TrendUnit } from './dashboardTypes';
 
 const [FIRST] = MOCK_COMPANY_PRODUCTS;
 const ALL = { from: '2026-10-05', to: '2026-10-25' };
-const DASHBOARD_PATH = '/biz/admin?tab=dashboard';
 
 let server: ReturnType<typeof serveDashboardMetrics> | undefined;
 
@@ -60,14 +59,14 @@ function metricsCalls() {
 }
 
 async function openDashboard() {
-  renderWithRoute(DASHBOARD_PATH, TEST_AUTH_STATES.company);
+  renderDashboard();
   await screen.findByRole('heading', { name: FIRST.name });
 }
 
 describe('ROC-58 지표 API 연결', () => {
   it('ROC-58: 고른 상품·기간·단위로 지표를 조회한다(처음은 운영 기간 전체·주별)', async () => {
     server = serveDashboardMetrics();
-    renderWithRoute(DASHBOARD_PATH, TEST_AUTH_STATES.company);
+    renderDashboard();
 
     await screen.findByRole('group', { name: '가상 구매 전환율' });
 
@@ -79,7 +78,7 @@ describe('ROC-58 지표 API 연결', () => {
 
   it('ROC-58: 처음 불러오는 동안 대시보드 자리표시, 지표를 기다리는 동안 지표 자리표시를 보인다', async () => {
     server = serveDashboardMetrics(() => undefined);
-    renderWithRoute(DASHBOARD_PATH, TEST_AUTH_STATES.company);
+    renderDashboard();
     expect(screen.getByText('대시보드를 불러오는 중')).toBeInTheDocument();
 
     expect(await screen.findByText('지표를 불러오는 중')).toBeInTheDocument();
@@ -224,10 +223,10 @@ describe('ROC-58 지표 API 연결', () => {
 });
 
 function renderAndText() {
-  const view = renderWithRoute(DASHBOARD_PATH, TEST_AUTH_STATES.company);
+  const view = renderDashboard();
   return {
     ready: screen.findByText('아직 수집된 반응이 없습니다.'),
-    text: () => (screen.getByRole('main').textContent ?? '').replace(/\s+/g, ' '),
+    text: () => (view.container.textContent ?? '').replace(/\s+/g, ' '),
     unmount: view.unmount,
   };
 }
