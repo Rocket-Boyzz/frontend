@@ -39,6 +39,7 @@ const MIDDLE_ITEM_CLASS = cx(
  * 데스크톱 헤더의 '카테고리' 버튼과 3단 펼침 메뉴(Category Mega Menu 185:107, 홈 187:1756·장보기 187:1965).
  * 버튼에 마우스를 올리면 펼쳐지고(버튼은 action/primary), 버튼·메뉴 밖으로 나가면 닫힌다. 아래 화면은 딤으로 살짝 어둡게 한다.
  * 마우스가 없는 사용자를 위해 키보드(Enter·Space·↓)와 터치로도 열고, Esc·바깥 누르기·포커스 이탈로 닫는다.
+ * 키보드로는 중분류에서 →로 소분류, ←로 중분류에 돌아온다.
  * 분류는 모두 링크다(`/shop?categoryId=…`). 누르면 메뉴를 닫는다(헤더는 화면을 오가도 유지되므로).
  *
  * Figma의 '신상품 N개 · 보러 가기' 바로가기는 만들지 않았다. 테스트 상품을 기존 상품과 구분해 보여 주지 않는다는
@@ -49,6 +50,8 @@ export function CategoryMenu({ categories, preview }: CategoryMenuProps) {
   const [activeMiddleId, setActiveMiddleId] = useState(preview?.activeCategoryId);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const middleListRef = useRef<HTMLUListElement>(null);
+  const subListRef = useRef<HTMLUListElement>(null);
   const panelId = useId();
 
   // 메뉴 밖을 누르면 닫는다(터치에는 마우스가 나가는 일이 없다). 열려 있는 동안만 문서에서 듣는다.
@@ -93,6 +96,23 @@ export function CategoryMenu({ categories, preview }: CategoryMenuProps) {
     // 눌러서 포커스가 빈 곳으로 옮겨 가는 경우(relatedTarget 없음)는 닫지 않는다. 다른 요소로 옮겨 갈 때만 닫는다.
     const next = event.relatedTarget;
     if (next instanceof Node && !rootRef.current?.contains(next)) close();
+  }
+
+  // Tab은 중분류를 모두 거쳐야 소분류에 닿으므로, 중분류에서 → 키로 그 소분류 첫 링크로 가고 ← 키로 돌아온다.
+  function handleMiddleKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
+    if (event.key !== 'ArrowRight') return;
+    const firstSub = subListRef.current?.querySelector('a');
+    if (!firstSub) return;
+    event.preventDefault();
+    firstSub.focus();
+  }
+
+  function handleSubKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
+    if (event.key !== 'ArrowLeft') return;
+    const middle = middleListRef.current?.querySelector<HTMLAnchorElement>('a[aria-current]');
+    if (!middle) return;
+    event.preventDefault();
+    middle.focus();
   }
 
   function handleButtonClick(event: { detail: number }) {
@@ -175,7 +195,7 @@ export function CategoryMenu({ categories, preview }: CategoryMenuProps) {
               {middles.length === 0 ? (
                 <p className="px-3 py-2.25 text-body-sm text-cap">보여 줄 카테고리가 없어요</p>
               ) : (
-                <ul aria-label="중분류" className="flex flex-col gap-0.5">
+                <ul ref={middleListRef} aria-label="중분류" className="flex flex-col gap-0.5">
                   {middles.map(({ category }) => {
                     const isActive = category.id === activeMiddle?.category.id;
                     return (
@@ -185,6 +205,7 @@ export function CategoryMenu({ categories, preview }: CategoryMenuProps) {
                           aria-current={isActive ? 'true' : undefined}
                           onMouseEnter={() => setActiveMiddleId(category.id)}
                           onFocus={() => setActiveMiddleId(category.id)}
+                          onKeyDown={handleMiddleKeyDown}
                           onClick={close}
                           // 마우스를 올린 중분류는 연보라 바탕에 굵은 primary 글자(Figma 185:139).
                           className={cx(
@@ -217,12 +238,13 @@ export function CategoryMenu({ categories, preview }: CategoryMenuProps) {
                   </Link>
                 </div>
                 {subs.length > 0 && (
-                  <ul aria-label="소분류" className="flex flex-wrap gap-2">
+                  <ul ref={subListRef} aria-label="소분류" className="flex flex-wrap gap-2">
                     {subs.map(({ category }) => (
                       <li key={category.id}>
                         <Link
                           to={shopCategoryPath(category.id)}
                           onClick={close}
+                          onKeyDown={handleSubKeyDown}
                           // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken). 칸 너비 186은 Figma(185:154) 값이다.
                           className={cx(
                             'block h-10 w-46.5 rounded-tile border border-line3 bg-surface px-3.5 py-2.5 text-body-sm text-fg hover:bg-sunk',

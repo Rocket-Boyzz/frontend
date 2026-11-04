@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SHOP_CATEGORY_MOCKS } from '../../pages/shop/categoryMocks';
 import { renderInRouter } from '../../test/renderInRouter';
@@ -121,6 +121,44 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     expect(within(panel()).getByRole('heading', { name: '조미료' })).toBeInTheDocument();
     expect(within(panel()).queryByRole('list', { name: '소분류' })).not.toBeInTheDocument();
     expect(within(panel()).getByRole('link', { name: '전체보기 ›' })).toBeInTheDocument();
+  });
+
+  it('ROC-35: 중분류에서 → 키를 누르면 소분류 첫 링크로 포커스가 가고, ← 키로 중분류로 돌아온다', () => {
+    renderMenu();
+    fireEvent.mouseEnter(button());
+    const middle = within(panel()).getByRole('link', { name: new RegExp('과자/떡/베이커리') });
+    act(() => middle.focus());
+
+    fireEvent.keyDown(middle, { key: 'ArrowRight' });
+    expect(within(panel()).getByRole('link', { name: '스낵' })).toHaveFocus();
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowLeft' });
+    expect(
+      within(panel()).getByRole('link', { name: new RegExp('과자/떡/베이커리') }),
+    ).toHaveFocus();
+  });
+
+  it('ROC-35: 키보드로 고른 중분류의 소분류 링크를 눌러 이동할 수 있다(메뉴는 닫힌다)', () => {
+    renderMenu();
+    fireEvent.mouseEnter(button());
+    const middle = within(panel()).getByRole('link', { name: new RegExp('라면/면류') });
+    act(() => middle.focus());
+    fireEvent.keyDown(middle, { key: 'ArrowRight' });
+
+    fireEvent.click(document.activeElement as Element);
+
+    expect(button()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('ROC-35: 소분류가 없는 중분류에서 → 키는 포커스를 옮기지 않는다', () => {
+    renderMenu();
+    fireEvent.mouseEnter(button());
+    const middle = within(panel()).getByRole('link', { name: /조미료/ });
+    act(() => middle.focus());
+
+    fireEvent.keyDown(middle, { key: 'ArrowRight' });
+
+    expect(middle).toHaveFocus();
   });
 
   it('ROC-35: Esc를 누르면 닫히고 카테고리 버튼으로 포커스가 돌아간다', () => {
