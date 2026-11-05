@@ -47,7 +47,7 @@ import {
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
 import { periodOptions } from '../dashboard/dashboardPeriods';
-import type { CompanyProduct } from '../dashboard/dashboardTypes';
+import type { CompanyProduct, ProposedDashboardMetrics } from '../dashboard/dashboardTypes';
 import type {
   PriceStatsOk,
   ProductImageState,
@@ -373,6 +373,25 @@ const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
       </BizAdminPage>
     </BusinessLayout>
   );
+};
+
+/**
+ * 상품 간 비교(ROC-59) 상태 미리보기용 지표. 첫 상품 지표의 categoryBaseline만 바꾼다(null이면 빼서 응답에 없는 모양).
+ * 서버가 주는 상태(비교 대상 없음·testProducts null·소표본·100% 초과)를 목 상품을 늘리지 않고 만든다.
+ */
+const devComparisonMetrics = (
+  change: Partial<NonNullable<ProposedDashboardMetrics['categoryBaseline']>> | null,
+) => {
+  const metrics = mockProductMetrics(DEV_DASHBOARD_PRODUCT.id, DEV_DASHBOARD_PERIOD, 'week');
+  if (!metrics) return undefined;
+  const { categoryBaseline, ...rest } = metrics.proposed ?? {};
+  return {
+    ...metrics,
+    proposed:
+      change === null || !categoryBaseline
+        ? rest
+        : { ...rest, categoryBaseline: { ...categoryBaseline, ...change } },
+  };
 };
 
 /** 고른 상품의 운영 기간 전체·주별로 그린다(ROC-57 표본·수집 상태). */
@@ -1510,8 +1529,16 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     id: 'biz-dashboard',
     screenId: 'SCR-023',
     title:
-      '수요 검증 대시보드 · 주별(추이·고객군 포함, 모바일은 123:2363. 퍼널·상품 비교·가격 패널은 범위 밖)',
-    figmaNodes: ['116:1935', '116:2061', '117:2075', '117:2123', '123:2363'],
+      '수요 검증 대시보드 · 주별(추이·상품 간 비교·고객군 포함, 모바일은 123:2363. 퍼널·가격 패널은 범위 밖)',
+    figmaNodes: [
+      '116:1935',
+      '116:2061',
+      '117:2049',
+      '117:2075',
+      '117:2123',
+      '123:2363',
+      '123:2494',
+    ],
     render: () => bizDashboardScreen(),
   },
   {
@@ -1556,6 +1583,73 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '수요 검증 대시보드 · 응답에 없는 지표 카드 빠짐(가격 위치 없음, Figma에 없음)',
     figmaNodes: [],
     render: () => bizDashboardScreen({ selectedProductId: DEV_DASHBOARD_PARTIAL_PRODUCT.id }),
+  },
+  {
+    id: 'biz-dashboard-comparison-no-test-products',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 상품 간 비교: 다른 기업이 적어 다른 테스트 상품 평균이 없음(testProducts null, Figma에 없음)',
+    figmaNodes: ['117:2049', '123:2494'],
+    render: () => bizDashboardScreen({ metrics: devComparisonMetrics({ testProducts: null }) }),
+  },
+  {
+    id: 'biz-dashboard-comparison-no-baseline',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 상품 간 비교: 비교할 기존 상품이 없음(평균·ratio null, 조회자 0, 판정 보류, Figma에 없음)',
+    figmaNodes: ['117:2049', '123:2494'],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devComparisonMetrics({
+          conversionRate: null,
+          uniqueViewers: 0,
+          smallSample: true,
+          ratio: null,
+          judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+          testProducts: null,
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-comparison-small-baseline',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 상품 간 비교: 기존 상품·다른 테스트 상품 평균이 소표본(조회자 30명 미만, 값은 보이고 표본 적음, Figma에 없음)',
+    figmaNodes: ['117:2049', '123:2494'],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devComparisonMetrics({
+          conversionRate: 0.5,
+          uniqueViewers: 12,
+          smallSample: true,
+          judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+          testProducts: { conversionRate: 0.3, uniqueViewers: 8, smallSample: true },
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-comparison-over-100',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 상품 간 비교: 평균 전환율이 100%를 넘음(구매자가 조회자보다 많은 경우, 축을 0~1로 고정하지 않음, Figma에 없음)',
+    figmaNodes: ['117:2049', '123:2494'],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devComparisonMetrics({
+          conversionRate: 1.5,
+          ratio: 0.22,
+          judgement: { code: 'lower', tone: 'caution', label: '낮음' },
+          testProducts: { conversionRate: 2, uniqueViewers: 40, smallSample: false },
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-comparison-none',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 상품 간 비교: categoryBaseline 없음(카테고리 없음·세부 카테고리 아님, 비교 패널·기존 평균 대비 카드 빠짐, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizDashboardScreen({ metrics: devComparisonMetrics(null) }),
   },
   {
     id: 'biz-dashboard-small-sample',
