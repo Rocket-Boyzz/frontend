@@ -102,6 +102,12 @@ export interface ProposedDashboardMetrics {
     categoryName: string;
     /** 기존 상품 평균(Σ구매자 ÷ Σ조회자). 1을 넘을 수 있다. 기존 상품 조회자가 없으면 null */
     conversionRate: Ratio | null;
+    /**
+     * 기존 상품 평균의 95% 구간(ROC-205, backend ADR 2026-11-05-category-baseline-interval). 합한 값(Σ구매자, Σ조회자)의 윌슨 구간이라
+     * 실제 불확실성보다 좁을 수 있는 표시 전용 값이다(판정에 쓰지 않는다). 조회자 합 0(평균 null)이면 서버가 null을 줘서 키를 두지 않는다.
+     * 소표본이어도 온다.
+     */
+    conversionInterval?: { lower: Ratio; upper: Ratio };
     /** 기존 상품 Σ고유 조회자 */
     uniqueViewers: number;
     /** 기존 상품 Σ고유 조회자 30명 미만. 값은 오고 판정만 보류한다 */
@@ -158,6 +164,8 @@ export interface ProposedDashboardMetrics {
 export interface TestProductsBaseline {
   /** Σ구매자 ÷ Σ조회자. 1을 넘을 수 있다. 조회자가 없으면 null */
   conversionRate: Ratio | null;
+  /** 이 평균의 95% 구간(ROC-205). 기존 상품 평균 구간과 같은 규칙이다. 조회자 합 0이면 없다. */
+  conversionInterval?: { lower: Ratio; upper: Ratio };
   uniqueViewers: number;
   /** Σ고유 조회자 30명 미만 */
   smallSample: boolean;

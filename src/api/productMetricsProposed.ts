@@ -189,6 +189,8 @@ function readJudgements(value: unknown): ServerJudgement[] | undefined {
  * categoryBaseline(backend ADR 2026-11-04-dashboard-category-baseline, ROC-199).
  * 비교할 기존 상품이 없으면 객체는 오고 conversionRate·ratio가 null이다. 그 상태("비교 대상 없음")를 그리려면 null을 받아야 한다.
  * 전환율·ratio는 1을 넘을 수 있어 0~1로 제한하지 않는다. 비율은 서버가 반올림한 값이라 다시 반올림하지 않는다(ADR-040).
+ * 두 평균의 conversionInterval(ROC-205, backend ADR 2026-11-05-category-baseline-interval)은 조회자 합이 0이면 null이다.
+ * null·키 없음·모양 오류는 구간 키만 비운다(평균 값과 나머지 줄은 살린다). 구간은 표시용이라 판정에 쓰지 않는다.
  */
 
 function isNonNegativeNumber(value: unknown): value is number {
@@ -205,8 +207,10 @@ function readTestProducts(value: unknown): TestProductsBaseline | null {
   ) {
     return null;
   }
+  const interval = readInterval(value.conversionInterval);
   return {
     conversionRate: value.conversionRate,
+    ...(interval && { conversionInterval: interval }),
     uniqueViewers: value.uniqueViewers,
     smallSample: value.smallSample,
   };
@@ -225,9 +229,11 @@ function readCategoryBaseline(value: unknown): ProposedDashboardMetrics['categor
   ) {
     return undefined;
   }
+  const interval = readInterval(value.conversionInterval);
   return {
     categoryName: value.categoryName,
     conversionRate: value.conversionRate,
+    ...(interval && { conversionInterval: interval }),
     uniqueViewers: value.uniqueViewers,
     smallSample: value.smallSample,
     ratio: value.ratio,

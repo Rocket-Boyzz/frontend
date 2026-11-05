@@ -340,13 +340,99 @@ describe('getProductMetrics proposed (ROC-54)', () => {
     expect(proposed?.categoryBaseline).toEqual({
       categoryName: '비빔면',
       conversionRate: 0.22,
+      conversionInterval: { lower: 0.19, upper: 0.254 },
       uniqueViewers: 640,
       smallSample: false,
       ratio: 1.51,
       judgement: { code: 'higher', tone: 'positive', label: '높음' },
-      testProducts: { conversionRate: 0.239, uniqueViewers: 402, smallSample: false },
+      testProducts: {
+        conversionRate: 0.239,
+        conversionInterval: { lower: 0.2, upper: 0.283 },
+        uniqueViewers: 402,
+        smallSample: false,
+      },
     });
   });
+
+  it('ROC-59: 두 평균의 95% 구간(ROC-205)은 서버 값 그대로 읽는다(키 순서에 기대지 않는다)', async () => {
+    const { categoryBaseline } = proposedWire();
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      categoryBaseline: {
+        testProducts: {
+          smallSample: false,
+          uniqueViewers: 402,
+          conversionInterval: { upper: 0.283, lower: 0.2 },
+          conversionRate: 0.239,
+        },
+        judgement: categoryBaseline.judgement,
+        conversionInterval: { upper: 0.254, lower: 0.19 },
+        ratio: 1.51,
+        smallSample: false,
+        uniqueViewers: 640,
+        conversionRate: 0.22,
+        categoryName: '비빔면',
+      },
+    });
+
+    expect(proposed?.categoryBaseline?.conversionInterval).toEqual({ lower: 0.19, upper: 0.254 });
+    expect(proposed?.categoryBaseline?.testProducts?.conversionInterval).toEqual({
+      lower: 0.2,
+      upper: 0.283,
+    });
+  });
+
+  it('ROC-59: 평균 구간이 null(조회자 합 0)이거나 키가 없으면 구간 키를 두지 않고 나머지 평균은 그대로 받는다', async () => {
+    const { categoryBaseline } = proposedWire();
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      categoryBaseline: {
+        ...categoryBaseline,
+        conversionInterval: null,
+        testProducts: { ...categoryBaseline.testProducts, conversionInterval: undefined },
+      },
+    });
+
+    const baseline = proposed?.categoryBaseline;
+    expect(baseline?.conversionRate).toBe(0.22);
+    expect('conversionInterval' in (baseline ?? {})).toBe(false);
+    expect('conversionInterval' in (baseline?.testProducts ?? {})).toBe(false);
+    expect(baseline?.testProducts).toEqual({
+      conversionRate: 0.239,
+      uniqueViewers: 402,
+      smallSample: false,
+    });
+  });
+
+  it.each([
+    ['하한이 상한보다 큼', { lower: 0.3, upper: 0.2 }],
+    ['0~1을 벗어남', { lower: 0.1, upper: 1.5 }],
+    ['문자열', { lower: '0.1', upper: '0.2' }],
+    ['객체가 아님', 0.2],
+  ])(
+    'ROC-59: 평균 구간이 %s이면 그 구간만 비우고 평균 값과 이 상품 구간은 받는다',
+    async (_, broken) => {
+      const { categoryBaseline } = proposedWire();
+      const { proposed } = await fetchProposed({
+        ...proposedWire(),
+        categoryBaseline: {
+          ...categoryBaseline,
+          conversionInterval: broken,
+          testProducts: { ...categoryBaseline.testProducts, conversionInterval: broken },
+        },
+      });
+
+      expect(proposed?.categoryBaseline?.conversionRate).toBe(0.22);
+      expect(proposed?.categoryBaseline?.ratio).toBe(1.51);
+      expect(proposed?.categoryBaseline?.conversionInterval).toBeUndefined();
+      expect(proposed?.categoryBaseline?.testProducts).toEqual({
+        conversionRate: 0.239,
+        uniqueViewers: 402,
+        smallSample: false,
+      });
+      expect(proposed?.conversionInterval).toEqual({ lower: 0.272, upper: 0.397 });
+    },
+  );
 
   it('ROC-59: 비교할 기존 상품이 없으면(conversionRate·ratio null, 조회자 0, 소표본, 판정 보류) 블록을 버리지 않고 null을 담는다', async () => {
     const { proposed } = await fetchProposed({

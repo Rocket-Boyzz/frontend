@@ -1,7 +1,8 @@
 /**
  * 서버가 보내는 proposed(서버 판정 묶음)의 실제 모양. backend develop ProductMetricsResponse.Proposed·
  * ProposedMetricsBuilder(ROC-138)와 ADR `2026-11-03-dashboard-judgements`를 옮겼다.
- * categoryBaseline·판정 카드 category·price는 backend ADR 2026-11-04-dashboard-category-baseline(ROC-199)의 모양이다.
+ * categoryBaseline·판정 카드 category·price는 backend ADR 2026-11-04-dashboard-category-baseline(ROC-199)의 모양이고,
+ * 두 평균의 conversionInterval은 backend ADR 2026-11-05-category-baseline-interval(ROC-205)의 모양이다.
  * 판정 카드는 5장(sample → category → trend → target → price)이고, 판정에는 code가 더해져 있다.
  * 값은 214명·71명 상품의 주별(3주) 지표(src/pages/dashboard/dashboardMocks.ts 첫 상품)와 맞춘다.
  */
@@ -13,11 +14,17 @@ export function proposedWire() {
     categoryBaseline: {
       categoryName: '비빔면',
       conversionRate: 0.22,
+      conversionInterval: { lower: 0.19, upper: 0.254 },
       uniqueViewers: 640,
       smallSample: false,
       ratio: 1.51,
       judgement: { code: 'higher', tone: 'positive', label: '높음' },
-      testProducts: { conversionRate: 0.239, uniqueViewers: 402, smallSample: false },
+      testProducts: {
+        conversionRate: 0.239,
+        conversionInterval: { lower: 0.2, upper: 0.283 },
+        uniqueViewers: 402,
+        smallSample: false,
+      },
     },
     pricePosition: {
       diffRate: 0.094,
