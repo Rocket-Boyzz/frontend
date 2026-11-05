@@ -204,12 +204,28 @@ describe('ROC-59 목 categoryBaseline(backend ADR 2026-11-04-dashboard-category-
     expect(baselineOf(FIRST.id)).toEqual({
       categoryName: '비빔면',
       conversionRate: 0.22,
+      conversionInterval: { lower: 0.19, upper: 0.254 },
       uniqueViewers: 640,
       smallSample: false,
       ratio: 1.51,
       judgement: { code: 'higher', tone: 'positive', label: '높음' },
-      testProducts: { conversionRate: 0.239, uniqueViewers: 402, smallSample: false },
+      testProducts: {
+        conversionRate: 0.239,
+        conversionInterval: { lower: 0.2, upper: 0.283 },
+        uniqueViewers: 402,
+        smallSample: false,
+      },
     });
+  });
+
+  it('두 평균의 95% 구간은 Figma 117:2049 예시(기존 19.0~25.4%, 다른 테스트 20.0~28.3%)와 같고, 다른 기업이 적으면 기존 평균 구간만 온다(ROC-205)', () => {
+    const first = baselineOf(FIRST.id);
+    expect(first?.conversionInterval).toEqual({ lower: 0.19, upper: 0.254 });
+    expect(first?.testProducts?.conversionInterval).toEqual({ lower: 0.2, upper: 0.283 });
+
+    const second = baselineOf(SECOND.id);
+    expect(second?.conversionInterval).toBeDefined();
+    expect(second?.testProducts).toBeNull();
   });
 
   it('다른 기업이 2곳 미만이면 testProducts가 null이고, 이 상품 구간이 평균을 걸치면 비슷이다', () => {
@@ -224,7 +240,12 @@ describe('ROC-59 목 categoryBaseline(backend ADR 2026-11-04-dashboard-category-
       conversionRate: 0.22,
       uniqueViewers: 24,
       smallSample: true,
-      testProducts: { uniqueViewers: 12, smallSample: true },
+      conversionInterval: expect.objectContaining({ lower: expect.any(Number) }),
+      testProducts: {
+        uniqueViewers: 12,
+        smallSample: true,
+        conversionInterval: expect.objectContaining({ upper: expect.any(Number) }),
+      },
       judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
     });
   });

@@ -12,7 +12,9 @@ import { Responsive } from './Responsive';
  * 이 상품 / 다른 테스트 상품 평균 / 기존 상품 평균을 같은 전환율 축으로 그린다. 값은 응답 proposed.categoryBaseline이다(backend ADR 2026-11-04-dashboard-category-baseline).
  *
  * - 상품·기업 개수 "(N개)"는 그리지 않는다. 다른 기업 상품 수가 드러나서 backend·공통 ADR-050이 응답에서 뺐다(frontend ADR 2026-11-05-category-comparison-display).
- * - 평균의 95% 구간은 서버가 주지 않아 그리지 않는다(Figma 117:2058의 "20.0~28.3%"). 이 상품 구간만 proposed.conversionInterval로 보인다.
+ * - 95% 구간은 세 줄 모두 데스크톱 값 옆에 "조회자 N명 · 20.0~28.3%"로 보인다(Figma 117:2058·2066·2073). 이 상품은 proposed.conversionInterval,
+ *   평균은 categoryBaseline(.testProducts).conversionInterval(ROC-205, backend ADR 2026-11-05-category-baseline-interval)이다.
+ *   평균 구간은 합한 값의 윌슨 구간이라 실제보다 좁을 수 있는 표시용 값이다. 없으면(조회자 합 0 등) 구간만 빼고 줄은 그대로 그린다. 모바일은 Figma에 구간이 없다(123:2499).
  * - 막대 축은 0~1로 고정하지 않는다. 평균 전환율은 1(100%)을 넘을 수 있다(chartScale.comparisonRateMax).
  * - 소표본(조회자 30명 미만)은 값은 보이되 "표본 적음"을 붙이고 막대를 흐리게 둔다(FR-038, 추이 모바일 목록과 같은 규칙).
  * - 비교할 값이 없으면(평균 null: 기존 상품 없음, testProducts null: 다른 기업이 적음) 그 줄은 "-"와 "비교 대상 없음"으로 둔다.
@@ -50,6 +52,7 @@ function buildRows(metrics: ProductMetrics): ComparisonRow[] | undefined {
       rate: testProducts?.conversionRate ?? null,
       uniqueViewers: testProducts?.uniqueViewers ?? 0,
       isSmall: testProducts?.smallSample ?? false,
+      interval: testProducts?.conversionInterval,
     },
     {
       key: 'existing',
@@ -57,6 +60,7 @@ function buildRows(metrics: ProductMetrics): ComparisonRow[] | undefined {
       rate: baseline.conversionRate,
       uniqueViewers: baseline.uniqueViewers,
       isSmall: baseline.smallSample,
+      interval: baseline.conversionInterval,
     },
   ];
 }

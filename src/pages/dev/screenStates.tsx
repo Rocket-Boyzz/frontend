@@ -377,7 +377,8 @@ const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
 
 /**
  * 상품 간 비교(ROC-59) 상태 미리보기용 지표. 첫 상품 지표의 categoryBaseline만 바꾼다(null이면 빼서 응답에 없는 모양).
- * 서버가 주는 상태(비교 대상 없음·testProducts null·소표본·100% 초과)를 목 상품을 늘리지 않고 만든다.
+ * 서버가 주는 상태(비교 대상 없음·testProducts null·소표본·100% 초과·평균 구간 없음)를 목 상품을 늘리지 않고 만든다.
+ * change는 목 값 위에 덮어쓰므로 평균을 바꾸는 상태는 구간(conversionInterval)도 함께 정한다(구간이 없는 상태는 undefined로 둔다).
  */
 const devComparisonMetrics = (
   change: Partial<NonNullable<ProposedDashboardMetrics['categoryBaseline']>> | null,
@@ -1593,6 +1594,24 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizDashboardScreen({ metrics: devComparisonMetrics({ testProducts: null }) }),
   },
   {
+    id: 'biz-dashboard-comparison-no-interval',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 상품 간 비교: 두 평균의 95% 구간이 없음(conversionInterval null, 구간만 빠지고 줄은 그대로, Figma에 없음)',
+    figmaNodes: ['117:2049', '123:2494'],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devComparisonMetrics({
+          conversionInterval: undefined,
+          testProducts: {
+            conversionRate: 0.239,
+            uniqueViewers: 402,
+            smallSample: false,
+          },
+        }),
+      }),
+  },
+  {
     id: 'biz-dashboard-comparison-no-baseline',
     screenId: 'SCR-023',
     title:
@@ -1604,6 +1623,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
           conversionRate: null,
           uniqueViewers: 0,
           smallSample: true,
+          conversionInterval: undefined,
           ratio: null,
           judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
           testProducts: null,
@@ -1620,10 +1640,16 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizDashboardScreen({
         metrics: devComparisonMetrics({
           conversionRate: 0.5,
+          conversionInterval: { lower: 0.254, upper: 0.746 },
           uniqueViewers: 12,
           smallSample: true,
           judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
-          testProducts: { conversionRate: 0.3, uniqueViewers: 8, smallSample: true },
+          testProducts: {
+            conversionRate: 0.3,
+            conversionInterval: { lower: 0.071, upper: 0.591 },
+            uniqueViewers: 8,
+            smallSample: true,
+          },
         }),
       }),
   },
@@ -1637,9 +1663,16 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizDashboardScreen({
         metrics: devComparisonMetrics({
           conversionRate: 1.5,
+          // 서버는 구매자가 조회자보다 많으면 조회자 수로 잘라 구간을 낸다(backend ADR 2026-11-05-category-baseline-interval).
+          conversionInterval: { lower: 0.994, upper: 1 },
           ratio: 0.22,
           judgement: { code: 'lower', tone: 'caution', label: '낮음' },
-          testProducts: { conversionRate: 2, uniqueViewers: 40, smallSample: false },
+          testProducts: {
+            conversionRate: 2,
+            conversionInterval: { lower: 0.912, upper: 1 },
+            uniqueViewers: 40,
+            smallSample: false,
+          },
         }),
       }),
   },

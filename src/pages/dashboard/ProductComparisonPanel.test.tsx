@@ -67,15 +67,22 @@ describe('ROC-59 상품 간 비교 패널: 정상', () => {
     ).toBeInTheDocument();
   });
 
-  it('값은 서버 값 그대로: 전환율·조회자 수·이 상품의 95% 구간(평균 구간은 서버가 주지 않아 없다)', () => {
+  it('값은 서버 값 그대로: 전환율·조회자 수·세 줄 모두의 95% 구간(Figma 117:2058·117:2066·117:2073)', () => {
     render(<ProductComparisonPanel metrics={baseMetrics()} />);
 
     expect(row('self').getByText('33.2%')).toBeInTheDocument();
     expect(row('self').getByText('조회자 214명 · 27.2~39.7%')).toBeInTheDocument();
     expect(row('test').getByText('23.9%')).toBeInTheDocument();
-    expect(row('test').getByText('조회자 402명')).toBeInTheDocument();
+    expect(row('test').getByText('조회자 402명 · 20.0~28.3%')).toBeInTheDocument();
     expect(row('existing').getByText('22.0%')).toBeInTheDocument();
-    expect(row('existing').getByText('조회자 640명')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 640명 · 19.0~25.4%')).toBeInTheDocument();
+  });
+
+  it('모바일 머리글에는 평균 구간을 그리지 않는다(Figma 123:2494는 "23.9% · 402명"까지다)', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    expect(row('test').getByText('23.9% · 402명')).toBeInTheDocument();
+    expect(row('existing').getByText('22.0% · 640명')).toBeInTheDocument();
   });
 
   it('상품 개수 "(N개)"와 개수 대체 문구는 그리지 않는다(backend ADR·공통 ADR-050, frontend ADR 2026-11-05)', () => {
@@ -183,6 +190,75 @@ describe('ROC-59 상품 간 비교 패널: 값이 없거나 적은 상태', () =
     );
 
     expect(row('test').getByText('조회자 8명 · 표본 적음')).toBeInTheDocument();
+  });
+});
+
+describe('ROC-59 상품 간 비교 패널: 평균 줄 95% 구간(ROC-205)', () => {
+  it('평균 구간이 없으면(null·키 없음) 구간만 빼고 전환율·조회자 수·막대는 그대로 그린다(값을 추측해 채우지 않는다)', () => {
+    const { testProducts } = baseMetrics().proposed!.categoryBaseline!;
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          conversionInterval: undefined,
+          testProducts: { ...testProducts!, conversionInterval: undefined },
+        })}
+      />,
+    );
+
+    expect(row('test').getByText('23.9%')).toBeInTheDocument();
+    expect(row('test').getByText('조회자 402명')).toBeInTheDocument();
+    expect(row('existing').getByText('22.0%')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 640명')).toBeInTheDocument();
+    expect(fillOf('test')).toHaveStyle({ width: '59.75%' });
+    expect(fillOf('existing')).toHaveStyle({ width: '55%' });
+    // 이 상품 줄 구간은 그대로다.
+    expect(row('self').getByText('조회자 214명 · 27.2~39.7%')).toBeInTheDocument();
+    expect(row('test').queryByText(/~/)).not.toBeInTheDocument();
+    expect(row('existing').queryByText(/~/)).not.toBeInTheDocument();
+  });
+
+  it('두 평균 중 한쪽 구간만 없어도 있는 줄은 구간을 그린다', () => {
+    const { testProducts } = baseMetrics().proposed!.categoryBaseline!;
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          testProducts: { ...testProducts!, conversionInterval: undefined },
+        })}
+      />,
+    );
+
+    expect(row('test').getByText('조회자 402명')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 640명 · 19.0~25.4%')).toBeInTheDocument();
+  });
+
+  it('평균이 소표본이면 이 상품 줄과 같이 구간 대신 "표본 적음"을 보인다(구간이 와도 겹쳐 그리지 않는다)', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          conversionRate: 0.5,
+          uniqueViewers: 12,
+          smallSample: true,
+          conversionInterval: { lower: 0.25, upper: 0.75 },
+          testProducts: {
+            conversionRate: 0.3,
+            uniqueViewers: 8,
+            smallSample: true,
+            conversionInterval: { lower: 0.1, upper: 0.6 },
+          },
+        })}
+      />,
+    );
+
+    expect(row('existing').getByText('조회자 12명 · 표본 적음')).toBeInTheDocument();
+    expect(row('test').getByText('조회자 8명 · 표본 적음')).toBeInTheDocument();
+    expect(panel().queryByText(/25.0~75.0%|10.0~60.0%/)).not.toBeInTheDocument();
+  });
+
+  it('비교할 값이 없는 줄(평균 null)은 구간이 있어도 "비교 대상 없음"만 그린다', () => {
+    render(<ProductComparisonPanel metrics={withBaseline({ testProducts: null })} />);
+
+    expect(row('test').getByText('비교 대상 없음')).toBeInTheDocument();
+    expect(row('test').queryByText(/~/)).not.toBeInTheDocument();
   });
 });
 

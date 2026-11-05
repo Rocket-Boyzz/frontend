@@ -279,6 +279,19 @@ function categoryRatio(conversionRate: number | null, baselineRate: number | nul
   return Math.round((conversionRate / baselineRate) * 100) / 100;
 }
 
+/**
+ * 평균의 95% 구간(서버 계산 자리, ROC-205). 서버는 합한 값(Σ구매자, Σ조회자)의 윌슨 구간을 주므로 평균 × 조회자로 구매자를 되살려 계산한다.
+ * Figma 117:2049 예시(기존 22.0%·640명 → 19.0~25.4%, 다른 테스트 23.9%·402명 → 20.0~28.3%)와 같은 값이 나온다. 평균이 없으면(조회자 0) 구간도 없다.
+ */
+function baselineIntervalOf(average: { conversionRate: number | null; uniqueViewers: number }) {
+  if (average.conversionRate === null) return undefined;
+  const interval = wilsonInterval(
+    Math.round(average.conversionRate * average.uniqueViewers),
+    average.uniqueViewers,
+  );
+  return interval && { conversionInterval: interval };
+}
+
 function categoryBaselineFor(
   baseline: NonNullable<MockBase['baseline']>,
   values: {
@@ -291,6 +304,7 @@ function categoryBaselineFor(
   return {
     categoryName: baseline.categoryName,
     conversionRate: baseline.conversionRate,
+    ...baselineIntervalOf(baseline),
     uniqueViewers: baseline.uniqueViewers,
     smallSample: isBaselineSmall,
     ratio: categoryRatio(values.conversionRate, baseline.conversionRate),
@@ -301,7 +315,9 @@ function categoryBaselineFor(
       isBaselineSmall,
     }),
     testProducts: baseline.testProducts && {
-      ...baseline.testProducts,
+      conversionRate: baseline.testProducts.conversionRate,
+      ...baselineIntervalOf(baseline.testProducts),
+      uniqueViewers: baseline.testProducts.uniqueViewers,
       smallSample: baseline.testProducts.uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS,
     },
   };
