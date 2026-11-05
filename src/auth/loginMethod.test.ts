@@ -7,7 +7,7 @@ import {
   registerLoginProviderCleanup,
   saveLoginProvider,
 } from './loginMethod';
-import { clearSession, signIn } from './session';
+import { clearSession, discardConsumerSignup, signIn, startConsumerSignup } from './session';
 
 const CONSUMER = { id: 'u-1', nickname: '장보는곰', ageGroup: '20대', gender: '여' };
 
@@ -107,6 +107,25 @@ describe('로그인 방식 정리(ROC-39): 세션이 끝나면 지운다', () =>
     signIn({ role: 'consumer', accessToken: 'a', profileComplete: true, consumer: CONSUMER });
 
     expect(readLoginProvider()).toBe('google');
+  });
+
+  it('신규 회원이 가입을 그만두면(discardConsumerSignup) 지운다', () => {
+    unregister = registerLoginProviderCleanup();
+    saveLoginProvider('kakao');
+    startConsumerSignup('signup-1');
+
+    discardConsumerSignup();
+
+    expect(readLoginProvider()).toBeNull();
+  });
+
+  it('가입을 끝까지 마쳐 로그인(signIn)하면 지우지 않는다', () => {
+    saveLoginProvider('kakao');
+    startConsumerSignup('signup-1');
+
+    signIn({ role: 'consumer', accessToken: 'a', profileComplete: true, consumer: CONSUMER });
+
+    expect(readLoginProvider()).toBe('kakao');
   });
 
   it('등록을 해제하면 더 지우지 않는다', () => {

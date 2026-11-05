@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readLoginProvider, saveLoginProvider } from '../../auth/loginMethod';
 import { clearSession, sessionAuthSource, startConsumerSignup } from '../../auth/session';
 import { readSignupToken, saveSignupToken } from '../../auth/signupToken';
 import { LOCATION_TEST_ID, renderWithRouteSource } from '../../test/renderWithRoute';
@@ -14,6 +15,7 @@ beforeEach(() => {
 afterEach(() => {
   clearSession();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 function expectPathname(pathname: string) {
@@ -54,6 +56,27 @@ describe('신규 소비자 가입 진행 상태에서 벗어나기 (ROC-27)', ()
     expectHeading('가상 쇼핑 시작하기');
     await waitFor(() => expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' }));
     expect(readSignupToken()).toBeNull();
+  });
+
+  it('ROC-39: 가입을 그만두고(/login에 오면) 기억해 둔 로그인 방식도 지운다', async () => {
+    saveLoginProvider('kakao');
+    startConsumerSignup('signup-1');
+
+    renderWithRouteSource('/login', sessionAuthSource);
+
+    await waitFor(() => expect(readSignupToken()).toBeNull());
+    expect(readLoginProvider()).toBeNull();
+  });
+
+  it('ROC-39: /join의 처음으로를 눌러 그만둘 때도 기억해 둔 로그인 방식을 지운다', async () => {
+    saveLoginProvider('naver');
+    startConsumerSignup('signup-1');
+    renderWithRouteSource('/join', sessionAuthSource);
+
+    fireEvent.click(screen.getAllByRole('link', { name: /처음으로/ })[0]);
+
+    await waitFor(() => expect(sessionAuthSource.getSnapshot()).toEqual({ status: 'anonymous' }));
+    expect(readLoginProvider()).toBeNull();
   });
 
   it.each([

@@ -1,7 +1,8 @@
 import type { CompanySummary, ConsumerSummary, OperatorSummary } from '../api/auth';
+import { clearLoginProvider } from './loginMethod';
 import { runSignInCleanups } from './signInCleanup';
 import { runSignOutCleanups } from './signOutCleanup';
-import { clearSignupToken, saveSignupToken } from './signupToken';
+import { clearSignupToken, readSignupToken, saveSignupToken } from './signupToken';
 import type { AuthSource, AuthState, SignOutInfo } from './types';
 
 /**
@@ -97,8 +98,12 @@ export function startConsumerSignup(signupToken: string): void {
 /**
  * 가입 진행을 그만둔다. signupToken을 지우고, 가입 진행 상태였으면 비로그인으로 되돌린다.
  * 로그인한 계정의 세션은 건드리지 않는다. 랜딩·소비자 로그인에 들어왔을 때 GuestOnlyGuard가 부른다.
+ * 가입이 진행 중이었으면(가입 진행 상태이거나 signupToken이 남아 있으면) 콜백에서 기억해 둔 로그인 방식도 지운다(ROC-39).
+ * 가입을 끝까지 마친 로그인(signIn)에서는 지우지 않는다.
  */
 export function discardConsumerSignup(): void {
+  const wasSigningUp = current.kind === 'consumerSignup' || readSignupToken() !== null;
+  if (wasSigningUp) clearLoginProvider();
   clearSignupToken();
   if (current.kind === 'consumerSignup') setState({ kind: 'anonymous' });
 }
