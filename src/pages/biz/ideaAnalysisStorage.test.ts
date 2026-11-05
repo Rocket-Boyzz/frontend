@@ -16,7 +16,11 @@ import {
   takeProductRouteSwitchDraft,
 } from './ideaAnalysisStorage';
 import { EMPTY_PRODUCT_CREATE_VALUES } from './productCreateForm';
-import { MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
+import {
+  MOCK_IDEA_ANALYSIS_NO_TREND,
+  MOCK_IDEA_ANALYSIS_PRICE_UNAVAILABLE,
+  MOCK_IDEA_ANALYSIS_RESULT,
+} from './ideaAnalysisMocks';
 
 afterEach(() => {
   window.localStorage.clear();
@@ -50,6 +54,20 @@ describe('ROC-41 1차 분석 결과 브라우저 보관(ADR-007: 서버 저장 �
       }),
     );
     expect(loadIdeaAnalysis()).toBeNull();
+  });
+
+  it('ROC-197: 이전 모양(trends[])으로 저장된 결과는 없는 것으로 보고, 가격 통계가 null이거나 trend가 없는 결과는 읽는다', () => {
+    const legacy = { ...MOCK_IDEA_ANALYSIS_RESULT, trend: undefined, elements: undefined };
+    window.localStorage.setItem(
+      IDEA_ANALYSIS_STORAGE_KEY,
+      JSON.stringify({ ...legacy, trends: [{ keyword: '닭가슴살', status: 'ok' }] }),
+    );
+    expect(loadIdeaAnalysis()).toBeNull();
+
+    saveIdeaAnalysis(MOCK_IDEA_ANALYSIS_NO_TREND);
+    expect(loadIdeaAnalysis()).toEqual(MOCK_IDEA_ANALYSIS_NO_TREND);
+    saveIdeaAnalysis(MOCK_IDEA_ANALYSIS_PRICE_UNAVAILABLE);
+    expect(loadIdeaAnalysis()?.priceStats).toBeNull();
   });
 
   it('모양이 다른 값이나 깨진 JSON은 없는 것으로 본다', () => {

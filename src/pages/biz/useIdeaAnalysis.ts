@@ -39,6 +39,12 @@ function toAiJobError(error: unknown): AiJobError {
   };
 }
 
+/** 작업 응답의 traceId를 오류에 붙여 화면이 실행 ID를 보이게 한다. 오류에 이미 있으면 그것을 쓴다. */
+function withTraceId(error: AiJobError, traceId: string | undefined): AiJobError {
+  if (!traceId || error.details?.traceId) return error;
+  return { ...error, details: { ...error.details, traceId } };
+}
+
 interface PendingWait {
   timer: ReturnType<typeof setTimeout>;
   finish: () => void;
@@ -119,12 +125,14 @@ export function useIdeaAnalysis(api: IdeaAnalysisApi) {
       if (isStale()) return null;
 
       if (job.status === 'COMPLETED' && job.result) {
-        setState({ status: 'completed', result: job.result });
-        return job.result;
+        // 실행 ID는 서버 result가 아니라 작업 응답에 있어 화면에서 result에 붙인다(IdeaAnalysisResult.traceId).
+        const result = { ...job.result, ...(job.traceId && { traceId: job.traceId }) };
+        setState({ status: 'completed', result });
+        return result;
       }
       // COMPLETED인데 result가 없으면 보여 줄 결과가 없어 실패로 다룬다.
       if (job.status === 'FAILED' || job.status === 'COMPLETED') {
-        return fail(job.error ?? UNKNOWN_JOB_ERROR);
+        return fail(withTraceId(job.error ?? UNKNOWN_JOB_ERROR, job.traceId));
       }
       if (job.status === 'RUNNING') runningPollCount += 1;
       setState({

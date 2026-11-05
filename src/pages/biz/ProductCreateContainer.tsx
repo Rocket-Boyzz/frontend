@@ -14,11 +14,7 @@ import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
 import type { CreateRoute } from './createFlow';
 import { IdeaInputPage, type IdeaInputAnalysis } from './IdeaInputPage';
-import {
-  createMockIdeaAnalysisApi,
-  mockAgentStatuses,
-  mockRetryKeywordTrend,
-} from './ideaAnalysisMocks';
+import { createMockIdeaAnalysisApi, mockAgentStatuses } from './ideaAnalysisMocks';
 import {
   discardProductRouteSwitchDraft,
   loadIdeaAnalysis,
@@ -124,7 +120,6 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const [oneLiner, setOneLiner] = useState(() => loadInitialOneLiner());
   const [draftSavedAt, setDraftSavedAt] = useState<string>();
   const [ideaResult, setIdeaResult] = useState<IdeaAnalysisResult | null>(null);
-  const [retryingKeywords, setRetryingKeywords] = useState<ReadonlySet<string>>(new Set());
   // 지금 SCR-019의 처음 값과, 1차 결과로 시작한 SCR-019의 처음 값(탭을 바꿨다 돌아올 때 다시 쓴다).
   const [productStart, setProductStart] = useState<ProductStart>({});
   const [ideaProductStart, setIdeaProductStart] = useState<ProductStart | null>(null);
@@ -146,9 +141,8 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     staleTime: CATEGORIES_STALE_TIME_MS,
   });
   const categories = categoriesQuery.data?.items;
-  // 지금 결과와 결과 번호. 키워드 재조회처럼 기다린 뒤 이어서 고칠 때 최신 결과를 읽는다(이벤트 처리에서만 읽고 쓴다).
+  // 지금 결과. SCR-019로 넘어갈 때 방금 본 결과를 읽는다(이벤트 처리에서만 읽고 쓴다).
   const ideaResultRef = useRef<IdeaAnalysisResult | null>(null);
-  const ideaResultVersionRef = useRef(0);
   const screenRef = useRef<HTMLDivElement>(null);
   const screenKey =
     route === 'direct' ? `direct-${productEntry}` : `idea-${ideaStage}-${productEntry}`;
@@ -258,7 +252,6 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   async function handleStart(text: string) {
     const result = await analysis.start(text);
     if (!result) return;
-    ideaResultVersionRef.current += 1;
     updateIdeaResult(result);
     setIdeaStage('result');
   }
@@ -345,30 +338,6 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     clearProductDraft();
   }
 
-  async function handleRetryKeyword(keyword: string) {
-    const version = ideaResultVersionRef.current;
-    setRetryingKeywords((previous) => new Set(previous).add(keyword));
-    try {
-      const trend = await mockRetryKeywordTrend(keyword);
-      const current = ideaResultRef.current;
-      // 기다리는 사이 새로 분석했으면 이전 결과의 키워드라 반영하지 않는다.
-      if (!current || version !== ideaResultVersionRef.current) return;
-      updateIdeaResult({
-        ...current,
-        trends: current.trends.map((item) => (item.keyword === keyword ? trend : item)),
-      });
-    } catch (error) {
-      // 다시 조회도 실패하면 조회 실패 상태를 그대로 둔다(수치를 만들지 않음).
-      console.warn(`[idea-analysis] '${keyword}' 키워드를 다시 조회하지 못했습니다.`, error);
-    } finally {
-      setRetryingKeywords((previous) => {
-        const next = new Set(previous);
-        next.delete(keyword);
-        return next;
-      });
-    }
-  }
-
   const screen = (page: ReactNode) => (
     <div ref={screenRef} className="contents">
       {page}
@@ -397,8 +366,6 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
         onRouteChange={handleRouteChange}
         onEditInput={handleEditInput}
         onContinue={handleContinue}
-        onRetryKeyword={(keyword) => void handleRetryKeyword(keyword)}
-        retryingKeywords={retryingKeywords}
       />,
     );
   }

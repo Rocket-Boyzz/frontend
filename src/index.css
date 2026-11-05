@@ -41,6 +41,8 @@
   /* Color · action */
   --color-primary: #6366f1; /* action/primary */
   --color-primary-d: #4f46e5; /* action/primary-hover */
+  /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
+  --color-primary-soft: #a5a8f5;
   --color-point: #ffb86b; /* action/point */
   --color-ink: #111827; /* action/ink */
 
@@ -163,6 +165,17 @@
   --text-badge--line-height: 1.25;
   --text-badge--letter-spacing: -0.2px;
   --text-badge--font-weight: 700;
+  /*
+   * SCR-018 작은 글자. Foundations 글자 스타일에 없어 프레임(Stat Tile 467:174, 연령 막대 474:4277) 값을 옮겼다. 모두 Regular.
+   */
+  --text-micro: 0.6875rem; /* 11px: 표 머리(모바일)·주 라벨·Stat Tile 제목 */
+  --text-micro--line-height: 1.5;
+  --text-micro--letter-spacing: -0.2px;
+  --text-micro--font-weight: 400;
+  --text-nano: 0.625rem; /* 10px: 연령 막대 숫자·구간 이름 */
+  --text-nano--line-height: 1.5;
+  --text-nano--letter-spacing: -0.2px;
+  --text-nano--font-weight: 400;
   --text-kpi: 1.75rem; /* Number/KPI 28px Bold */
   --text-kpi--line-height: 1.2;
   --text-kpi--letter-spacing: -0.2px;
