@@ -5,7 +5,8 @@ import type { PriceStatsResponse } from './productCreateTypes';
  * 출처(이 순서로 신뢰): ai 저장소 develop(app/graphs/idea_analysis.py·trend.py, app/trends/facts.py),
  * backend ADR 2026-11-04-idea-analysis(GET /api/v1/ai-jobs/{jobId}, ROC-195). Confluence 백엔드 API 명세서 §6의
  * trends[]·TREND_API_FAILED·avgPrice는 ROC-195 이전 내용이라 따르지 않는다.
- * ROC-197은 목데이터로 그리고, 실제 호출(ROC-42)은 같은 타입을 그대로 받는다.
+ * ROC-197은 목데이터로 그리고, 실제 호출(ROC-42, src/api/ideaAnalyses.ts)은 같은 타입을 그대로 받는다.
+ * 실제 DTO(backend AiJobResponse·IdeaAnalysisAcceptedResponse)와의 대조는 ROC-42에서 했고 src/api/ideaAnalyses.test.ts가 확인한다.
  */
 
 /** AI 작업 상태(ADR-013). 백엔드는 AI의 WAITING을 RUNNING으로 보여 주므로 브라우저에는 대기 상태가 없다. */
@@ -27,11 +28,11 @@ export const IDEA_ANALYSIS_ERROR_CODES = {
   internalError: 'INTERNAL_ERROR',
 } as const;
 
-/** POST 1차 분석 202 응답. */
+/** POST 1차 분석 202 응답. status는 AI가 접수 직후 준 상태라 보통 CREATED이고, 접수부터 FAILED일 수도 있다. */
 export interface AiJobAccepted {
   jobId: string;
   type: 'idea_analysis';
-  status: 'CREATED';
+  status: AiJobStatus;
   statusUrl: string;
 }
 
