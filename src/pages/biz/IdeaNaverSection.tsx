@@ -104,6 +104,7 @@ function Sparkline({
         <span
           key={dot.x}
           aria-hidden="true"
+          data-sparkline-dot=""
           className="absolute block size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current"
           style={{ left: `${dot.x}%`, top: dot.y }}
         />
@@ -175,6 +176,14 @@ function GenderChart({ share }: { share: Record<string, number> }) {
       </p>
     </div>
   );
+}
+
+/**
+ * 값 없음·조회 실패 안내 상자(Figma 478:4358: sunk 배경, 모서리 8, 패딩 16, 13px, 줄 높이 1.6).
+ * 공통 Notice(패딩 14/10)와 규격이 달라 이 카드 전용으로 둔다. 요소 카드도 같은 구조를 쓴다(Figma에는 합성어 카드만 있다).
+ */
+function NoValueBox({ children }: { children: ReactNode }) {
+  return <p className="rounded-md bg-sunk p-4 text-body-sm leading-[1.6] text-sub">{children}</p>;
 }
 
 function CardHeader({
@@ -295,7 +304,7 @@ function ElementCardView({ card }: { card: ElementTrendCard }) {
             label: isFailed ? '조회 실패' : '값 없음',
           }}
         />
-        <Notice>{isFailed ? FAILED_NOTICE : NO_DATA_NOTICE}</Notice>
+        <NoValueBox>{isFailed ? FAILED_NOTICE : NO_DATA_NOTICE}</NoValueBox>
       </CardFrame>
     );
   }
@@ -341,9 +350,19 @@ function CompoundCardView({
   const caption = `${card.categoryName} 분야 · ${card.term} + ${card.productTerm}`;
   const candidates = compoundCandidateTerms(card, elements);
   const triedBox = (
-    <div className="flex flex-col gap-0.5 rounded-md bg-sunk px-3.5 py-2.5 text-caption text-sub">
-      {candidates && <p>후보(그대로 붙인 형태 먼저): {candidates.join(', ')}</p>}
-      {card.tried.length > 0 && <p>확인한 형태: {card.tried.join(', ')}</p>}
+    <div className="rounded-sm bg-foot px-2.5 py-2 text-caption leading-[1.6] text-fg2">
+      {candidates && (
+        <p>
+          <span className="text-cap">후보(그대로 붙인 형태 먼저): </span>
+          {candidates.join(', ')}
+        </p>
+      )}
+      {card.tried.length > 0 && (
+        <p>
+          <span className="text-cap">확인한 형태: </span>
+          {card.tried.join(', ')}
+        </p>
+      )}
     </div>
   );
 
@@ -360,7 +379,7 @@ function CompoundCardView({
             label: isFailed ? '조회 실패' : '값 없음',
           }}
         />
-        <Notice>{isFailed ? FAILED_NOTICE : COMPOUND_NO_DATA_NOTICE}</Notice>
+        <NoValueBox>{isFailed ? FAILED_NOTICE : COMPOUND_NO_DATA_NOTICE}</NoValueBox>
         {triedBox}
       </CardFrame>
     );

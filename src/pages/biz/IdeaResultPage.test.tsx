@@ -228,7 +228,10 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
 
     it('가격 통계를 받지 못했으면 불러오지 못했다고 알린다', () => {
       renderPage(MOCK_IDEA_ANALYSIS_PRICE_UNAVAILABLE);
-      expect(region('카테고리 가격 참고')).toHaveTextContent('가격 참고를 불러오지 못했어요.');
+      const price = region('카테고리 가격 참고');
+      expect(price).toHaveTextContent('가격 참고를 불러오지 못했어요.');
+      // 가격이 없는데 "진열된 상품의 가격입니다" 설명을 보이지 않는다.
+      expect(price).not.toHaveTextContent('진열된 같은 세부 카테고리 기존 상품의 가격입니다');
     });
   });
 

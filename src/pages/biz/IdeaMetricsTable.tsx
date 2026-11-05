@@ -64,15 +64,18 @@ function Bar({
 function Cell({
   className,
   label,
+  isLabelHidden = false,
   children,
 }: {
   className?: string;
   label: string;
+  /** 모바일에서도 칸 이름을 그리지 않고 낭독용으로만 둔다(Figma 479:4565 표시 칸은 칩 줄만 있다). */
+  isLabelHidden?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className={cx('flex min-w-0 flex-col gap-1', className)}>
-      <CellLabel>{label}</CellLabel>
+      {isLabelHidden ? <span className="sr-only">{label}</span> : <CellLabel>{label}</CellLabel>}
       {children}
     </div>
   );
@@ -137,7 +140,7 @@ function Row({ row }: { row: MetricRow }) {
         <span className="text-body-sm text-fg">{row.ageLabel}</span>
       </Cell>
 
-      <Cell label="표시" className="col-span-2 xl:col-span-1">
+      <Cell label="표시" isLabelHidden className="col-span-2 xl:col-span-1">
         {/* Figma 칩 줄이 칸 너비(223px)를 1px 넘어 두 칩이 한 줄에 놓인다. 같은 줄바꿈이 되게 오른쪽으로 6px 여유를 둔다. */}
         {row.chips.length > 0 && (
           <ul className="-mr-1.5 flex flex-wrap gap-1">
@@ -200,13 +203,24 @@ export function IdeaMetricsTable({
       {combinations.map((combination) => (
         <div
           key={combination.term}
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-foot px-5 py-3"
+          className="flex flex-col gap-2 bg-foot px-5 py-3 xl:flex-row xl:items-center xl:gap-4"
         >
-          <span className="text-body-strong text-fg">{combination.term}</span>
-          <span className="text-caption text-cap">조합(재료끼리) · 검색 수만 봄</span>
-          <span className="text-body-sm-strong text-fg">{combination.searchesLabel}</span>
+          {/* Figma 479:4655: 모바일에서도 이름·설명·월 검색 수가 한 줄(제목 줄)이고 칩은 그 아래 줄이다. */}
+          <div className="flex items-center gap-4">
+            <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">
+              {combination.term}
+            </span>
+            <span className="text-caption whitespace-nowrap text-cap">
+              조합(재료끼리) · 검색 수만 봄
+            </span>
+            <span className="text-body-sm-strong whitespace-nowrap text-fg">
+              {combination.searchesLabel}
+            </span>
+          </div>
           {combination.chip && (
-            <BasisChip tone={combination.chip.tone}>{combination.chip.text}</BasisChip>
+            <div>
+              <BasisChip tone={combination.chip.tone}>{combination.chip.text}</BasisChip>
+            </div>
           )}
         </div>
       ))}

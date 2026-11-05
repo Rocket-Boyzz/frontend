@@ -67,7 +67,8 @@ export function IdeaPriceSection({ view }: { view: PriceView }) {
         </div>
       )}
 
-      <p className="text-caption text-cap">{NOTE}</p>
+      {/* 가격 통계를 받지 못했으면 "진열된 상품의 가격입니다" 설명이 맞지 않아 숨긴다(Figma에 없는 상태). */}
+      {view.status !== 'unavailable' && <p className="text-caption text-cap">{NOTE}</p>}
     </section>
   );
 }
