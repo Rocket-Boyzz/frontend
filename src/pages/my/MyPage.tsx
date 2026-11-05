@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
+import { EmptyState } from '../../components/shop/EmptyState';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { Button, buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
@@ -108,21 +109,19 @@ function OrdersHead({ showDescription = false, count }: OrdersHeadProps) {
   );
 }
 
-/** 주문 없음(Figma 108:1340 empty). 공통 EmptyState와 안쪽 여백(48)·간격(10)이 달라 이 화면에서 따로 그린다. */
+/** 주문 없음(Figma 108:1340 empty). 공통 EmptyState를 안쪽 여백 48·간격 10(compact)과 h3 제목으로 쓴다. */
 function EmptyOrders() {
   return (
-    <section
-      aria-labelledby="my-orders-empty-title"
-      className="flex flex-col items-center gap-2.5 rounded-md border border-line3 bg-surface px-6 py-12 text-center break-keep"
+    <EmptyState
+      title="아직 주문이 없어요."
+      description="장바구니에 담고 가상 결제를 해 보세요."
+      headingLevel={3}
+      spacing="compact"
     >
-      <h3 id="my-orders-empty-title" className="text-h3 text-fg">
-        아직 주문이 없어요.
-      </h3>
-      <p className="text-body text-sub">장바구니에 담고 가상 결제를 해 보세요.</p>
       <Link to={ROUTES.shop.path} className={buttonClassName({ variant: 'primary' })}>
         장보기 시작
       </Link>
-    </section>
+    </EmptyState>
   );
 }
 
