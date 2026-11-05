@@ -39,11 +39,12 @@ describe('MyPage(SCR-011, ROC-39) 내 정보', () => {
     expect(within(profile).queryByText(/님$/)).not.toBeInTheDocument();
   });
 
-  it('정보 수정은 내 정보 수정 화면으로 가는 링크이고, 로그아웃은 콜백을 부른다', () => {
+  it('로그아웃 버튼은 콜백을 부르고, 정보 수정 링크는 두지 않는다(사용자 결정, ROC-202 닫음)', () => {
     const onLogout = vi.fn();
     renderInRouter(<MyPage profile={PROFILE} orders={[]} onLogout={onLogout} />);
 
-    expect(screen.getByRole('link', { name: '정보 수정' })).toHaveAttribute('href', '/my/profile');
+    expect(screen.queryByText('정보 수정')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /정보 수정/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
     expect(onLogout).toHaveBeenCalledTimes(1);
   });

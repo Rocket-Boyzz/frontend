@@ -62,14 +62,11 @@ function ProfileCard({ profile, onLogout }: { profile: MyPageProfile; onLogout?:
         )}
         {summary && <p className="text-body-sm text-sub">{summary}</p>}
       </div>
-      <div className="flex gap-2">
-        <Link to={ROUTES.myProfile.path} className={buttonClassName({ size: 'sm' })}>
-          정보 수정
-        </Link>
-        <Button size="sm" onClick={onLogout}>
-          로그아웃
-        </Button>
-      </div>
+      {/* 정보 수정은 만들지 않기로 했다(사용자 결정, ROC-202 닫음: 기존 회원용 수정 API 없음). Figma도 로그아웃만 남았다. */}
+      {/* 모바일은 카드 안 아래 줄이라 늘어나지 않게 왼쪽에 붙이고, 데스크톱은 오른쪽 가운데다(Figma 108:1264·108:1396). */}
+      <Button size="sm" className="self-start xl:self-auto" onClick={onLogout}>
+        로그아웃
+      </Button>
     </section>
   );
 }
