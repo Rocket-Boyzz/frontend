@@ -74,7 +74,23 @@ describe('ROC-54 서버 응답 모양의 proposed로 대시보드 카드를 그�
 
     expect(screen.queryByRole('group', { name: /평균 대비/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/기존 22\.0%/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /^상품 간 비교/ })).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: '가격 위치 (중앙값 대비)' })).toBeInTheDocument();
+  });
+
+  it('ROC-59: 서버 응답으로 상품 간 비교 패널(이 상품·다른 테스트 상품 평균·기존 상품 평균)을 추이 아래에 그린다', async () => {
+    server = serveDashboardMetrics();
+    renderDashboard();
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+
+    const region = screen.getByRole('region', { name: /^상품 간 비교/ });
+    const panel = within(region);
+    expect(panel.getByText('다른 테스트 상품 평균')).toBeInTheDocument();
+    expect(panel.getByText('조회자 320명')).toBeInTheDocument();
+    expect(panel.getByText('조회자 1,450명')).toBeInTheDocument();
+    expect(screen.queryByText(/\d+개/)).not.toBeInTheDocument();
+    const trend = screen.getByRole('group', { name: '기간별 추이' });
+    expect(trend.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('ROC-59: 기존 평균 대비 카드는 서버 ratio·평균·판정을 그대로 보인다(다시 반올림하지 않는다)', async () => {

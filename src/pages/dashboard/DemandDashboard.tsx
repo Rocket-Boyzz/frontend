@@ -13,7 +13,9 @@ import {
   PERIOD_SELECT_ID,
 } from './DashboardProductBar';
 import { JudgementPill } from './DashboardSummary';
+import { ProductComparisonPanel } from './ProductComparisonPanel';
 import { RateText } from './RateText';
+import { Responsive } from './Responsive';
 import { SegmentPanels } from './SegmentPanels';
 import { TrendPanel } from './TrendPanel';
 import {
@@ -59,17 +61,6 @@ export interface DemandDashboardProps {
   /** 지표 조회 실패. 값이 있으면 오류 상태다. */
   error?: LoadError;
   onRetry?: () => void;
-}
-
-/** 데스크톱·모바일 문구가 다를 때(Figma 116:1935 · 123:2363). 모바일은 xl 미만. */
-function Responsive({ long, short }: { long: string; short?: string }) {
-  if (short === undefined || short === long) return <>{long}</>;
-  return (
-    <>
-      <span className="max-xl:hidden">{long}</span>
-      <span className="xl:hidden">{short}</span>
-    </>
-  );
 }
 
 /**
@@ -124,6 +115,7 @@ export function DemandDashboard(props: DemandDashboardProps) {
             )}
             <MetricCards metrics={metrics} unit={props.unit} />
             <TrendPanel metrics={metrics} unit={props.unit} />
+            <ProductComparisonPanel metrics={metrics} />
             <SegmentPanels metrics={metrics} />
           </>
         ) : (

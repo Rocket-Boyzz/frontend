@@ -1,0 +1,160 @@
+import { useId } from 'react';
+import { cx } from '../../components/ui/classNames';
+import { comparisonRateMax, percentOf } from './chartScale';
+import { formatCount, formatIntervalRange, formatRate } from './dashboardFormat';
+import { isSmallSample } from './dashboardGroups';
+import type { ProductMetrics, Ratio } from './dashboardTypes';
+import { RateText } from './RateText';
+import { Responsive } from './Responsive';
+
+/*
+ * SCR-023 상품 간 비교 · 같은 카테고리(ROC-59, FR-037·FR-038). 데스크톱은 Figma 117:2049(568×253, 막대 한 줄), 모바일은 123:2494(막대 위 머리글).
+ * 이 상품 / 다른 테스트 상품 평균 / 기존 상품 평균을 같은 전환율 축으로 그린다. 값은 응답 proposed.categoryBaseline이다(backend ADR 2026-11-04-dashboard-category-baseline).
+ *
+ * - 상품·기업 개수 "(N개)"는 그리지 않는다. 다른 기업 상품 수가 드러나서 backend·공통 ADR-050이 응답에서 뺐다(frontend ADR 2026-11-05-category-comparison-display).
+ * - 평균의 95% 구간은 서버가 주지 않아 그리지 않는다(Figma 117:2058의 "20.0~28.3%"). 이 상품 구간만 proposed.conversionInterval로 보인다.
+ * - 막대 축은 0~1로 고정하지 않는다. 평균 전환율은 1(100%)을 넘을 수 있다(chartScale.comparisonRateMax).
+ * - 소표본(조회자 30명 미만)은 값은 보이되 "표본 적음"을 붙이고 막대를 흐리게 둔다(FR-038, 추이 모바일 목록과 같은 규칙).
+ * - 비교할 값이 없으면(평균 null: 기존 상품 없음, testProducts null: 다른 기업이 적음) 그 줄은 "-"와 "비교 대상 없음"으로 둔다.
+ *   이유(다른 기업 수)를 밝히지 않는다. Figma에 이 상태 프레임이 없어 기존 토큰으로 만들었다.
+ */
+
+interface ComparisonRow {
+  key: 'self' | 'test' | 'existing';
+  label: string;
+  /** 모바일 머리글 문구(Figma 123:2502 "다른 테스트 평균"). 없으면 같은 문구 */
+  shortLabel?: string;
+  rate: Ratio | null;
+  uniqueViewers: number;
+  isSmall: boolean;
+  interval?: { lower: Ratio; upper: Ratio };
+}
+
+function buildRows(metrics: ProductMetrics): ComparisonRow[] | undefined {
+  const baseline = metrics.proposed?.categoryBaseline;
+  if (!baseline) return undefined;
+  const { testProducts } = baseline;
+  return [
+    {
+      key: 'self',
+      label: '이 상품',
+      rate: metrics.conversionRate,
+      uniqueViewers: metrics.core.uniqueViewers,
+      isSmall: isSmallSample(metrics.core),
+      interval: metrics.proposed?.conversionInterval,
+    },
+    {
+      key: 'test',
+      label: '다른 테스트 상품 평균',
+      shortLabel: '다른 테스트 평균',
+      rate: testProducts?.conversionRate ?? null,
+      uniqueViewers: testProducts?.uniqueViewers ?? 0,
+      isSmall: testProducts?.smallSample ?? false,
+    },
+    {
+      key: 'existing',
+      label: '기존 상품 평균',
+      rate: baseline.conversionRate,
+      uniqueViewers: baseline.uniqueViewers,
+      isSmall: baseline.smallSample,
+    },
+  ];
+}
+
+/** 막대 색: 이 상품은 point, 평균은 primary, 소표본은 흐리게(추이 모바일 목록의 소표본 막대와 같은 line2). */
+function fillClass(row: ComparisonRow): string {
+  if (row.isSmall) return 'bg-line2';
+  return row.key === 'self' ? 'bg-point' : 'bg-primary';
+}
+
+/** 데스크톱 값 옆 보조 글: "조회자 214명 · 27.2~39.7%", 소표본은 구간 대신 "표본 적음", 값이 없으면 "비교 대상 없음" */
+function desktopSub(row: ComparisonRow): string {
+  if (row.rate === null) return '비교 대상 없음';
+  const parts = [`조회자 ${formatCount(row.uniqueViewers)}`];
+  if (row.isSmall) parts.push('표본 적음');
+  else if (row.interval) parts.push(formatIntervalRange(row.interval));
+  return parts.join(' · ');
+}
+
+/** 모바일 머리글 값: "33.2% · 214명"(Figma 123:2499), 소표본은 "· 표본 적음", 값이 없으면 "- · 비교 대상 없음" */
+function mobileValue(row: ComparisonRow): string {
+  if (row.rate === null) return '- · 비교 대상 없음';
+  return `${formatRate(row.rate)} · ${formatCount(row.uniqueViewers)}${row.isSmall ? ' · 표본 적음' : ''}`;
+}
+
+const PANEL_CLASS =
+  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:col-start-2 xl:gap-3 xl:p-5';
+
+/**
+ * 상품 간 비교 패널. 응답에 categoryBaseline이 없으면(카테고리 없음·세부 카테고리 아님·기간이 운영 기간 밖) 그리지 않는다.
+ * 데스크톱은 퍼널과 한 줄 2열(Figma 117:2023, 간격 16)의 오른쪽 칸 자리다. 퍼널 패널은 이 작업 범위가 아니라 왼쪽 칸은 비어 있다.
+ */
+export function ProductComparisonPanel({ metrics }: { metrics: ProductMetrics }) {
+  const titleId = useId();
+  const rows = buildRows(metrics);
+  if (!rows) return null;
+  const axisMax = comparisonRateMax(Math.max(0, ...rows.map((row) => row.rate ?? 0)));
+
+  return (
+    <div className="xl:grid xl:grid-cols-2 xl:gap-4">
+      <section aria-labelledby={titleId} className={PANEL_CLASS}>
+        <h3 id={titleId} className="text-panel text-fg">
+          <Responsive long="상품 간 비교 · 같은 카테고리" short="상품 간 비교" />
+        </h3>
+        <p className="text-caption text-sub max-xl:hidden">
+          가상 구매 전환율(조회자 중 가상 구매자). 평균은 전체 구매자 ÷ 전체 조회자입니다.
+        </p>
+        <ul className="flex flex-col gap-2.5 xl:gap-3">
+          {rows.map((row) => (
+            <ComparisonBarRow key={row.key} row={row} axisMax={axisMax} />
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function ComparisonBarRow({ row, axisMax }: { row: ComparisonRow; axisMax: number }) {
+  const isSelf = row.key === 'self';
+  return (
+    <>
+      {/* 이 상품과 평균 줄 사이 구분선은 데스크톱에만 있다(Figma 117:2059). */}
+      {row.key === 'test' && (
+        <li role="presentation" aria-hidden="true" className="h-px bg-line3 max-xl:hidden" />
+      )}
+      <li
+        data-row={row.key}
+        className={cx(
+          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1',
+          'xl:grid-cols-[150px_minmax(0,1fr)_183px] xl:items-center xl:gap-x-2.5 xl:gap-y-0',
+          row.isSmall ? 'text-cap' : 'text-fg',
+        )}
+      >
+        <span className={cx(isSelf ? 'text-body-sm-strong' : 'text-body-sm')}>
+          <Responsive long={row.label} short={row.shortLabel} />
+        </span>
+        <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-[4px] bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5 xl:rounded-full">
+          {row.rate !== null && (
+            <span
+              data-testid="comparison-fill"
+              className={cx('block h-full rounded-[4px] xl:rounded-[5px]', fillClass(row))}
+              style={{ width: percentOf(Math.min(row.rate, axisMax), axisMax) }}
+            />
+          )}
+        </span>
+        <span className="col-start-2 row-start-1 xl:col-start-3">
+          {/* 데스크톱: 굵은 값 + 보조 글(Figma 117:2056). 모바일: "33.2% · 214명" 한 줄(123:2499) */}
+          <span className="flex flex-wrap items-center gap-x-1 max-xl:hidden">
+            <span className="text-body-sm-strong">
+              <RateText rate={row.rate} />
+            </span>
+            <span className="text-caption text-cap">{desktopSub(row)}</span>
+          </span>
+          <span className="text-body-sm-strong whitespace-nowrap xl:hidden">
+            {mobileValue(row)}
+          </span>
+        </span>
+      </li>
+    </>
+  );
+}

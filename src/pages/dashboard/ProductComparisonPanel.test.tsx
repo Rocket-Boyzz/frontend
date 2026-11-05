@@ -1,0 +1,207 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  MOCK_COMPANY_PRODUCTS,
+  MOCK_DASHBOARD_PERIODS,
+  mockProductMetrics,
+} from './dashboardMocks';
+import type { ProductMetrics, ProposedDashboardMetrics } from './dashboardTypes';
+import { ProductComparisonPanel } from './ProductComparisonPanel';
+
+/*
+ * ROC-59 SCR-023 상품 간 비교 · 같은 카테고리(Figma 117:2049 · 모바일 123:2494, FR-037·FR-038).
+ * 막대 길이는 Figma 값(이 상품 33.2%가 트랙의 83%, 즉 0~40% 축)과 맞춘다.
+ */
+
+const [FIRST] = MOCK_COMPANY_PRODUCTS;
+const [ALL] = MOCK_DASHBOARD_PERIODS;
+
+type Baseline = NonNullable<ProposedDashboardMetrics['categoryBaseline']>;
+
+function baseMetrics(): ProductMetrics {
+  return mockProductMetrics(FIRST.id, ALL, 'week')!;
+}
+
+function withBaseline(change: Partial<Baseline> | null, core?: Partial<ProductMetrics['core']>) {
+  const metrics = baseMetrics();
+  const proposed: ProposedDashboardMetrics = { ...metrics.proposed };
+  if (change === null) delete proposed.categoryBaseline;
+  else proposed.categoryBaseline = { ...proposed.categoryBaseline!, ...change };
+  return { ...metrics, core: { ...metrics.core, ...core }, proposed };
+}
+
+function panel() {
+  return within(screen.getByRole('region', { name: /^상품 간 비교/ }));
+}
+
+function row(key: 'self' | 'test' | 'existing') {
+  const element = screen
+    .getByRole('region', { name: /^상품 간 비교/ })
+    .querySelector(`[data-row="${key}"]`);
+  if (!element) throw new Error(`${key} 줄 없음`);
+  return within(element as HTMLElement);
+}
+
+function fillOf(key: 'self' | 'test' | 'existing') {
+  return screen
+    .getByRole('region', { name: /^상품 간 비교/ })
+    .querySelector(`[data-row="${key}"] [data-testid="comparison-fill"]`) as HTMLElement | null;
+}
+
+describe('ROC-59 상품 간 비교 패널: 정상', () => {
+  it('이 상품 / 다른 테스트 상품 평균 / 기존 상품 평균 세 줄을 순서대로 그린다', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    expect(screen.getAllByText('상품 간 비교 · 같은 카테고리').length).toBeGreaterThan(0);
+    const labels = [...screen.getByRole('region').querySelectorAll('[data-row]')].map((item) =>
+      item.getAttribute('data-row'),
+    );
+    expect(labels).toEqual(['self', 'test', 'existing']);
+    expect(row('self').getByText('이 상품')).toBeInTheDocument();
+    expect(row('test').getByText('다른 테스트 상품 평균')).toBeInTheDocument();
+    expect(row('existing').getByText('기존 상품 평균')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '가상 구매 전환율(조회자 중 가상 구매자). 평균은 전체 구매자 ÷ 전체 조회자입니다.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('값은 서버 값 그대로: 전환율·조회자 수·이 상품의 95% 구간(평균 구간은 서버가 주지 않아 없다)', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    expect(row('self').getByText('33.2%')).toBeInTheDocument();
+    expect(row('self').getByText('조회자 214명 · 27.2~39.7%')).toBeInTheDocument();
+    expect(row('test').getByText('18.0%')).toBeInTheDocument();
+    expect(row('test').getByText('조회자 320명')).toBeInTheDocument();
+    expect(row('existing').getByText('22.0%')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 1,450명')).toBeInTheDocument();
+  });
+
+  it('상품 개수 "(N개)"와 개수 대체 문구는 그리지 않는다(backend ADR·공통 ADR-050, frontend ADR 2026-11-05)', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    expect(screen.queryByText(/\d+개/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/상품 수|기업 수|N개/)).not.toBeInTheDocument();
+  });
+
+  it('모바일 머리글 값은 "33.2% · 214명"이고 다른 테스트 평균은 짧은 이름이다(Figma 123:2499·123:2502)', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    expect(row('self').getByText('33.2% · 214명')).toBeInTheDocument();
+    expect(row('test').getByText('다른 테스트 평균')).toBeInTheDocument();
+    expect(row('test').getByText('18.0% · 320명')).toBeInTheDocument();
+    expect(row('existing').getByText('22.0% · 1,450명')).toBeInTheDocument();
+  });
+
+  it('막대 길이는 0~40% 축(Figma: 33.2%→83%, 평균은 같은 축)이고 색은 이 상품 point·평균 primary다', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    expect(fillOf('self')).toHaveStyle({ width: '83%' });
+    expect(fillOf('test')).toHaveStyle({ width: '45%' });
+    expect(fillOf('existing')).toHaveStyle({ width: '55%' });
+    expect(fillOf('self')).toHaveClass('bg-point');
+    expect(fillOf('test')).toHaveClass('bg-primary');
+    expect(fillOf('existing')).toHaveClass('bg-primary');
+  });
+});
+
+describe('ROC-59 상품 간 비교 패널: 값이 없거나 적은 상태', () => {
+  it('categoryBaseline이 없으면(카테고리 없음·세부 카테고리 아님·기간이 운영 기간 밖) 패널을 그리지 않는다', () => {
+    render(<ProductComparisonPanel metrics={withBaseline(null)} />);
+
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    expect(screen.queryByText(/상품 간 비교/)).not.toBeInTheDocument();
+  });
+
+  it('다른 기업이 적어 testProducts가 null이면 그 줄은 "-"·"비교 대상 없음"이고 막대 없이 빈 트랙이다(이유·기업 수는 밝히지 않는다)', () => {
+    render(<ProductComparisonPanel metrics={withBaseline({ testProducts: null })} />);
+
+    expect(row('test').getByText('-')).toBeInTheDocument();
+    expect(row('test').getByText('비교 대상 없음')).toBeInTheDocument();
+    expect(fillOf('test')).toBeNull();
+    expect(row('existing').getByText('22.0%')).toBeInTheDocument();
+    expect(screen.queryByText(/기업|2곳/)).not.toBeInTheDocument();
+  });
+
+  it('비교할 기존 상품이 없으면(평균 null, 조회자 0, 소표본) 기존 상품 평균 줄이 "-"·"비교 대상 없음"이고 이 상품 줄은 그대로다', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          conversionRate: null,
+          uniqueViewers: 0,
+          smallSample: true,
+          ratio: null,
+          judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+          testProducts: null,
+        })}
+      />,
+    );
+
+    expect(row('existing').getByText('-')).toBeInTheDocument();
+    expect(row('existing').getByText('비교 대상 없음')).toBeInTheDocument();
+    expect(row('existing').getByText('- · 비교 대상 없음')).toBeInTheDocument();
+    expect(fillOf('existing')).toBeNull();
+    expect(row('self').getByText('33.2%')).toBeInTheDocument();
+    expect(fillOf('self')).toHaveStyle({ width: '83%' });
+    expect(screen.queryByText(/NaN|Infinity/)).not.toBeInTheDocument();
+  });
+
+  it('기존 상품 조회자가 30명 미만(소표본)이면 값은 그대로 보이고 "표본 적음"을 붙이며 막대를 흐리게 둔다(FR-038)', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({ conversionRate: 0.5, uniqueViewers: 12, smallSample: true })}
+      />,
+    );
+
+    expect(row('existing').getByText('50.0%')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 12명 · 표본 적음')).toBeInTheDocument();
+    expect(row('existing').getByText('50.0% · 12명 · 표본 적음')).toBeInTheDocument();
+    expect(fillOf('existing')).toHaveClass('bg-line2');
+    expect(fillOf('self')).toHaveClass('bg-point');
+  });
+
+  it('이 상품 조회자가 30명 미만이면 이 상품 줄에 "표본 적음"을 붙이고 구간 대신 보인다', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({}, { uniqueViewers: 23, smallSample: true })}
+      />,
+    );
+
+    expect(row('self').getByText('조회자 23명 · 표본 적음')).toBeInTheDocument();
+    expect(fillOf('self')).toHaveClass('bg-line2');
+    expect(panel().queryByText(/27\.2~39\.7%/)).not.toBeInTheDocument();
+  });
+
+  it('다른 테스트 상품 평균이 소표본이어도 값과 표본 적음을 보인다', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          testProducts: { conversionRate: 0.3, uniqueViewers: 8, smallSample: true },
+        })}
+      />,
+    );
+
+    expect(row('test').getByText('조회자 8명 · 표본 적음')).toBeInTheDocument();
+  });
+});
+
+describe('ROC-59 상품 간 비교 패널: 전환율이 1(100%)을 넘을 때', () => {
+  it('평균이 150%여도 축을 0~1로 고정하지 않고 막대가 트랙을 넘지 않는다', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          conversionRate: 1.5,
+          testProducts: { conversionRate: 2, uniqueViewers: 40, smallSample: false },
+        })}
+      />,
+    );
+
+    expect(row('existing').getByText('150.0%')).toBeInTheDocument();
+    expect(row('test').getByText('200.0%')).toBeInTheDocument();
+    // 축 끝은 200%(0.5 단위로 올림)
+    expect(fillOf('test')).toHaveStyle({ width: '100%' });
+    expect(fillOf('existing')).toHaveStyle({ width: '75%' });
+    expect(fillOf('self')).toHaveStyle({ width: '16.6%' });
+  });
+});
