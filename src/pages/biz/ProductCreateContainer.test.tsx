@@ -10,6 +10,8 @@ import {
   CREATE_ROUTE_DRAFT_STORAGE_KEY,
   IDEA_ANALYSIS_STORAGE_KEY,
   IDEA_DRAFT_STORAGE_KEY,
+  IDEA_JOB_STORAGE_KEY,
+  loadIdeaAnalysis,
 } from './ideaAnalysisStorage';
 import { MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
 import type { IdeaAnalysisJob, IdeaAnalysisResult } from './ideaAnalysisTypes';
@@ -123,6 +125,10 @@ interface ApiOverrides {
   createDraft?: ReplyOverride<[MockApiCall]>;
   revision?: ReplyOverride<[MockApiCall]>;
   submit?: ReplyOverride<[MockApiCall]>;
+  /** POST /idea-analyses(1차 분석 접수, ROC-42) */
+  ideaSubmit?: ReplyOverride<[MockApiCall]>;
+  /** GET /ai-jobs/{jobId}(작업 조회, ROC-42) */
+  aiJob?: ReplyOverride<[MockApiCall]>;
 }
 
 /** 기업 화면이 부르는 API를 가짜 서버로 대신한다. 테스트가 끝나면 afterEach가 되돌린다. */
@@ -141,6 +147,10 @@ function installApi(overrides: ApiOverrides = {}) {
       const id = Number(stats[1]);
       return overrides.priceStats?.(id) ?? { status: 200, data: priceStatsBody(id) };
     }
+    if (method === 'POST' && url === '/idea-analyses')
+      return overrides.ideaSubmit?.(call) ?? 'no-response';
+    if (method === 'GET' && url.startsWith('/ai-jobs/'))
+      return overrides.aiJob?.(call) ?? 'no-response';
     if (method === 'POST' && url === '/product-images') {
       return overrides.upload?.(call) ?? { status: 201, data: IMAGE_BODY };
     }
@@ -1381,5 +1391,323 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(POST /product-drafts/{id}/subm
       (call) => call.method === 'POST' && call.url === '/product-drafts',
     );
     expect(creates).toHaveLength(2);
+  });
+});
+
+describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses · GET /ai-jobs/{jobId})', () => {
+  const ACCEPTED_BODY = {
+    jobId: 'job-1',
+    type: 'idea_analysis',
+    status: 'CREATED',
+    statusUrl: '/api/v1/ai-jobs/job-1',
+  };
+  const RUNNING_BODY = {
+    jobId: 'job-1',
+    type: 'idea_analysis',
+    status: 'RUNNING',
+    traceId: 'run-1',
+  };
+  const COMPLETED_BODY = {
+    ...RUNNING_BODY,
+    status: 'COMPLETED',
+    result: { ...MOCK_IDEA_ANALYSIS_RESULT, traceId: undefined },
+  };
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  function agentChips() {
+    return screen.getAllByRole('listitem').map((item) => item.textContent ?? '');
+  }
+
+  it('ideaAnalysisApi를 넘기지 않으면 실제 API를 부른다(목을 쓰지 않는다): 접수 → 2초마다 조회 → 완료하면 SCR-018', async () => {
+    vi.useFakeTimers();
+    const jobs = [RUNNING_BODY, RUNNING_BODY, COMPLETED_BODY];
+    const server = installApi({
+      ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
+      aiJob: () => ({ status: 200, data: jobs.shift() }),
+    });
+    const { container } = renderContainer(<ProductCreateContainer />);
+
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), {
+      target: { value: '매콤 닭가슴살 컵밥' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await advance(0);
+
+    const submit = server.calls.find((call) => call.url === '/idea-analyses');
+    expect(submit).toMatchObject({ method: 'POST', body: { oneLiner: '매콤 닭가슴살 컵밥' } });
+    expect(server.calls.some((call) => call.url === '/ai-jobs/job-1')).toBe(false);
+
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+    expect(server.calls.filter((call) => call.url === '/ai-jobs/job-1')).toHaveLength(1);
+    expect(container.querySelector('[data-screen-id="SCR-017"]')).toBeInTheDocument();
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+    expect(container.querySelector('[data-screen-id="SCR-017"]')).toBeInTheDocument();
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+
+    expect(server.calls.filter((call) => call.url === '/ai-jobs/job-1')).toHaveLength(3);
+    expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
+    // 실행 ID는 작업 응답의 traceId를 결과에 붙인 값이다.
+    expect(JSON.parse(window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY) ?? 'null')).toEqual({
+      ...MOCK_IDEA_ANALYSIS_RESULT,
+      traceId: 'run-1',
+    });
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
+  });
+
+  it('분석 중에는 서버가 알려 주는 만큼만 보인다: 접수만 됐으면 모두 대기, RUNNING이면 모두 진행 중이고 완료로 바꾸지 않는다', async () => {
+    vi.useFakeTimers();
+    installApi({
+      ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
+      aiJob: () => ({ status: 200, data: RUNNING_BODY }),
+    });
+    renderContainer(<ProductCreateContainer />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: '컵밥' } });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await advance(0);
+
+    expect(agentChips().filter((text) => text.startsWith('대기'))).toHaveLength(3);
+
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+    await advance(AI_JOB_POLL_INTERVAL_MS * 5);
+
+    const chips = agentChips();
+    expect(chips.filter((text) => text.startsWith('진행 중'))).toHaveLength(3);
+    expect(chips.some((text) => text.startsWith('완료'))).toBe(false);
+    expect(screen.getByText(/실행 ID run-1/)).toBeInTheDocument();
+  });
+
+  it('분석 중에는 다시 시작할 수 없다(서버가 중복 요청을 막지 않는다)', async () => {
+    vi.useFakeTimers();
+    const server = installApi({
+      ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
+      aiJob: () => ({ status: 200, data: RUNNING_BODY }),
+    });
+    renderContainer(<ProductCreateContainer />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: '컵밥' } });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await advance(0);
+
+    const button = screen.getByRole('button', { name: '분석 중…' });
+    expect(button).toBeDisabled();
+    fireEvent.submit(screen.getByRole('form', { name: '아이디어 입력' }));
+    await advance(0);
+
+    expect(server.calls.filter((call) => call.url === '/idea-analyses')).toHaveLength(1);
+  });
+
+  it.each([
+    [400, 'ONE_LINER_REQUIRED', /한 줄 소개를 입력해야/, undefined],
+    [
+      400,
+      'INVALID_INPUT',
+      /200자까지/,
+      { fields: [{ field: 'oneLiner', reason: '200자 이하여야 합니다.' }] },
+    ],
+    [503, 'AI_UNAVAILABLE', /서버와 연결하지 못했어요/, undefined],
+    [500, 'INTERNAL_ERROR', /서버에서 문제가 생겨/, undefined],
+    [403, 'FORBIDDEN', /접근 권한이 없습니다/, undefined],
+  ])(
+    '접수 %i %s는 안내를 보이고 조회·작업 보관 없이 다시 시도할 수 있다',
+    async (status, code, message, details) => {
+      vi.useFakeTimers();
+      const server = installApi({
+        ideaSubmit: () => ({
+          status,
+          data: errorBody(
+            code,
+            code === 'FORBIDDEN' ? '접근 권한이 없습니다.' : '서버 문구',
+            details,
+          ),
+        }),
+      });
+      renderContainer(<ProductCreateContainer />);
+      fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: '컵밥' } });
+      fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+      await advance(0);
+
+      expect(screen.getByText(message)).toBeInTheDocument();
+      expect(screen.getByText('req_test')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '다시 시도' })).toBeEnabled();
+      await advance(AI_JOB_POLL_INTERVAL_MS);
+      expect(server.calls.some((call) => call.url.startsWith('/ai-jobs/'))).toBe(false);
+      expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
+    },
+  );
+
+  it('작업 FAILED는 실행 ID와 함께 보이고 다시 시도·바로 만들기로 갈 수 있다', async () => {
+    vi.useFakeTimers();
+    installApi({
+      ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
+      aiJob: () => ({
+        status: 200,
+        data: {
+          ...RUNNING_BODY,
+          status: 'FAILED',
+          error: { code: 'WAIT_EXPIRED', message: 'x', details: { traceId: 'run-failed' } },
+        },
+      }),
+    });
+    renderContainer(<ProductCreateContainer />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: '컵밥' } });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await advance(0);
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+
+    expect(screen.getByText(/네이버 조회 결과를 제때 받지 못해/)).toBeInTheDocument();
+    expect(screen.getByText('run-failed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '상품 페이지 바로 만들기' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeEnabled();
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
+  });
+
+  it('새로고침한 뒤에는 보관한 jobId로 접수 없이 조회를 이어 가고, 한 줄 소개를 채운 채 분석 중으로 보인다', async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem(
+      IDEA_JOB_STORAGE_KEY,
+      JSON.stringify({
+        jobId: 'job-1',
+        oneLiner: '이어 가는 소개',
+        startedAt: '2026-11-05T01:00:00.000Z',
+      }),
+    );
+    const jobs = [RUNNING_BODY, COMPLETED_BODY];
+    const server = installApi({ aiJob: () => ({ status: 200, data: jobs.shift() }) });
+    const { container } = renderContainer(<ProductCreateContainer />);
+    await advance(0);
+
+    expect(server.calls.some((call) => call.url === '/idea-analyses')).toBe(false);
+    expect(server.calls.filter((call) => call.url === '/ai-jobs/job-1')).toHaveLength(1);
+    expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue('이어 가는 소개');
+    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+
+    expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
+    expect(loadIdeaAnalysis()?.oneLiner).toBe(MOCK_IDEA_ANALYSIS_RESULT.oneLiner);
+  });
+
+  it('보관한 작업이 만료돼 404면 안내를 보이고 보관을 지운 뒤 같은 소개로 다시 시도할 수 있다', async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem(
+      IDEA_JOB_STORAGE_KEY,
+      JSON.stringify({
+        jobId: 'job-1',
+        oneLiner: '이어 가는 소개',
+        startedAt: '2026-11-05T01:00:00.000Z',
+      }),
+    );
+    const server = installApi({
+      aiJob: () => ({
+        status: 404,
+        data: errorBody('JOB_NOT_FOUND', '작업이 없거나 보관 기간이 지났습니다.'),
+      }),
+      ideaSubmit: () => ({ status: 202, data: { ...ACCEPTED_BODY, jobId: 'job-2' } }),
+    });
+    renderContainer(<ProductCreateContainer />);
+    await advance(0);
+
+    expect(screen.getByText(/진행 중이던 분석을 찾을 수 없어요/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '상품 페이지 바로 만들기' })).toBeInTheDocument();
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
+    expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue('이어 가는 소개');
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    await advance(0);
+
+    expect(server.calls.find((call) => call.url === '/idea-analyses')).toMatchObject({
+      body: { oneLiner: '이어 가는 소개' },
+    });
+    expect(JSON.parse(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY) ?? 'null')).toMatchObject({
+      jobId: 'job-2',
+    });
+  });
+
+  it('다른 기업의 작업이라 403 FORBIDDEN_COMPANY면 현재 계정으로 볼 수 없다고 안내하고 보관을 지운다', async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem(
+      IDEA_JOB_STORAGE_KEY,
+      JSON.stringify({ jobId: 'job-1', oneLiner: '소개', startedAt: '2026-11-05T01:00:00.000Z' }),
+    );
+    installApi({
+      aiJob: () => ({
+        status: 403,
+        data: errorBody('FORBIDDEN_COMPANY', '다른 기업의 데이터에는 접근할 수 없습니다.'),
+      }),
+    });
+    renderContainer(<ProductCreateContainer />);
+    await advance(0);
+
+    expect(screen.getByText(/현재 계정으로 볼 수 없어요/)).toBeInTheDocument();
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
+  });
+
+  it('분석 중에 연결이 잠깐 끊겨도 화면은 분석 중으로 남고 다시 연결되면 완료까지 간다', async () => {
+    vi.useFakeTimers();
+    const replies: MockApiReply[] = ['network-error', { status: 200, data: COMPLETED_BODY }];
+    installApi({
+      ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
+      aiJob: () => replies.shift(),
+    });
+    const { container } = renderContainer(<ProductCreateContainer />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: '컵밥' } });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await advance(0);
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+
+    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(container.querySelector('[data-screen-id="SCR-017"]')).toBeInTheDocument();
+
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+
+    expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
+  });
+
+  it('분석 중에 바로 만들기 탭으로 가면 분석을 그만두고 보관을 지운다', async () => {
+    vi.useFakeTimers();
+    const server = installApi({
+      ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
+      aiJob: () => ({ status: 200, data: RUNNING_BODY }),
+    });
+    renderContainer(<ProductCreateContainer />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: '컵밥' } });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await advance(0);
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    await advance(AI_JOB_POLL_INTERVAL_MS * 3);
+
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
+    expect(server.calls.some((call) => call.url.startsWith('/ai-jobs/'))).toBe(false);
+  });
+
+  it('페이지를 떠나면 조회를 멈추되 보관은 남겨, 돌아오면 이어서 조회한다', async () => {
+    vi.useFakeTimers();
+    const server = installApi({
+      ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
+      aiJob: () => ({ status: 200, data: RUNNING_BODY }),
+    });
+    const first = renderContainer(<ProductCreateContainer />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: '컵밥' } });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await advance(0);
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+    first.unmount();
+    const callsAfterLeave = server.calls.length;
+    await advance(AI_JOB_POLL_INTERVAL_MS * 3);
+    expect(server.calls).toHaveLength(callsAfterLeave);
+    expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).not.toBeNull();
+
+    renderContainer(<ProductCreateContainer />);
+    await advance(0);
+
+    expect(server.calls).toHaveLength(callsAfterLeave + 1);
+    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
   });
 });

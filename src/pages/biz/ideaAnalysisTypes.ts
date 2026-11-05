@@ -16,6 +16,12 @@ export type AiJobStatus = 'CREATED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
 export const IDEA_ANALYSIS_ERROR_CODES = {
   /** 400 · 접수 응답. 한 줄 소개가 비었다. */
   oneLinerRequired: 'ONE_LINER_REQUIRED',
+  /** 400 · 접수 응답. 한 줄 소개가 200자를 넘었다(details.fields의 oneLiner). */
+  invalidInput: 'INVALID_INPUT',
+  /** 404 · 작업 조회. 작업이 없거나 보관 기간이 지났다(서버 재시작 포함). */
+  jobNotFound: 'JOB_NOT_FOUND',
+  /** 403 · 작업 조회. 다른 기업이 만든 작업이다. */
+  forbiddenCompany: 'FORBIDDEN_COMPANY',
   /** 작업 FAILED. 가공식품 안에서 맞는 소분류·외부 분류 코드를 찾지 못했다. */
   categoryUnmapped: 'CATEGORY_UNMAPPED',
   /** 작업 FAILED. LLM 호출 설정·오류로 분류나 요소 분해를 끝내지 못했다. details.traceId가 있을 수 있다. */

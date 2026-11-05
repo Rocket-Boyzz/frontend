@@ -4,7 +4,7 @@ import { cx } from '../../components/ui/classNames';
 import { AgentRow } from './AgentRow';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
-import { draftSavedText, ideaErrorMessage } from './ideaAnalysisText';
+import { draftSavedText, ideaErrorMessage, ONE_LINER_REQUIRED_MESSAGE } from './ideaAnalysisText';
 import {
   type AiJobError,
   type AnalysisAgentKey,
@@ -13,7 +13,6 @@ import {
 } from './ideaAnalysisTypes';
 
 const SCREEN_ID = 'SCR-017';
-const ONE_LINER_REQUIRED_MESSAGE = '한 줄 소개를 입력해야 분석을 시작할 수 있어요.';
 
 /** 1차 분석에서 확인하는 것(Figma 171:2948). 가격 참고는 중앙값·25~75% 구간이다(공통 ADR-035). */
 const AGENTS: ReadonlyArray<{ key: AnalysisAgentKey; name: string; description: string }> = [

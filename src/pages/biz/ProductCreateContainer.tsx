@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/apiError';
 import {
   CATEGORIES_QUERY_KEY,
@@ -8,16 +8,17 @@ import {
   getCategories,
   getCategoryPriceStats,
 } from '../../api/categories';
+import { ideaAnalysisApi as defaultIdeaAnalysisApi } from '../../api/ideaAnalyses';
 import { createProductDraft, saveProductRevision } from '../../api/productDrafts';
 import { createSubmitAttempts } from '../../api/productSubmitAttempts';
 import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
 import type { CreateRoute } from './createFlow';
 import { IdeaInputPage, type IdeaInputAnalysis } from './IdeaInputPage';
-import { createMockIdeaAnalysisApi, mockAgentStatuses } from './ideaAnalysisMocks';
 import {
   discardProductRouteSwitchDraft,
   loadIdeaAnalysis,
+  loadIdeaJob,
   loadInitialOneLiner,
   saveIdeaAnalysis,
   saveIdeaDraft,
@@ -26,6 +27,7 @@ import {
 } from './ideaAnalysisStorage';
 import {
   agentStatusesForError,
+  agentStatusesForRunning,
   loadedAnalysisNotice,
   productDraftRestoredText,
   toProductPrefill,
@@ -67,7 +69,7 @@ function toIdeaInputAnalysis(state: IdeaAnalysisState): IdeaInputAnalysis {
     case 'running':
       return {
         status: 'running',
-        agents: mockAgentStatuses(state.runningPollCount),
+        agents: agentStatusesForRunning(state.jobStatus),
         ...(state.traceId && { traceId: state.traceId }),
       };
     case 'failed':
@@ -94,14 +96,15 @@ function toPriceReferenceOf(
 }
 
 export interface ProductCreateContainerProps {
-  /** 1차 분석 접수·작업 조회. 기본은 목(ROC-41). ROC-42에서 실제 API로 바꾼다. */
+  /** 1차 분석 접수·작업 조회. 기본은 실제 API(src/api/ideaAnalyses.ts)다. 테스트·미리보기만 바꿔 넣는다. */
   ideaAnalysisApi?: IdeaAnalysisApi;
 }
 
 /**
- * 상품 생성 도우미(/biz/create, SCR-017~021) 화면 연결. 1차 분석은 아직 목(ROC-42), 상품 작성(SCR-019)은 실제 API(ROC-44)다.
+ * 상품 생성 도우미(/biz/create, SCR-017~021) 화면 연결. 1차 분석(ROC-42)과 상품 작성(SCR-019, ROC-44)은 실제 API를 부른다.
  * - 시작 방식: 1차 아이디어 사전 분석(기본, SCR-017 → 018 → 019) / 2차 바로 만들기(SCR-019)
- * - 1차 분석: POST 접수 + GET /api/v1/ai-jobs/{jobId} 2초 조회(ROC-42. ideaAnalysisApi만 바꿈)
+ * - 1차 분석: POST /idea-analyses 접수 + GET /ai-jobs/{jobId} 2초 조회(ROC-42). 조회 중인 작업은 naeil.biz.ideaJob에 보관해
+ *   화면을 다시 열면(새로고침 포함) 그 jobId로 이어 조회한다. 네이버 조회가 작업 조회로 진행돼 조회가 멈추면 30분 뒤 WAIT_EXPIRED가 된다.
  * - 1차 결과: 브라우저(localStorage)에만 두고 SCR-019 분류·키워드 칸에 채운다(ADR-007)
  * - 시작 방식 탭을 바꾸면 한 줄 소개·SCR-019 텍스트·선택 입력을 자동으로 담고 돌아오면 채운다. 이미지는 지운다.
  *   (저장소 ADR 2026-11-03-idea-analysis-storage-and-start-route)
@@ -113,11 +116,11 @@ export interface ProductCreateContainerProps {
  * - 임시 저장은 브라우저(naeil.biz.productDraft)에만 두고, 바로 만들기를 열 때 채운다(탭 전환 자동 보관이 있으면 그것이 먼저).
  */
 export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContainerProps) {
-  const [mockApi] = useState(createMockIdeaAnalysisApi);
-  const analysis = useIdeaAnalysis(ideaAnalysisApi ?? mockApi);
+  const analysis = useIdeaAnalysis(ideaAnalysisApi ?? defaultIdeaAnalysisApi);
   const [route, setRoute] = useState<CreateRoute>('idea');
   const [ideaStage, setIdeaStage] = useState<IdeaStage>('input');
-  const [oneLiner, setOneLiner] = useState(() => loadInitialOneLiner());
+  // 이어 조회할 작업이 있으면 그 작업을 접수한 한 줄 소개를 채운다(분석 중에는 입력칸이 읽기 전용이다).
+  const [oneLiner, setOneLiner] = useState(() => loadIdeaJob()?.oneLiner ?? loadInitialOneLiner());
   const [draftSavedAt, setDraftSavedAt] = useState<string>();
   const [ideaResult, setIdeaResult] = useState<IdeaAnalysisResult | null>(null);
   // 지금 SCR-019의 처음 값과, 1차 결과로 시작한 SCR-019의 처음 값(탭을 바꿨다 돌아올 때 다시 쓴다).
@@ -163,6 +166,31 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
     heading.focus({ preventScroll: true });
   }, [screenKey]);
+
+  /**
+   * 분석이 끝났으면 결과를 화면에 두고 브라우저에도 저장한 뒤 SCR-018로 간다(저장에 실패해도 화면은 이 값을 쓴다).
+   * 새 분석이 이전 결과를 덮어쓰고, 로그아웃하면 지운다(clearIdeaAnalysisStorage). 실패·취소(null)이면 SCR-017에 머문다.
+   * 화면 상태를 바꾸는 함수뿐이라 처음 열 때 이어 조회하는 효과가 의존성 경고 없이 쓸 수 있게 useCallback으로 둔다.
+   */
+  const showAnalysisResult = useCallback((result: IdeaAnalysisResult | null) => {
+    if (!result) return;
+    ideaResultRef.current = result;
+    setIdeaResult(result);
+    saveIdeaAnalysis(result);
+    setIdeaStage('result');
+  }, []);
+
+  /*
+   * 화면을 처음 열 때 조회하던 1차 분석이 있으면 이어 간다(새로고침·다른 화면에서 돌아옴).
+   * 네이버 조회는 작업 조회가 와야 진행돼, 조회를 멈춘 채 30분이 지나면 작업이 WAIT_EXPIRED로 끝난다.
+   * resume은 안정된 함수라 이 효과는 화면을 처음 그릴 때만 돈다(StrictMode의 두 번째 실행은 첫 실행을 대신한다).
+   */
+  const { resume } = analysis;
+  useEffect(() => {
+    const saved = loadIdeaJob();
+    if (!saved) return;
+    void resume(saved).then(showAnalysisResult);
+  }, [resume, showAnalysisResult]);
 
   // 고른 소분류의 가격 참고. 고른 소분류에서 계산할 수 있어 상태로 따로 두지 않는다.
   const priceStatsQuery = useQuery({
@@ -241,19 +269,8 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     }
   }
 
-  /** 화면의 결과를 바꾸고 브라우저에도 저장한다. 저장에 실패해도 화면은 이 값을 쓴다. */
-  function updateIdeaResult(next: IdeaAnalysisResult) {
-    ideaResultRef.current = next;
-    setIdeaResult(next);
-    // 새 분석이 이전 결과를 덮어쓴다. 로그아웃하면 지운다(clearIdeaAnalysisStorage).
-    saveIdeaAnalysis(next);
-  }
-
   async function handleStart(text: string) {
-    const result = await analysis.start(text);
-    if (!result) return;
-    updateIdeaResult(result);
-    setIdeaStage('result');
+    showAnalysisResult(await analysis.start(text));
   }
 
   function handleSaveDraft() {

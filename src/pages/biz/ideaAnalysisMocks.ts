@@ -22,7 +22,8 @@ import type {
 import type { PriceStatsResponse } from './productCreateTypes';
 
 /*
- * ROC-197 목데이터. API를 부르지 않고 화면만 그리기 위한 값이며, ROC-42에서 실제 호출로 바꾸고 이 파일을 지운다.
+ * ROC-197 목데이터. API를 부르지 않고 화면만 그리기 위한 값이다. 테스트와 화면 상태 미리보기(/__dev/screens)에서만 쓰고,
+ * 운영 경로(ProductCreateContainer)는 ROC-42부터 실제 API(src/api/ideaAnalyses.ts)를 부른다.
  * 모양은 ai 저장소 develop의 1차 분석 결과(idea_analysis·trend 그래프)와 backend가 더하는 oneLiner·priceStats다.
  * 값·문장은 Figma SCR-018(172:3147 기본 · 172:3362 일부 결과 없음 · 486:4428 템플릿 문장) 예시를 옮겼고,
  * 트러플 주별 지수는 ai 저장소 tests/fixtures/trend/realistic.json 실측값이다. 나머지 주별 지수는 Figma 평균·앞뒤 4주 값에 맞춘 임의 값이다.
@@ -925,9 +926,9 @@ const ALL_WAITING: AnalysisAgentStatuses = {
 };
 
 /**
- * 실행 중 단계 표시(목). API는 작업 전체 상태 하나만 주므로, 목에서는 RUNNING 응답을 받은 횟수로 단계를 나눈다.
+ * 실행 중 단계 표시(목, Figma 171:3105 미리보기·목 흐름용). 목에서는 RUNNING 응답을 받은 횟수로 단계를 나눈다.
  * 1번째: 분류 진행 중 / 2번째: 분류 완료·가격 진행 중(Figma 171:3105) / 3번째부터: 트렌드 진행 중.
- * 실제 연동(ROC-42)에서 단계별 상태를 받지 못하면 이 함수 대신 실행 중 표시 방식을 정해야 한다.
+ * 실제 API는 작업 전체 상태 하나만 주므로 운영 화면은 이 함수를 쓰지 않고 agentStatusesForRunning(ideaAnalysisText.ts)을 쓴다.
  */
 export function mockAgentStatuses(runningPollCount: number): AnalysisAgentStatuses {
   if (runningPollCount <= 0) return ALL_WAITING;
