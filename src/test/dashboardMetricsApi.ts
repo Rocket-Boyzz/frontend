@@ -62,7 +62,45 @@ function wireSampleJudgement(uniqueViewers: number): { judgement: Judgement; lab
   };
 }
 
-/** 서버가 늘 주는 판정 카드 3장(sample → trend → target). category·price는 서버가 주지 않는다. */
+/** 서버가 가격 먼저 점검으로 보는 가격 차이 기준(rocket.dashboard.price-check-diff-rate 기본값, ADR-029 제안). */
+const PRICE_CHECK_DIFF_RATE = 0.15;
+
+const HELD: Judgement = { code: 'insufficient', tone: 'neutral', label: '판정 보류' };
+
+/** 판정 카드 category: categoryBaseline이 없으면(null) 비교할 수 없어 판정 보류다. 문구는 서버 임시 문구다. */
+function wireCategoryCard(proposed: ProposedDashboardMetrics): ServerJudgement {
+  const judgement = proposed.categoryBaseline?.judgement ?? HELD;
+  return {
+    key: 'category',
+    label: '카테고리 대비 반응',
+    judgement,
+    basis:
+      judgement.code === 'insufficient'
+        ? '비교 기준이 부족해 판정하지 않습니다.'
+        : '이 상품 전환율의 95% 구간을 같은 카테고리 기존 상품 평균과 비교했습니다.',
+  };
+}
+
+/** 판정 카드 price: category가 낮음이고 가격 차이가 기준 이상이면 가격 먼저 점검. category 보류나 가격 위치 없음은 판정 보류. */
+function wirePriceCard(proposed: ProposedDashboardMetrics): ServerJudgement {
+  const category = proposed.categoryBaseline?.judgement.code;
+  const price = proposed.pricePosition;
+  let judgement: Judgement = HELD;
+  if (category !== undefined && category !== 'insufficient' && price) {
+    judgement =
+      category === 'lower' && price.diffRate >= PRICE_CHECK_DIFF_RATE
+        ? { code: 'check_price', tone: 'caution', label: '가격 먼저 점검' }
+        : { code: 'no_signal', tone: 'neutral', label: '점검 신호 없음' };
+  }
+  return {
+    key: 'price',
+    label: '가격 검토 방향',
+    judgement,
+    basis: '카테고리 대비 반응과 카테고리 중앙값 대비 가격 차이로 정했습니다.',
+  };
+}
+
+/** 서버가 늘 주는 판정 카드 5장(sample → category → trend → target → price). */
 function wireJudgements(
   metrics: ProductMetrics,
   proposed: ProposedDashboardMetrics,
@@ -83,6 +121,7 @@ function wireJudgements(
       judgement: sample,
       basis: `고른 기간의 고유 조회자 ${uniqueViewers}명입니다.`,
     },
+    wireCategoryCard(proposed),
     {
       key: 'trend',
       label: '기간 추이',
@@ -95,12 +134,13 @@ function wireJudgements(
       judgement: target,
       basis: groups.length > 0 ? groups.join(', ') : '고객군별 결론을 내리지 않습니다.',
     },
+    wirePriceCard(proposed),
   ];
 }
 
 /**
  * 목 지표(ADR-040 제안 모양)를 서버가 실제로 보내는 proposed 모양으로 바꾼다(backend ProductMetricsResponse.Proposed):
- * impression은 uniqueImpressed, 판정에는 code, 가격 위치에는 단위가 있고, categoryBaseline·판정 카드 category·price는 없다.
+ * impression은 uniqueImpressed, 판정에는 code, 가격 위치에는 단위가 있고, 판정 카드는 category·price까지 5장이다.
  * 계산할 수 없는 블록은 키를 두고 null이다. 추이·고객군 구간은 조회자 0명 칸을 lower·upper null로 낸다.
  */
 function wireProposed(metrics: ProductMetrics): unknown {
@@ -114,6 +154,7 @@ function wireProposed(metrics: ProductMetrics): unknown {
     conversionInterval: proposed.conversionInterval ?? null,
     previous: proposed.previous ?? null,
     impression: proposed.impression ?? null,
+    categoryBaseline: proposed.categoryBaseline ?? null,
     pricePosition: proposed.pricePosition ?? null,
     sample: { judgement, label, shortLabel: judgement.label },
     trendIntervals: metrics.trend.map((point) => ({

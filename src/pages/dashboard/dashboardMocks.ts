@@ -119,7 +119,17 @@ interface MockBase {
   purchases: number;
   views: number;
   impressionViewers: number;
-  baseline?: { categoryName: string; conversionRate: number };
+  /**
+   * 같은 세부 카테고리 비교 값(backend categoryBaseline). 없으면 응답의 categoryBaseline이 null인 상품(카테고리 없음 등)이다.
+   * conversionRate가 null이면 비교할 기존 상품이 없는 상태다. 소표본 여부·ratio·판정은 값에서 계산한다.
+   */
+  baseline?: {
+    categoryName: string;
+    conversionRate: number | null;
+    uniqueViewers: number;
+    /** 다른 기업 테스트 상품 평균. null이면 다른 기업이 2곳 미만이다. */
+    testProducts: { conversionRate: number | null; uniqueViewers: number } | null;
+  };
   pricePosition?: ProposedDashboardMetrics['pricePosition'];
   /**
    * 추이 칸 [고유 조회자, 고유 구매자]를 직접 정할 때. 주별은 진열한 주(월요일)부터, 일별은 진열한 날부터 차례로 둔다.
@@ -150,7 +160,12 @@ const BASES: Record<string, MockBase> = {
     purchases: 81,
     views: 268,
     impressionViewers: 780,
-    baseline: { categoryName: '비빔면', conversionRate: 0.22 },
+    baseline: {
+      categoryName: '비빔면',
+      conversionRate: 0.22,
+      uniqueViewers: 640,
+      testProducts: { conversionRate: 0.239, uniqueViewers: 402 },
+    },
     pricePosition: { ...MOCK_PRICE_POSITION },
   },
   [MOCK_COMPANY_PRODUCTS[1].id]: {
@@ -159,7 +174,13 @@ const BASES: Record<string, MockBase> = {
     purchases: 19,
     views: 120,
     impressionViewers: 410,
-    baseline: { categoryName: '쿠키', conversionRate: 0.21 },
+    // 다른 기업 테스트 상품이 2곳 미만이라 testProducts가 null이다.
+    baseline: {
+      categoryName: '쿠키',
+      conversionRate: 0.21,
+      uniqueViewers: 860,
+      testProducts: null,
+    },
     // 가격 위치는 비워 "카드 일부 없음" 모양을 보인다(해당 카드를 그리지 않음).
   },
   [MOCK_COMPANY_PRODUCTS[2].id]: {
@@ -176,7 +197,13 @@ const BASES: Record<string, MockBase> = {
     purchases: 6,
     views: 29,
     impressionViewers: 125,
-    baseline: { categoryName: '막국수', conversionRate: 0.22 },
+    // 기존 상품 조회자가 30명 미만(소표본)이라 값은 오고 판정만 보류한다.
+    baseline: {
+      categoryName: '막국수',
+      conversionRate: 0.22,
+      uniqueViewers: 24,
+      testProducts: { conversionRate: 0.2, uniqueViewers: 12 },
+    },
     pricePosition: { ...MOCK_PRICE_POSITION },
     // 10/20(화) 진열이라 주별은 10/19 주 한 칸(6일)이 core와 같다. 일별은 하루 고유 조회자라 합이 core보다 클 수 있다.
     trend: {
@@ -226,12 +253,74 @@ const BASES: Record<string, MockBase> = {
 /** 기간 길이 비율(전체 3주 기준). 목에서 조건을 바꾸면 숫자가 바뀌게 하려는 것이다. */
 const PERIOD_SCALE: Record<string, number> = { all: 1, 'last-2-weeks': 0.62, 'last-week': 0.33 };
 
-/** 서버 판정 자리. 표본 보류(30명 미만)면 높음·낮음을 주지 않는다(Figma 122:2433 "판정 보류"). */
-function judgementForRatio(ratio: number, isHeld: boolean) {
-  if (isHeld) return { tone: 'negative' as const, label: '판정 보류' };
-  if (ratio >= 1.2) return { tone: 'positive' as const, label: '높음' };
-  if (ratio <= 0.8) return { tone: 'negative' as const, label: '낮음' };
-  return { tone: 'neutral' as const, label: '비슷' };
+/**
+ * 카테고리 대비 서버 판정(backend CategoryBaselineRule). 기존 평균과만 비교한다.
+ * 이 상품 윌슨 구간 하한이 평균보다 높으면 높음(positive), 상한이 낮으면 낮음(caution), 그 밖은 비슷(neutral).
+ * 이 상품이 소표본이거나, 기존 평균이 소표본이거나, 기존 평균이 없으면 판정 보류(neutral).
+ */
+function categoryJudgement(values: {
+  interval: { lower: number; upper: number } | undefined;
+  baselineRate: number | null;
+  isHeld: boolean;
+  isBaselineSmall: boolean;
+}): Judgement {
+  const { interval, baselineRate, isHeld, isBaselineSmall } = values;
+  if (isHeld || isBaselineSmall || baselineRate === null || interval === undefined) {
+    return { code: 'insufficient', tone: 'neutral', label: '판정 보류' };
+  }
+  if (interval.lower > baselineRate) return { code: 'higher', tone: 'positive', label: '높음' };
+  if (interval.upper < baselineRate) return { code: 'lower', tone: 'caution', label: '낮음' };
+  return { code: 'similar', tone: 'neutral', label: '비슷' };
+}
+
+/** 서버처럼 ratio를 소수 둘째 자리로 반올림한다. 이 상품 조회자가 없거나 기존 평균이 없거나 0이면 null. */
+function categoryRatio(conversionRate: number | null, baselineRate: number | null) {
+  if (conversionRate === null || baselineRate === null || baselineRate === 0) return null;
+  return Math.round((conversionRate / baselineRate) * 100) / 100;
+}
+
+/**
+ * 평균의 95% 구간(서버 계산 자리, ROC-205). 서버는 합한 값(Σ구매자, Σ조회자)의 윌슨 구간을 주므로 평균 × 조회자로 구매자를 되살려 계산한다.
+ * Figma 117:2049 예시(기존 22.0%·640명 → 19.0~25.4%, 다른 테스트 23.9%·402명 → 20.0~28.3%)와 같은 값이 나온다. 평균이 없으면(조회자 0) 구간도 없다.
+ */
+function baselineIntervalOf(average: { conversionRate: number | null; uniqueViewers: number }) {
+  if (average.conversionRate === null) return undefined;
+  const interval = wilsonInterval(
+    Math.round(average.conversionRate * average.uniqueViewers),
+    average.uniqueViewers,
+  );
+  return interval && { conversionInterval: interval };
+}
+
+function categoryBaselineFor(
+  baseline: NonNullable<MockBase['baseline']>,
+  values: {
+    conversionRate: number | null;
+    interval: { lower: number; upper: number } | undefined;
+    isHeld: boolean;
+  },
+): NonNullable<ProposedDashboardMetrics['categoryBaseline']> {
+  const isBaselineSmall = baseline.uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS;
+  return {
+    categoryName: baseline.categoryName,
+    conversionRate: baseline.conversionRate,
+    ...baselineIntervalOf(baseline),
+    uniqueViewers: baseline.uniqueViewers,
+    smallSample: isBaselineSmall,
+    ratio: categoryRatio(values.conversionRate, baseline.conversionRate),
+    judgement: categoryJudgement({
+      interval: values.interval,
+      baselineRate: baseline.conversionRate,
+      isHeld: values.isHeld,
+      isBaselineSmall,
+    }),
+    testProducts: baseline.testProducts && {
+      conversionRate: baseline.testProducts.conversionRate,
+      ...baselineIntervalOf(baseline.testProducts),
+      uniqueViewers: baseline.testProducts.uniqueViewers,
+      smallSample: baseline.testProducts.uniqueViewers < SMALL_SAMPLE_MIN_VIEWERS,
+    },
+  };
 }
 
 /**
@@ -517,13 +606,12 @@ export function mockProductMetrics(
       ...keyTarget(segments.ageGroupGender, conversionRate),
     ],
   };
-  if (base.baseline && conversionRate !== null) {
-    const ratio = Math.round((conversionRate / base.baseline.conversionRate) * 100) / 100;
-    proposed.categoryBaseline = {
-      ...base.baseline,
-      ratio,
-      judgement: judgementForRatio(ratio, isHeld),
-    };
+  if (base.baseline) {
+    proposed.categoryBaseline = categoryBaselineFor(base.baseline, {
+      conversionRate,
+      interval: proposed.conversionInterval,
+      isHeld,
+    });
   }
   if (productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === 'all') {
     // Figma 119:2356 서버 판정 카드(ROC-61). 주별·일별 모두 같다.
@@ -558,7 +646,8 @@ export function mockProductMetrics(
   };
 }
 
-const HELD_JUDGEMENT: Judgement = { tone: 'negative', label: '판정 보류' };
+/** 서버의 판정 보류(code insufficient)는 tone이 neutral이다(backend CategoryBaselineRule·PriceCheckRule). */
+const HELD_JUDGEMENT: Judgement = { code: 'insufficient', tone: 'neutral', label: '판정 보류' };
 
 /**
  * 소표본(고유 조회자 30명 미만) 기간의 서버 판정 카드(Figma 382:3912 문구). 서버 판정 자리라 목에서 만든다.
@@ -613,7 +702,7 @@ const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
   {
     key: 'category',
     label: '카테고리 대비 반응',
-    judgement: { tone: 'positive', label: '높음' },
+    judgement: { code: 'higher', tone: 'positive', label: '높음' },
     basis: '전환율 구간 하한 27.2% > 기존 상품 평균 22.0%',
   },
   {

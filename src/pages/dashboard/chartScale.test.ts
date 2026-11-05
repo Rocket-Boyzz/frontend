@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   barCountAxis,
   columnCenter,
+  comparisonRateMax,
   forestAxis,
   labelEvery,
   mobileRateRange,
@@ -83,5 +84,28 @@ describe('ROC-55 차트 축·위치 계산(Figma 116:2080·124:2492·117:2078 �
   it('모바일 막대 범위: 구간 위끝 최대 42.2%면 0~45%', () => {
     expect(mobileRateRange(0.422)).toBeCloseTo(0.45);
     expect(mobileRateRange(0)).toBeCloseTo(0.05);
+  });
+});
+
+describe('ROC-59 상품 간 비교 막대 축(Figma 117:2049·123:2494)', () => {
+  it('이 상품 33.2%면 0~40%라 막대가 트랙의 83%다(Figma 143.5/173, 273.7/330)', () => {
+    const max = comparisonRateMax(0.332);
+    expect(max).toBeCloseTo(0.4);
+    expect(scaleLinear(0.332, max, 0, 173)).toBeCloseTo(143.5, 0);
+    expect(scaleLinear(0.239, max, 0, 173)).toBeCloseTo(103.3, 0);
+    expect(scaleLinear(0.22, max, 0, 173)).toBeCloseTo(95.3, 0);
+  });
+
+  it('값이 없거나 0이어도 축이 있고, 100% 이하는 추이 축 규칙(40·80·100%)을 따른다', () => {
+    expect(comparisonRateMax(0)).toBeCloseTo(0.4);
+    expect(comparisonRateMax(0.529)).toBeCloseTo(0.8);
+    expect(comparisonRateMax(1)).toBeCloseTo(1);
+  });
+
+  it('100%를 넘으면 0.5 단위로 올려 막대가 트랙을 넘지 않게 한다', () => {
+    expect(comparisonRateMax(1.01)).toBeCloseTo(1.5);
+    expect(comparisonRateMax(1.5)).toBeCloseTo(1.5);
+    expect(comparisonRateMax(2)).toBeCloseTo(2);
+    expect(comparisonRateMax(10)).toBeCloseTo(10);
   });
 });

@@ -91,9 +91,9 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
         renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
         expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
         const panel = within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' }));
-        // 서버 판정 카드(proposed.judgements)는 서버가 주는 3장(표본 충분도·기간 추이·핵심 타깃)이다.
+        // 서버 판정 카드(proposed.judgements)는 서버가 주는 5장(표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향)이다.
         const judgements = within(screen.getByRole('list', { name: '서버 판정' }));
-        expect(judgements.getAllByRole('listitem')).toHaveLength(3);
+        expect(judgements.getAllByRole('listitem')).toHaveLength(5);
         expect(judgements.getByText('표본 충분도')).toBeInTheDocument();
         expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
 

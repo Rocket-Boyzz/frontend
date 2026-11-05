@@ -1,8 +1,9 @@
 /**
  * 서버가 보내는 proposed(서버 판정 묶음)의 실제 모양. backend develop ProductMetricsResponse.Proposed·
  * ProposedMetricsBuilder(ROC-138)와 ADR `2026-11-03-dashboard-judgements`를 옮겼다.
- * 서버가 안 보내는 것: categoryBaseline(ROC-161)·판정 카드 category·price.
- * 판정 카드는 늘 3장(sample → trend → target)이고, 판정에는 code가 더해져 있다.
+ * categoryBaseline·판정 카드 category·price는 backend ADR 2026-11-04-dashboard-category-baseline(ROC-199)의 모양이고,
+ * 두 평균의 conversionInterval은 backend ADR 2026-11-05-category-baseline-interval(ROC-205)의 모양이다.
+ * 판정 카드는 5장(sample → category → trend → target → price)이고, 판정에는 code가 더해져 있다.
  * 값은 214명·71명 상품의 주별(3주) 지표(src/pages/dashboard/dashboardMocks.ts 첫 상품)와 맞춘다.
  */
 export function proposedWire() {
@@ -10,6 +11,21 @@ export function proposedWire() {
     conversionInterval: { lower: 0.272, upper: 0.397 },
     previous: { conversionRate: 0.279, uniqueBuyers: 24, uniqueViewers: 86, viewRate: null },
     impression: { uniqueImpressed: 780, viewRate: 0.274 },
+    categoryBaseline: {
+      categoryName: '비빔면',
+      conversionRate: 0.22,
+      conversionInterval: { lower: 0.19, upper: 0.254 },
+      uniqueViewers: 640,
+      smallSample: false,
+      ratio: 1.51,
+      judgement: { code: 'higher', tone: 'positive', label: '높음' },
+      testProducts: {
+        conversionRate: 0.239,
+        conversionInterval: { lower: 0.2, upper: 0.283 },
+        uniqueViewers: 402,
+        smallSample: false,
+      },
+    },
     pricePosition: {
       diffRate: 0.094,
       medianPrice: 4480,
@@ -47,6 +63,13 @@ export function proposedWire() {
           '고른 기간의 고유 조회자 214명입니다. 30명 미만은 판정 보류, 30명 이상 100명 미만은 예비, 100명 이상은 판정 가능입니다.',
       },
       {
+        key: 'category',
+        label: '카테고리 대비 반응',
+        judgement: { code: 'higher', tone: 'positive', label: '높음' },
+        basis:
+          '이 상품 전환율 33.2%의 95% 구간(27.2~39.7%) 하한이 같은 카테고리 기존 상품 평균(22.0%)보다 높습니다.',
+      },
+      {
         key: 'trend',
         label: '기간 추이',
         judgement: { code: 'flat', tone: 'neutral', label: '변화 판정 없음' },
@@ -59,6 +82,12 @@ export function proposedWire() {
         judgement: { code: 'candidates', tone: 'positive', label: '후보 2개' },
         basis:
           '20대, 20대·여: 조회자 30명 이상, 전체 전환율 대비 1.2배 이상, 95% 구간 하한이 전체 전환율(33.2%)보다 높습니다.',
+      },
+      {
+        key: 'price',
+        label: '가격 검토 방향',
+        judgement: { code: 'no_signal', tone: 'neutral', label: '점검 신호 없음' },
+        basis: '카테고리 대비 반응이 낮지 않아 가격 점검 신호가 없습니다.',
       },
     ],
   };

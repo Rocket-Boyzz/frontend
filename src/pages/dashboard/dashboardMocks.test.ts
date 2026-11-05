@@ -195,3 +195,62 @@ describe('ROC-55 목 추이·고객군(Figma 예시 숫자)', () => {
     ]);
   });
 });
+
+describe('ROC-59 목 categoryBaseline(backend ADR 2026-11-04-dashboard-category-baseline 모양)', () => {
+  const baselineOf = (id: string, period = ALL) =>
+    mockProductMetrics(id, period, 'week')!.proposed?.categoryBaseline;
+
+  it('첫 상품: 기존 평균·조회자·ratio(둘째 자리)·판정·다른 기업 테스트 상품 평균을 서버 모양으로 준다', () => {
+    expect(baselineOf(FIRST.id)).toEqual({
+      categoryName: '비빔면',
+      conversionRate: 0.22,
+      conversionInterval: { lower: 0.19, upper: 0.254 },
+      uniqueViewers: 640,
+      smallSample: false,
+      ratio: 1.51,
+      judgement: { code: 'higher', tone: 'positive', label: '높음' },
+      testProducts: {
+        conversionRate: 0.239,
+        conversionInterval: { lower: 0.2, upper: 0.283 },
+        uniqueViewers: 402,
+        smallSample: false,
+      },
+    });
+  });
+
+  it('두 평균의 95% 구간은 Figma 117:2049 예시(기존 19.0~25.4%, 다른 테스트 20.0~28.3%)와 같고, 다른 기업이 적으면 기존 평균 구간만 온다(ROC-205)', () => {
+    const first = baselineOf(FIRST.id);
+    expect(first?.conversionInterval).toEqual({ lower: 0.19, upper: 0.254 });
+    expect(first?.testProducts?.conversionInterval).toEqual({ lower: 0.2, upper: 0.283 });
+
+    const second = baselineOf(SECOND.id);
+    expect(second?.conversionInterval).toBeDefined();
+    expect(second?.testProducts).toBeNull();
+  });
+
+  it('다른 기업이 2곳 미만이면 testProducts가 null이고, 이 상품 구간이 평균을 걸치면 비슷이다', () => {
+    expect(baselineOf(SECOND.id)).toMatchObject({
+      testProducts: null,
+      judgement: { code: 'similar', tone: 'neutral', label: '비슷' },
+    });
+  });
+
+  it('이 상품이 소표본이면 판정 보류(neutral)이고, 기존 평균이 소표본이면 smallSample이지만 값은 온다', () => {
+    expect(baselineOf(MOCK_HELD_PRODUCT.id, HELD_ALL)).toMatchObject({
+      conversionRate: 0.22,
+      uniqueViewers: 24,
+      smallSample: true,
+      conversionInterval: expect.objectContaining({ lower: expect.any(Number) }),
+      testProducts: {
+        uniqueViewers: 12,
+        smallSample: true,
+        conversionInterval: expect.objectContaining({ upper: expect.any(Number) }),
+      },
+      judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+    });
+  });
+
+  it('카테고리 비교가 없는 상품은 categoryBaseline 키가 없다', () => {
+    expect(baselineOf(MOCK_COMPANY_PRODUCTS[2].id)).toBeUndefined();
+  });
+});

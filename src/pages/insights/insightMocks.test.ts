@@ -97,7 +97,8 @@ describe('ROC-61 소표본 조합의 서버 판정 카드(Figma 382:3912)', () =
       '가격 검토 방향',
     ]);
     for (const card of cards) {
-      expect(card.judgement).toEqual({ tone: 'negative', label: '판정 보류' });
+      // 서버의 판정 보류는 code insufficient, tone neutral이다(backend ADR 2026-11-04-dashboard-category-baseline).
+      expect(card.judgement).toEqual({ code: 'insufficient', tone: 'neutral', label: '판정 보류' });
     }
     const n = metrics.core.uniqueViewers;
     expect(cards[0].basis).toBe(`고유 조회자 ${n}명 (30명 미만)`);

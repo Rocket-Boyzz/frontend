@@ -60,6 +60,16 @@ export function trendRateAxis(maxRate: number): Axis {
   return { max: tidy(step * 4), ticks: ticksOf(step * 4, step) };
 }
 
+/**
+ * 상품 간 비교 막대 축 끝(전환율, ROC-59). Figma 117:2049·123:2494는 이 상품 33.2%가 트랙의 83%(0~40%)가 되게 그렸다.
+ * 100% 이하는 추이 축(trendRateAxis)과 같은 규칙이고, 평균이 100%를 넘으면(구매자가 조회자보다 많은 경우) 0.5(50%p) 단위로 올린다.
+ * 막대 길이를 0~1로 고정하지 않는다.
+ */
+export function comparisonRateMax(maxRate: number): number {
+  if (maxRate <= 1) return trendRateAxis(maxRate).max;
+  return tidy(Math.ceil(maxRate * 2 - 1e-9) / 2);
+}
+
 /** x축 글자를 몇 칸마다 보일지. 칸 너비(Figma px)가 minSpacing보다 좁으면 건너뛴다(겹치지 않게). */
 export function labelEvery(count: number, left: number, right: number, minSpacing: number): number {
   if (count <= 0) return 1;
