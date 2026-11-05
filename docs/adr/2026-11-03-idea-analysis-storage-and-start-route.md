@@ -4,7 +4,7 @@
 - 날짜: 2026-11-03
 - 범위: frontend
 - 결정한 사람: 강태훈
-- 관련: Jira ROC-41(시작 방식·1차 분석 결과 UI), ROC-42(1차 분석 연동), ROC-44(상품 정보 입력 연동), 공통 ADR-005(서버 임시 저장 없음)·ADR-007(AI 결과는 DB에 저장하지 않음), 관련 ADR [로그인 유지·만료·로그아웃](2026-10-30-session-restore-expiry-and-logout.md)·[상품 정보 입력 목데이터](2026-11-02-product-form-mock-before-api.md), Figma SCR-017 `171:2839`·SCR-018 `172:3147`·SCR-019 `50:347`
+- 관련: Jira ROC-41(시작 방식·1차 분석 결과 UI), ROC-42(1차 분석 연동), ROC-44(상품 정보 입력 연동), ROC-197(1차 분석 결과 UI 개편), 공통 ADR-005(서버 임시 저장 없음)·ADR-007(AI 결과는 DB에 저장하지 않음)·ADR-055(키워드 재조회 없음), 관련 ADR [로그인 유지·만료·로그아웃](2026-10-30-session-restore-expiry-and-logout.md)·[상품 정보 입력 목데이터](2026-11-02-product-form-mock-before-api.md), Figma SCR-017 `171:2839`·SCR-018 `172:3147`·SCR-019 `50:347`
 
 ## 배경
 1차 분석 결과는 서버에 저장하지 않고 브라우저에 두었다가 2차 입력칸에 채운다(ADR-007). 같은 브라우저에서 다른 기업 계정으로 로그인하면 이전 계정의 결과와 입력이 보일 수 있었다.
@@ -13,7 +13,7 @@ Figma SCR-016에는 시작 방식 선택이 없고 SCR-017·019 상단 탭만 �
 
 ## 결정
 - localStorage 키
-  - `naeil.biz.ideaAnalysis`: 1차 분석 결과. 새 분석이나 키워드 재조회 결과로 덮어쓴다.
+  - `naeil.biz.ideaAnalysis`: 1차 분석 결과. 새 분석 결과로 덮어쓴다(키워드 재조회는 없음, 공통 ADR-055).
   - `naeil.biz.ideaDraft`: SCR-017 한 줄 소개 임시 저장 `{oneLiner, savedAt}`
   - `naeil.biz.createRouteDraft`: 시작 방식 탭을 떠날 때 SCR-017·019의 텍스트·선택 입력을 자동으로 담고, 돌아오면 채운다. 모양은 `{ idea?: {oneLiner, savedAt}, product?: { idea?, direct? } }`(product 값은 SCR-019 입력 칸 값)이다. `saveRouteSwitchDraft`로 담고 `takeProductRouteSwitchDraft`로 꺼내며(꺼낸 값은 지움), SCR-017 처음 값은 `loadInitialOneLiner`가 임시 저장과 이 값 중 나중 것을 고른다.
 - 로그아웃과 세션 만료(`clearSession`의 reason `logout`·`expired`) 때 위 키를 모두 지운다. 정리 함수는 `src/auth/signOutCleanup.ts`에 등록하고, src/auth는 화면 쪽 키를 import하지 않는다.
@@ -38,4 +38,4 @@ Figma SCR-016에는 시작 방식 선택이 없고 SCR-017·019 상단 탭만 �
 ## 확인 필요
 - 로그아웃 없이 창을 닫은 뒤 refreshToken 만료로 복원이 실패하면 위 키는 비로그인 상태 동안 남지만, 다음에 누가 로그인하든 `signIn`에서 지워지므로 다른 기업 계정에 보이지 않는다. 복원이 성공하면 같은 계정(refreshToken 쿠키의 주인)이라 그대로 쓴다.
 - 개발용 인증 목(`VITE_DEV_AUTH_MOCK`)의 로그인·로그아웃은 `signIn`·`clearSession`을 거치지 않아 정리가 돌지 않는다.
-- "이 키워드 다시 조회"는 공통 ADR(Confluence, 제안)로 따로 기록했다.
+- "이 키워드 다시 조회"는 두지 않기로 했다(공통 ADR-038 폐기 → ADR-055, ROC-197).
