@@ -25,18 +25,18 @@ export interface DeliveryStageInfo {
   message: string;
 }
 
-/** 진행 순서대로 5단계. 문구는 ADR-051 결정 2(Figma Delivery Progress 450:242)다. */
+/** 진행 순서대로 5단계. 문구는 ADR-051 결정 2(4판, 사용자 결정으로 바뀐 문구)이고 Figma Delivery Progress(450:242)와 같다. 문구는 이 상수 한 곳에만 둔다. */
 export const DELIVERY_STAGES: readonly DeliveryStageInfo[] = [
   {
     stage: 'ordered',
     label: '주문 완료',
-    message: '주문이 완료됐어요. 오늘 밤 담아 내일 아침에 만나요.',
+    message: '주문이 완료됐어요. 곧 상품을 담기 시작해요.',
   },
   { stage: 'packing', label: '상품 담는 중', message: '주문하신 상품을 담고 있어요.' },
   {
     stage: 'departed',
     label: '새벽 배송 출발',
-    message: '새벽 배송이 출발했어요. 내일 아침 7시 전에 도착해요.',
+    message: '상품을 싣고 배송이 출발했어요.',
   },
   { stage: 'shipping', label: '배송 중', message: '배송 기사님이 근처에 있어요. 곧 도착해요.' },
   { stage: 'arrived', label: '도착', message: '문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.' },
