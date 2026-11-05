@@ -321,14 +321,116 @@ describe('getProductMetrics proposed (ROC-54)', () => {
       shortLabel: '판정 가능',
     });
     expect(proposed?.keyTargetGroups).toEqual(['20대', '20대·여']);
-    expect(proposed?.judgements?.map((card) => card.key)).toEqual(['sample', 'trend', 'target']);
-    expect(proposed?.judgements?.[2]).toEqual(proposedWire().judgements[2]);
+    expect(proposed?.judgements?.map((card) => card.key)).toEqual([
+      'sample',
+      'category',
+      'trend',
+      'target',
+      'price',
+    ]);
+    // 카드 수가 바뀔 수 있어 인덱스가 아니라 key로 찾는다.
+    expect(proposed?.judgements?.find((card) => card.key === 'target')).toEqual(
+      proposedWire().judgements.find((card) => card.key === 'target'),
+    );
   });
 
-  it('ROC-54: 서버가 안 보내는 categoryBaseline은 비어 있다', async () => {
+  it('ROC-59: categoryBaseline을 서버 값 그대로 읽는다(기존 평균·표본·ratio·판정·다른 기업 테스트 상품 평균)', async () => {
     const { proposed } = await fetchProposed(proposedWire());
 
-    expect(proposed?.categoryBaseline).toBeUndefined();
+    expect(proposed?.categoryBaseline).toEqual({
+      categoryName: '비빔면',
+      conversionRate: 0.22,
+      uniqueViewers: 1450,
+      smallSample: false,
+      ratio: 1.51,
+      judgement: { code: 'higher', tone: 'positive', label: '높음' },
+      testProducts: { conversionRate: 0.18, uniqueViewers: 320, smallSample: false },
+    });
+  });
+
+  it('ROC-59: 비교할 기존 상품이 없으면(conversionRate·ratio null, 조회자 0, 소표본, 판정 보류) 블록을 버리지 않고 null을 담는다', async () => {
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      categoryBaseline: {
+        categoryName: '파이/케익',
+        conversionRate: null,
+        uniqueViewers: 0,
+        smallSample: true,
+        ratio: null,
+        judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+        testProducts: null,
+      },
+    });
+
+    expect(proposed?.categoryBaseline).toEqual({
+      categoryName: '파이/케익',
+      conversionRate: null,
+      uniqueViewers: 0,
+      smallSample: true,
+      ratio: null,
+      judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+      testProducts: null,
+    });
+  });
+
+  it('ROC-59: 전환율과 ratio가 1(100%)을 넘어도 그대로 받고, 소표본 값도 버리지 않는다', async () => {
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      categoryBaseline: {
+        ...proposedWire().categoryBaseline,
+        conversionRate: 1.5,
+        uniqueViewers: 12,
+        smallSample: true,
+        ratio: 12.5,
+        testProducts: { conversionRate: 2, uniqueViewers: 8, smallSample: true },
+      },
+    });
+
+    expect(proposed?.categoryBaseline).toMatchObject({
+      conversionRate: 1.5,
+      uniqueViewers: 12,
+      smallSample: true,
+      ratio: 12.5,
+      testProducts: { conversionRate: 2, uniqueViewers: 8, smallSample: true },
+    });
+  });
+
+  it.each([
+    ['null(다른 기업 2곳 미만)', null],
+    ['키가 없음', undefined],
+    [
+      '모양이 다름(조회자 수가 문자열)',
+      { conversionRate: 0.2, uniqueViewers: '50', smallSample: false },
+    ],
+  ])(
+    'ROC-59: testProducts가 %s이면 testProducts만 null이고 기존 평균 비교는 받는다',
+    async (_, testProducts) => {
+      const { proposed } = await fetchProposed({
+        ...proposedWire(),
+        categoryBaseline: { ...proposedWire().categoryBaseline, testProducts },
+      });
+
+      expect(proposed?.categoryBaseline?.testProducts).toBeNull();
+      expect(proposed?.categoryBaseline?.ratio).toBe(1.51);
+    },
+  );
+
+  it('ROC-59: categoryBaseline이 null이면(카테고리 없음·세부 카테고리 아님·기간이 운영 기간 밖) 키를 두지 않는다', async () => {
+    const { proposed } = await fetchProposed({ ...proposedWire(), categoryBaseline: null });
+
+    expect(proposed).toBeDefined();
+    expect('categoryBaseline' in (proposed ?? {})).toBe(false);
+  });
+
+  it('ROC-59: 응답 최상위에 comparison이 와도 읽지 않는다(상품 간 비교는 proposed.categoryBaseline만 쓴다)', async () => {
+    server?.restore();
+    server = mockApi(() => ({
+      status: 200,
+      data: { ...metricsBody(), comparison: { anything: 1 }, proposed: proposedWire() },
+    }));
+    const metrics = await getProductMetrics(PRODUCT_ID, QUERY);
+
+    expect('comparison' in metrics).toBe(false);
   });
 
   it('ROC-198: 한 줄 요약은 쓰지 않으므로 응답에 summary가 와도 읽지 않는다', async () => {
@@ -437,6 +539,28 @@ describe('getProductMetrics proposed (ROC-54)', () => {
     ['trendIntervals', '칸의 기간 형식이 다름', [{ period: '10/5', lower: 0.1, upper: 0.2 }]],
     ['trendIntervals', '칸의 한쪽만 null', [{ period: '2026-10-05', lower: null, upper: 0.2 }]],
     ['segmentIntervals', '칸의 이름이 없음', [{ lower: 0.1, upper: 0.2 }]],
+    [
+      'categoryBaseline',
+      '기존 조회자 수가 없음',
+      { ...proposedWire().categoryBaseline, uniqueViewers: undefined },
+    ],
+    [
+      'categoryBaseline',
+      'smallSample이 불리언이 아님',
+      { ...proposedWire().categoryBaseline, smallSample: 'false' },
+    ],
+    ['categoryBaseline', 'ratio가 음수', { ...proposedWire().categoryBaseline, ratio: -1 }],
+    ['categoryBaseline', 'ratio가 문자열', { ...proposedWire().categoryBaseline, ratio: '1.5' }],
+    [
+      'categoryBaseline',
+      'conversionRate가 문자열',
+      { ...proposedWire().categoryBaseline, conversionRate: '0.2' },
+    ],
+    [
+      'categoryBaseline',
+      '판정 tone이 모르는 값',
+      { ...proposedWire().categoryBaseline, judgement: { tone: 'great', label: '좋음' } },
+    ],
     ['keyTargetGroups', '문자열이 아닌 값이 섞임', ['20대', 3]],
     ['judgements', '카드의 판정이 없음', [{ key: 'sample', label: '표본 충분도', basis: '근거' }]],
     [

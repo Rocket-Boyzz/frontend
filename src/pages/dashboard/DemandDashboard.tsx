@@ -268,6 +268,7 @@ function buildCards(metrics: ProductMetrics, unit: TrendUnit): MetricCardDef[] {
       label: `기존 ${baseline.categoryName} 평균 대비`,
       shortLabel: '기존 평균 대비',
       isLabelWrappable: true,
+      // 비교 대상이 없거나 이 상품 조회자가 없으면 ratio·conversionRate가 null이라 "-"를 보인다(ADR-040).
       value: formatRatioTimes(baseline.ratio),
       line1: {
         long: `기존 평균 ${formatRate(baseline.conversionRate)}`,

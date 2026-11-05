@@ -74,8 +74,9 @@ export function formatCountDelta(current: number, previous: number): string {
   return `${signed(delta, NUMBER.format(Math.abs(delta)))}명`;
 }
 
-/** 1.509 → "1.51배" */
-export function formatRatioTimes(ratio: number): string {
+/** 1.51 → "1.51배", 비교할 수 없으면(null) "-". 서버가 소수 둘째 자리로 준 값이라 자릿수만 맞춘다. */
+export function formatRatioTimes(ratio: number | null): string {
+  if (ratio === null) return EMPTY_VALUE;
   return `${formatRatioNumber(ratio)}배`;
 }
 

@@ -42,6 +42,27 @@ describe('ROC-57(ROC-55 화면 수정) 추이 설명의 "조회자 합" 문장',
   });
 });
 
+describe('ROC-59 추이 카테고리 기준선', () => {
+  it('기존 상품 평균이 없으면(비교할 기존 상품이 없는 응답, conversionRate null) 기준선 문구를 그리지 않는다', () => {
+    const metrics = weekly();
+    const baseline = metrics.proposed!.categoryBaseline!;
+    render(
+      <TrendPanel
+        metrics={{
+          ...metrics,
+          proposed: {
+            ...metrics.proposed,
+            categoryBaseline: { ...baseline, conversionRate: null, ratio: null },
+          },
+        }}
+        unit="week"
+      />,
+    );
+    expect(chart().queryByText(/기존 \d+\.\d%/)).not.toBeInTheDocument();
+    expect(chart().queryByText(/NaN|Infinity/)).not.toBeInTheDocument();
+  });
+});
+
 describe('ROC-55 SCR-023 기간별 추이(FR-035)', () => {
   it('주별: Figma 116:2061의 머리말·설명·범례를 보인다', () => {
     render(<TrendPanel metrics={weekly()} unit="week" />);

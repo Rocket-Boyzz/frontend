@@ -69,8 +69,7 @@ export interface Judgement {
  * ===== 서버 판정 묶음 proposed(ADR-029·040 제안, backend ROC-138 구현) =====
  * Figma 핵심 지표 카드에 필요한 값. 이름은 backend 구현(ProductMetricsResponse.Proposed)을 따른다.
  * 모두 선택(optional)이고, 서버가 null로 보내거나 모양이 틀린 블록은 비워 두며(api/productMetrics.ts), 값이 없으면 해당 카드(또는 줄)를 그리지 않는다.
- * 서버가 아직 안 보내는 것: categoryBaseline(ROC-161)·판정 카드 category·price.
- * 이것들은 ADR-040 제안 모양을 그대로 두어, 서버가 보내면 같은 이름으로 읽는다.
+ * categoryBaseline·판정 카드 category·price는 backend ADR 2026-11-04-dashboard-category-baseline(ROC-199)이 정한 모양이다.
  */
 export interface ProposedDashboardMetrics {
   /** 전환율 윌슨 95% 구간 */
@@ -92,14 +91,30 @@ export interface ProposedDashboardMetrics {
    * viewRate는 노출과 조회가 모두 있는 소비자 ÷ 고유 노출자라 0~1이다.
    */
   impression?: { uniqueImpressed: number; viewRate: Ratio | null };
-  /** 같은 소분류 기존 상품 평균 대비 */
+  /**
+   * 같은 세부 카테고리(depth 3) 비교(backend ADR 2026-11-04-dashboard-category-baseline, 공통 ADR-049).
+   * 응답 값이 null이거나 모양이 다르면 이 키가 없다: 카테고리 없음·세부 카테고리 아님·기간이 운영 기간과 안 겹침.
+   * 비교할 기존 상품이 없으면 객체는 오고 conversionRate·ratio가 null, uniqueViewers 0, smallSample true, 판정 보류다.
+   * 상품·기업 개수는 다른 기업 상품 수를 드러내서 응답에 없다(화면에도 "N개"를 그리지 않는다).
+   */
   categoryBaseline?: {
-    /** "비빔면"(소분류 이름) */
+    /** "파이/케익"(세부 카테고리 이름) */
     categoryName: string;
-    conversionRate: Ratio;
-    /** 이 상품 전환율 ÷ 기존 평균 */
-    ratio: number;
+    /** 기존 상품 평균(Σ구매자 ÷ Σ조회자). 1을 넘을 수 있다. 기존 상품 조회자가 없으면 null */
+    conversionRate: Ratio | null;
+    /** 기존 상품 Σ고유 조회자 */
+    uniqueViewers: number;
+    /** 기존 상품 Σ고유 조회자 30명 미만. 값은 오고 판정만 보류한다 */
+    smallSample: boolean;
+    /** 이 상품 전환율 ÷ 기존 평균(서버가 소수 둘째 자리로 반올림). 이 상품 조회자 0명·기존 평균 없음·0이면 null */
+    ratio: number | null;
+    /** 기존 평균과의 비교 판정(높음·낮음·비슷·판정 보류). 판정 카드 category와 같은 값 */
     judgement: Judgement;
+    /**
+     * 다른 기업 테스트 상품 평균. 다른 기업이 2곳 미만이면 null(키는 남는다). 보여 주기만 하고 판정에는 쓰지 않는다.
+     * 기존 평균처럼 1을 넘을 수 있다.
+     */
+    testProducts: TestProductsBaseline | null;
   };
   /**
    * 테스트 가격의 카테고리 안 위치. 기준은 같은 소분류 기존 상품 가격의 중앙값과 25%~75% 값이다
@@ -133,10 +148,19 @@ export interface ProposedDashboardMetrics {
   /**
    * 서버 판정 카드(ROC-61, Figma 119:2356은 5장: 표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향).
    * AI 인사이트 탭 위에 받은 순서대로 그린다. 판정과 근거 문장은 서버가 만들고 AI는 계산하지 않는다.
-   * 서버(backend ROC-138)는 sample → trend → target 3장만 준다(category는 ROC-161, price는 가격 평가 범위 미정).
-   * 문구는 서버 임시 문구다.
+   * 서버는 sample → category → trend → target → price 5장을 준다. 순서가 바뀔 수 있어 한 장을 고를 때는 인덱스가 아니라 key로 찾는다.
+   * 문구는 서버 임시 문구라 label·basis로 분기하지 않는다.
    */
   judgements?: ServerJudgement[];
+}
+
+/** 다른 기업 테스트 상품 평균(categoryBaseline.testProducts). 상품·기업 개수는 응답에 없다. */
+export interface TestProductsBaseline {
+  /** Σ구매자 ÷ Σ조회자. 1을 넘을 수 있다. 조회자가 없으면 null */
+  conversionRate: Ratio | null;
+  uniqueViewers: number;
+  /** Σ고유 조회자 30명 미만 */
+  smallSample: boolean;
 }
 
 /** 서버 판정 카드 한 장(ADR-037 제안, backend ROC-138 구현). */
@@ -173,8 +197,6 @@ export interface ProductMetrics {
     gender: SegmentMetric[];
     ageGroupGender: SegmentMetric[];
   };
-  /** 상품 간 비교(ROC-55·별도). 이번 화면에서는 쓰지 않는다. */
-  comparison?: unknown;
   /** 서버 판정 묶음(backend ROC-138). 서버는 늘 객체로 보내지만 블록마다 값이 없을 수 있다. */
   proposed?: ProposedDashboardMetrics;
 }

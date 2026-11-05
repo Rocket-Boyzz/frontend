@@ -120,9 +120,10 @@ export function mockSmallSampleInsightResult(
     ? `${formatRate(conversionRate)}(95% 구간 ${intervalText})`
     : formatRate(conversionRate);
   const baseline = proposed.categoryBaseline;
-  const baselineText = baseline
-    ? `${baseline.categoryName} 기존 상품 평균 ${formatRate(baseline.conversionRate)}와`
-    : '기존 상품 평균과';
+  const baselineText =
+    baseline?.conversionRate != null
+      ? `${baseline.categoryName} 기존 상품 평균 ${formatRate(baseline.conversionRate)}와`
+      : '기존 상품 평균과';
   const price = proposed.pricePosition;
   const impression = proposed.impression;
   const collectionDay = collectionDays(metrics.collection.listedAt, range.to);
@@ -132,7 +133,7 @@ export function mockSmallSampleInsightResult(
     { metric: '고유 구매자 수', value: core.uniqueBuyers, unit: 'count' },
     { metric: '가상 구매 전환율', value: conversionRate ?? 0, unit: 'rate' },
   ];
-  if (baseline) {
+  if (baseline?.ratio != null) {
     evidence.push({
       metric: '기존 상품 대비 상대 반응 (배)',
       value: baseline.ratio,

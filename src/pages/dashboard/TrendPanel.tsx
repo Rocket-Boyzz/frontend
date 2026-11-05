@@ -145,7 +145,8 @@ export interface TrendPanelProps {
 export function TrendPanel({ metrics, unit }: TrendPanelProps) {
   if (metrics.trend.length === 0) return null;
   const rows = toRows(metrics, unit);
-  const baseline = metrics.proposed?.categoryBaseline?.conversionRate;
+  // 비교할 기존 상품이 없어 평균이 null이면 기준선을 그리지 않는다.
+  const baseline = metrics.proposed?.categoryBaseline?.conversionRate ?? undefined;
   return (
     <>
       <TrendChartPanel rows={rows} unit={unit} baseline={baseline} />

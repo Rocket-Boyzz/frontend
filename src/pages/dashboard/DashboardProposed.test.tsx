@@ -12,7 +12,7 @@ import type { ProductMetrics, TrendUnit } from './dashboardTypes';
 
 /*
  * ROC-54 서버 판정 proposed(backend ROC-138)를 연결한 화면. 가짜 서버가 서버 응답 모양(impression.uniqueImpressed,
- * judgement.code, 판정 카드 3장, categoryBaseline 없음)으로 돌려주고, 블록이 비거나 틀릴 때 그 부분만 그리지 않는지 본다.
+ * judgement.code, categoryBaseline, 판정 카드 5장)으로 돌려주고, 블록이 비거나 틀릴 때 그 부분만 그리지 않는지 본다.
  */
 
 const [FIRST] = MOCK_COMPANY_PRODUCTS;
@@ -51,11 +51,12 @@ const CARD_NAMES = [
   '가상 구매자',
   '조회한 사람 (표본 수)',
   '노출 대비 조회율',
+  '기존 비빔면 평균 대비',
   '가격 위치 (중앙값 대비)',
 ];
 
 describe('ROC-54 서버 응답 모양의 proposed로 대시보드 카드를 그린다', () => {
-  it('ROC-54: 서버가 안 주는 기존 평균 대비 카드는 그리지 않고 나머지 카드 다섯 장을 그린다', async () => {
+  it('ROC-54·ROC-59: 서버가 주는 핵심 지표 카드 여섯 장(기존 평균 대비 포함)을 순서대로 그린다', async () => {
     server = serveDashboardMetrics();
     renderDashboard();
     await screen.findByRole('group', { name: '가상 구매 전환율' });
@@ -64,7 +65,90 @@ describe('ROC-54 서버 응답 모양의 proposed로 대시보드 카드를 그�
       .getAllByRole('group')
       .filter((element) => CARD_NAMES.includes(element.getAttribute('aria-label') ?? ''));
     expect(cards.map((element) => element.getAttribute('aria-label'))).toEqual(CARD_NAMES);
+  });
+
+  it('ROC-59: categoryBaseline이 null이면(카테고리 없음 등) 기존 평균 대비 카드와 추이 기준선을 그리지 않고 나머지 다섯 장을 그린다', async () => {
+    await openWith((proposed) => {
+      proposed.categoryBaseline = null;
+    });
+
     expect(screen.queryByRole('group', { name: /평균 대비/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/기존 22\.0%/)).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '가격 위치 (중앙값 대비)' })).toBeInTheDocument();
+  });
+
+  it('ROC-59: 기존 평균 대비 카드는 서버 ratio·평균·판정을 그대로 보인다(다시 반올림하지 않는다)', async () => {
+    await openWith((proposed) => {
+      proposed.categoryBaseline = {
+        ...(proposed.categoryBaseline as object),
+        conversionRate: 0.2,
+        ratio: 1.25,
+        judgement: { code: 'similar', tone: 'neutral', label: '비슷' },
+      };
+    });
+
+    const baseline = card('기존 비빔면 평균 대비');
+    expect(baseline.getByText('1.25배')).toBeInTheDocument();
+    expect(baseline.getByText('기존 평균 20.0%')).toBeInTheDocument();
+    expect(baseline.getByText('비슷')).toBeInTheDocument();
+  });
+
+  it('ROC-59: 비교 대상이 없으면(평균·ratio null, 판정 보류) 값을 "-"로 보이고 추이 기준선은 그리지 않는다', async () => {
+    await openWith((proposed) => {
+      proposed.categoryBaseline = {
+        categoryName: '비빔면',
+        conversionRate: null,
+        uniqueViewers: 0,
+        smallSample: true,
+        ratio: null,
+        judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+        testProducts: null,
+      };
+    });
+
+    const baseline = card('기존 비빔면 평균 대비');
+    expect(baseline.getByText('-')).toBeInTheDocument();
+    expect(baseline.getByText('기존 평균 -')).toBeInTheDocument();
+    expect(baseline.getByText('판정 보류')).toBeInTheDocument();
+    expect(screen.queryByText(/기존 \d+\.\d%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/NaN|Infinity/)).not.toBeInTheDocument();
+  });
+
+  it('ROC-59: 기존 상품 평균이 소표본이어도 서버가 준 값과 판정 보류를 그대로 보인다', async () => {
+    await openWith((proposed) => {
+      proposed.categoryBaseline = {
+        categoryName: '비빔면',
+        conversionRate: 0.5,
+        uniqueViewers: 12,
+        smallSample: true,
+        ratio: 0.66,
+        judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
+        testProducts: null,
+      };
+    });
+
+    const baseline = card('기존 비빔면 평균 대비');
+    expect(baseline.getByText('0.66배')).toBeInTheDocument();
+    expect(baseline.getByText('기존 평균 50.0%')).toBeInTheDocument();
+    expect(baseline.getByText('판정 보류')).toBeInTheDocument();
+  });
+
+  it('ROC-59: 전환율·ratio가 1(100%)을 넘어도 그대로 보인다', async () => {
+    await openWith((proposed) => {
+      proposed.categoryBaseline = {
+        categoryName: '비빔면',
+        conversionRate: 1.5,
+        uniqueViewers: 40,
+        smallSample: false,
+        ratio: 0.22,
+        judgement: { code: 'lower', tone: 'caution', label: '낮음' },
+        testProducts: null,
+      };
+    });
+
+    const baseline = card('기존 비빔면 평균 대비');
+    expect(baseline.getByText('기존 평균 150.0%')).toBeInTheDocument();
+    expect(baseline.getByText('0.22배')).toBeInTheDocument();
   });
 
   it('ROC-54: 전환율 95% 구간과 직전 칸 대비 변화량(trend 마지막 칸 − 끝에서 두 번째 칸)을 보인다', async () => {
@@ -247,7 +331,7 @@ describe('ROC-54 AI 인사이트 탭의 서버 판정 카드', () => {
     );
   }
 
-  it('ROC-54: 서버가 주는 판정 카드 3장(표본 충분도·기간 추이·핵심 타깃)을 받은 순서·문구 그대로 그린다', async () => {
+  it('ROC-54·ROC-59: 서버가 주는 판정 카드 5장(표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향)을 받은 순서·문구 그대로 그린다', async () => {
     server = serveDashboardMetrics();
     renderInsights();
 
@@ -255,13 +339,20 @@ describe('ROC-54 AI 인사이트 탭의 서버 판정 카드', () => {
     const cards = within(list).getAllByRole('listitem');
     expect(cards.map((item) => item.querySelector('p')?.textContent)).toEqual([
       '표본 충분도',
+      '카테고리 대비 반응',
       '기간 추이',
       '핵심 타깃',
+      '가격 검토 방향',
     ]);
-    expect(within(cards[0]).getByText('판정 가능')).toHaveClass('text-ok');
-    expect(within(cards[0]).getByText(/고유 조회자 214명/)).toBeInTheDocument();
-    expect(within(cards[1]).getByText('변화 판정 없음')).toHaveClass('text-fg2');
-    expect(within(cards[2]).getByText('후보 2개')).toBeInTheDocument();
+    // 카드는 인덱스가 아니라 이름(key에 대응하는 label)으로 찾는다.
+    const byName = (name: string) =>
+      within(cards.find((item) => item.querySelector('p')?.textContent === name) as HTMLElement);
+    expect(byName('표본 충분도').getByText('판정 가능')).toHaveClass('text-ok');
+    expect(byName('표본 충분도').getByText(/고유 조회자 214명/)).toBeInTheDocument();
+    expect(byName('카테고리 대비 반응').getByText('높음')).toHaveClass('text-ok');
+    expect(byName('기간 추이').getByText('변화 판정 없음')).toHaveClass('text-fg2');
+    expect(byName('핵심 타깃').getByText('후보 2개')).toBeInTheDocument();
+    expect(byName('가격 검토 방향').getByText('점검 신호 없음')).toBeInTheDocument();
   });
 
   it('ROC-54: 판정 카드가 비어 있으면(빈 배열·null·틀린 모양) 카드 줄만 그리지 않고 리포트 칸은 그린다', async () => {

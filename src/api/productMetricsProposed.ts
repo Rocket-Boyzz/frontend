@@ -3,6 +3,7 @@ import type {
   JudgementTone,
   ProposedDashboardMetrics,
   ServerJudgement,
+  TestProductsBaseline,
 } from '../pages/dashboard/dashboardTypes';
 import {
   isCount,
@@ -185,9 +186,31 @@ function readJudgements(value: unknown): ServerJudgement[] | undefined {
 }
 
 /*
- * categoryBaseline은 서버가 아직 안 보낸다(backend ADR: ROC-161).
- * 공통 ADR-040 제안 모양으로 두어, 서버가 같은 이름으로 보내면 바로 읽힌다. 모양이 다르면 이 블록만 비운다.
+ * categoryBaseline(backend ADR 2026-11-04-dashboard-category-baseline, ROC-199).
+ * 비교할 기존 상품이 없으면 객체는 오고 conversionRate·ratio가 null이다. 그 상태("비교 대상 없음")를 그리려면 null을 받아야 한다.
+ * 전환율·ratio는 1을 넘을 수 있어 0~1로 제한하지 않는다. 비율은 서버가 반올림한 값이라 다시 반올림하지 않는다(ADR-040).
  */
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function readTestProducts(value: unknown): TestProductsBaseline | null {
+  // 다른 기업이 2곳 미만이면 서버가 null을 준다. 모양이 틀려도 이 평균만 비우고 기존 평균 비교는 살린다.
+  if (
+    !isRecord(value) ||
+    !isNullableRate(value.conversionRate) ||
+    !isCount(value.uniqueViewers) ||
+    typeof value.smallSample !== 'boolean'
+  ) {
+    return null;
+  }
+  return {
+    conversionRate: value.conversionRate,
+    uniqueViewers: value.uniqueViewers,
+    smallSample: value.smallSample,
+  };
+}
 
 function readCategoryBaseline(value: unknown): ProposedDashboardMetrics['categoryBaseline'] {
   if (!isRecord(value)) return undefined;
@@ -195,19 +218,21 @@ function readCategoryBaseline(value: unknown): ProposedDashboardMetrics['categor
   if (
     !judgement ||
     typeof value.categoryName !== 'string' ||
-    typeof value.conversionRate !== 'number' ||
     !isNullableRate(value.conversionRate) ||
-    typeof value.ratio !== 'number' ||
-    !Number.isFinite(value.ratio) ||
-    value.ratio < 0
+    !isCount(value.uniqueViewers) ||
+    typeof value.smallSample !== 'boolean' ||
+    !(value.ratio === null || isNonNegativeNumber(value.ratio))
   ) {
     return undefined;
   }
   return {
     categoryName: value.categoryName,
     conversionRate: value.conversionRate,
+    uniqueViewers: value.uniqueViewers,
+    smallSample: value.smallSample,
     ratio: value.ratio,
     judgement,
+    testProducts: readTestProducts(value.testProducts),
   };
 }
 

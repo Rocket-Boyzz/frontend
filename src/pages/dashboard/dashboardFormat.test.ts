@@ -61,6 +61,10 @@ describe('ROC-53 대시보드 숫자 표기(Figma 116:2005·124:2466)', () => {
 
   it('배수는 "1.51배", 부호 있는 %는 "+9.4%"', () => {
     expect(formatRatioTimes(1.509)).toBe('1.51배');
+    // ROC-59: 서버가 둘째 자리로 준 ratio는 자릿수만 맞추고, 비교할 수 없으면(null) "-"다.
+    expect(formatRatioTimes(1.25)).toBe('1.25배');
+    expect(formatRatioTimes(2)).toBe('2.00배');
+    expect(formatRatioTimes(null)).toBe('-');
     // 배수 숫자 부분(소수 둘째 자리 고정). AI 인사이트 근거 표는 지표 이름에 "(배)"가 있어 숫자만 쓴다(ROC-61).
     expect(formatRatioNumber(1.509)).toBe('1.51');
     expect(formatRatioNumber(0.85)).toBe('0.85');
