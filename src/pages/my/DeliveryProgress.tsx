@@ -63,8 +63,7 @@ export interface DeliveryProgressProps {
  * 주문 카드의 가상 배송 진행(Figma Delivery Progress 450:242): 하늘 배너 + 5칸 진행 막대. 가상 배송 단계는 화면에서 계산한다(ADR-051).
  * 진행 막대는 지금 단계까지 채우고 지금 단계 이름은 Bold다. 지금 단계는 aria-current="step"으로도 알린다.
  * 단계가 1초마다 바뀔 수 있어 live region은 쓰지 않는다(화면 읽기 프로그램이 매초 읽지 않게).
- * 이름은 break-keep으로 단어 단위 줄바꿈한다. 칸 폭(390px에서 약 62px)을 넘는 이름이 있어도 단어 중간에서 끊기지 않게 하려는 것이고,
- * 이전 이름("새벽 배송 출발")은 Figma·PoC가 "새벽 배송 출 / 발"로 끊겼다. 지금 이름("배송 출발")은 한 줄에 들어간다.
+ * 이름은 break-keep으로 단어 단위 줄바꿈한다(칸 폭을 넘는 이름이 단어 중간에서 끊기지 않게). 390px에서는 5개 이름이 모두 한 줄에 들어간다.
  */
 export function DeliveryProgress({ stage, className }: DeliveryProgressProps) {
   const currentIndex = DELIVERY_STAGES.findIndex((info) => info.stage === stage);

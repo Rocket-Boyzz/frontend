@@ -25,7 +25,7 @@ export interface MyPageProfile {
   ageGroup?: string;
   /** 성별 표기(예: "여"). */
   gender?: string;
-  /** 로그인 방식 표기(예: "카카오 로그인"). 로그인 응답에 없어 아직 연결되지 않았다. */
+  /** 로그인 방식 표기(예: "카카오 로그인"). 소셜 로그인 때 기억한 제공자(src/auth/loginMethod.ts, frontend ADR 2026-11-05-login-provider-display)다. 없으면 항목을 뺀다. */
   loginMethod?: string;
 }
 
