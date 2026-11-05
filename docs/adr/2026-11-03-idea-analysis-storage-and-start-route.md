@@ -14,6 +14,7 @@ Figma SCR-016에는 시작 방식 선택이 없고 SCR-017·019 상단 탭만 �
 ## 결정
 - localStorage 키
   - `naeil.biz.ideaAnalysis`: 1차 분석 결과. 새 분석 결과로 덮어쓴다(키워드 재조회는 없음, 공통 ADR-055).
+  - `naeil.biz.ideaJob`: 진행 중인 1차 분석 작업 `{ jobId, oneLiner, startedAt }`. 다시 들어오면 이어서 조회한다. 보관·삭제 규칙은 [1차 분석 작업 조회 ADR](2026-11-05-idea-analysis-polling-and-resume.md)(ROC-42)을 따른다.
   - `naeil.biz.ideaDraft`: SCR-017 한 줄 소개 임시 저장 `{oneLiner, savedAt}`
   - `naeil.biz.createRouteDraft`: 시작 방식 탭을 떠날 때 SCR-017·019의 텍스트·선택 입력을 자동으로 담고, 돌아오면 채운다. 모양은 `{ idea?: {oneLiner, savedAt}, product?: { idea?, direct? } }`(product 값은 SCR-019 입력 칸 값)이다. `saveRouteSwitchDraft`로 담고 `takeProductRouteSwitchDraft`로 꺼내며(꺼낸 값은 지움), SCR-017 처음 값은 `loadInitialOneLiner`가 임시 저장과 이 값 중 나중 것을 고른다.
 - 로그아웃과 세션 만료(`clearSession`의 reason `logout`·`expired`) 때 위 키를 모두 지운다. 정리 함수는 `src/auth/signOutCleanup.ts`에 등록하고, src/auth는 화면 쪽 키를 import하지 않는다.
@@ -32,7 +33,7 @@ Figma SCR-016에는 시작 방식 선택이 없고 SCR-017·019 상단 탭만 �
 ## 영향
 - 바뀌는 것: `/biz/create` 흐름, `src/auth/session.ts`의 `signIn`·`clearSession`·`finishSessionRestore`, 개발용 화면 상태 미리보기
 - 수정해야 할 문서: 없음
-- 후속 작업: ROC-42에서 목을 실제 API로 바꾼다.
+- 해결됨(ROC-42): 1차 분석을 실제 API(`POST /idea-analyses`, `GET /ai-jobs/{jobId}`)로 바꿨다. 진행 중 작업 보관 키 `naeil.biz.ideaJob`을 더했다.
 - 해결됨(ROC-44): SCR-019 사용자 임시 저장은 탭 전환 자동 보관 키와 합치지 않고 새 키 `naeil.biz.productDraft`에 따로 둔다. 모양은 `{ values, savedAt }`(SCR-019 입력값, 전체 중량 포함)이고 이미지는 담지 않는다. 자동 보관은 사용자 조작 없이 떠날 때 담고 꺼내면 지우지만, 임시 저장은 사용자가 누른 저장이라 꺼내도 남고 새로 저장하거나 로그아웃·세션 만료·새 로그인(`main.tsx`에서 `signOutCleanup`·`signInCleanup`에 `clearProductDraft` 등록)·새 상품 만들기(진열 요청을 마친 뒤) 때 지운다. 바로 만들기를 열 때 자동 보관 값이 있으면 그것을 먼저, 없으면 임시 저장 값을 채운다(방금 떠난 같은 시작 방식 화면이 더 나중 것이다). 1차 결과로 시작한 상품 작성은 새 시작이라 임시 저장 값을 쓰지 않는다(값은 지우지 않는다).
 
 ## 확인 필요
