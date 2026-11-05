@@ -103,12 +103,21 @@ if (feature.scenarii.every((scenario) => scenario.tags.has('todo'))) {
         openResultScreen();
       });
 
-      Then('주별 추이 그래프에서 {any}은 0으로 그려지지 않는다', () => {
+      Then('주별 추이 그래프에서 {any}은 0으로 그려지지 않는다', (_, week: string) => {
         const card = cardOf('트러플');
-        // 비운 주는 "값 없음"으로 읽히고 지수 0이 없다. 점은 값 있는 7주에만 찍힌다.
-        expect(within(card).getByText('09/21 주 값 없음')).toBeInTheDocument();
-        expect(within(card).queryByText(/09\/21 주 0$/)).not.toBeInTheDocument();
-        expect(within(card).getAllByText(/^\d\d\/\d\d 주 \d/)).toHaveLength(7);
+        // 날짜 2026-09-21 → 그래프 주 이름 "09/21 주"
+        const weekName = `${week.slice(5).replace('-', '/')} 주`;
+        // 비운 주는 "값 없음"으로 읽히고 지수 0으로 읽히는 주는 없다.
+        expect(within(card).getByText(`${weekName} 값 없음`)).toBeInTheDocument();
+        expect(within(card).queryByText(`${weekName} 0`)).not.toBeInTheDocument();
+        // 점은 값이 있는 주에만 찍힌다(비운 주에는 점이 없다).
+        const truffle = result.trend?.cards.find(
+          (item) => item.term === '트러플' && item.groupScope === 'elements',
+        );
+        const withValue = truffle?.weekly.filter((point) => point.ratio !== null).length;
+        expect(truffle?.weekly.find((point) => point.period === week)?.ratio).toBeNull();
+        expect(withValue).toBe(7);
+        expect(card.querySelectorAll('[data-sparkline-dot]')).toHaveLength(withValue ?? -1);
       });
     });
   });
