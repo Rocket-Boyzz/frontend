@@ -6,6 +6,7 @@ import { shouldRetryQuery } from './api/queryRetry';
 import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
 import { clearQueriesOnSignOut } from './auth/clearQueriesOnSignOut';
+import { registerLoginProviderCleanup } from './auth/loginMethod';
 import { restoreSession } from './auth/restoreSession';
 import { sessionAuthSource } from './auth/session';
 import { registerSignInCleanup } from './auth/signInCleanup';
@@ -78,6 +79,8 @@ function render({ source, devTools }: AuthSetup, devRoutes: ReactNode) {
   // 새로고침·앱 시작의 세션 복원 때는 지우지 않는다.
   registerSignOutCleanup(clearIdeaAnalysisStorage);
   registerSignInCleanup(clearIdeaAnalysisStorage);
+  // 마이페이지 로그인 방식 표시용으로 기억한 소셜 제공자(ROC-39)는 로그아웃·세션 만료 때 지운다. 새 로그인 때는 지우지 않는다.
+  registerLoginProviderCleanup();
   // SCR-019 임시 저장(ROC-44)도 같은 때에 지운다.
   registerSignOutCleanup(clearProductDraft);
   registerSignInCleanup(clearProductDraft);

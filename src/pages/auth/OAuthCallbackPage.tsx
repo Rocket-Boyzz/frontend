@@ -7,6 +7,7 @@ import {
   type ConsumerOAuthResponse,
   loginConsumerWithOAuth,
 } from '../../api/auth';
+import { saveLoginProvider } from '../../auth/loginMethod';
 import { signIn, startConsumerSignup } from '../../auth/session';
 import { verifyOAuthCallback } from '../../auth/socialLogin';
 import type { SocialProvider } from '../../components/auth';
@@ -40,7 +41,9 @@ export function OAuthCallbackPage() {
 
   const { mutate } = useMutation<ConsumerOAuthResponse, ApiError, OAuthLoginVariables>({
     mutationFn: ({ provider: target, body }) => loginConsumerWithOAuth(target, body),
-    onSuccess: (response, { returnTo }) => {
+    onSuccess: (response, { provider: loggedInProvider, returnTo }) => {
+      // 마이페이지 프로필 카드의 "카카오 로그인" 표시용(ROC-39). 신규 회원은 추가 정보 입력을 마친 뒤 로그인하므로 여기서 먼저 기억한다.
+      saveLoginProvider(loggedInProvider);
       if (response.isNew) {
         startConsumerSignup(response.signupToken);
         navigate(ROUTES.join.path, { replace: true });

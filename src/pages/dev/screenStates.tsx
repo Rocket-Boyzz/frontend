@@ -66,6 +66,8 @@ import {
 import type { InsightJob, InsightPanelState } from '../insights/insightTypes';
 import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
+import { MyPage, type MyPageProps } from '../my/MyPage';
+import { MOCK_VIRTUAL_ORDERS } from '../my/myOrderMocks';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { HOME_BANNERS } from '../shop/homeBanners';
@@ -140,11 +142,22 @@ const homeScreen = (page: ReactNode, header?: ConsumerHeaderProps) =>
   withConsumerLayout(ROUTES.consumerHome.path, page, header);
 const shopScreen = (page: ReactNode, header?: ConsumerHeaderProps) =>
   withConsumerLayout(ROUTES.shop.path, page, header);
+const myScreen = (page: ReactNode) => withConsumerLayout(ROUTES.myPage.path, page);
 const detailScreen = (page: ReactNode) =>
   withConsumerLayout(productDetailPath(DEV_PRODUCT_DETAIL.id), page);
 
 /** 조회 오류 예시. 서버 message가 없는 경우라 화면은 기본 문구를 보여 준다(Figma에 없는 상태). */
 const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
+
+/**
+ * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
+ * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문 후 8초).
+ */
+const MY_PAGE_DEFAULT: MyPageProps = {
+  profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
+  orders: MOCK_VIRTUAL_ORDERS,
+  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + 8_000,
+};
 
 const SHOP_DEFAULT: ShopPageProps = {
   categories: DEV_CATEGORIES,
@@ -633,6 +646,44 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '내 정보 수정 · 저장 실패(Figma에 없음)',
     figmaNodes: [],
     render: () => <ProfileEditPage {...PROFILE_EDIT_DEFAULT} saveError={DEV_LOAD_ERROR} />,
+  },
+  {
+    id: 'my-page',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 기본',
+    figmaNodes: ['108:1264', '108:1396'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} />),
+  },
+  {
+    id: 'my-page-has-more',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 주문 더 있음(더 보기)',
+    figmaNodes: ['452:4048'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} hasMore onLoadMore={() => {}} />),
+  },
+  {
+    id: 'my-page-empty',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 주문 없음',
+    figmaNodes: ['108:1340'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} orders={[]} />),
+  },
+  {
+    id: 'my-page-loading',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} orders={[]} isLoading />),
+  },
+  {
+    id: 'my-page-error',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 불러오기 실패(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      myScreen(
+        <MyPage {...MY_PAGE_DEFAULT} orders={[]} error={DEV_LOAD_ERROR} onRetry={() => {}} />,
+      ),
   },
   {
     id: 'consumer-home',

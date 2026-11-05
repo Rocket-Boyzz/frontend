@@ -14,6 +14,7 @@ import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
 import { ProductResubmitContainer } from './pages/biz/ProductResubmitContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { BizAdminContainer } from './pages/biz/BizAdminContainer';
+import { MyPageContainer } from './pages/my/MyPageContainer';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ConsumerHomeContainer } from './pages/shop/ConsumerHomeContainer';
 import { ProductDetailContainer } from './pages/shop/ProductDetailContainer';
@@ -65,7 +66,8 @@ export default function App({ devRoutes }: AppProps) {
       </Route>
 
       <Route element={<RoleGuard group="consumerMyPage" allowedRoles={CONSUMER_ONLY} />}>
-        <Route path={ROUTES.myPage.path} element={<PlaceholderPage screen={ROUTES.myPage} />} />
+        {/* 마이페이지·주문 내역은 목 데이터로 그린다(ROC-39). 주문 조회 연동은 ROC-40. */}
+        <Route path={ROUTES.myPage.path} element={<MyPageContainer />} />
         <Route
           path={ROUTES.myProfile.path}
           element={<PlaceholderPage screen={ROUTES.myProfile} />}

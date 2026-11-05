@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_LATER_MESSAGE } from '../../api/apiError';
+import { LOGIN_PROVIDER_STORAGE_KEY } from '../../auth/loginMethod';
 import { clearSession, sessionAuthSource } from '../../auth/session';
 import { readSignupToken } from '../../auth/signupToken';
 import { OAUTH_PENDING_STORAGE_KEY, prepareOAuthLogin } from '../../auth/socialLogin';
@@ -59,6 +60,7 @@ afterEach(() => {
   server = undefined;
   clearSession();
   sessionStorage.clear();
+  localStorage.removeItem(LOGIN_PROVIDER_STORAGE_KEY);
   vi.unstubAllEnvs();
   vi.mocked(navigateToExternalUrl).mockClear();
 });
@@ -244,5 +246,40 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
 
     await waitFor(() => expectPathname('/login'));
     expect(screen.getByText(RETRY_LATER_MESSAGE)).toBeInTheDocument();
+  });
+});
+
+describe('소셜 로그인 콜백: 로그인 방식 기억 (ROC-39)', () => {
+  it('ROC-39: 기존 회원이 로그인에 성공하면 누른 제공자를 기억한다', async () => {
+    replyWith({ status: 200, data: EXISTING_MEMBER });
+    const { path } = startedCallbackPath('naver');
+
+    renderWithRouteSource(path, sessionAuthSource);
+
+    await waitFor(() => expectPathname('/home'));
+    expect(localStorage.getItem(LOGIN_PROVIDER_STORAGE_KEY)).toBe('naver');
+  });
+
+  it('ROC-39: 신규 회원(추가 정보 입력으로 이어지는 경우)도 제공자를 기억한다', async () => {
+    replyWith({
+      status: 200,
+      data: { signupToken: 'signup-1', isNew: true, profileComplete: false },
+    });
+    const { path } = startedCallbackPath('kakao');
+
+    renderWithRouteSource(path, sessionAuthSource);
+
+    await waitFor(() => expectPathname('/join'));
+    expect(localStorage.getItem(LOGIN_PROVIDER_STORAGE_KEY)).toBe('kakao');
+  });
+
+  it('ROC-39: 로그인에 실패하면 기억하지 않는다', async () => {
+    replyWith({ status: 403, data: errorBody('ACCOUNT_WITHDRAWN', '탈퇴한 계정이에요.') });
+    const { path } = startedCallbackPath('kakao');
+
+    renderWithRouteSource(path, sessionAuthSource);
+
+    await waitFor(() => expectPathname('/login'));
+    expect(localStorage.getItem(LOGIN_PROVIDER_STORAGE_KEY)).toBeNull();
   });
 });
