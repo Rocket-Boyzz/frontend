@@ -1,0 +1,217 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import type { VirtualOrder } from '../../api/virtualOrders';
+import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
+import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import { Button, buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
+import { cx } from '../../components/ui/classNames';
+import { ROUTES } from '../../routes/paths';
+import { OrderCard } from './OrderCard';
+
+const SCREEN_ID = 'SCR-011';
+
+/** 주문 조회 실패의 기본 문구. Figma에 없는 상태라 정했다(내 정보 수정의 불러오기 실패와 같은 말투). */
+export const DEFAULT_ORDERS_LOAD_ERROR =
+  '주문 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+/** 불러오는 중 자리표시 카드 수(Figma 기본 프레임의 카드 수). */
+const LOADING_CARD_COUNT = 2;
+
+/** 내 정보 카드에 보일 값. 모두 선택이다. 없는 항목은 빼고 보여 준다. */
+export interface MyPageProfile {
+  nickname?: string;
+  /** 연령대 표기(예: "20대"). */
+  ageGroup?: string;
+  /** 성별 표기(예: "여"). */
+  gender?: string;
+  /** 로그인 방식 표기(예: "카카오 로그인"). 로그인 응답에 없어 아직 연결되지 않았다. */
+  loginMethod?: string;
+}
+
+export interface MyPageProps {
+  profile?: MyPageProfile;
+  /**
+   * 가상 주문 목록(GET /virtual-orders의 items, 최신순). 받은 순서 그대로 그린다.
+   * 이 화면은 props로 받은 값만 그린다. 조회·페이지네이션(cursor) 연결은 ROC-40이 한다.
+   */
+  orders?: readonly VirtualOrder[];
+  /** 가상 배송 단계를 정할 현재 시각. 없으면 화면이 처음 그려진 시각이다. 테스트와 화면 상태 미리보기에서 고정할 때 넘긴다. */
+  now?: number | Date;
+  /** 주문 목록을 불러오는 중(Figma에 없는 상태). */
+  isLoading?: boolean;
+  /** 주문 조회 실패(Figma에 없는 상태). 있으면 오류와 다시 시도를 보이고 목록은 그리지 않는다. */
+  error?: LoadError;
+  onRetry?: () => void;
+  onLogout?: () => void;
+}
+
+function ProfileCard({ profile, onLogout }: { profile: MyPageProfile; onLogout?: () => void }) {
+  const summary = [profile.ageGroup, profile.gender, profile.loginMethod]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <section
+      aria-label="내 정보"
+      className="flex flex-col gap-3 rounded-md border border-line3 bg-surface p-5 xl:flex-row xl:items-center xl:justify-between xl:gap-4"
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-caption text-cap">내 정보</p>
+        {profile.nickname && (
+          <p className="text-h3 break-words text-fg xl:text-h2">{profile.nickname} 님</p>
+        )}
+        {summary && <p className="text-body-sm text-sub">{summary}</p>}
+      </div>
+      <div className="flex gap-2">
+        <Link to={ROUTES.myProfile.path} className={buttonClassName({ size: 'sm' })}>
+          정보 수정
+        </Link>
+        <Button size="sm" onClick={onLogout}>
+          로그아웃
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+interface OrdersHeadProps {
+  /** 설명과 건수까지 보인다. 주문이 있을 때만 true(Figma 108:1264). 주문 없음(108:1340)에는 제목뿐이다. */
+  count?: number;
+}
+
+/**
+ * "가상 주문 내역" 제목 줄. 데스크톱은 제목·설명 왼쪽, 건수 오른쪽(108:1314).
+ * 모바일(108:1425)은 "가상 주문 내역 2건" 한 줄이고 설명은 없다. 설명은 화면 읽기 프로그램에는 남긴다.
+ */
+function OrdersHead({ count }: OrdersHeadProps) {
+  const hasCount = count !== undefined;
+  return (
+    <div className="flex items-end gap-1 xl:justify-between">
+      <div className="flex flex-col xl:gap-1">
+        <h2 className="text-h3 text-fg xl:text-h2">가상 주문 내역</h2>
+        {hasCount && (
+          <p className="text-body-sm text-sub max-xl:sr-only">
+            주문 당시 상품명·가격·수량이 그대로 남아요. 내 주문만 보여요.
+          </p>
+        )}
+      </div>
+      {hasCount && <p className="text-h3 text-fg xl:text-body-sm-strong xl:text-fg2">{count}건</p>}
+    </div>
+  );
+}
+
+/** 주문 없음(Figma 108:1340 empty). 공통 EmptyState와 안쪽 여백(48)·간격(10)이 달라 이 화면에서 따로 그린다. */
+function EmptyOrders() {
+  return (
+    <section
+      aria-labelledby="my-orders-empty-title"
+      className="flex flex-col items-center gap-2.5 rounded-md border border-line3 bg-surface px-6 py-12 text-center break-keep"
+    >
+      <h3 id="my-orders-empty-title" className="text-h3 text-fg">
+        아직 주문이 없어요.
+      </h3>
+      <p className="text-body text-sub">장바구니에 담고 가상 결제를 해 보세요.</p>
+      <Link to={ROUTES.shop.path} className={buttonClassName({ variant: 'primary' })}>
+        장보기 시작
+      </Link>
+    </section>
+  );
+}
+
+/** 불러오는 중 자리표시. 카드 크기에 맞춰 주문번호 줄·품목 줄·합계 줄을 그린다. */
+function OrdersSkeleton() {
+  return (
+    <SkeletonGroup label="주문 내역을 불러오는 중" className="flex flex-col gap-4 xl:gap-6">
+      {Array.from({ length: LOADING_CARD_COUNT }, (_, index) => (
+        <div
+          key={index}
+          className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4"
+        >
+          <Skeleton className="h-4 w-48" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-3.5 w-64 max-w-full" />
+            <Skeleton className="h-3.5 w-56 max-w-full" />
+          </div>
+          <Skeleton className="h-4 w-full" />
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
+}
+
+/**
+ * SCR-011 마이페이지·주문 내역(Figma 기본 108:1264, 주문 없음 108:1340, 모바일 108:1396). 소비자 헤더·하단 탭은 레이아웃이 그린다.
+ * 내 정보 카드와 가상 주문 목록을 보여 준다. 주문 상세 화면은 따로 없고 카드 안 품목 줄이 FR-049의 "주문 당시 상품명·가격·수량"이다.
+ * 로딩·오류 상태는 Figma에 없어 기존 소비자 화면(장보기)의 자리표시·오류 안내 컴포넌트로 만들었다.
+ * 가상 배송 상태는 화면에서만 계산한다(deliveryStatus.ts). 시각은 처음 그릴 때 한 번 정하고 자동으로 다시 계산하지 않는다.
+ * 미응답 가격 평가 카드(SCR-012)·후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
+ */
+export function MyPage({
+  profile = {},
+  orders = [],
+  now,
+  isLoading = false,
+  error,
+  onRetry,
+  onLogout,
+}: MyPageProps) {
+  // 화면이 처음 그려진 시각(ADR-051). 가상 배송 단계는 이 시각 기준이고, 화면을 연 채로 시간이 지나도 다시 계산하지 않는다.
+  const [openedAt] = useState(() => Date.now());
+  const renderedAt = now ?? openedAt;
+
+  function renderOrders() {
+    if (isLoading) {
+      return (
+        <>
+          <OrdersHead />
+          <OrdersSkeleton />
+        </>
+      );
+    }
+    if (error) {
+      return (
+        <>
+          <OrdersHead />
+          <LoadErrorNotice
+            error={{ ...error, message: error.message || DEFAULT_ORDERS_LOAD_ERROR }}
+            onRetry={onRetry}
+          />
+        </>
+      );
+    }
+    if (orders.length === 0) {
+      return (
+        <>
+          <OrdersHead />
+          <EmptyOrders />
+        </>
+      );
+    }
+    return (
+      <>
+        <OrdersHead count={orders.length} />
+        <ul className="flex flex-col gap-4 xl:gap-6">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <OrderCard order={order} now={renderedAt} />
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+
+  return (
+    <main
+      data-screen-id={SCREEN_ID}
+      className={cx(
+        CONSUMER_CONTAINER_CLASS,
+        'flex flex-col gap-4 pt-4 pb-6 xl:gap-6 xl:pt-8 xl:pb-18',
+      )}
+    >
+      <h1 className="text-h2 text-fg xl:text-h1">마이페이지</h1>
+      <ProfileCard profile={profile} onLogout={onLogout} />
+      {renderOrders()}
+    </main>
+  );
+}
