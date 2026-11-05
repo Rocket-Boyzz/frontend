@@ -42,6 +42,15 @@ export interface MyPageProps {
   /** 주문 조회 실패(Figma에 없는 상태). 있으면 오류와 다시 시도를 보이고 목록은 그리지 않는다. */
   error?: LoadError;
   onRetry?: () => void;
+  /**
+   * 다음 페이지(nextCursor)가 있으면 true. 목록 아래 가운데에 "주문 더 보기" 버튼을 두고, 더 불러올 주문이 남은 동안 건수는 숨긴다.
+   * 응답에 전체 주문 수가 없어서다(Figma 452:4048 규칙 메모 452:4043).
+   */
+  hasMore?: boolean;
+  /** 다음 페이지를 불러오는 중. 버튼을 막고 aria-busy로 알린다. */
+  isLoadingMore?: boolean;
+  /** "주문 더 보기". 다음 20건 요청(cursor)과 이어 붙이기는 ROC-40이 연결한다. 실패 안내는 그때 정한다. */
+  onLoadMore?: () => void;
   onLogout?: () => void;
 }
 
@@ -72,7 +81,9 @@ function ProfileCard({ profile, onLogout }: { profile: MyPageProfile; onLogout?:
 }
 
 interface OrdersHeadProps {
-  /** 설명과 건수까지 보인다. 주문이 있을 때만 true(Figma 108:1264). 주문 없음(108:1340)에는 제목뿐이다. */
+  /** 설명을 보인다. 주문이 있을 때만 true(Figma 108:1264). 주문 없음(108:1340)에는 제목뿐이다. */
+  showDescription?: boolean;
+  /** 건수. 전체 주문을 모두 불러왔을 때만 넘긴다(더 있으면 전체 건수를 몰라 숨긴다, Figma 452:4048). */
   count?: number;
 }
 
@@ -80,13 +91,13 @@ interface OrdersHeadProps {
  * "가상 주문 내역" 제목 줄. 데스크톱은 제목·설명 왼쪽, 건수 오른쪽(108:1314).
  * 모바일(108:1425)은 "가상 주문 내역 2건" 한 줄이고 설명은 없다. 설명은 화면 읽기 프로그램에는 남긴다.
  */
-function OrdersHead({ count }: OrdersHeadProps) {
+function OrdersHead({ showDescription = false, count }: OrdersHeadProps) {
   const hasCount = count !== undefined;
   return (
     <div className="flex items-end gap-1 xl:justify-between">
       <div className="flex flex-col xl:gap-1">
         <h2 className="text-h3 text-fg xl:text-h2">가상 주문 내역</h2>
-        {hasCount && (
+        {showDescription && (
           <p className="text-body-sm text-sub max-xl:sr-only">
             주문 당시 상품명·가격·수량이 그대로 남아요. 내 주문만 보여요.
           </p>
@@ -150,6 +161,9 @@ export function MyPage({
   isLoading = false,
   error,
   onRetry,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
   onLogout,
 }: MyPageProps) {
   // 가상 배송 단계를 계산할 현재 시각. 도착하지 않은 주문이 있는 동안 1초마다 갱신된다(ADR-051). now를 넘기면 고정이다.
@@ -188,7 +202,7 @@ export function MyPage({
     }
     return (
       <>
-        <OrdersHead count={orders.length} />
+        <OrdersHead showDescription count={hasMore ? undefined : orders.length} />
         <ul className="flex flex-col gap-4 xl:gap-6">
           {orders.map((order) => (
             <li key={order.id}>
@@ -196,6 +210,17 @@ export function MyPage({
             </li>
           ))}
         </ul>
+        {hasMore && (
+          <Button
+            size="sm"
+            className="self-center"
+            onClick={onLoadMore}
+            disabled={isLoadingMore}
+            aria-busy={isLoadingMore || undefined}
+          >
+            주문 더 보기
+          </Button>
+        )}
       </>
     );
   }

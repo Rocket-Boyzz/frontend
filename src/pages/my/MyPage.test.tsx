@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VirtualOrder } from '../../api/virtualOrders';
+import { MemoryRouter } from 'react-router';
 import { renderInRouter } from '../../test/renderInRouter';
 import { DELIVERY_STAGE_AFTER_MS } from './deliveryStatus';
 import { MyPage } from './MyPage';
@@ -100,7 +101,7 @@ describe('MyPage(SCR-011, ROC-39) 주문 목록', () => {
     expect(orderCards()[0]).toHaveTextContent('2026.10.29 01:30');
   });
 
-  it('상세 화면으로 가는 링크나 더 보기 버튼은 만들지 않는다(Figma에 없음)', () => {
+  it('상세 화면으로 가는 링크는 만들지 않고, 더 보기 버튼은 다음 페이지가 있을 때만 둔다', () => {
     renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} />);
 
     expect(screen.queryByRole('link', { name: /주문번호/ })).not.toBeInTheDocument();
@@ -184,6 +185,89 @@ describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Del
     );
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('MyPage(SCR-011, ROC-39) 주문 더 보기(Figma 452:4048, 규칙 메모 452:4043)', () => {
+  it('다음 페이지가 있으면 목록 아래에 "주문 더 보기" 버튼을 두고, 누르면 콜백을 부른다', () => {
+    const onLoadMore = vi.fn();
+    renderInRouter(
+      <MyPage
+        profile={PROFILE}
+        orders={MOCK_VIRTUAL_ORDERS}
+        now={NOW_DELIVERED}
+        hasMore
+        onLoadMore={onLoadMore}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: '주문 더 보기' });
+    // 목록 아래에 온다.
+    const lastCard = orderCards()[1];
+    expect(
+      lastCard.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('더 불러올 주문이 남아 있는 동안은 건수(N건)를 숨긴다', () => {
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} hasMore />,
+    );
+
+    // 전체 건수를 모르므로 데스크톱 오른쪽 건수도, 모바일 제목 옆 건수도 보이지 않는다.
+    expect(screen.queryByText(/\d+건/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '가상 주문 내역' })).toBeInTheDocument();
+  });
+
+  it('모두 불러온 뒤에는 버튼이 없고 건수가 보인다', () => {
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} hasMore={false} />,
+    );
+
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
+    expect(screen.getByText('2건')).toBeInTheDocument();
+  });
+
+  it('불러오는 중에는 버튼을 막고(disabled) aria-busy로 알린다', () => {
+    const onLoadMore = vi.fn();
+    renderInRouter(
+      <MyPage
+        profile={PROFILE}
+        orders={MOCK_VIRTUAL_ORDERS}
+        now={NOW_DELIVERED}
+        hasMore
+        isLoadingMore
+        onLoadMore={onLoadMore}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: '주문 더 보기' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(button);
+    expect(onLoadMore).not.toHaveBeenCalled();
+  });
+
+  it('주문이 없거나 불러오는 중·오류일 때는 더 보기 버튼을 그리지 않는다', () => {
+    const { rerender } = renderInRouter(<MyPage profile={PROFILE} orders={[]} hasMore />);
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <MyPage profile={PROFILE} isLoading hasMore />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <MyPage profile={PROFILE} error={{}} hasMore />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
   });
 });
 

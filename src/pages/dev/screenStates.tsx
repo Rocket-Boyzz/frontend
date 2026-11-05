@@ -655,6 +655,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} />),
   },
   {
+    id: 'my-page-has-more',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 주문 더 있음(더 보기)',
+    figmaNodes: ['452:4048'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} hasMore onLoadMore={() => {}} />),
+  },
+  {
     id: 'my-page-empty',
     screenId: 'SCR-011',
     title: '마이페이지·주문 내역 · 주문 없음',
