@@ -17,6 +17,7 @@ import { Responsive } from './Responsive';
  *   평균 구간은 합한 값의 윌슨 구간이라 실제보다 좁을 수 있는 표시용 값이다. 없으면(조회자 합 0 등) 구간만 빼고 줄은 그대로 그린다. 모바일은 Figma에 구간이 없다(123:2499).
  * - 막대 축은 0~1로 고정하지 않는다. 평균 전환율은 1(100%)을 넘을 수 있다(chartScale.comparisonRateMax).
  * - 소표본(조회자 30명 미만)은 값은 보이되 "표본 적음"을 붙이고 막대를 흐리게 둔다(FR-038, 추이 모바일 목록과 같은 규칙).
+ *   구간은 이 상품 줄만 소표본이면 "표본 적음"으로 바꾸고, 평균 줄은 서버가 준 구간을 소표본이어도 보인다(사용자 결정 2026-11-05).
  * - 비교할 값이 없으면(평균 null: 기존 상품 없음, testProducts null: 다른 기업이 적음) 그 줄은 "-"와 "비교 대상 없음"으로 둔다.
  *   이유(다른 기업 수)를 밝히지 않는다. Figma에 이 상태 프레임이 없어 기존 토큰으로 만들었다.
  */
@@ -71,12 +72,19 @@ function fillClass(row: ComparisonRow): string {
   return row.key === 'self' ? 'bg-point' : 'bg-primary';
 }
 
-/** 데스크톱 값 옆 보조 글: "조회자 214명 · 27.2~39.7%", 소표본은 구간 대신 "표본 적음", 값이 없으면 "비교 대상 없음" */
+/**
+ * 데스크톱 값 옆 보조 글: "조회자 214명 · 27.2~39.7%", 값이 없으면 "비교 대상 없음".
+ * 소표본은 "표본 적음"을 붙인다. 이 상품 줄은 구간 대신 "표본 적음"이고(FR-038), 평균 줄은 서버가 준 구간을 그대로 보이고
+ * 그 뒤에 붙인다: "조회자 8명 · 19.0~25.4% · 표본 적음"(사용자 결정 2026-11-05, backend ADR 2026-11-05-category-baseline-interval 4항).
+ */
 function desktopSub(row: ComparisonRow): string {
   if (row.rate === null) return '비교 대상 없음';
   const parts = [`조회자 ${formatCount(row.uniqueViewers)}`];
+  const replacesIntervalWhenSmall = row.key === 'self';
+  if (row.interval && !(row.isSmall && replacesIntervalWhenSmall)) {
+    parts.push(formatIntervalRange(row.interval));
+  }
   if (row.isSmall) parts.push('표본 적음');
-  else if (row.interval) parts.push(formatIntervalRange(row.interval));
   return parts.join(' · ');
 }
 

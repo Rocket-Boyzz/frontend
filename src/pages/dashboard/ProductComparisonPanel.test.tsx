@@ -162,7 +162,7 @@ describe('ROC-59 상품 간 비교 패널: 값이 없거나 적은 상태', () =
     );
 
     expect(row('existing').getByText('50.0%')).toBeInTheDocument();
-    expect(row('existing').getByText('조회자 12명 · 표본 적음')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 12명 · 19.0~25.4% · 표본 적음')).toBeInTheDocument();
     expect(row('existing').getByText('50.0% · 12명 · 표본 적음')).toBeInTheDocument();
     expect(fillOf('existing')).toHaveClass('bg-line2');
     expect(fillOf('self')).toHaveClass('bg-point');
@@ -231,7 +231,7 @@ describe('ROC-59 상품 간 비교 패널: 평균 줄 95% 구간(ROC-205)', () =
     expect(row('existing').getByText('조회자 640명 · 19.0~25.4%')).toBeInTheDocument();
   });
 
-  it('평균이 소표본이면 이 상품 줄과 같이 구간 대신 "표본 적음"을 보인다(구간이 와도 겹쳐 그리지 않는다)', () => {
+  it('평균이 소표본이어도 서버가 준 구간을 보이고 "표본 적음"을 뒤에 붙인다(사용자 결정 2026-11-05, 이 상품 줄은 그대로 구간 대신 표본 적음)', () => {
     render(
       <ProductComparisonPanel
         metrics={withBaseline({
@@ -249,9 +249,35 @@ describe('ROC-59 상품 간 비교 패널: 평균 줄 95% 구간(ROC-205)', () =
       />,
     );
 
-    expect(row('existing').getByText('조회자 12명 · 표본 적음')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 12명 · 25.0~75.0% · 표본 적음')).toBeInTheDocument();
+    expect(row('test').getByText('조회자 8명 · 10.0~60.0% · 표본 적음')).toBeInTheDocument();
+    // 모바일 머리글은 Figma에 구간이 없어 그대로다.
+    expect(row('existing').getByText('50.0% · 12명 · 표본 적음')).toBeInTheDocument();
+    expect(fillOf('existing')).toHaveClass('bg-line2');
+    expect(fillOf('test')).toHaveClass('bg-line2');
+  });
+
+  it('소표본 평균 줄의 구간이 없으면(null) 구간만 빠진 "조회자 8명 · 표본 적음"이다', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          testProducts: { conversionRate: 0.3, uniqueViewers: 8, smallSample: true },
+        })}
+      />,
+    );
+
     expect(row('test').getByText('조회자 8명 · 표본 적음')).toBeInTheDocument();
-    expect(panel().queryByText(/25.0~75.0%|10.0~60.0%/)).not.toBeInTheDocument();
+  });
+
+  it('이 상품 줄은 소표본이면 구간이 와도 구간 대신 "표본 적음"이다(평균 줄만 규칙이 다르다)', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({}, { uniqueViewers: 23, smallSample: true })}
+      />,
+    );
+
+    expect(row('self').getByText('조회자 23명 · 표본 적음')).toBeInTheDocument();
+    expect(row('self').queryByText(/~/)).not.toBeInTheDocument();
   });
 
   it('비교할 값이 없는 줄(평균 null)은 구간이 있어도 "비교 대상 없음"만 그린다', () => {
@@ -310,7 +336,11 @@ describe('ROC-59 상품 간 비교 패널: 글자 줄 처리·굵기·색 일관
       />,
     );
 
-    for (const text of ['조회자 23명 · 표본 적음', '비교 대상 없음', '조회자 12명 · 표본 적음']) {
+    for (const text of [
+      '조회자 23명 · 표본 적음',
+      '비교 대상 없음',
+      '조회자 12명 · 19.0~25.4% · 표본 적음',
+    ]) {
       expect(screen.getByText(text).parentElement).toHaveClass('whitespace-nowrap');
     }
   });
