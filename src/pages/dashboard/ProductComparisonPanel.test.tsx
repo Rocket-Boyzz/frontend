@@ -205,3 +205,90 @@ describe('ROC-59 상품 간 비교 패널: 전환율이 1(100%)을 넘을 때', 
     expect(fillOf('self')).toHaveStyle({ width: '16.6%' });
   });
 });
+
+describe('ROC-59 상품 간 비교 패널: 글자 줄 처리·굵기·색 일관성(reviewer 지적)', () => {
+  it('데스크톱 값은 줄바꿈 없이 한 줄이고(whitespace-nowrap, flex-wrap 없음) 세 줄이 같은 열을 나눠 쓴다', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    const value = row('self').getByText('조회자 214명 · 27.2~39.7%').parentElement as HTMLElement;
+    expect(value).toHaveClass('whitespace-nowrap');
+    expect(value).not.toHaveClass('flex-wrap');
+    const list = screen.getByRole('list');
+    expect(list).toHaveClass('xl:grid-cols-[150px_minmax(0,1fr)_auto]');
+    for (const key of ['self', 'test', 'existing'] as const) {
+      expect(
+        row(key)
+          .getByText(/^조회자 /)
+          .closest('li'),
+      ).toHaveClass('xl:grid-cols-subgrid');
+    }
+  });
+
+  it('"표본 적음"·"비교 대상 없음"이 붙은 값도 줄바꿈 없는 한 줄이다', () => {
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline(
+          { smallSample: true, uniqueViewers: 12, testProducts: null },
+          { uniqueViewers: 23, smallSample: true },
+        )}
+      />,
+    );
+
+    for (const text of ['조회자 23명 · 표본 적음', '비교 대상 없음', '조회자 12명 · 표본 적음']) {
+      expect(screen.getByText(text).parentElement).toHaveClass('whitespace-nowrap');
+    }
+  });
+
+  it('"이 상품" 레이블은 모바일 Regular, xl 이상에서만 Bold이고 평균 레이블은 늘 Regular다(Figma 123:2498)', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    const self = row('self').getByText('이 상품');
+    expect(self).toHaveClass('text-body-sm', 'xl:text-body-sm-strong');
+    expect(self).not.toHaveClass('text-body-sm-strong');
+    expect(row('existing').getByText('기존 상품 평균')).not.toHaveClass('xl:text-body-sm-strong');
+  });
+
+  it('모바일 머리글 값 래퍼도 13px(text-body-sm)라 줄 높이가 19.5px다(Figma 123:2498~2499)', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    const mobileValue = row('self').getByText('33.2% · 214명');
+    expect(mobileValue).toHaveClass('text-body-sm-strong');
+    expect(mobileValue.parentElement).toHaveClass('text-body-sm');
+  });
+
+  it('막대 모서리는 토큰(rounded-bar)을 쓰고 데스크톱 5px은 Figma 값으로 둔다', () => {
+    render(<ProductComparisonPanel metrics={baseMetrics()} />);
+
+    expect(fillOf('self')).toHaveClass('rounded-bar', 'xl:rounded-[5px]');
+    expect(fillOf('self')?.parentElement).toHaveClass('rounded-bar');
+  });
+
+  it('값이 없는 "비교 대상 없음" 줄은 소표본 표시(smallSample true)와 상관없이 같은 글자색이고, 흐림은 값이 있는 소표본 줄에만 준다', () => {
+    const { unmount } = render(
+      <ProductComparisonPanel
+        metrics={withBaseline({
+          conversionRate: null,
+          uniqueViewers: 0,
+          smallSample: true,
+          ratio: null,
+          testProducts: null,
+        })}
+      />,
+    );
+    const rowOf = (key: string) =>
+      screen.getByRole('region').querySelector(`[data-row="${key}"]`) as HTMLElement;
+    // 기존 평균(null, smallSample true)과 다른 테스트 평균(null)이 같은 스타일이다.
+    expect(rowOf('existing')).toHaveClass('text-fg');
+    expect(rowOf('test')).toHaveClass('text-fg');
+    expect(rowOf('existing')).not.toHaveClass('text-cap');
+    unmount();
+
+    render(
+      <ProductComparisonPanel
+        metrics={withBaseline({ conversionRate: 0.5, uniqueViewers: 12, smallSample: true })}
+      />,
+    );
+    expect(rowOf('existing')).toHaveClass('text-cap');
+    expect(rowOf('self')).toHaveClass('text-fg');
+  });
+});

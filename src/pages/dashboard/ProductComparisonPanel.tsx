@@ -61,7 +61,7 @@ function buildRows(metrics: ProductMetrics): ComparisonRow[] | undefined {
   ];
 }
 
-/** 막대 색: 이 상품은 point, 평균은 primary, 소표본은 흐리게(추이 모바일 목록의 소표본 막대와 같은 line2). */
+/** 막대 색: 이 상품은 point, 평균은 primary, 소표본은 흐리게(추이 모바일 목록의 소표본 막대와 같은 line2). 값이 없으면 막대가 없다. */
 function fillClass(row: ComparisonRow): string {
   if (row.isSmall) return 'bg-line2';
   return row.key === 'self' ? 'bg-point' : 'bg-primary';
@@ -104,7 +104,8 @@ export function ProductComparisonPanel({ metrics }: { metrics: ProductMetrics })
         <p className="text-caption text-sub max-xl:hidden">
           가상 구매 전환율(조회자 중 가상 구매자). 평균은 전체 구매자 ÷ 전체 조회자입니다.
         </p>
-        <ul className="flex flex-col gap-2.5 xl:gap-3">
+        {/* 데스크톱은 세 줄이 같은 열(레이블 150 · 트랙 · 값 글자 폭)을 나눠 써서 트랙 길이가 줄마다 같다(subgrid). */}
+        <ul className="flex flex-col gap-2.5 xl:grid xl:grid-cols-[150px_minmax(0,1fr)_auto] xl:gap-x-2.5 xl:gap-y-3">
           {rows.map((row) => (
             <ComparisonBarRow key={row.key} row={row} axisMax={axisMax} />
           ))}
@@ -116,35 +117,41 @@ export function ProductComparisonPanel({ metrics }: { metrics: ProductMetrics })
 
 function ComparisonBarRow({ row, axisMax }: { row: ComparisonRow; axisMax: number }) {
   const isSelf = row.key === 'self';
+  // 흐림은 값이 있는 소표본 줄에만 준다. 값이 없는 "비교 대상 없음" 줄은 소표본 표시와 상관없이 같은 글자색이다.
+  const isMuted = row.isSmall && row.rate !== null;
   return (
     <>
       {/* 이 상품과 평균 줄 사이 구분선은 데스크톱에만 있다(Figma 117:2059). */}
       {row.key === 'test' && (
-        <li role="presentation" aria-hidden="true" className="h-px bg-line3 max-xl:hidden" />
+        <li
+          role="presentation"
+          aria-hidden="true"
+          className="h-px bg-line3 max-xl:hidden xl:col-span-3"
+        />
       )}
       <li
         data-row={row.key}
         className={cx(
-          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1',
-          'xl:grid-cols-[150px_minmax(0,1fr)_183px] xl:items-center xl:gap-x-2.5 xl:gap-y-0',
-          row.isSmall ? 'text-cap' : 'text-fg',
+          'grid grid-cols-[minmax(0,1fr)_auto] gap-y-1 max-xl:gap-x-2',
+          'xl:col-span-3 xl:grid-cols-subgrid xl:items-center xl:gap-y-0',
+          isMuted ? 'text-cap' : 'text-fg',
         )}
       >
-        <span className={cx(isSelf ? 'text-body-sm-strong' : 'text-body-sm')}>
+        <span className={cx('text-body-sm', isSelf && 'xl:text-body-sm-strong')}>
           <Responsive long={row.label} short={row.shortLabel} />
         </span>
-        <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-[4px] bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5 xl:rounded-full">
+        <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-bar bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5 xl:rounded-full">
           {row.rate !== null && (
             <span
               data-testid="comparison-fill"
-              className={cx('block h-full rounded-[4px] xl:rounded-[5px]', fillClass(row))}
+              className={cx('block h-full rounded-bar xl:rounded-[5px]', fillClass(row))}
               style={{ width: percentOf(Math.min(row.rate, axisMax), axisMax) }}
             />
           )}
         </span>
-        <span className="col-start-2 row-start-1 xl:col-start-3">
+        <span className="col-start-2 row-start-1 text-body-sm xl:col-start-3">
           {/* 데스크톱: 굵은 값 + 보조 글(Figma 117:2056). 모바일: "33.2% · 214명" 한 줄(123:2499) */}
-          <span className="flex flex-wrap items-center gap-x-1 max-xl:hidden">
+          <span className="flex items-center gap-x-1 whitespace-nowrap max-xl:hidden">
             <span className="text-body-sm-strong">
               <RateText rate={row.rate} />
             </span>
