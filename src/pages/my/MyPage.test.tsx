@@ -1,8 +1,8 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { renderInRouter } from '../../test/renderInRouter';
-import { DELIVERED_AFTER_MS, SHIPPING_AFTER_MS } from './deliveryStatus';
+import { DELIVERY_STAGE_AFTER_MS } from './deliveryStatus';
 import { MyPage } from './MyPage';
 import { MOCK_VIRTUAL_ORDERS } from './myOrderMocks';
 
@@ -15,7 +15,7 @@ const PROFILE = {
 
 /** 목 데이터 첫 주문(2026-10-28 14:22 KST) 기준으로 나중 시각을 만든다. */
 const FIRST_CREATED_MS = Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt);
-const NOW_DELIVERED = FIRST_CREATED_MS + DELIVERED_AFTER_MS + 1;
+const NOW_DELIVERED = FIRST_CREATED_MS + DELIVERY_STAGE_AFTER_MS.arrived + 1;
 
 function orderCards() {
   return screen.getAllByRole('article');
@@ -108,28 +108,82 @@ describe('MyPage(SCR-011, ROC-39) 주문 목록', () => {
   });
 });
 
-describe('MyPage(SCR-011, ROC-39) 가상 배송 상태(사용자 결정, Figma에 없음)', () => {
-  it.each([
-    ['1시간 미만', FIRST_CREATED_MS + SHIPPING_AFTER_MS - 1, '결제 완료'],
-    ['1시간 이상 24시간 미만', FIRST_CREATED_MS + SHIPPING_AFTER_MS, '배송 중'],
-    ['24시간 이상', FIRST_CREATED_MS + DELIVERED_AFTER_MS, '배송 완료'],
-  ])('주문 후 %s이면 카드 배지가 %s이다', (_name, now, label) => {
-    renderInRouter(<MyPage profile={PROFILE} orders={[MOCK_VIRTUAL_ORDERS[0]]} now={now} />);
-
-    expect(within(orderCards()[0]).getByText(label)).toBeInTheDocument();
-    // "가상 주문 완료" 배지 자리를 배송 상태가 대신한다. 체험용 안내 문구도 두지 않는다.
-    expect(screen.queryByText('가상 주문 완료')).not.toBeInTheDocument();
-    expect(screen.queryByText(/체험용/)).not.toBeInTheDocument();
+describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Delivery Progress 450:242)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('주문마다 자기 주문 시각으로 단계를 정한다', () => {
-    // 첫 주문(14:22)은 30분, 둘째 주문(13:01)은 1시간 51분 지난 시각.
-    const now = FIRST_CREATED_MS + 30 * 60 * 1000;
+  /** 카드의 하늘 배너 제목(지금 단계). */
+  function skyTitle(card: HTMLElement) {
+    return within(within(card).getByTestId('delivery-sky')).getAllByText(/.+/)[0].textContent;
+  }
+
+  it.each([
+    ['주문 직후', 0, '주문 완료'],
+    ['6초 이상', DELIVERY_STAGE_AFTER_MS.packing, '상품 담는 중'],
+    ['14초 이상', DELIVERY_STAGE_AFTER_MS.departed, '새벽 배송 출발'],
+    ['24초 이상', DELIVERY_STAGE_AFTER_MS.shipping, '배송 중'],
+    ['38초 이상', DELIVERY_STAGE_AFTER_MS.arrived, '도착'],
+  ])(
+    '주문 후 %s이면 카드가 %s 단계이고 진행 막대의 지금 단계에 aria-current가 붙는다',
+    (_name, elapsed, label) => {
+      renderInRouter(
+        <MyPage
+          profile={PROFILE}
+          orders={[MOCK_VIRTUAL_ORDERS[0]]}
+          now={FIRST_CREATED_MS + elapsed}
+        />,
+      );
+
+      const [card] = orderCards();
+      expect(skyTitle(card)).toBe(label);
+      const progress = within(card).getByRole('list', { name: '배송 진행' });
+      const current = progress.querySelector('[aria-current="step"]');
+      expect(current).toHaveTextContent(label);
+      // 상태 배지·체험용 안내 문구는 두지 않는다(ADR-051 결정 1·5).
+      expect(screen.queryByText('가상 주문 완료')).not.toBeInTheDocument();
+      expect(screen.queryByText(/체험용|가상 배송/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('주문마다 자기 주문 시각으로 단계를 정한다(Figma 예시: 첫 카드 상품 담는 중, 둘째 카드 도착)', () => {
+    const now = FIRST_CREATED_MS + DELIVERY_STAGE_AFTER_MS.packing + 2000;
     renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={now} />);
 
     const [first, second] = orderCards();
-    expect(within(first).getByText('결제 완료')).toBeInTheDocument();
-    expect(within(second).getByText('배송 중')).toBeInTheDocument();
+    expect(skyTitle(first)).toBe('상품 담는 중');
+    expect(skyTitle(second)).toBe('도착');
+    expect(
+      within(second).getByText('문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.'),
+    ).toBeInTheDocument();
+  });
+
+  it('now를 넘기지 않으면 화면을 연 채로 1초마다 단계가 바뀌고, 모두 도착하면 타이머가 멈춘다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FIRST_CREATED_MS + 4000);
+    const order: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0] };
+    renderInRouter(<MyPage profile={PROFILE} orders={[order]} />);
+    expect(skyTitle(orderCards()[0])).toBe('주문 완료');
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(skyTitle(orderCards()[0])).toBe('상품 담는 중');
+
+    act(() => {
+      vi.advanceTimersByTime(DELIVERY_STAGE_AFTER_MS.arrived);
+    });
+    expect(skyTitle(orderCards()[0])).toBe('도착');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('now를 넘기면 타이머를 돌리지 않는다', () => {
+    vi.useFakeTimers();
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={FIRST_CREATED_MS} />,
+    );
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

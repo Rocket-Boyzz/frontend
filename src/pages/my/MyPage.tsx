@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
@@ -7,6 +6,7 @@ import { Button, buttonClassName, SkeletonGroup, Skeleton } from '../../componen
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { OrderCard } from './OrderCard';
+import { useDeliveryNow } from './useDeliveryNow';
 
 const SCREEN_ID = 'SCR-011';
 
@@ -35,7 +35,7 @@ export interface MyPageProps {
    * 이 화면은 props로 받은 값만 그린다. 조회·페이지네이션(cursor) 연결은 ROC-40이 한다.
    */
   orders?: readonly VirtualOrder[];
-  /** 가상 배송 단계를 정할 현재 시각. 없으면 화면이 처음 그려진 시각이다. 테스트와 화면 상태 미리보기에서 고정할 때 넘긴다. */
+  /** 가상 배송 단계를 정할 현재 시각. 없으면 지금 시각을 쓰고 1초마다 갱신한다. 넘기면 고정하고 갱신하지 않는다(테스트·화면 상태 미리보기). */
   now?: number | Date;
   /** 주문 목록을 불러오는 중(Figma에 없는 상태). */
   isLoading?: boolean;
@@ -140,7 +140,7 @@ function OrdersSkeleton() {
  * SCR-011 마이페이지·주문 내역(Figma 기본 108:1264, 주문 없음 108:1340, 모바일 108:1396). 소비자 헤더·하단 탭은 레이아웃이 그린다.
  * 내 정보 카드와 가상 주문 목록을 보여 준다. 주문 상세 화면은 따로 없고 카드 안 품목 줄이 FR-049의 "주문 당시 상품명·가격·수량"이다.
  * 로딩·오류 상태는 Figma에 없어 기존 소비자 화면(장보기)의 자리표시·오류 안내 컴포넌트로 만들었다.
- * 가상 배송 상태는 화면에서만 계산한다(deliveryStatus.ts). 시각은 처음 그릴 때 한 번 정하고 자동으로 다시 계산하지 않는다.
+ * 가상 배송 진행(하늘 배너·진행 막대)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
  * 미응답 가격 평가 카드(SCR-012)·후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
  */
 export function MyPage({
@@ -152,9 +152,11 @@ export function MyPage({
   onRetry,
   onLogout,
 }: MyPageProps) {
-  // 화면이 처음 그려진 시각(ADR-051). 가상 배송 단계는 이 시각 기준이고, 화면을 연 채로 시간이 지나도 다시 계산하지 않는다.
-  const [openedAt] = useState(() => Date.now());
-  const renderedAt = now ?? openedAt;
+  // 가상 배송 단계를 계산할 현재 시각. 도착하지 않은 주문이 있는 동안 1초마다 갱신된다(ADR-051). now를 넘기면 고정이다.
+  const currentTime = useDeliveryNow(
+    orders.map((order) => order.createdAt),
+    now,
+  );
 
   function renderOrders() {
     if (isLoading) {
@@ -190,7 +192,7 @@ export function MyPage({
         <ul className="flex flex-col gap-4 xl:gap-6">
           {orders.map((order) => (
             <li key={order.id}>
-              <OrderCard order={order} now={renderedAt} />
+              <OrderCard order={order} now={currentTime} />
             </li>
           ))}
         </ul>

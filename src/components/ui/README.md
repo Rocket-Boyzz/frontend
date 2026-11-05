@@ -352,19 +352,3 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
   columns={2}
 />
 ```
-
-## Badge (Figma `29:41`) — 상태 배지
-
-Label/Badge(11px Bold)에 `radius/xs`, 안쪽 6·2입니다. 상태 이름은 children으로 넘깁니다. 지금은 주문 배송 상태(ROC-39)가 쓰는 세 색 구성만 있습니다.
-
-| `tone`    | Figma 변형(색이 같은 기존 배지)                       | 모양                                         |
-| --------- | ----------------------------------------------------- | -------------------------------------------- |
-| `point`   | `배송 중`(441:2986, "승인 대기")                      | `bg-point`·`text-on-point`, 테두리 없음(18px) |
-| `info`    | `결제 완료`(441:2984, "정보")                         | 바탕 없음, `action/primary` 테두리·글자(20px) |
-| `success` | `배송 완료`(441:2988, "가상 주문 완료")               | `bg-ok-tint`, `action/primary` 테두리, `text-ok` |
-
-```tsx
-<Badge tone="point">배송 중</Badge>
-```
-
-진열·요청 상태 배지(`ReviewStatusBadge`, `RequestStatusBadge`)는 각자 화면 폴더에 있고 이 컴포넌트로 옮기지 않았습니다.

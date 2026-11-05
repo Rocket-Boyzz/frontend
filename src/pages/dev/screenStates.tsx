@@ -150,13 +150,13 @@ const detailScreen = (page: ReactNode) =>
 const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
 
 /**
- * SCR-011 예시. Figma 예시는 주문 다음 날 13:30쯤 본 화면이다(첫 카드 배송 중, 둘째 카드 배송 완료).
- * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(2026-10-29 13:30 KST).
+ * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
+ * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문 후 8초).
  */
 const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
   orders: MOCK_VIRTUAL_ORDERS,
-  now: Date.parse('2026-10-29T04:30:00Z'),
+  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + 8_000,
 };
 
 const SHOP_DEFAULT: ShopPageProps = {
