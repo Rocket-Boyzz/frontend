@@ -35,7 +35,7 @@ export const DELIVERY_STAGES: readonly DeliveryStageInfo[] = [
   { stage: 'packing', label: '상품 담는 중', message: '주문하신 상품을 담고 있어요.' },
   {
     stage: 'departed',
-    label: '새벽 배송 출발',
+    label: '배송 출발',
     message: '상품을 싣고 배송이 출발했어요.',
   },
   { stage: 'shipping', label: '배송 중', message: '배송 기사님이 근처에 있어요. 곧 도착해요.' },

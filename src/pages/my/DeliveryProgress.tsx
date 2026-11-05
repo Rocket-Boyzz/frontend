@@ -6,7 +6,7 @@ import { DELIVERY_STAGES, type DeliveryStage } from './deliveryStatus';
 /*
  * 단계별 하늘(Figma Delivery Progress 450:242의 sky). 그라데이션·해 위치·별 이미지가 단계마다 다르다.
  * 해는 가로 가운데에서 단계가 갈수록 올라오고, 도착 단계는 낮 하늘이라 해 색·글자 색·수평선 색이 바뀐다.
- * 별 이미지는 밤(주문 완료·상품 담는 중)과 새벽(새벽 배송 출발·배송 중)이 다르고(별 투명도 0.7 / 0.25), 도착에는 없다.
+ * 별 이미지는 밤(주문 완료·상품 담는 중)과 새벽(배송 출발·배송 중)이 다르고(별 투명도 0.7 / 0.25), 도착에는 없다.
  * Tailwind가 클래스 이름을 문자열 그대로 찾으므로 단계마다 전체 클래스를 적는다.
  */
 interface SkyStyle {
@@ -63,8 +63,8 @@ export interface DeliveryProgressProps {
  * 주문 카드의 가상 배송 진행(Figma Delivery Progress 450:242): 하늘 배너 + 5칸 진행 막대. 가상 배송 단계는 화면에서 계산한다(ADR-051).
  * 진행 막대는 지금 단계까지 채우고 지금 단계 이름은 Bold다. 지금 단계는 aria-current="step"으로도 알린다.
  * 단계가 1초마다 바뀔 수 있어 live region은 쓰지 않는다(화면 읽기 프로그램이 매초 읽지 않게).
- * 이름은 break-keep으로 단어 단위 줄바꿈한다: 390px에서 "새벽 배송 출발"이 칸 폭을 넘으면 Figma는 단어 중간에서 끊지만
- * 이 구현은 "새벽 배송 / 출발"로 나눈다(의도적 차이).
+ * 이름은 break-keep으로 단어 단위 줄바꿈한다. 칸 폭(390px에서 약 62px)을 넘는 이름이 있어도 단어 중간에서 끊기지 않게 하려는 것이고,
+ * 이전 이름("새벽 배송 출발")은 Figma·PoC가 "새벽 배송 출 / 발"로 끊겼다. 지금 이름("배송 출발")은 한 줄에 들어간다.
  */
 export function DeliveryProgress({ stage, className }: DeliveryProgressProps) {
   const currentIndex = DELIVERY_STAGES.findIndex((info) => info.stage === stage);

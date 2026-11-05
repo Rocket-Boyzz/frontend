@@ -59,7 +59,7 @@ describe('DeliveryProgress(Figma 450:242, ROC-39)', () => {
     expect(night).not.toBe(dawn);
   });
 
-  it('단계 이름은 단어 단위로 줄바꿈한다(좁은 폭에서 "새벽 배송 출발"이 단어 중간에서 끊기지 않게)', () => {
+  it('단계 이름은 단어 단위로 줄바꿈한다(좁은 폭에서 "배송 출발"이 단어 중간에서 끊기지 않게)', () => {
     render(<DeliveryProgress stage="ordered" />);
 
     const steps = within(screen.getByRole('list', { name: '배송 진행' })).getAllByRole('listitem');

@@ -122,7 +122,7 @@ describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Del
   it.each([
     ['주문 직후', 0, '주문 완료'],
     ['6초 이상', DELIVERY_STAGE_AFTER_MS.packing, '상품 담는 중'],
-    ['14초 이상', DELIVERY_STAGE_AFTER_MS.departed, '새벽 배송 출발'],
+    ['14초 이상', DELIVERY_STAGE_AFTER_MS.departed, '배송 출발'],
     ['24초 이상', DELIVERY_STAGE_AFTER_MS.shipping, '배송 중'],
     ['38초 이상', DELIVERY_STAGE_AFTER_MS.arrived, '도착'],
   ])(
