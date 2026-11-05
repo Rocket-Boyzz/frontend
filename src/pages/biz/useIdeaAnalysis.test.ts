@@ -85,6 +85,41 @@ describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', (
     expect(result.current.state).toEqual({ status: 'failed', error });
   });
 
+  it('ROC-197: 서버 result에는 없는 실행 ID(traceId)를 작업 응답에서 가져와 결과와 오류에 붙인다', async () => {
+    const serverResult = { ...MOCK_IDEA_ANALYSIS_RESULT, traceId: undefined };
+    const completed = apiReturning(
+      job({ status: 'COMPLETED', traceId: 'run-from-job', result: serverResult }),
+    );
+    const first = renderHook(() => useIdeaAnalysis(completed));
+    act(() => {
+      void first.result.current.start('트러플 향을 더한 짜장 봉지라면');
+    });
+    await flush();
+    await nextPoll();
+    expect(first.result.current.state).toEqual({
+      status: 'completed',
+      result: { ...serverResult, traceId: 'run-from-job' },
+    });
+
+    const failed = apiReturning(
+      job({
+        status: 'FAILED',
+        traceId: 'run-failed',
+        error: { code: 'WAIT_EXPIRED', message: '시간 초과' },
+      }),
+    );
+    const second = renderHook(() => useIdeaAnalysis(failed));
+    act(() => {
+      void second.result.current.start('트러플 향을 더한 짜장 봉지라면');
+    });
+    await flush();
+    await nextPoll();
+    expect(second.result.current.state).toEqual({
+      status: 'failed',
+      error: { code: 'WAIT_EXPIRED', message: '시간 초과', details: { traceId: 'run-failed' } },
+    });
+  });
+
   it('접수 응답 오류(예산 상한)는 조회하지 않고 바로 실패로 둔다', async () => {
     const api: IdeaAnalysisApi = {
       submit: vi.fn().mockRejectedValue(

@@ -1,137 +1,260 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
-import { MOCK_IDEA_ANALYSIS_PARTIAL, MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
+import {
+  MOCK_IDEA_ANALYSIS_ALL_FAILED,
+  MOCK_IDEA_ANALYSIS_NO_TREND,
+  MOCK_IDEA_ANALYSIS_PARTIAL,
+  MOCK_IDEA_ANALYSIS_PRICE_INSUFFICIENT,
+  MOCK_IDEA_ANALYSIS_PRICE_UNAVAILABLE,
+  MOCK_IDEA_ANALYSIS_RESULT,
+  MOCK_IDEA_ANALYSIS_TEMPLATE,
+} from './ideaAnalysisMocks';
 import type { IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { IdeaResultPage, type IdeaResultPageProps } from './IdeaResultPage';
 
-function renderPage(props: Partial<IdeaResultPageProps> = {}) {
+function renderPage(
+  result: IdeaAnalysisResult = MOCK_IDEA_ANALYSIS_RESULT,
+  props: Partial<IdeaResultPageProps> = {},
+) {
   return renderInRouter(
-    <IdeaResultPage
-      result={MOCK_IDEA_ANALYSIS_RESULT}
-      onEditInput={vi.fn()}
-      onContinue={vi.fn()}
-      {...props}
-    />,
+    <IdeaResultPage result={result} onEditInput={vi.fn()} onContinue={vi.fn()} {...props} />,
   );
 }
 
-function keywordRegion(keyword: string) {
-  return screen.getByRole('region', { name: `키워드 “${keyword}”` });
+function region(name: string | RegExp) {
+  return screen.getByRole('region', { name });
 }
 
-describe('ROC-41 SCR-018 아이디어 사전 분석 결과', () => {
-  it('1차 경로의 2단계(분석 결과)를 현재로, 1단계는 끝난 것으로 보인다', () => {
+describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시안)', () => {
+  it('1차 경로의 2단계(분석 결과)를 현재로 보이고, 소개·실행 ID·분류·조회 기간을 머리에 보인다', () => {
     const { container } = renderPage();
 
     expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '1차 · 아이디어 사전 분석' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('1차 · 분석 결과');
+    const head = region('트러플 향을 더한 짜장 봉지라면');
+    expect(head).toHaveTextContent('1차 분석 결과 · 외부 관심도');
+    expect(head).toHaveTextContent('실행 ID f890e2cc-8bbf-4623-8962-2a8886f14d0d');
+    expect(head).toHaveTextContent('식품 > 라면/면류 > 봉지라면');
+    expect(head).toHaveTextContent('최근 8주 (09/07~11/01 주 단위)');
+    expect(head).not.toHaveTextContent('제외한 말');
   });
 
-  it('입력한 소개·실행 ID와 분류(소분류까지)를 보인다', () => {
+  it('종합 해석은 서버 문장과 근거 칩을 보이고, 칩 범례가 있다', () => {
     renderPage();
-    const summary = screen.getByRole('region', { name: /1차 분석 결과/ });
+    const overall = region('종합 해석');
 
-    expect(summary).toHaveTextContent('“매콤 닭가슴살 컵밥”');
-    expect(summary).toHaveTextContent('실행 ID run-a1b2c3');
-    const category = within(summary).getByRole('group', { name: '분류' });
-    expect(category).toHaveTextContent('컵밥');
-    expect(category).toHaveTextContent('가공식품 > 간편조리식품 > 컵밥');
+    expect(overall).toHaveTextContent('트러플에 대한 관심은 크나');
+    const first = within(overall).getByRole('list', { name: '재료로서 트러플의 높은 관심 근거' });
+    expect(
+      within(first)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      '트러플 · 식품 분야 최근 4주 클릭 지수 오름(+25.62%)',
+      '트러플 · 식품 안 비중 1위(100.0%, 요소 3개 중)',
+      '트러플 · 월 검색 수 1위(28,460회, 요소 3개 중)',
+    ]);
+    expect(overall).toHaveTextContent('근거 표시좋은 신호유의할 신호참고');
   });
 
-  it('가격은 참고값으로만 보이고 입력칸으로 채우지 않는다', () => {
+  it('강점·약점·해 볼 것은 개수와 함께 보이고, 근거 없는 가설은 그렇다고 알린다', () => {
     renderPage();
-    const price = screen.getByRole('group', { name: '같은 소분류 중앙값' });
 
-    expect(price).toHaveTextContent('4,200원');
-    expect(price).toHaveTextContent('25~75% 2,500 ~ 6,900원 · 상품 12개');
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByText(/최종 테스트 가격은 기업이 정해요/)).toBeInTheDocument();
+    expect(region('강점 3')).toHaveTextContent('봉지라면은 최근 클릭 지수 상승 신호가 있어');
+    const weak = region('약점 2');
+    expect(weak).toHaveTextContent('내리는 요소');
+    expect(weak).toHaveTextContent('이 상품과 붙은 검색이 없거나 적은 요소');
+    const actions = region('해 볼 것 4');
+    expect(actions).toHaveTextContent('제안');
+    expect(actions).toHaveTextContent('가상 쇼핑몰 확인');
+    expect(actions).toHaveTextContent('가설 확인');
+    expect(actions).toHaveTextContent('자료 근거 없이 세운 가설이에요.');
   });
 
-  it('키워드마다 따로 주별 추이·성별·연령별 상대 지수를 보이고 합친 점수는 없다(AIR-014)', () => {
-    renderPage();
+  it('강점·약점이 없으면 없다고 알리고 문장을 만들지 않는다', () => {
+    renderPage(MOCK_IDEA_ANALYSIS_TEMPLATE);
 
-    const chicken = keywordRegion('닭가슴살');
-    expect(within(chicken).getAllByRole('listitem', { name: /주$/ })).toHaveLength(8);
-    expect(within(chicken).getByRole('listitem', { name: '여성' })).toHaveTextContent('64');
-    expect(within(chicken).getByRole('listitem', { name: '30대' })).toHaveTextContent('72');
-    expect(keywordRegion('컵밥')).toBeInTheDocument();
-    expect(screen.getByText(/상대 클릭 지수\(최댓값 100\)예요/)).toHaveTextContent(
-      '실제 클릭 수·구매자 비율·판매량이 아니며',
+    expect(region('강점 0')).toHaveTextContent('자료로 말할 수 있는 강점이 없습니다.');
+    expect(region('약점 0')).toHaveTextContent('자료에서 짚은 약점이 없습니다.');
+  });
+
+  it('요소별 지표 표는 요소마다 서버 값을 그대로 보이고 합친 점수는 없다(AIR-014)', () => {
+    renderPage();
+    const table = region('요소별 지표');
+
+    const truffle = within(table).getByRole('listitem', { name: '트러플' });
+    expect(truffle).toHaveTextContent('재료');
+    expect(truffle).toHaveTextContent('↑ +25.6%');
+    expect(truffle).toHaveTextContent('100% (가장 큼)');
+    expect(truffle).toHaveTextContent('트러플라면값 있는 주 6/8 · 2위');
+    expect(truffle).toHaveTextContent('28,460회');
+    expect(truffle).toHaveTextContent('30대·40대');
+    expect(truffle).toHaveTextContent('이 상품과 붙은 검색 없음·적음');
+    const product = within(table).getByRole('listitem', { name: '봉지라면' });
+    expect(product).toHaveTextContent('49.07% · 상품 낱말');
+    expect(product).toHaveTextContent('— 상품 종류');
+    expect(table).toHaveTextContent(
+      '트러플짜장조합(재료끼리) · 검색 수만 봄월 검색 180회함께 찾는 검색 있음',
     );
-    expect(screen.queryByText(/수요 점수|종합/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/수요 점수|종합 점수|구매력/)).not.toBeInTheDocument();
   });
 
-  it('조회 실패 키워드는 수치 없이 상태만 보이고, 정상 키워드는 따로 보인다(AC-04)', () => {
-    const onRetryKeyword = vi.fn();
-    renderPage({ result: MOCK_IDEA_ANALYSIS_PARTIAL, onRetryKeyword });
+  it('요소가 하나뿐이면 순위를 만들지 않고 안내한다', () => {
+    renderPage(MOCK_IDEA_ANALYSIS_TEMPLATE);
+    const table = region('요소별 지표');
 
+    expect(table).toHaveTextContent('비교할 요소가 하나뿐이라 순위를 표시하지 않습니다.');
+    expect(within(table).getByRole('listitem', { name: '떡볶이' })).toHaveTextContent(
+      '— 비교할 요소 없음',
+    );
+  });
+
+  describe('네이버 쇼핑인사이트 조회 결과', () => {
+    it('분야별 탭으로 묶고, 키워드마다 따로 추이·성별·연령 비중을 보인다', () => {
+      renderPage();
+      const section = region('네이버 쇼핑인사이트 조회 결과');
+
+      expect(section).toHaveTextContent('상대 클릭 지수(같은 조회 안 최댓값 100)예요.');
+      expect(within(section).getByRole('button', { name: '식품 · 요소 3' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      const truffle = within(section).getByRole('region', { name: '트러플' });
+      expect(truffle).toHaveTextContent('식품 분야에서 조회');
+      expect(truffle).toHaveTextContent('주별 클릭 지수 · 값 있는 주 8/8');
+      expect(truffle).toHaveTextContent('09/07 주');
+      expect(truffle).toHaveTextContent('10/26 주');
+      expect(truffle).toHaveTextContent('65.72 → 82.56');
+      expect(truffle).toHaveTextContent('여 35.1%');
+      expect(truffle).toHaveTextContent('남 64.9%');
+      expect(within(truffle).getByRole('listitem', { name: '30대 33' })).toBeInTheDocument();
+      expect(truffle).toHaveTextContent('최근 4주 클릭 지수가 이전 4주보다 25.62% 올랐습니다.');
+      expect(within(section).getByRole('region', { name: '짜장' })).toBeInTheDocument();
+    });
+
+    it('이 상품과 함께 탭은 합성어 카드를 보이고 성별·연령은 조회하지 않는다고 알린다', () => {
+      renderPage();
+      const section = region('네이버 쇼핑인사이트 조회 결과');
+
+      fireEvent.click(within(section).getByRole('button', { name: '봉지라면 · 이 상품과 함께 2' }));
+
+      expect(section).toHaveTextContent('성별·연령은 조회하지 않습니다.');
+      const compound = within(section).getByRole('region', { name: '짜장라면' });
+      expect(compound).toHaveTextContent('봉지라면 분야 · 짜장 + 봉지라면');
+      expect(compound).toHaveTextContent('확인한 형태: 짜장라면, 짜장');
+      expect(compound).not.toHaveTextContent('성별 클릭 비중');
+      // 이 탭의 카드는 요소 탭의 카드가 아니다.
+      expect(within(section).queryByRole('region', { name: '트러플' })).not.toBeInTheDocument();
+    });
+
+    it('값이 없는 합성어와 값이 적은 합성어는 수치를 만들지 않고 이유를 알린다(AC-04)', () => {
+      renderPage(MOCK_IDEA_ANALYSIS_PARTIAL);
+      const section = region('네이버 쇼핑인사이트 조회 결과');
+      fireEvent.click(within(section).getByRole('button', { name: /이 상품과 함께 2/ }));
+
+      const empty = within(section).getByRole('region', { name: '꿀감자칩' });
+      expect(empty).toHaveTextContent('값 없음');
+      expect(empty).toHaveTextContent('수요가 없다는 뜻은 아니에요');
+      expect(empty).toHaveTextContent('후보(그대로 붙인 형태 먼저): 꿀감자칩, 꿀');
+      expect(empty).not.toHaveTextContent(/조회 실패/);
+      expect(within(empty).queryByRole('button')).not.toBeInTheDocument();
+
+      const few = within(section).getByRole('region', { name: '버터감자칩' });
+      expect(few).toHaveTextContent('판단 안 함');
+      expect(few).toHaveTextContent('클릭이 적어요 · 8주 중 2주만 값이 있어');
+      expect(few).toHaveTextContent('값이 있는 주가 적어 오르내림을 판단하지 않았습니다.');
+    });
+
+    it('조회에 실패한 요소는 0이나 임의 수치 없이 안내만 보이고 다시 조회 버튼은 없다', () => {
+      renderPage(MOCK_IDEA_ANALYSIS_ALL_FAILED);
+      const section = region('네이버 쇼핑인사이트 조회 결과');
+
+      const failed = within(section).getByRole('region', { name: '트러플' });
+      expect(failed).toHaveTextContent('조회 실패');
+      expect(failed).toHaveTextContent('수치를 만들지 않았어요.');
+      expect(failed).not.toHaveTextContent(/\d/);
+      expect(within(section).queryByRole('button', { name: /다시 조회/ })).not.toBeInTheDocument();
+    });
+  });
+
+  it('문장이 서버 문장 틀(template)이면 같은 자료라고 알리고, 모두 실패하면 AI 해석 없이 보인다고 알린다', () => {
+    const { unmount } = renderPage(MOCK_IDEA_ANALYSIS_TEMPLATE);
     expect(
       screen.getByText(
-        '‘닭가슴살’ 키워드 조회에 실패했어요. ‘컵밥’ 결과만 먼저 보여 드려요. 실패한 항목은 수치를 만들지 않아요.',
+        'AI 해석 문장이 검사를 통과하지 못해 정해진 문장으로 보여 드려요. 수치와 근거는 같은 자료예요.',
       ),
     ).toBeInTheDocument();
-    const failed = keywordRegion('닭가슴살');
-    expect(failed).toHaveTextContent('키워드 “닭가슴살” · 조회 실패');
-    expect(failed).not.toHaveTextContent(/\d/);
-    fireEvent.click(within(failed).getByRole('button', { name: '이 키워드 다시 조회' }));
-    expect(onRetryKeyword).toHaveBeenCalledWith('닭가슴살');
-    expect(within(keywordRegion('컵밥')).getByRole('listitem', { name: '여성' })).toHaveTextContent(
-      '52',
+    unmount();
+
+    renderPage(MOCK_IDEA_ANALYSIS_ALL_FAILED);
+    expect(screen.getByText(/조회된 요소가 없어 AI 해석 없이/)).toBeInTheDocument();
+    expect(region('종합 해석')).toHaveTextContent('트렌드 조회 불가: 다시 시도해 주세요.');
+  });
+
+  it('조회할 요소가 없어 trend가 없으면 외부 관심도 영역 없이 분류·가격 참고만 보인다', () => {
+    renderPage(MOCK_IDEA_ANALYSIS_NO_TREND);
+
+    expect(screen.getByText(/조회할 요소를 찾지 못해 외부 관심도/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '종합 해석' })).not.toBeInTheDocument();
+    expect(region('카테고리 가격 참고')).toHaveTextContent('803원');
+  });
+
+  describe('카테고리 가격 참고', () => {
+    it('중앙값·25~75% 구간·비교 상품·기준·계산 시점을 보이고 참고용임을 알린다', () => {
+      renderPage();
+      const price = region('카테고리 가격 참고');
+
+      expect(price).toHaveTextContent('봉지라면 · 100g당 중앙값');
+      expect(price).toHaveTextContent('803원');
+      expect(price).toHaveTextContent('25% 658원');
+      expect(price).toHaveTextContent('75% 909원');
+      expect(price).toHaveTextContent('비교 상품28개');
+      expect(price).toHaveTextContent('비교 기준100g당');
+      expect(price).toHaveTextContent('계산 시점11/03');
+      expect(price).toHaveTextContent('참고용이며, 테스트 가격은 다음 단계에서 기업이 정합니다.');
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    });
+
+    it('표본이 부족하면 산출 불가와 직접 정하라는 안내를 보인다(FR-007)', () => {
+      renderPage(MOCK_IDEA_ANALYSIS_PRICE_INSUFFICIENT);
+      const price = region('카테고리 가격 참고');
+
+      expect(price).toHaveTextContent('산출 불가');
+      expect(price).toHaveTextContent('3개뿐이라 가격 참고를 계산할 수 없어요');
+      expect(price).toHaveTextContent('기업이 직접 정해 주세요');
+      expect(price).not.toHaveTextContent('803');
+    });
+
+    it('가격 통계를 받지 못했으면 불러오지 못했다고 알린다', () => {
+      renderPage(MOCK_IDEA_ANALYSIS_PRICE_UNAVAILABLE);
+      const price = region('카테고리 가격 참고');
+      expect(price).toHaveTextContent('가격 참고를 불러오지 못했어요.');
+      // 가격이 없는데 "진열된 상품의 가격입니다" 설명을 보이지 않는다.
+      expect(price).not.toHaveTextContent('진열된 같은 세부 카테고리 기존 상품의 가격입니다');
+    });
+  });
+
+  it('이 결과를 읽을 때는 접혀 있고 서버가 준 한계와 출처, 연령 구간 안내를 보인다', () => {
+    renderPage();
+    const note = screen.getByText('이 결과를 읽을 때').closest('details');
+
+    expect(note).not.toHaveAttribute('open');
+    expect(note).toHaveTextContent(
+      '클릭 지수는 네이버 쇼핑인사이트 클릭의 상대값이며 실제 판매량이 아닙니다.',
     );
-  });
-
-  it('데이터 없음 키워드는 0이나 "수요 없음"으로 보이지 않고 조회 실패와 구분한다', () => {
-    const result: IdeaAnalysisResult = {
-      ...MOCK_IDEA_ANALYSIS_RESULT,
-      trends: [
-        {
-          ...MOCK_IDEA_ANALYSIS_PARTIAL.trends[0],
-          status: 'no_data',
-        } as IdeaAnalysisResult['trends'][number],
-        MOCK_IDEA_ANALYSIS_RESULT.trends[1],
-      ],
-    };
-    renderPage({ result });
-
-    const empty = keywordRegion('닭가슴살');
-    expect(empty).toHaveTextContent('키워드 “닭가슴살” · 데이터 없음');
-    expect(empty).not.toHaveTextContent(/조회 실패|수요 없음|0/);
-    expect(within(empty).queryByRole('button')).not.toBeInTheDocument();
-  });
-
-  it('가격 표본이 모자라면 산출 불가와 직접 정하라는 안내를 보인다', () => {
-    renderPage({ result: MOCK_IDEA_ANALYSIS_PARTIAL });
-    const price = screen.getByRole('group', { name: '가격 참고 정보' });
-
-    expect(price).toHaveTextContent('산출 불가');
-    expect(price).toHaveTextContent('테스트 가격을 직접 정해 주세요.');
+    expect(note).toHaveTextContent('출처: 네이버 쇼핑인사이트 · 네이버 검색광고');
+    expect(note).toHaveTextContent('서비스의 소비자 연령대와 다를 수 있어요');
   });
 
   it('입력 수정과 상품 작성 진행 버튼을 알린다', () => {
     const onEditInput = vi.fn();
     const onContinue = vi.fn();
-    renderPage({ onEditInput, onContinue });
+    renderPage(MOCK_IDEA_ANALYSIS_RESULT, { onEditInput, onContinue });
 
     fireEvent.click(screen.getByRole('button', { name: '입력 수정' }));
     expect(onEditInput).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
     expect(onContinue).toHaveBeenCalled();
-  });
-
-  it('모바일은 첫 키워드만 펼치고 나머지는 펼쳐 보기로 연다(172:3535)', () => {
-    renderPage();
-    const toggle = screen.getByRole('button', { name: '키워드 “컵밥” 펼쳐 보기' });
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: '키워드 “닭가슴살” 펼쳐 보기' })).toBeNull();
-    fireEvent.click(toggle);
-    expect(screen.queryByRole('button', { name: '키워드 “컵밥” 펼쳐 보기' })).toBeNull();
-    expect(screen.getByRole('heading', { name: '키워드 “컵밥”' })).toHaveFocus();
   });
 });

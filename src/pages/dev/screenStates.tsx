@@ -78,9 +78,13 @@ import { CartPreview } from './CartPreview';
 import { IdeaInputPreview } from './IdeaInputPreview';
 import { IdeaResultPage } from '../biz/IdeaResultPage';
 import {
+  MOCK_IDEA_ANALYSIS_ALL_FAILED,
+  MOCK_IDEA_ANALYSIS_NO_TREND,
   MOCK_IDEA_ANALYSIS_PARTIAL,
+  MOCK_IDEA_ANALYSIS_PRICE_INSUFFICIENT,
+  MOCK_IDEA_ANALYSIS_PRICE_UNAVAILABLE,
   MOCK_IDEA_ANALYSIS_RESULT,
-  MOCK_IDEA_TRENDS,
+  MOCK_IDEA_ANALYSIS_TEMPLATE,
   mockAgentStatuses,
 } from '../biz/ideaAnalysisMocks';
 import {
@@ -286,7 +290,7 @@ const bizIdeaFailedScreen = (error: AiJobError) =>
   });
 const bizIdeaResultScreen = (result: IdeaAnalysisResult) => (
   <BusinessLayout onLogout={noop}>
-    <IdeaResultPage result={result} onEditInput={noop} onContinue={noop} onRetryKeyword={noop} />
+    <IdeaResultPage result={result} onEditInput={noop} onContinue={noop} />
   </BusinessLayout>
 );
 
@@ -1102,15 +1106,30 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
-    id: 'biz-idea-trend-failed',
+    id: 'biz-idea-wait-expired',
     screenId: 'SCR-017',
-    title: '아이디어 사전 분석 입력 · 트렌드 전체 조회 실패(TREND_API_FAILED, Figma에 없음)',
+    title:
+      '아이디어 사전 분석 입력 · 네이버 조회 결과를 제때 받지 못함(WAIT_EXPIRED, Figma에 없음)',
     figmaNodes: [],
     render: () =>
       bizIdeaFailedScreen({
-        code: 'TREND_API_FAILED',
-        message: '키워드 트렌드를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+        code: 'WAIT_EXPIRED',
+        message: '네이버 조회 결과를 받지 못했습니다.',
         requestId: 'req_7f3c21',
+        details: { traceId: IDEA_TRACE_ID },
+      }),
+  },
+  {
+    id: 'biz-idea-internal-error',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 서버 내부 오류(INTERNAL_ERROR, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizIdeaFailedScreen({
+        code: 'INTERNAL_ERROR',
+        message: '서버 내부 오류가 발생했습니다.',
+        requestId: 'req_7f3c21',
+        details: { traceId: IDEA_TRACE_ID },
       }),
   },
   {
@@ -1128,35 +1147,52 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-idea-result',
     screenId: 'SCR-018',
-    title: '아이디어 사전 분석 결과 · 기본(모바일은 172:3535, 둘째 키워드 접힘)',
+    title: '아이디어 사전 분석 결과 · 기본(모바일은 172:3535)',
     figmaNodes: ['172:3147', '172:3535'],
     render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_RESULT),
   },
   {
     id: 'biz-idea-result-partial',
     screenId: 'SCR-018',
-    title: '아이디어 사전 분석 결과 · 일부 결과 없음(가격 표본 부족·키워드 조회 실패)',
+    title: '아이디어 사전 분석 결과 · 일부 결과 없음(합성어 값 없음·값 적음)',
     figmaNodes: ['172:3362'],
     render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_PARTIAL),
   },
   {
-    id: 'biz-idea-result-no-data',
+    id: 'biz-idea-result-template',
     screenId: 'SCR-018',
-    title: '아이디어 사전 분석 결과 · 키워드 데이터 없음(Figma에 없음, 조회 실패 모양)',
+    title: '아이디어 사전 분석 결과 · 템플릿 문장(요소 하나)',
+    figmaNodes: ['486:4428'],
+    render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_TEMPLATE),
+  },
+  {
+    id: 'biz-idea-result-price-insufficient',
+    screenId: 'SCR-018',
+    title:
+      '아이디어 사전 분석 결과 · 가격 표본 부족(Figma 프레임은 기본과 같아 화면은 Figma에 없음)',
+    figmaNodes: ['486:4944'],
+    render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_PRICE_INSUFFICIENT),
+  },
+  {
+    id: 'biz-idea-result-price-unavailable',
+    screenId: 'SCR-018',
+    title: '아이디어 사전 분석 결과 · 가격 참고를 받지 못함(priceStats null, Figma에 없음)',
     figmaNodes: [],
-    render: () =>
-      bizIdeaResultScreen({
-        ...MOCK_IDEA_ANALYSIS_RESULT,
-        trends: [
-          {
-            keyword: '닭가슴살',
-            status: 'no_data',
-            period: MOCK_IDEA_TRENDS[0].period,
-            source: MOCK_IDEA_TRENDS[0].source,
-          },
-          MOCK_IDEA_TRENDS[1],
-        ],
-      }),
+    render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_PRICE_UNAVAILABLE),
+  },
+  {
+    id: 'biz-idea-result-all-failed',
+    screenId: 'SCR-018',
+    title: '아이디어 사전 분석 결과 · 모든 요소 조회 실패(고정 문장, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_ALL_FAILED),
+  },
+  {
+    id: 'biz-idea-result-no-trend',
+    screenId: 'SCR-018',
+    title: '아이디어 사전 분석 결과 · 조회할 요소 없음(trend 없음, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_NO_TREND),
   },
   {
     id: 'biz-create-from-idea',

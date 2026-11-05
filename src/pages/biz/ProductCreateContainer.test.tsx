@@ -11,7 +11,7 @@ import {
   IDEA_ANALYSIS_STORAGE_KEY,
   IDEA_DRAFT_STORAGE_KEY,
 } from './ideaAnalysisStorage';
-import { MOCK_IDEA_ANALYSIS_PARTIAL, MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
+import { MOCK_IDEA_ANALYSIS_RESULT } from './ideaAnalysisMocks';
 import type { IdeaAnalysisJob, IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { EMPTY_PRODUCT_CREATE_VALUES } from './productCreateForm';
 import { MOCK_CATEGORIES } from './productCreateMocks';
@@ -98,7 +98,7 @@ function priceStatsBody(id: number) {
         p25Price: 2000,
         p75Price: 3000,
       };
-    case 121:
+    case 111:
       return {
         ...base,
         status: 'ok',
@@ -265,9 +265,9 @@ describe('ROC-41 /biz/create 1차 흐름(SCR-017 → 018 → 019)', () => {
     fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
 
     expect(container.querySelector('[data-screen-id="SCR-019"]')).toBeInTheDocument();
-    expect(screen.getByLabelText(/중분류/)).toHaveValue('12');
-    expect(screen.getByLabelText(/소분류/)).toHaveValue('121');
-    expect(screen.getByLabelText(/검색 키워드/)).toHaveValue('닭가슴살, 컵밥');
+    expect(screen.getByLabelText(/중분류/)).toHaveValue('11');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('111');
+    expect(screen.getByLabelText(/검색 키워드/)).toHaveValue('트러플, 짜장, 봉지라면');
     expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('');
     expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toHaveTextContent(
       '테스트 가격을 직접 입력해 주세요.',
@@ -327,27 +327,10 @@ describe('ROC-41 리뷰 반영', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
 
-    expect(screen.getByLabelText(/검색 키워드/)).toHaveValue('닭가슴살, 컵밥');
-    expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toHaveTextContent('매콤 닭가슴살 컵밥');
-  });
-
-  it('키워드를 다시 조회하면 바뀐 결과를 브라우저에도 저장한다', async () => {
-    vi.useFakeTimers();
-    renderContainer(
-      <ProductCreateContainer ideaAnalysisApi={completingApi(MOCK_IDEA_ANALYSIS_PARTIAL)} />,
+    expect(screen.getByLabelText(/검색 키워드/)).toHaveValue('트러플, 짜장, 봉지라면');
+    expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toHaveTextContent(
+      '트러플 향을 더한 짜장 봉지라면',
     );
-    await runAnalysis('매콤 닭가슴살 컵밥');
-
-    fireEvent.click(screen.getByRole('button', { name: '이 키워드 다시 조회' }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-
-    const stored = JSON.parse(
-      window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY) ?? 'null',
-    ) as IdeaAnalysisResult;
-    expect(stored.trends.map((trend) => trend.status)).toEqual(['ok', 'ok']);
-    expect(screen.queryByText(/조회 실패/)).not.toBeInTheDocument();
   });
 
   it('화면이 바뀌면 새 화면 제목으로 포커스를 옮기고 맨 위로 올린다', async () => {
@@ -448,7 +431,7 @@ describe('ROC-41 시작 방식 탭을 바꿀 때 입력 자동 보관(사용자 
 
     expect(container.querySelector('[data-screen-id="SCR-019"]')).toBeInTheDocument();
     expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,500');
-    expect(screen.getByLabelText(/소분류/)).toHaveValue('121');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('111');
     expect(screen.getByText(/^1차 분석 결과를 불러왔어요/)).toBeInTheDocument();
   });
 
@@ -469,7 +452,7 @@ describe('ROC-41 시작 방식 탭을 바꿀 때 입력 자동 보관(사용자 
     expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
     fireEvent.click(ideaTab());
     expect(screen.getByLabelText(/테스트 가격/)).toHaveValue('4,500');
-    expect(screen.getByLabelText(/소분류/)).toHaveValue('121');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('111');
     fireEvent.click(directTab());
     expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
   });
@@ -604,7 +587,7 @@ describe('ROC-44 가격 참고(GET /categories/{id}/price-stats)', () => {
 
     // 표본 0개도 insufficient로 같은 안내다.
     choose(/중분류/, '11');
-    choose(/소분류/, '111');
+    choose(/소분류/, '112');
     expect(await screen.findByText(/같은 소분류 상품이 0개뿐이라/)).toBeInTheDocument();
   });
 
@@ -637,7 +620,7 @@ describe('ROC-44 가격 참고(GET /categories/{id}/price-stats)', () => {
     expect(screen.queryByText(/아직 가격 참고 정보가 없어요/)).not.toBeInTheDocument();
 
     choose(/중분류/, '11');
-    choose(/소분류/, '111');
+    choose(/소분류/, '112');
     expect(await screen.findByText(/서버와 연결하지 못했어요/)).toBeInTheDocument();
 
     failing = false;
@@ -672,7 +655,7 @@ describe('ROC-44 가격 참고(GET /categories/{id}/price-stats)', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    expect(screen.getByLabelText(/소분류/)).toHaveValue('121');
+    expect(screen.getByLabelText(/소분류/)).toHaveValue('111');
     expect(
       screen.getByText(/^가격 참고\(같은 소분류 기준\): 100g당 중앙값 2,100원/),
     ).toBeInTheDocument();
@@ -865,7 +848,7 @@ describe('ROC-44 등록 건 생성·수정본 저장(POST /product-drafts, …/r
 
     await screen.findByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' });
     expect(writes(server)[0]).toMatchObject({ body: { entryPath: 'analysis' } });
-    expect(writes(server)[1].body).toMatchObject({ categoryId: 121 });
+    expect(writes(server)[1].body).toMatchObject({ categoryId: 111 });
   });
 
   it('서버가 금지어를 감지하면(201) SCR-019에 머물고 해당 칸에 감지 단어를 보인다', async () => {
@@ -1115,7 +1098,7 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
     fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
 
     expect(screen.getByLabelText(/상품명/)).toHaveValue('');
-    expect(screen.getByLabelText(/검색 키워드/)).toHaveValue('닭가슴살, 컵밥');
+    expect(screen.getByLabelText(/검색 키워드/)).toHaveValue('트러플, 짜장, 봉지라면');
     expect(window.localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY)).toContain('임시 저장한 상품');
   });
 

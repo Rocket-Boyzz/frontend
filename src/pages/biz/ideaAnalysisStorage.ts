@@ -31,10 +31,11 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 /**
- * 가격 참고가 지금 필드(중앙값·25%·75% 값, ROC-179)인지 확인한다.
+ * 가격 참고가 지금 필드(중앙값·25%·75% 값, ROC-179)인지 확인한다. 가격 통계를 받지 못한 결과는 null이다.
  * 평균 기준 필드(avgPrice 등)로 저장된 이전 결과는 화면에 숫자를 그릴 수 없어 없는 것으로 본다.
  */
 function isIdeaPriceStats(value: unknown): boolean {
+  if (value === null) return true;
   if (!isRecord(value)) return false;
   if (value.status === 'insufficient') return true;
   return (
@@ -45,19 +46,31 @@ function isIdeaPriceStats(value: unknown): boolean {
   );
 }
 
+/** 트렌드 해석(ROC-195 이후 모양)인지 확인한다. 이전 모양(trends[])은 화면이 읽을 수 없어 없는 것으로 본다. */
+function isIdeaTrend(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.cards) &&
+    Array.isArray(value.facts) &&
+    isRecord(value.interpretation) &&
+    Array.isArray(value.interpretation.insights) &&
+    isRecord(value.period)
+  );
+}
+
 /** 저장된 값은 다른 버전 코드가 썼을 수 있어 화면이 쓰는 필드만 확인한다. */
 function isIdeaAnalysisResult(value: unknown): value is IdeaAnalysisResult {
   if (!isRecord(value)) return false;
-  const { category, priceStats } = value;
+  const { category, priceStats, trend } = value;
   return (
     typeof value.oneLiner === 'string' &&
-    typeof value.traceId === 'string' &&
     isRecord(category) &&
     typeof category.id === 'number' &&
     isStringArray(category.path) &&
+    Array.isArray(value.elements) &&
     isStringArray(value.keywords) &&
     isIdeaPriceStats(priceStats) &&
-    Array.isArray(value.trends)
+    (trend === undefined || isIdeaTrend(trend))
   );
 }
 
