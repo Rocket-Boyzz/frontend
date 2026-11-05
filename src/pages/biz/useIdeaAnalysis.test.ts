@@ -37,10 +37,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  window.localStorage.clear();
 });
 
 describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', () => {
-  it('접수 후 2초마다 조회하고, 실행 중 횟수를 세다가 완료 결과를 돌려준다', async () => {
+  it('접수 후 2초마다 조회하고, 서버 상태(CREATED → RUNNING)대로 보이다가 완료 결과를 돌려준다', async () => {
     const api = apiReturning(
       job({ status: 'RUNNING', traceId: 'run-a1b2c3' }),
       job({ status: 'COMPLETED', result: MOCK_IDEA_ANALYSIS_RESULT }),
@@ -50,7 +51,7 @@ describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', (
     act(() => {
       void result.current.start('매콤 닭가슴살 컵밥');
     });
-    expect(result.current.state).toEqual({ status: 'running', runningPollCount: 0 });
+    expect(result.current.state).toEqual({ status: 'running', jobStatus: 'CREATED' });
     await flush();
     expect(api.submit).toHaveBeenCalledWith('매콤 닭가슴살 컵밥');
     expect(api.getJob).not.toHaveBeenCalled();
@@ -59,7 +60,7 @@ describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', (
     expect(api.getJob).toHaveBeenCalledWith('job-1');
     expect(result.current.state).toEqual({
       status: 'running',
-      runningPollCount: 1,
+      jobStatus: 'RUNNING',
       traceId: 'run-a1b2c3',
     });
 
