@@ -86,8 +86,8 @@ describe('ROC-54 서버 응답 모양의 proposed로 대시보드 카드를 그�
     const region = screen.getByRole('region', { name: /^상품 간 비교/ });
     const panel = within(region);
     expect(panel.getByText('다른 테스트 상품 평균')).toBeInTheDocument();
-    expect(panel.getByText('조회자 320명')).toBeInTheDocument();
-    expect(panel.getByText('조회자 1,450명')).toBeInTheDocument();
+    expect(panel.getByText('조회자 402명')).toBeInTheDocument();
+    expect(panel.getByText('조회자 640명')).toBeInTheDocument();
     expect(screen.queryByText(/\d+개/)).not.toBeInTheDocument();
     const trend = screen.getByRole('group', { name: '기간별 추이' });
     expect(trend.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

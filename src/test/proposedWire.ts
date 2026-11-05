@@ -13,11 +13,11 @@ export function proposedWire() {
     categoryBaseline: {
       categoryName: '비빔면',
       conversionRate: 0.22,
-      uniqueViewers: 1450,
+      uniqueViewers: 640,
       smallSample: false,
       ratio: 1.51,
       judgement: { code: 'higher', tone: 'positive', label: '높음' },
-      testProducts: { conversionRate: 0.18, uniqueViewers: 320, smallSample: false },
+      testProducts: { conversionRate: 0.239, uniqueViewers: 402, smallSample: false },
     },
     pricePosition: {
       diffRate: 0.094,

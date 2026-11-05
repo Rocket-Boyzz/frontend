@@ -163,8 +163,8 @@ const BASES: Record<string, MockBase> = {
     baseline: {
       categoryName: '비빔면',
       conversionRate: 0.22,
-      uniqueViewers: 1450,
-      testProducts: { conversionRate: 0.18, uniqueViewers: 320 },
+      uniqueViewers: 640,
+      testProducts: { conversionRate: 0.239, uniqueViewers: 402 },
     },
     pricePosition: { ...MOCK_PRICE_POSITION },
   },

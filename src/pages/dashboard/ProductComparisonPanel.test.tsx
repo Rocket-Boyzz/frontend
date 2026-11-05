@@ -72,10 +72,10 @@ describe('ROC-59 상품 간 비교 패널: 정상', () => {
 
     expect(row('self').getByText('33.2%')).toBeInTheDocument();
     expect(row('self').getByText('조회자 214명 · 27.2~39.7%')).toBeInTheDocument();
-    expect(row('test').getByText('18.0%')).toBeInTheDocument();
-    expect(row('test').getByText('조회자 320명')).toBeInTheDocument();
+    expect(row('test').getByText('23.9%')).toBeInTheDocument();
+    expect(row('test').getByText('조회자 402명')).toBeInTheDocument();
     expect(row('existing').getByText('22.0%')).toBeInTheDocument();
-    expect(row('existing').getByText('조회자 1,450명')).toBeInTheDocument();
+    expect(row('existing').getByText('조회자 640명')).toBeInTheDocument();
   });
 
   it('상품 개수 "(N개)"와 개수 대체 문구는 그리지 않는다(backend ADR·공통 ADR-050, frontend ADR 2026-11-05)', () => {
@@ -90,15 +90,15 @@ describe('ROC-59 상품 간 비교 패널: 정상', () => {
 
     expect(row('self').getByText('33.2% · 214명')).toBeInTheDocument();
     expect(row('test').getByText('다른 테스트 평균')).toBeInTheDocument();
-    expect(row('test').getByText('18.0% · 320명')).toBeInTheDocument();
-    expect(row('existing').getByText('22.0% · 1,450명')).toBeInTheDocument();
+    expect(row('test').getByText('23.9% · 402명')).toBeInTheDocument();
+    expect(row('existing').getByText('22.0% · 640명')).toBeInTheDocument();
   });
 
-  it('막대 길이는 0~40% 축(Figma: 33.2%→83%, 평균은 같은 축)이고 색은 이 상품 point·평균 primary다', () => {
+  it('막대 길이는 0~40% 축(Figma: 33.2%→83%, 23.9%→59.75%·22.0%→55%, 같은 축)이고 색은 이 상품 point·평균 primary다', () => {
     render(<ProductComparisonPanel metrics={baseMetrics()} />);
 
     expect(fillOf('self')).toHaveStyle({ width: '83%' });
-    expect(fillOf('test')).toHaveStyle({ width: '45%' });
+    expect(fillOf('test')).toHaveStyle({ width: '59.75%' });
     expect(fillOf('existing')).toHaveStyle({ width: '55%' });
     expect(fillOf('self')).toHaveClass('bg-point');
     expect(fillOf('test')).toHaveClass('bg-primary');
