@@ -6,6 +6,7 @@ import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadError
 import { Button, buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { deliveryStageOf } from './deliveryStatus';
 import { OrderCard } from './OrderCard';
 import { useDeliveryNow } from './useDeliveryNow';
 
@@ -125,6 +126,32 @@ function EmptyOrders() {
   );
 }
 
+interface OrderListProps {
+  orders: readonly VirtualOrder[];
+  now?: number | Date;
+}
+
+/**
+ * 주문 카드 목록. 가상 배송 단계를 계산할 현재 시각(useDeliveryNow)을 여기서 들고 있어서, 도착하지 않은 주문이 있는 동안
+ * 1초마다 이 목록만 다시 그려지고 MyPage(프로필 카드 등)는 그대로다(공통 ADR-051 결정 3).
+ * 카드는 memo라 단계가 바뀐 카드만 다시 그려진다. now를 넘기면 시각이 고정되고 타이머는 없다.
+ */
+function OrderList({ orders, now }: OrderListProps) {
+  const currentTime = useDeliveryNow(
+    orders.map((order) => order.createdAt),
+    now,
+  );
+  return (
+    <ul className="flex flex-col gap-4 xl:gap-6">
+      {orders.map((order) => (
+        <li key={order.id}>
+          <OrderCard order={order} stage={deliveryStageOf(order.createdAt, currentTime)} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** 불러오는 중 자리표시. 카드 크기에 맞춰 주문번호 줄·품목 줄·합계 줄을 그린다. */
 function OrdersSkeleton() {
   return (
@@ -165,12 +192,6 @@ export function MyPage({
   onLoadMore,
   onLogout,
 }: MyPageProps) {
-  // 가상 배송 단계를 계산할 현재 시각. 도착하지 않은 주문이 있는 동안 1초마다 갱신된다(ADR-051). now를 넘기면 고정이다.
-  const currentTime = useDeliveryNow(
-    orders.map((order) => order.createdAt),
-    now,
-  );
-
   function renderOrders() {
     if (isLoading) {
       return (
@@ -202,13 +223,7 @@ export function MyPage({
     return (
       <>
         <OrdersHead showDescription count={hasMore ? undefined : orders.length} />
-        <ul className="flex flex-col gap-4 xl:gap-6">
-          {orders.map((order) => (
-            <li key={order.id}>
-              <OrderCard order={order} now={currentTime} />
-            </li>
-          ))}
-        </ul>
+        <OrderList orders={orders} now={now} />
         {hasMore && (
           <Button
             size="sm"
