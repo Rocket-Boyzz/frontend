@@ -1,12 +1,6 @@
-import { formatRate, formatRatioNumber } from '../dashboard/dashboardFormat';
+import { formatRate, formatRatioTimes } from '../dashboard/dashboardFormat';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
-import type {
-  AiJobStatus,
-  InsightChecks,
-  InsightEvidence,
-  InsightJob,
-  InsightResult,
-} from './insightTypes';
+import type { InsightChecks, InsightEvidence, InsightJob, InsightResult } from './insightTypes';
 
 /*
  * AI 인사이트 표기(ROC-61). 숫자는 대시보드 표기(dashboardFormat)를 다시 쓴다.
@@ -18,8 +12,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_PER_WEEK = 7;
 
 /**
- * 근거 지표 값(Figma 119:2397). unit으로 표기를 정한다: count는 단위 없는 숫자("214"),
- * rate는 대시보드 % 표기("33.2%", 0·1도 "0.0%"·"100.0%"), times는 대시보드 배수의 숫자 부분("1.51", 단위는 지표 이름의 "(배)", Figma 119:2397).
+ * 근거 지표 값(Figma v2 Insight/Evidence Row 507:133, ROC-229). unit으로 표기를 정한다: count는 단위 없는 숫자("214"),
+ * rate는 대시보드 % 표기("33.2%", 0·1도 "0.0%"·"100.0%"), times는 대시보드 배수 표기("1.51배").
  * unit이 없거나 모르는 값이면 단위를 추측하지 않고 숫자를 그대로 보인다.
  */
 export function formatEvidenceValue({
@@ -32,7 +26,7 @@ export function formatEvidenceValue({
     case 'rate':
       return formatRate(value);
     case 'times':
-      return formatRatioNumber(value);
+      return formatRatioTimes(value);
     default:
       return String(value);
   }
@@ -93,14 +87,6 @@ export function failureKind(code: string): InsightFailureKind {
   if (code === 'AI_BUDGET_EXCEEDED') return 'paused';
   if (code === 'NO_DATA') return 'noData';
   return 'failed';
-}
-
-/**
- * 생성 중 단계 표시(Figma 122:2946)의 현재 단계. 작업 상태에 세부 단계가 없어 CREATED는 1단계,
- * RUNNING은 2단계(리포트 문장 작성)를 현재로 둔다.
- */
-export function runningStepIndex(status: Extract<AiJobStatus, 'CREATED' | 'RUNNING'>): number {
-  return status === 'CREATED' ? 0 : 1;
 }
 
 /** 실행 ID(traceId). 작업 응답 → 완료 결과 → 오류 details 순서로 찾는다. */

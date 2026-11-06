@@ -1736,8 +1736,8 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-running',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 리포트 생성 중(RUNNING, 2단계 현재·실행 ID)',
-    figmaNodes: ['122:2797'],
+    title: 'AI 인사이트 · 리포트 생성 중(RUNNING, 실행 ID)',
+    figmaNodes: ['511:4702'],
     render: () =>
       bizInsightsScreen({
         insight: insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
@@ -1746,15 +1746,15 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-created',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 접수 직후(CREATED, 1단계 현재·실행 ID 없음, Figma에 없음)',
-    figmaNodes: [],
+    title: 'AI 인사이트 · 접수 직후(CREATED, 실행 ID 없음)',
+    figmaNodes: ['511:4702'],
     render: () => bizInsightsScreen({ insight: insightJob({ status: 'CREATED' }) }),
   },
   {
     id: 'biz-insights-completed',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 리포트 생성 완료(한 줄 결론 + 7개 항목)',
-    figmaNodes: ['119:2023'],
+    title: 'AI 인사이트 · 리포트 생성 완료(한 줄 결론 카드 + 6개 항목 + 근거 지표 칸)',
+    figmaNodes: ['507:4691', '512:4787'],
     render: () =>
       bizInsightsScreen({
         insight: insightJob({
@@ -1802,16 +1802,15 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-no-data',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 반응 없음(NO_DATA, Figma에 없음)',
-    figmaNodes: [],
+    title: 'AI 인사이트 · 데이터 없음(NO_DATA)',
+    figmaNodes: ['511:4970'],
     render: () => bizInsightsScreen({ insight: { kind: 'rejected', error: MOCK_NO_DATA } }),
   },
   {
     id: 'biz-insights-no-data-in-period',
     screenId: 'SCR-023',
-    title:
-      'AI 인사이트 · 고른 기간 반응 없음(진열일 이후 최근 1주, 대시보드와 같은 기준, Figma에 없음)',
-    figmaNodes: [],
+    title: 'AI 인사이트 · 고른 기간 반응 없음(진열일 이후 최근 1주, 데이터 없음과 같은 안내)',
+    figmaNodes: ['511:4970'],
     render: () =>
       bizInsightsScreen({
         selectedPeriodId: DEV_PARTIAL_EMPTY_PERIOD.id,
@@ -1838,7 +1837,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-small-sample-completed',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 표본 부족 리포트 완료(경고 + 머리 "표본 부족 · 참고용")',
+    title: 'AI 인사이트 · 표본 부족 리포트 완료(경고 유지)',
     figmaNodes: ['382:4127'],
     render: () => {
       // Figma 382:4253 실행 ID

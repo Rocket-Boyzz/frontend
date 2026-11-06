@@ -6,11 +6,17 @@ import {
   NoListedProducts,
 } from '../dashboard/DashboardProductBar';
 import { hasCollectedData, isSmallSample } from '../dashboard/dashboardGroups';
-import { isPartialPeriod } from '../dashboard/dashboardPeriods';
 import { DASHBOARD_LOAD_ERROR_MESSAGE } from '../dashboard/DemandDashboard';
-import type { CompanyProduct, DashboardPeriod, ProductMetrics } from '../dashboard/dashboardTypes';
+import type {
+  CompanyProduct,
+  DashboardPeriod,
+  ProductMetrics,
+  ServerJudgement,
+} from '../dashboard/dashboardTypes';
+import { InsightHero } from './InsightHero';
 import { InsightReportPanel } from './InsightReportPanel';
 import type { InsightPanelState } from './insightTypes';
+import { insightViewOf } from './insightView';
 import { JudgementCards } from './JudgementCards';
 
 export interface InsightsTabProps {
@@ -35,9 +41,9 @@ export interface InsightsTabProps {
 }
 
 /**
- * SCR-023 AI 인사이트 탭(ROC-61, Figma 119:2023·122:2797·122:2965). 대시보드와 같은 상품·기간 선택(추이 단위 없음),
- * 서버 판정 카드를 먼저 보이고 그 아래에 AI 인사이트 리포트 칸을 둔다.
- * 모바일 프레임이 없어 대시보드 모바일(123:2363)의 상품 요약·카드 배치를 따른다.
+ * SCR-023 AI 인사이트 탭(ROC-61, ROC-229 Figma v2 507:4691·511:4702·511:4970·모바일 512:4787).
+ * 대시보드와 같은 상품·기간 선택(추이 단위 없음) → (완료면) 한 줄 결론 카드 → 서버 판정 카드 → AI 인사이트 리포트 칸.
+ * 데이터 없음이면 판정 카드를 그리지 않는다(Figma 511:4970).
  */
 export function InsightsTab(props: InsightsTabProps) {
   const { products, selectedProductId, metrics, isLoading, isMetricsLoading, error, onRetry } =
@@ -61,7 +67,7 @@ export function InsightsTab(props: InsightsTabProps) {
   const judgements = metrics?.proposed?.judgements ?? [];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3.5 xl:gap-5">
       <DashboardProductBar
         product={product}
         products={products}
@@ -78,28 +84,52 @@ export function InsightsTab(props: InsightsTabProps) {
         <MetricsLoadError error={error} onRetry={onRetry} />
       ) : (
         metrics && (
-          <>
-            {judgements.length > 0 && <JudgementCards judgements={judgements} />}
-            <InsightReportPanel
-              state={props.insight}
-              reportMeta={{
-                productName: product.name,
-                range: metrics.range,
-                uniqueViewers: metrics.core.uniqueViewers,
-                price: product.price,
-              }}
-              onCreate={props.onCreateInsight}
-              onRetry={props.onRetryInsight}
-              hasJudgements={judgements.length > 0}
-              hasCollectedData={hasCollectedData(metrics.core)}
-              isPartialPeriod={isPartialPeriod(metrics.collection.listedAt, metrics.range)}
-              // 고유 조회자 0명은 소표본이 아니라 데이터 없음이다(아래 hasCollectedData가 먼저).
-              isSmallSample={hasCollectedData(metrics.core) && isSmallSample(metrics.core)}
-            />
-          </>
+          <InsightsBody
+            {...props}
+            metrics={metrics}
+            judgements={judgements}
+            testPrice={product.price}
+          />
         )
       )}
     </div>
+  );
+}
+
+/** 결론 카드 · 판정 카드 · 리포트 칸. 칸 상태(완료·데이터 없음)에 따라 위 카드 표시가 달라진다. */
+function InsightsBody({
+  metrics,
+  judgements,
+  testPrice,
+  insight,
+  onCreateInsight,
+  onRetryInsight,
+}: Pick<InsightsTabProps, 'insight' | 'onCreateInsight' | 'onRetryInsight'> & {
+  metrics: ProductMetrics;
+  judgements: readonly ServerJudgement[];
+  testPrice: number;
+}) {
+  const hasData = hasCollectedData(metrics.core);
+  const view = insightViewOf(insight, hasData);
+  const showsJudgements = judgements.length > 0 && view.kind !== 'noData';
+  return (
+    <>
+      {view.kind === 'report' && (
+        <InsightHero conclusion={view.result.insight.conclusion} metrics={metrics} />
+      )}
+      {showsJudgements && <JudgementCards judgements={judgements} />}
+      <InsightReportPanel
+        state={insight}
+        reportMeta={{ uniqueViewers: metrics.core.uniqueViewers, price: testPrice }}
+        metrics={metrics}
+        onCreate={onCreateInsight}
+        onRetry={onRetryInsight}
+        hasJudgements={showsJudgements}
+        hasCollectedData={hasData}
+        // 고유 조회자 0명은 소표본이 아니라 데이터 없음이다(hasCollectedData가 먼저).
+        isSmallSample={hasData && isSmallSample(metrics.core)}
+      />
+    </>
   );
 }
 
