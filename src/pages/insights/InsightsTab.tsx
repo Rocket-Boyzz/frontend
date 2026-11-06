@@ -42,7 +42,11 @@ export interface InsightsTabProps {
    * 고른 상품·기간의 생성 기록(ROC-229, useInsightHistory). 요청 전이면 최신 기록의 결과를 보인다.
    * 없으면(연결 전) 작업 상태만 그린다.
    */
-  history?: HistoryForPanel & { select: (insightId: string) => void; reload: () => void };
+  history?: HistoryForPanel & {
+    select: (insightId: string) => void;
+    reload: () => void;
+    retrySelected: () => void;
+  };
   /** 오늘 판단 기준 시각(하루 한 번 만들기). 테스트·상태 미리보기가 넘기고, 없으면 지금 시각이다. */
   now?: Date;
 }
@@ -119,7 +123,7 @@ function InsightsBody({
   testPrice: number;
 }) {
   const hasData = hasCollectedData(metrics.core);
-  const state = resolveInsightPanelState(insight, history);
+  const state = resolveInsightPanelState(insight, history, hasData);
   const view = insightViewOf(state, hasData);
   const showsJudgements = judgements.length > 0 && view.kind !== 'noData';
   return (
@@ -138,6 +142,7 @@ function InsightsBody({
           }
         }
         onReloadHistory={history?.reload}
+        onRetryHistoryDetail={history?.retrySelected}
         now={now}
         reportMeta={{ uniqueViewers: metrics.core.uniqueViewers, price: testPrice }}
         metrics={metrics}

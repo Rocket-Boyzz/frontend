@@ -40,7 +40,8 @@ export function InsightsContainer({ insightApi, insightHistoryApi }: InsightsCon
       const { result } = job;
       // 실패한 생성(검사 미통과 포함)은 저장하지 않으므로 기록에 넣지 않는다.
       if (!result || !isInsightVerified(result)) return;
-      // 저장된 기록 id는 아직 작업 응답에 없어(명세 미반영) 작업 id로 대신한다. 연동 때 목록을 다시 불러 맞춘다.
+      // 저장된 기록 id는 아직 작업 응답에 없어(명세 미반영) 작업 id로 대신한다.
+      // 연동 때는 완료 응답에서 저장된 기록 id를 받거나, 완료 뒤 목록을 다시 불러 실제 id로 맞춰야 한다(둘 중 하나는 꼭 필요).
       const generatedAt = result.generatedAt ?? new Date().toISOString();
       history.add(target, { id: job.jobId, generatedAt, traceId: result.traceId }, result);
     },

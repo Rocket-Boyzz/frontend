@@ -1795,7 +1795,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     figmaNodes: [],
     render: () =>
       bizInsightsScreen({
-        history: { status: 'loading', items: [], select: noop, reload: noop },
+        history: {
+          status: 'loading',
+          items: [],
+          select: noop,
+          reload: noop,
+          retrySelected: noop,
+        },
       }),
   },
   {

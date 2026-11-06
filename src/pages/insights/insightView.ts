@@ -26,8 +26,10 @@ export type InsightView =
   | { kind: 'noData' }
   /** 생성 기록·고른 기록의 결과를 불러오는 중(ROC-229) */
   | { kind: 'loading' }
-  /** 생성 기록을 불러오지 못함(ROC-229) */
-  | { kind: 'historyError'; error: AiError };
+  /** 생성 기록 목록을 불러오지 못함(ROC-229) */
+  | { kind: 'historyError'; error: AiError }
+  /** 고른 기록의 결과를 불러오지 못함(ROC-229). 기록 고르기·새로 만들기는 남긴다. */
+  | { kind: 'detailError'; error: AiError };
 
 function errorView(
   error: AiError,
@@ -58,6 +60,7 @@ export function insightViewOf(state: InsightPanelState, hasCollectedData: boolea
   if (state.kind === 'submitting') return { kind: 'running', status: 'CREATED' };
   if (state.kind === 'loading') return { kind: 'loading' };
   if (state.kind === 'historyError') return { kind: 'historyError', error: state.error };
+  if (state.kind === 'detailError') return { kind: 'detailError', error: state.error };
   if (state.kind === 'rejected') return errorView(state.error, state.error.details?.traceId, false);
   const { job } = state;
   const traceId = traceIdOf(job);
@@ -97,12 +100,15 @@ export interface HistoryForPanel {
  * - 요청 전이거나 검사를 통과해 완료된 작업(기록 맨 앞에 들어간다)이면 생성 기록을 따른다:
  *   불러오는 중 → loading, 기록 없음 → idle, 고른 기록의 결과 → 완료 리포트.
  * - 생성 기록을 쓰지 않는 화면(history 없음)은 작업 상태 그대로다.
+ * - 요청 전인데 수집된 반응이 없으면 기록을 보지 않는다(데이터 없음이 먼저, 자리표시·기록 오류를 보이지 않는다).
  */
 export function resolveInsightPanelState(
   job: InsightPanelState,
   history: HistoryForPanel | undefined,
+  hasCollectedData = true,
 ): InsightPanelState {
   if (!history) return job;
+  if (job.kind === 'idle' && !hasCollectedData) return job;
   const isVerifiedDone =
     job.kind === 'job' &&
     job.job.status === 'COMPLETED' &&
@@ -116,7 +122,7 @@ export function resolveInsightPanelState(
   const { selected, selectedId } = history;
   if (history.items.length === 0 || !selected || !selectedId) return job;
   if (selected.status === 'loading') return { kind: 'loading' };
-  if (selected.status === 'error') return { kind: 'historyError', error: selected.error };
+  if (selected.status === 'error') return { kind: 'detailError', error: selected.error };
   return {
     kind: 'job',
     job: {

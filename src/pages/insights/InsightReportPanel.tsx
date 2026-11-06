@@ -7,7 +7,7 @@ import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatCount } from '../dashboard/dashboardFormat';
 import type { ProductMetrics } from '../dashboard/dashboardTypes';
-import { InsightReport, type InsightReportHistory } from './InsightReport';
+import { InsightReport, type InsightReportHistory, ReportHead } from './InsightReport';
 import type { InsightPanelState } from './insightTypes';
 import { type InsightView, insightViewOf } from './insightView';
 
@@ -49,6 +49,8 @@ export interface InsightReportPanelProps {
   history?: InsightReportHistory;
   /** 생성 기록을 다시 불러오기(목록 조회 실패 후) */
   onReloadHistory?: () => void;
+  /** 고른 기록의 결과를 다시 불러오기(결과 조회 실패 후) */
+  onRetryHistoryDetail?: () => void;
   /** 오늘 판단 기준 시각(테스트·상태 미리보기) */
   now?: Date;
 }
@@ -70,6 +72,7 @@ export function InsightReportPanel({
   hasCollectedData = true,
   history,
   onReloadHistory,
+  onRetryHistoryDetail,
   now,
 }: InsightReportPanelProps) {
   const view = insightViewOf(state, hasCollectedData);
@@ -106,6 +109,17 @@ export function InsightReportPanel({
           <Skeleton className="h-3 w-1/2" />
           <Skeleton className="h-16 w-full" />
         </SkeletonGroup>
+      );
+    case 'detailError':
+      return (
+        <DetailErrorPanel
+          history={history}
+          now={now}
+          onCreate={onCreate}
+          onRetry={onRetryHistoryDetail}
+          message={view.error.message}
+          requestId={view.error.requestId}
+        />
       );
     case 'historyError':
       return (
@@ -179,6 +193,58 @@ export function InsightReportPanel({
         />
       );
   }
+}
+
+/**
+ * 고른 기록의 결과를 불러오지 못함(ROC-229, Figma에 없음). 머리(기록 고르기·새로 만들기)는 그대로 두고
+ * 리포트 자리에 공통 Notice(error)와 다시 시도를 둔다. 다시 시도는 고른 기록의 결과만 다시 부른다.
+ */
+function DetailErrorPanel({
+  history,
+  now,
+  onCreate,
+  onRetry,
+  message,
+  requestId,
+}: {
+  history?: InsightReportHistory;
+  now?: Date;
+  onCreate: () => void;
+  onRetry?: () => void;
+  message: string;
+  requestId?: string;
+}) {
+  const titleId = useId();
+  const selected = history?.items.find((item) => item.id === history.selectedId);
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col rounded-md border border-line3 bg-surface py-2"
+    >
+      <ReportHead
+        titleId={titleId}
+        history={history}
+        now={now}
+        onCreate={onCreate}
+        traceId={selected?.traceId}
+      />
+      <div className="px-4 pt-1 pb-4 xl:px-6">
+        <Notice
+          tone="error"
+          requestId={requestId}
+          actions={
+            onRetry && (
+              <Button size="sm" onClick={onRetry}>
+                다시 시도
+              </Button>
+            )
+          }
+        >
+          리포트를 불러오지 못했어요. {message}
+        </Notice>
+      </div>
+    </section>
+  );
 }
 
 /** 생성 중·데이터 없음 칸(Figma 511:4956·511:5224): 머리(제목 + 버튼) 아래 가운데 정렬 안내 */

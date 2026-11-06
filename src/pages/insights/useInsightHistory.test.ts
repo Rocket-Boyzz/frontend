@@ -125,6 +125,63 @@ describe('ROC-229 생성 기록(useInsightHistory)', () => {
     await waitFor(() => expect(result.current.selected?.status).toBe('ready'));
   });
 
+  it('지난 기록의 결과를 불러오지 못해도 다시 부르면 그 기록이 보이고, 실패 뒤 다른 기록도 고를 수 있다', async () => {
+    const api = fakeApi({ 'p1|all': [NEW, MID, OLD] });
+    const { result } = renderHook(() => useInsightHistory(api, 'p1', ALL));
+    await waitFor(() => expect(result.current.selected?.status).toBe('ready'));
+
+    api.get.mockRejectedValueOnce(
+      new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: '오류', requestId: 'req_2' }),
+    );
+    act(() => result.current.select('i-2'));
+    await waitFor(() => expect(result.current.selected?.status).toBe('error'));
+    // 목록은 그대로라 기록 고르기는 계속 보인다.
+    expect(result.current.status).toBe('ready');
+
+    act(() => result.current.retrySelected());
+    await waitFor(() =>
+      expect(result.current.selected).toEqual({ status: 'ready', result: resultOf(MID) }),
+    );
+    expect(result.current.selectedId).toBe('i-2');
+
+    api.get.mockRejectedValueOnce(new ApiError({ status: 500, code: 'X', message: '오류' }));
+    act(() => result.current.select('i-1'));
+    await waitFor(() => expect(result.current.selected?.status).toBe('error'));
+    act(() => result.current.select('i-3'));
+    expect(result.current.selected).toEqual({ status: 'ready', result: resultOf(NEW) });
+  });
+
+  it('목록을 다시 불러오면 아직 목록에 있는 고른 기록의 결과만 부르고 최신 기록을 다시 부르지 않는다', async () => {
+    const api = fakeApi({ 'p1|all': [NEW, MID] });
+    api.get.mockRejectedValueOnce(new ApiError({ status: 500, code: 'X', message: '오류' }));
+    const { result } = renderHook(() => useInsightHistory(api, 'p1', ALL));
+    await waitFor(() => expect(result.current.selected?.status).toBe('error'));
+    act(() => result.current.select('i-2'));
+    await waitFor(() => expect(result.current.selected?.status).toBe('ready'));
+    expect(api.get).toHaveBeenCalledTimes(2);
+
+    act(() => result.current.reload());
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.selectedId).toBe('i-2');
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('목록 응답보다 새로 만든 결과가 먼저 들어와도 늦게 온 목록이 그 결과를 지우지 않고 고른 채로 둔다', async () => {
+    let resolveList: (items: InsightHistoryItem[]) => void = () => {};
+    const api = fakeApi({});
+    api.list.mockImplementationOnce(
+      () => new Promise<InsightHistoryItem[]>((resolve) => (resolveList = resolve)),
+    );
+    const { result } = renderHook(() => useInsightHistory(api, 'p1', ALL));
+    act(() => result.current.add({ productId: 'p1', period: ALL }, NEW, resultOf(NEW)));
+    await act(async () => resolveList([MID]));
+
+    expect(result.current.items.map((item) => item.id)).toEqual(['i-3', 'i-2']);
+    expect(result.current.selectedId).toBe('i-3');
+    expect(result.current.selected).toEqual({ status: 'ready', result: resultOf(NEW) });
+  });
+
   it('상품·기간이 없으면 부르지 않는다', () => {
     const api = fakeApi({});
     const { result } = renderHook(() => useInsightHistory(api, undefined, undefined));

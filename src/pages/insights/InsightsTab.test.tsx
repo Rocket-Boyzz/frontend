@@ -210,6 +210,7 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
       selectedId: MOCK_INSIGHT_HISTORY[0].id,
       select: vi.fn(),
       reload: vi.fn(),
+      retrySelected: vi.fn(),
     };
 
     it('기록이 있으면 요청 전이어도 고른 기록의 결론 카드·리포트를 보이고, 기록을 고르면 알린다', () => {
@@ -238,6 +239,34 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
       expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
       expect(screen.getByRole('status')).toHaveTextContent('생성 기록을 불러오는 중');
       expect(screen.queryByRole('region', { name: '한 줄 결론' })).not.toBeInTheDocument();
+    });
+
+    it('수집된 반응이 없으면 기록을 불러오는 중·실패여도 데이터 없음을 먼저 보인다', () => {
+      const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
+      const empty = {
+        ...metrics,
+        core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0 },
+        conversionRate: null,
+      };
+      const { unmount } = renderTab({
+        metrics: empty,
+        history: { ...history, status: 'loading', items: [], selectedId: undefined },
+      });
+      expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      unmount();
+
+      renderTab({
+        metrics: empty,
+        history: {
+          ...history,
+          status: 'error',
+          items: [],
+          error: { code: 'INTERNAL_ERROR', message: '오류' },
+        },
+      });
+      expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('기록이 없으면 요청 전(리포트 만들기)이다', () => {

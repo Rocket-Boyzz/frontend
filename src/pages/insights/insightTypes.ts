@@ -113,8 +113,10 @@ export type InsightPanelState =
   | { kind: 'rejected'; error: AiError }
   /** 생성 기록·고른 기록의 결과를 불러오는 중(ROC-229) */
   | { kind: 'loading' }
-  /** 생성 기록을 불러오지 못함(ROC-229). Figma에 프레임이 없다. */
-  | { kind: 'historyError'; error: AiError };
+  /** 생성 기록 목록을 불러오지 못함(ROC-229). Figma에 프레임이 없다. */
+  | { kind: 'historyError'; error: AiError }
+  /** 목록은 있는데 고른 기록의 결과를 불러오지 못함(ROC-229). 기록 고르기는 남긴다. Figma에 프레임이 없다. */
+  | { kind: 'detailError'; error: AiError };
 
 /*
  * ===== 생성 기록(ROC-229) =====

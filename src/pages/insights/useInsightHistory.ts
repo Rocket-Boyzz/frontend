@@ -32,7 +32,10 @@ export interface InsightHistoryState {
   /** 고른 기록의 결과. 기록이 없으면 undefined */
   selected?: InsightHistoryResult;
   select: (insightId: string) => void;
+  /** 목록을 다시 부른다(목록 조회 실패 후). 받은 뒤에는 아직 목록에 있는 고른 기록의 결과만 부른다. */
   reload: () => void;
+  /** 고른 기록의 결과를 다시 부른다(결과 조회 실패 후) */
+  retrySelected: () => void;
   /** 새로 만든 결과를 목록 맨 앞에 넣고 고른다. 같은 결과를 목록에서 다시 부르지 않게 결과도 함께 둔다. */
   add: (
     target: { productId: string; period: DashboardPeriod },
@@ -60,9 +63,12 @@ export function useInsightHistory(
   const [lists, setLists] = useState<Readonly<Record<string, ListEntry>>>({});
   const [selectedIds, setSelectedIds] = useState<Readonly<Record<string, string>>>({});
   const [results, setResults] = useState<Readonly<Record<string, InsightHistoryResult>>>({});
-  // 목록 요청 번호(같은 조합을 다시 부르면 이전 응답을 버린다)와 결과 요청 중인 id. 화면에 그리지 않아 ref에 둔다.
+  // 목록 요청 번호(같은 조합을 다시 부르면 이전 응답을 버린다), 결과 요청 중인 id,
+  // 목록 응답보다 먼저 넣은 새 기록, 고른 기록(목록 응답 처리에서 읽는다). 화면에 그리지 않는 값이라 ref에 둔다.
   const listRunsRef = useRef(new Map<string, number>());
   const requestedResultsRef = useRef(new Set<string>());
+  const addedRef = useRef(new Map<string, InsightHistoryItem[]>());
+  const selectedIdsRef = useRef(new Map<string, string>());
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -107,16 +113,22 @@ export function useInsightHistory(
       api.list({ productId: targetProductId, period: targetPeriod }).then(
         (received) => {
           if (isStale()) return;
-          const items = newestFirst(received);
+          // 응답을 기다리는 사이 새로 만든 기록(add)이 있으면 응답에 없어도 남긴다.
+          const added = addedRef.current.get(targetKey) ?? [];
+          const items = newestFirst([
+            ...added,
+            ...received.filter((item) => !added.some((record) => record.id === item.id)),
+          ]);
           setLists((prev) => ({ ...prev, [targetKey]: { status: 'ready', items } }));
           const [latest] = items;
           if (!latest) return;
-          setSelectedIds((prev) =>
-            prev[targetKey] && items.some((item) => item.id === prev[targetKey])
-              ? prev
-              : { ...prev, [targetKey]: latest.id },
-          );
-          loadResult(targetProductId, latest.id);
+          // 고른 기록이 아직 목록에 있으면 그대로 두고 그 결과만 부른다. 없으면 최신 기록을 고른다.
+          const current = selectedIdsRef.current.get(targetKey);
+          const selected =
+            current && items.some((item) => item.id === current) ? current : latest.id;
+          selectedIdsRef.current.set(targetKey, selected);
+          setSelectedIds((prev) => ({ ...prev, [targetKey]: selected }));
+          loadResult(targetProductId, selected);
         },
         (error: unknown) => {
           if (isStale()) return;
@@ -150,8 +162,13 @@ export function useInsightHistory(
     selected: selectedId ? (results[selectedId] ?? { status: 'loading' }) : undefined,
     select: (insightId) => {
       if (!key || productId === undefined) return;
+      selectedIdsRef.current.set(key, insightId);
       setSelectedIds((prev) => ({ ...prev, [key]: insightId }));
       loadResult(productId, insightId);
+    },
+    retrySelected: () => {
+      // 실패한 결과는 요청 기록에서 지워져 있어 다시 부른다.
+      if (productId !== undefined && selectedId) loadResult(productId, selectedId);
     },
     reload: () => {
       if (productId === undefined || period === undefined) return;
@@ -166,12 +183,15 @@ export function useInsightHistory(
       const targetKey = jobKey(target.productId, target.period);
       requestedResultsRef.current.add(item.id);
       setResults((prev) => ({ ...prev, [item.id]: { status: 'ready', result } }));
+      const added = addedRef.current.get(targetKey) ?? [];
+      addedRef.current.set(targetKey, [item, ...added.filter((record) => record.id !== item.id)]);
       setLists((prev) => {
         const current = prev[targetKey];
         const previousItems = current?.status === 'ready' ? current.items : [];
         const nextItems = [item, ...previousItems.filter((record) => record.id !== item.id)];
         return { ...prev, [targetKey]: { status: 'ready', items: nextItems } };
       });
+      selectedIdsRef.current.set(targetKey, item.id);
       setSelectedIds((prev) => ({ ...prev, [targetKey]: item.id }));
     },
   };

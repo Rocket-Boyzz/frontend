@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { MOCK_COMPANY_PRODUCTS, MOCK_DASHBOARD_PERIODS } from '../dashboard/dashboardMocks';
@@ -377,6 +378,60 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       });
       expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
       expect(panel.getByRole('option', { name: '2026-10-26 09:12 생성' })).toBeInTheDocument();
+    });
+
+    it('고른 기록의 결과만 못 불러오면 기록 고르기·새로 만들기는 두고 리포트 자리에 오류와 다시 시도를 보인다', () => {
+      const onRetryHistoryDetail = vi.fn();
+      const onSelect = vi.fn();
+      const { panel } = renderPanel(
+        {
+          kind: 'detailError',
+          error: { code: 'INTERNAL_ERROR', message: '서버 오류', requestId: 'req_2' },
+        },
+        {
+          now: NOW,
+          onRetryHistoryDetail,
+          history: {
+            items: MOCK_INSIGHT_PAST_HISTORY,
+            selectedId: MOCK_INSIGHT_PAST_HISTORY[1].id,
+            onSelect,
+          },
+        },
+      );
+      expect(panel.getByLabelText<HTMLSelectElement>('생성 기록').value).toBe(
+        MOCK_INSIGHT_PAST_HISTORY[1].id,
+      );
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+      expect(panel.getByRole('alert')).toHaveTextContent('리포트를 불러오지 못했어요.');
+      fireEvent.click(panel.getByRole('button', { name: '다시 시도' }));
+      expect(onRetryHistoryDetail).toHaveBeenCalledOnce();
+      fireEvent.change(panel.getByLabelText('생성 기록'), {
+        target: { value: MOCK_INSIGHT_PAST_HISTORY[0].id },
+      });
+      expect(onSelect).toHaveBeenCalledWith(MOCK_INSIGHT_PAST_HISTORY[0].id);
+    });
+
+    it('한국 시간 자정이 지나면 다시 그리지 않아도 새로 만들기가 풀린다', () => {
+      vi.useFakeTimers();
+      try {
+        // 2026-10-26 23:59:30 KST
+        vi.setSystemTime(new Date('2026-10-26T14:59:30Z'));
+        const { panel } = renderPanel(COMPLETED, {
+          history: {
+            items: MOCK_INSIGHT_HISTORY,
+            selectedId: MOCK_INSIGHT_HISTORY[0].id,
+            onSelect: () => {},
+          },
+        });
+        expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+        act(() => {
+          vi.advanceTimersByTime(31_000);
+        });
+        expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+        expect(panel.getByRole('option', { name: '2026-10-26 09:12 생성' })).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('기록을 불러오는 중이면 자리표시를 보이고 버튼을 두지 않는다', () => {

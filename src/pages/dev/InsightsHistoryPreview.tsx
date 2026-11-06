@@ -23,5 +23,6 @@ export function InsightsHistoryPreview({
     selected: item && { status: 'ready', result: mockHistoryResult(item) },
     select: setSelectedId,
     reload: () => {},
+    retrySelected: () => {},
   });
 }

@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useId } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useId, useState } from 'react';
 import { Button, Notice, SelectField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { trendRateAxis } from '../dashboard/chartScale';
@@ -74,15 +74,11 @@ export function InsightReport({
   onCreate,
   smallSampleNotice,
   history,
-  now = new Date(),
+  now,
 }: InsightReportProps) {
   const titleId = useId();
-  const hintId = useId();
   const { insight } = result;
   const generatedAt = result.generatedAt && formatGeneratedAt(result.generatedAt);
-  // 어느 기록을 보고 있든 오늘 만든 기록이 하나라도 있으면 새로 만들기를 막는다.
-  const hasToday = history?.items.some((item) => isToday(item.generatedAt, now)) ?? false;
-  const hint = history && (hasToday ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
   const trendLabel = metrics?.proposed?.judgements?.find((item) => item.key === 'trend')?.judgement
     .label;
 
@@ -92,51 +88,13 @@ export function InsightReport({
         aria-labelledby={titleId}
         className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface py-2 xl:flex-1"
       >
-        {/* 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기 → 실행 ID. 모바일은 고르기 아래로 버튼 줄이 내려간다. */}
-        <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
-          <h3 id={titleId} className="text-h3 text-fg">
-            AI 인사이트 리포트
-          </h3>
-          <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5">
-            {history && (
-              <div className="w-full xl:w-75">
-                {/* 네이티브 select(공통 SelectField). 펼친 목록은 브라우저 기본 모양이라 Figma 516:4908 메뉴와 다르다. */}
-                <SelectField
-                  label="생성 기록"
-                  value={history.selectedId ?? ''}
-                  onChange={(event) => history.onSelect(event.target.value)}
-                >
-                  {history.items.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {historyLabel(item, now)}
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
-            )}
-            <div className="flex w-full items-center gap-2.5 xl:w-auto xl:pb-1">
-              <Button
-                variant="primary"
-                size="sm"
-                className="shrink-0"
-                disabled={hasToday}
-                aria-describedby={hint ? hintId : undefined}
-                onClick={onCreate}
-              >
-                새로 만들기
-              </Button>
-              {hint && (
-                <p
-                  id={hintId}
-                  className="min-w-0 flex-1 text-body-sm break-keep text-sub xl:flex-none xl:whitespace-nowrap"
-                >
-                  {hint}
-                </p>
-              )}
-            </div>
-          </div>
-          <p className="text-caption break-all text-cap">실행 ID {result.traceId}</p>
-        </div>
+        <ReportHead
+          titleId={titleId}
+          history={history}
+          now={now}
+          onCreate={onCreate}
+          traceId={result.traceId}
+        />
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
           <Notice>{REPORT_NOTICE}</Notice>
           {smallSampleNotice}
@@ -181,6 +139,102 @@ export function InsightReport({
         </ReportSection>
       </section>
       <EvidenceAside result={result} generatedAt={generatedAt} />
+    </div>
+  );
+}
+
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** 자정 바로 뒤에 깨도록 조금 늦춘다(타이머가 몇 ms 일찍 깨어 아직 전날로 계산하는 것을 막는다). */
+const MIDNIGHT_MARGIN_MS = 50;
+
+/** 지금부터 다음 한국 시간 자정까지(ms) */
+function msUntilNextSeoulMidnight(nowMs: number): number {
+  const seoulDayStart = Math.floor((nowMs + SEOUL_OFFSET_MS) / DAY_MS) * DAY_MS;
+  return seoulDayStart + DAY_MS - SEOUL_OFFSET_MS - nowMs + MIDNIGHT_MARGIN_MS;
+}
+
+/**
+ * 오늘 판단 기준 시각. 정한 시각(fixed, 테스트·상태 미리보기)이 없으면 지금 시각을 쓰고,
+ * 다음 한국 시간 자정에 다시 그려 하루 한 번 제한이 새로고침 없이 풀리게 한다(화면을 떠나면 타이머를 지운다).
+ */
+function useSeoulNow(fixed: Date | undefined): Date {
+  const [tick, setTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (fixed) return;
+    const timer = setTimeout(() => setTick(Date.now()), msUntilNextSeoulMidnight(Date.now()));
+    return () => clearTimeout(timer);
+  }, [fixed, tick]);
+  return fixed ?? new Date(tick);
+}
+
+/**
+ * 리포트 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기 → 실행 ID. 모바일은 고르기 아래로 버튼 줄이 내려간다.
+ * 고른 기록의 결과를 불러오지 못했을 때도 이 머리는 그대로 둔다(다른 기록을 고르거나 새로 만들 수 있게).
+ */
+export function ReportHead({
+  titleId,
+  history,
+  now: fixedNow,
+  onCreate,
+  traceId,
+}: {
+  titleId: string;
+  history?: InsightReportHistory;
+  now?: Date;
+  onCreate: () => void;
+  /** 고른 기록의 실행 ID. 결과를 못 불러왔으면 기록 목록의 값을 쓴다. */
+  traceId?: string;
+}) {
+  const hintId = useId();
+  const now = useSeoulNow(fixedNow);
+  // 어느 기록을 보고 있든 오늘 만든 기록이 하나라도 있으면 새로 만들기를 막는다.
+  const hasToday = history?.items.some((item) => isToday(item.generatedAt, now)) ?? false;
+  const hint = history && (hasToday ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
+  return (
+    <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
+      <h3 id={titleId} className="text-h3 text-fg">
+        AI 인사이트 리포트
+      </h3>
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5">
+        {history && (
+          <div className="w-full xl:w-75">
+            {/* 네이티브 select(공통 SelectField). 펼친 목록은 브라우저 기본 모양이라 Figma 516:4908 메뉴와 다르다. */}
+            <SelectField
+              label="생성 기록"
+              value={history.selectedId ?? ''}
+              onChange={(event) => history.onSelect(event.target.value)}
+            >
+              {history.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {historyLabel(item, now)}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        )}
+        <div className="flex w-full items-center gap-2.5 xl:w-auto xl:pb-1">
+          <Button
+            variant="primary"
+            size="sm"
+            className="shrink-0"
+            disabled={hasToday}
+            aria-describedby={hint ? hintId : undefined}
+            onClick={onCreate}
+          >
+            새로 만들기
+          </Button>
+          {hint && (
+            <p
+              id={hintId}
+              className="min-w-0 flex-1 text-body-sm break-keep text-sub xl:flex-none xl:whitespace-nowrap"
+            >
+              {hint}
+            </p>
+          )}
+        </div>
+      </div>
+      {traceId && <p className="text-caption break-all text-cap">실행 ID {traceId}</p>}
     </div>
   );
 }

@@ -36,7 +36,7 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
     });
   });
 
-  it('목록이나 고른 결과를 불러오지 못하면 historyError다', () => {
+  it('목록을 불러오지 못하면 historyError, 고른 기록의 결과만 못 불러오면 detailError다(기록 고르기는 남는다)', () => {
     const error = { code: 'INTERNAL_ERROR', message: '오류' };
     expect(resolveInsightPanelState(IDLE, { status: 'error', items: [], error })).toEqual({
       kind: 'historyError',
@@ -44,7 +44,14 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
     });
     expect(
       resolveInsightPanelState(IDLE, { ...READY, selected: { status: 'error', error } }),
-    ).toEqual({ kind: 'historyError', error });
+    ).toEqual({ kind: 'detailError', error });
+  });
+
+  it('수집된 반응이 없으면(요청 전) 생성 기록을 보지 않고 요청 전 그대로라 데이터 없음이 먼저다', () => {
+    const error = { code: 'INTERNAL_ERROR', message: '오류' };
+    expect(resolveInsightPanelState(IDLE, { status: 'loading', items: [] }, false)).toBe(IDLE);
+    expect(resolveInsightPanelState(IDLE, { status: 'error', items: [], error }, false)).toBe(IDLE);
+    expect(resolveInsightPanelState(IDLE, READY, false)).toBe(IDLE);
   });
 
   it('생성 중·실패는 기록이 있어도 작업 상태를 보인다', () => {
