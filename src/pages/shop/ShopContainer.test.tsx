@@ -318,7 +318,7 @@ describe('ShopContainer 분류 목록 연동 (ROC-36)', () => {
     renderShopWithApiCategories();
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(RETRY_LATER_MESSAGE);
+    expect(alert).toHaveTextContent(`카테고리를 불러오지 못했어요 ${RETRY_LATER_MESSAGE}`);
     expect(await screen.findByRole('link', { name: /불맛 마라 비빔면/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '밀키트' })).not.toBeInTheDocument();
 
@@ -340,5 +340,17 @@ describe('ShopContainer 분류 목록 연동 (ROC-36)', () => {
 
     const dialog = screen.getByRole('dialog', { name: '카테고리' });
     expect(within(dialog).getByRole('alert')).toHaveTextContent(RETRY_LATER_MESSAGE);
+  });
+
+  it('ROC-36: 분류 오류와 상품 목록 오류가 함께 떠도 분류 오류만 "카테고리를 불러오지 못했어요" 제목으로 구분된다', async () => {
+    server = mockApi(() => ({ status: 500, data: errorBody('INTERNAL_ERROR', '서버 내부 오류') }));
+
+    renderShopWithApiCategories();
+
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    const [categoryAlert, productAlert] = screen.getAllByRole('alert');
+    expect(categoryAlert).toHaveTextContent('카테고리를 불러오지 못했어요');
+    expect(productAlert).toHaveTextContent(RETRY_LATER_MESSAGE);
+    expect(productAlert).not.toHaveTextContent('카테고리를 불러오지 못했어요');
   });
 });

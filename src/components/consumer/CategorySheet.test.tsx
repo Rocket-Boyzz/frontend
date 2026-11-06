@@ -119,7 +119,7 @@ describe('CategorySheet 모바일 카테고리 전체 화면 (ROC-35, Figma 187:
     });
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('서버와 연결하지 못했어요.');
+    expect(alert).toHaveTextContent('카테고리를 불러오지 못했어요 서버와 연결하지 못했어요.');
     fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
 
     expect(onRetry).toHaveBeenCalledTimes(1);

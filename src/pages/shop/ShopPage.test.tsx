@@ -284,7 +284,7 @@ describe('ShopPage 분류 목록 로딩·오류 (ROC-36)', () => {
     );
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('서버와 연결하지 못했어요.');
+    expect(alert).toHaveTextContent('카테고리를 불러오지 못했어요 서버와 연결하지 못했어요.');
     expect(alert).toHaveTextContent('req_9');
     expect(screen.getByRole('link', { name: /불향 마라 비빔면/ })).toBeInTheDocument();
     fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
@@ -316,6 +316,6 @@ describe('ShopPage 분류 목록 로딩·오류 (ROC-36)', () => {
     );
 
     const dialog = within(screen.getByRole('dialog', { name: '카테고리' }));
-    expect(dialog.getByRole('alert')).toHaveTextContent('실패');
+    expect(dialog.getByRole('alert')).toHaveTextContent('카테고리를 불러오지 못했어요 실패');
   });
 });

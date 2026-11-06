@@ -2,7 +2,10 @@ import { Link } from 'react-router';
 import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
-import type { CategoryLoadState } from '../../components/shop/categoryLoadState';
+import {
+  type CategoryLoadState,
+  withCategoryErrorTitle,
+} from '../../components/shop/categoryLoadState';
 import { EmptyState } from '../../components/shop/EmptyState';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import {
@@ -291,7 +294,10 @@ export function ShopPage({
         )}
       </div>
       {categoryLoad?.error && (
-        <LoadErrorNotice error={categoryLoad.error} onRetry={categoryLoad.onRetry} />
+        <LoadErrorNotice
+          error={withCategoryErrorTitle(categoryLoad.error) ?? categoryLoad.error}
+          onRetry={categoryLoad.onRetry}
+        />
       )}
       {renderList()}
       {isCategoryMenuOpen && categoryItems && (

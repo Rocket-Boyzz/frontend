@@ -1,4 +1,4 @@
-import type { CategoryLoadState } from './categoryLoadState';
+import { type CategoryLoadState, withCategoryErrorTitle } from './categoryLoadState';
 import { LoadErrorNotice } from './LoadErrorNotice';
 
 /**
@@ -6,7 +6,9 @@ import { LoadErrorNotice } from './LoadErrorNotice';
  * Figma에 분류 목록의 로딩·오류 프레임이 없어 메뉴의 빈 문구 모양(text-body-sm text-cap)과 공통 LoadErrorNotice로 만들었다.
  */
 export function CategoryLoadStatus({ isLoading, error, onRetry }: CategoryLoadState) {
-  if (error) return <LoadErrorNotice error={error} onRetry={onRetry} />;
+  if (error) {
+    return <LoadErrorNotice error={withCategoryErrorTitle(error) ?? error} onRetry={onRetry} />;
+  }
   if (isLoading) {
     return (
       <p role="status" className="px-3 py-2.25 text-body-sm text-cap">

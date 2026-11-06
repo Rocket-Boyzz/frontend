@@ -271,7 +271,7 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     fireEvent.mouseEnter(button());
 
     const alert = within(panel()).getByRole('alert');
-    expect(alert).toHaveTextContent('서버와 연결하지 못했어요.');
+    expect(alert).toHaveTextContent('카테고리를 불러오지 못했어요 서버와 연결하지 못했어요.');
     expect(alert).toHaveTextContent('req_1');
     fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
 

@@ -68,6 +68,7 @@ describe('useShopCategories (ROC-36)', () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.categories).toEqual([]);
     expect(result.current.error?.requestId).toBe('req_test');
+    expect(result.current.error?.title).toBe('카테고리를 불러오지 못했어요');
 
     shouldFail = false;
     act(() => result.current.retry());

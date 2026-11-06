@@ -4,6 +4,7 @@ import {
   CATEGORIES_STALE_TIME_MS,
   getCategories,
 } from '../../api/categories';
+import { withCategoryErrorTitle } from '../../components/shop/categoryLoadState';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
 import { toLoadError } from '../../components/shop/loadError';
 import type { CategoryItem } from '../biz/productCreateTypes';
@@ -46,7 +47,8 @@ export function useShopCategories({
     // 끈 조회는 영원히 pending이라 불러오는 중으로 보지 않는다.
     isLoading: enabled && query.isPending,
     // 받은 목록이 있으면 창 포커스 같은 다시 조회가 실패해도 그대로 보여 준다.
-    error: query.data ? undefined : toLoadError(query.error),
+    // 분류 조회 실패임을 제목으로 알린다(같은 화면의 상품 목록 오류와 구분).
+    error: query.data ? undefined : withCategoryErrorTitle(toLoadError(query.error)),
     retry: () => void query.refetch(),
   };
 }
