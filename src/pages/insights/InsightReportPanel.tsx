@@ -120,6 +120,7 @@ export function InsightReportPanel({
         <div className="flex flex-col gap-3.5">
           <div className="rounded-md border border-line3 bg-surface py-2">
             <FailureBlock
+              lead="newReport"
               failure={{ view: view.failure, onRetry, hasJudgements }}
               history={history}
               now={now}
@@ -235,7 +236,7 @@ function DetailErrorPanel({
   message: string;
   requestId?: string;
   /** 새로 만들기 실패 안내(ROC-63). 머리 아래, 결과 조회 오류 위에 둔다. */
-  failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'isOverReport'>;
+  failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'lead'>;
 }) {
   const titleId = useId();
   const selected = history?.items.find((item) => item.id === history.selectedId);
@@ -251,7 +252,10 @@ function DetailErrorPanel({
         onCreate={onCreate}
         traceId={selected?.traceId}
       />
-      {failure && <FailureBlock failure={failure} history={history} now={now} />}
+      {failure && (
+        // 고른 기록의 결과를 못 불러와 아래에 지난 리포트가 없다.
+        <FailureBlock lead="newReport" failure={failure} history={history} now={now} />
+      )}
       <div className="px-4 pt-1 pb-4 xl:px-6">
         <Notice
           tone="error"

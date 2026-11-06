@@ -71,7 +71,7 @@ export interface InsightReportProps {
    * 지난 리포트를 보이는 중 새로 만들기가 실패했을 때의 안내(ROC-63). 리포트 머리 바로 아래에만 둔다.
    * 다시 시도는 새로 만들기와 같은 하루 한 번 제한을 따른다.
    */
-  failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'isOverReport'>;
+  failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'lead'>;
   /** 생성 기록. 없으면(연결 전) 기록 고르기·하루 한 번 안내 없이 새로 만들기만 둔다. */
   history?: InsightReportHistory;
   /** 오늘 판단 기준 시각. 테스트·상태 미리보기가 넘긴다. */
@@ -163,10 +163,13 @@ export function InsightReport({
  */
 export function FailureBlock({
   failure,
+  lead = 'overReport',
   history,
   now: fixedNow,
 }: {
-  failure: Omit<InsightFailureNoticeProps, 'canRetry' | 'isOverReport'>;
+  failure: Omit<InsightFailureNoticeProps, 'canRetry' | 'lead'>;
+  /** 앞말. 지난 리포트가 아래에 보이면 기본(overReport), 아직 안 보이면(불러오는 중·조회 실패) newReport */
+  lead?: Extract<InsightFailureNoticeProps['lead'], 'newReport' | 'overReport'>;
   history?: InsightReportHistory;
   now?: Date;
 }) {
@@ -174,7 +177,7 @@ export function FailureBlock({
   return (
     // 실패 안내(Figma 122:2965 구성). Figma에 이 상태의 프레임은 없다.
     <div className="flex flex-col gap-3 px-4 pt-1 pb-2 xl:px-6">
-      <InsightFailureNotice {...failure} isOverReport canRetry={!hasCreatedToday(history, now)} />
+      <InsightFailureNotice {...failure} lead={lead} canRetry={!hasCreatedToday(history, now)} />
     </div>
   );
 }

@@ -582,9 +582,12 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
         />,
       );
       expect(screen.getByRole('status')).toHaveTextContent('생성 기록을 불러오는 중');
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        '새 리포트를 만들지 못했어요. 아래는 지난 리포트예요. 3번 시도 모두 검사를 통과하지 못했습니다.',
+      // 아래에 지난 리포트가 아직 없어 "아래는 지난 리포트예요."는 뺀다(사용자 확정 문구).
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(
+        '새 리포트를 만들지 못했어요. 3번 시도 모두 검사를 통과하지 못했습니다.',
       );
+      expect(alert).not.toHaveTextContent('아래는 지난 리포트예요');
       fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
       expect(onRetry).toHaveBeenCalledOnce();
     });
@@ -614,7 +617,11 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(panel.getByLabelText('생성 기록')).toBeInTheDocument();
       const alerts = panel.getAllByRole('alert');
       expect(alerts).toHaveLength(2);
-      expect(alerts[0]).toHaveTextContent('새 리포트를 만들지 못했어요. 아래는 지난 리포트예요.');
+      // 결과를 못 불러와 지난 리포트가 보이지 않으므로 "아래는 지난 리포트예요."는 뺀다(사용자 확정 문구).
+      expect(alerts[0]).toHaveTextContent(
+        '새 리포트를 만들지 못했어요. 3번 시도 모두 검사를 통과하지 못했습니다.',
+      );
+      expect(alerts[0]).not.toHaveTextContent('아래는 지난 리포트예요');
       expect(alerts[1]).toHaveTextContent('리포트를 불러오지 못했어요. 서버 오류');
       // 안내(머리 아래)가 결과 조회 오류보다 위, 각 다시 시도는 자기 일만 한다.
       const [failureRetry, detailRetry] = panel.getAllByRole('button', { name: '다시 시도' });

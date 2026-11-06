@@ -9,8 +9,24 @@ import type { InsightFailureView } from './insightView';
  */
 
 const FAILED_LEAD = '리포트를 만들지 못했어요.';
-/** 지난 리포트를 보이는 중의 앞말(ROC-63, 사용자 확정 문구·Figma 없음). 서버 사유는 이어서 붙인다. */
-const FAILED_LEAD_OVER_REPORT = '새 리포트를 만들지 못했어요. 아래는 지난 리포트예요.';
+/** 기록이 있는 상품·기간의 앞말(ROC-63, 사용자 확정 문구·Figma 없음). 서버 사유는 이어서 붙인다. */
+const FAILED_LEAD_NEW_REPORT = '새 리포트를 만들지 못했어요.';
+/** 지난 리포트가 실제로 아래에 보일 때만 덧붙인다. */
+const FAILED_LEAD_OVER_REPORT = `${FAILED_LEAD_NEW_REPORT} 아래는 지난 리포트예요.`;
+
+/**
+ * 실패 문구의 앞말. 예산 상한 문구에는 영향이 없다.
+ * - plain: 기록 없음(Figma 122:2965) "리포트를 만들지 못했어요."
+ * - newReport: 기록은 있지만 지난 리포트가 아직 보이지 않을 때(다른 기록을 불러오는 중·결과 조회 실패)
+ * - overReport: 지난 리포트가 아래에 보일 때
+ */
+export type InsightFailureLead = 'plain' | 'newReport' | 'overReport';
+
+const FAILED_LEADS: Record<InsightFailureLead, string> = {
+  plain: FAILED_LEAD,
+  newReport: FAILED_LEAD_NEW_REPORT,
+  overReport: FAILED_LEAD_OVER_REPORT,
+};
 const DASHBOARD_STILL_AVAILABLE = '위 판정 카드와 대시보드 탭의 지표는 그대로 볼 수 있어요.';
 
 export interface InsightFailureNoticeProps {
@@ -24,8 +40,8 @@ export interface InsightFailureNoticeProps {
    * 오늘 만든 기록이 이미 있으면 하루 한 번 제한이 먼저다(새로 만들기와 같은 규칙).
    */
   canRetry?: boolean;
-  /** 지난 리포트를 아래에 보이는 중인가. 실패 문구의 앞말이 달라진다(예산 상한 문구는 그대로). */
-  isOverReport?: boolean;
+  /** 실패 문구의 앞말. 기본은 기록 없음의 "리포트를 만들지 못했어요." */
+  lead?: InsightFailureLead;
 }
 
 export function InsightFailureNotice({
@@ -33,7 +49,7 @@ export function InsightFailureNotice({
   onRetry,
   hasJudgements,
   canRetry = true,
-  isOverReport = false,
+  lead = 'plain',
 }: InsightFailureNoticeProps) {
   const stillAvailable = hasJudgements && DASHBOARD_STILL_AVAILABLE;
   if (view.kind === 'paused') {
@@ -50,7 +66,7 @@ export function InsightFailureNotice({
   return (
     <>
       <Notice tone="error">
-        {isOverReport ? FAILED_LEAD_OVER_REPORT : FAILED_LEAD} {view.message}
+        {FAILED_LEADS[lead]} {view.message}
       </Notice>
       <Bullets
         items={[
