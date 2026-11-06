@@ -108,16 +108,7 @@ export function InsightReport({
           onCreate={onCreate}
           traceId={result.traceId}
         />
-        {failure && (
-          // 실패 안내(Figma 122:2965 구성)는 머리 바로 아래에만 둔다. 지난 리포트·기록 고르기·버튼은 그대로다.
-          <div className="flex flex-col gap-3 px-4 pt-1 pb-2 xl:px-6">
-            <InsightFailureNotice
-              {...failure}
-              isOverReport
-              canRetry={!hasCreatedToday(history, now)}
-            />
-          </div>
-        )}
+        {failure && <FailureBlock failure={failure} history={history} now={now} />}
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
           <Notice>{REPORT_NOTICE}</Notice>
           {smallSampleNotice}
@@ -162,6 +153,28 @@ export function InsightReport({
         </ReportSection>
       </section>
       <EvidenceAside result={result} generatedAt={generatedAt} />
+    </div>
+  );
+}
+
+/**
+ * 지난 리포트를 보이는 중 새로 만들기가 실패했을 때의 안내 자리(ROC-63). 머리 바로 아래에만 둔다.
+ * 지난 리포트·기록 고르기·버튼은 그대로이고, 다른 기록을 불러오는 중·결과 조회 실패일 때도 같은 자리에서 유지한다.
+ */
+export function FailureBlock({
+  failure,
+  history,
+  now: fixedNow,
+}: {
+  failure: Omit<InsightFailureNoticeProps, 'canRetry' | 'isOverReport'>;
+  history?: InsightReportHistory;
+  now?: Date;
+}) {
+  const now = useSeoulNow(fixedNow);
+  return (
+    // 실패 안내(Figma 122:2965 구성). Figma에 이 상태의 프레임은 없다.
+    <div className="flex flex-col gap-3 px-4 pt-1 pb-2 xl:px-6">
+      <InsightFailureNotice {...failure} isOverReport canRetry={!hasCreatedToday(history, now)} />
     </div>
   );
 }

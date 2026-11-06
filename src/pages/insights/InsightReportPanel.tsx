@@ -5,8 +5,13 @@ import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatCount } from '../dashboard/dashboardFormat';
 import type { ProductMetrics } from '../dashboard/dashboardTypes';
-import { InsightFailureNotice } from './InsightFailureNotice';
-import { InsightReport, type InsightReportHistory, ReportHead } from './InsightReport';
+import { InsightFailureNotice, type InsightFailureNoticeProps } from './InsightFailureNotice';
+import {
+  FailureBlock,
+  InsightReport,
+  type InsightReportHistory,
+  ReportHead,
+} from './InsightReport';
 import type { InsightPanelState } from './insightTypes';
 import { type InsightView, insightViewOf } from './insightView';
 
@@ -96,9 +101,9 @@ export function InsightReportPanel({
           now={now}
         />
       );
-    case 'loading':
-      return (
-        // Figma에 생성 기록 불러오는 중 프레임이 없어 리포트 머리 모양의 자리표시로 만들었다.
+    case 'loading': {
+      // Figma에 생성 기록 불러오는 중 프레임이 없어 리포트 머리 모양의 자리표시로 만들었다.
+      const skeleton = (
         <SkeletonGroup
           label="생성 기록을 불러오는 중"
           className="flex flex-col gap-3 rounded-md border border-line3 bg-surface px-4 py-4 xl:px-6"
@@ -109,6 +114,21 @@ export function InsightReportPanel({
           <Skeleton className="h-16 w-full" />
         </SkeletonGroup>
       );
+      if (!view.failure) return skeleton;
+      // 실패한 뒤 다른 기록을 고르는 동안(ROC-63): 실패 안내는 그대로 두고 아래에 자리표시를 둔다.
+      return (
+        <div className="flex flex-col gap-3.5">
+          <div className="rounded-md border border-line3 bg-surface py-2">
+            <FailureBlock
+              failure={{ view: view.failure, onRetry, hasJudgements }}
+              history={history}
+              now={now}
+            />
+          </div>
+          {skeleton}
+        </div>
+      );
+    }
     case 'detailError':
       return (
         <DetailErrorPanel
@@ -118,6 +138,7 @@ export function InsightReportPanel({
           onRetry={onRetryHistoryDetail}
           message={view.error.message}
           requestId={view.error.requestId}
+          failure={view.failure && { view: view.failure, onRetry, hasJudgements }}
         />
       );
     case 'historyError':
@@ -205,6 +226,7 @@ function DetailErrorPanel({
   onRetry,
   message,
   requestId,
+  failure,
 }: {
   history?: InsightReportHistory;
   now?: Date;
@@ -212,6 +234,8 @@ function DetailErrorPanel({
   onRetry?: () => void;
   message: string;
   requestId?: string;
+  /** 새로 만들기 실패 안내(ROC-63). 머리 아래, 결과 조회 오류 위에 둔다. */
+  failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'isOverReport'>;
 }) {
   const titleId = useId();
   const selected = history?.items.find((item) => item.id === history.selectedId);
@@ -227,6 +251,7 @@ function DetailErrorPanel({
         onCreate={onCreate}
         traceId={selected?.traceId}
       />
+      {failure && <FailureBlock failure={failure} history={history} now={now} />}
       <div className="px-4 pt-1 pb-4 xl:px-6">
         <Notice
           tone="error"

@@ -111,12 +111,15 @@ export type InsightPanelState =
   | { kind: 'submitting' }
   | { kind: 'job'; job: InsightJob }
   | { kind: 'rejected'; error: AiError }
-  /** 생성 기록·고른 기록의 결과를 불러오는 중(ROC-229) */
-  | { kind: 'loading' }
+  /**
+   * 생성 기록·고른 기록의 결과를 불러오는 중(ROC-229).
+   * failure: 새로 만들기가 실패한 뒤 다른 기록을 고르는 동안에도 실패 안내를 유지한다(ROC-63).
+   */
+  | { kind: 'loading'; failure?: InsightGenerationFailure }
   /** 생성 기록 목록을 불러오지 못함(ROC-229). Figma에 프레임이 없다. */
   | { kind: 'historyError'; error: AiError }
   /** 목록은 있는데 고른 기록의 결과를 불러오지 못함(ROC-229). 기록 고르기는 남긴다. Figma에 프레임이 없다. */
-  | { kind: 'detailError'; error: AiError }
+  | { kind: 'detailError'; error: AiError; failure?: InsightGenerationFailure }
   /**
    * 지난 리포트(생성 기록에서 고른 완료 작업)를 보이는 중 새로 만들기가 실패했거나 접수가 거절됨(ROC-63).
    * 지난 리포트·기록 고르기·버튼은 그대로 두고 실패 안내는 리포트 머리 아래에만 띄운다. Figma에 프레임이 없다.
@@ -124,8 +127,12 @@ export type InsightPanelState =
   | {
       kind: 'reportWithFailure';
       job: InsightJob;
-      failure: Extract<InsightPanelState, { kind: 'job' | 'rejected' }>;
+      failure: InsightGenerationFailure;
     };
+
+/** 새로 만들기가 실패했거나 접수가 거절된 상태(작업 상태 그대로). 생성 기록이 있을 때 지난 리포트 위에 안내로 남긴다(ROC-63). */
+export type InsightGenerationFailure =
+  { kind: 'job'; job: InsightJob } | { kind: 'rejected'; error: AiError };
 
 /*
  * ===== 생성 기록(ROC-229) =====

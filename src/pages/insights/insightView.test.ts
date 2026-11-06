@@ -147,6 +147,38 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
       });
     });
 
+    it('실패한 뒤 다른 기록을 고르는 동안(불러오는 중)에도 실패 안내를 유지한다', () => {
+      const paused: InsightPanelState = { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED };
+      const loading: HistoryForPanel = { ...READY, selected: { status: 'loading' } };
+      expect(resolveInsightPanelState(failed, loading)).toEqual({
+        kind: 'loading',
+        failure: failed,
+      });
+      expect(resolveInsightPanelState(paused, loading)).toEqual({
+        kind: 'loading',
+        failure: paused,
+      });
+    });
+
+    it('실패한 뒤 고른 기록의 결과를 못 불러와도(detailError) 실패 안내를 유지한다', () => {
+      const error = { code: 'INTERNAL_ERROR', message: '오류' };
+      expect(
+        resolveInsightPanelState(failed, { ...READY, selected: { status: 'error', error } }),
+      ).toEqual({ kind: 'detailError', error, failure: failed });
+    });
+
+    it('실패가 없을 때의 loading·detailError에는 failure 키가 없다(기존 모양 그대로)', () => {
+      const error = { code: 'INTERNAL_ERROR', message: '오류' };
+      expect(resolveInsightPanelState(IDLE, { ...READY, selected: { status: 'loading' } })).toEqual(
+        {
+          kind: 'loading',
+        },
+      );
+      expect(
+        resolveInsightPanelState(IDLE, { ...READY, selected: { status: 'error', error } }),
+      ).toEqual({ kind: 'detailError', error });
+    });
+
     it('데이터 없음(NO_DATA)은 지금처럼 작업 상태를 그대로 보인다', () => {
       const noData: InsightPanelState = { kind: 'rejected', error: MOCK_NO_DATA };
       expect(resolveInsightPanelState(noData, READY)).toBe(noData);
@@ -233,6 +265,22 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
       result: MOCK_INSIGHT_RESULT,
       failure: { kind: 'paused', message: MOCK_BUDGET_EXCEEDED.message },
     });
+  });
+
+  it('불러오는 중·결과 조회 실패에 실패 안내가 붙어도 그 상태로 그린다', () => {
+    const failure = { kind: 'rejected' as const, error: MOCK_BUDGET_EXCEEDED };
+    const paused = { kind: 'paused', message: MOCK_BUDGET_EXCEEDED.message };
+    expect(insightViewOf({ kind: 'loading', failure }, true)).toEqual({
+      kind: 'loading',
+      failure: paused,
+    });
+    const error = { code: 'INTERNAL_ERROR', message: '오류' };
+    expect(insightViewOf({ kind: 'detailError', error, failure }, true)).toEqual({
+      kind: 'detailError',
+      error,
+      failure: paused,
+    });
+    expect(insightViewOf({ kind: 'loading' }, true)).toEqual({ kind: 'loading' });
   });
 
   it('실패가 없는 완료 리포트에는 failure가 없다', () => {

@@ -567,6 +567,64 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
     });
 
+    it('실패한 뒤 다른 기록을 고르는 동안(불러오는 중)에도 같은 실패 안내가 남는다', () => {
+      // 불러오는 중에는 리포트 칸(region)이 없어 화면 전체에서 찾는다.
+      const onRetry = vi.fn();
+      renderInRouter(
+        <InsightReportPanel
+          state={{ kind: 'loading', failure }}
+          reportMeta={REPORT_META}
+          onCreate={() => {}}
+          onRetry={onRetry}
+          hasJudgements
+          now={NOW}
+          history={PAST}
+        />,
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('생성 기록을 불러오는 중');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '새 리포트를 만들지 못했어요. 아래는 지난 리포트예요. 3번 시도 모두 검사를 통과하지 못했습니다.',
+      );
+      fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+      expect(onRetry).toHaveBeenCalledOnce();
+    });
+
+    it('실패 없이 불러오는 중이면 자리표시만 보인다(기존 모양)', () => {
+      renderInRouter(
+        <InsightReportPanel
+          state={{ kind: 'loading' }}
+          reportMeta={REPORT_META}
+          onCreate={() => {}}
+          onRetry={() => {}}
+        />,
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('실패한 뒤 고른 기록의 결과를 못 불러와도 머리 아래 실패 안내와 결과 조회 오류가 함께 보인다', () => {
+      const onRetryHistoryDetail = vi.fn();
+      const { onRetry, panel } = renderPanel(
+        {
+          kind: 'detailError',
+          error: { code: 'INTERNAL_ERROR', message: '서버 오류' },
+          failure,
+        },
+        { now: NOW, history: PAST, onRetryHistoryDetail },
+      );
+      expect(panel.getByLabelText('생성 기록')).toBeInTheDocument();
+      const alerts = panel.getAllByRole('alert');
+      expect(alerts).toHaveLength(2);
+      expect(alerts[0]).toHaveTextContent('새 리포트를 만들지 못했어요. 아래는 지난 리포트예요.');
+      expect(alerts[1]).toHaveTextContent('리포트를 불러오지 못했어요. 서버 오류');
+      // 안내(머리 아래)가 결과 조회 오류보다 위, 각 다시 시도는 자기 일만 한다.
+      const [failureRetry, detailRetry] = panel.getAllByRole('button', { name: '다시 시도' });
+      fireEvent.click(failureRetry);
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(onRetryHistoryDetail).not.toHaveBeenCalled();
+      fireEvent.click(detailRetry);
+      expect(onRetryHistoryDetail).toHaveBeenCalledOnce();
+    });
+
     it('판정 카드가 없으면 "위 판정 카드…" 문구를 뺀다', () => {
       const { panel } = renderPanel(withFailure(failure), {
         now: NOW,
