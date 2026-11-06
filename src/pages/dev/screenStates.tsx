@@ -467,10 +467,13 @@ const DEV_PARTIAL_EMPTY_METRICS = mockEmptyPeriodMetrics(
 /**
  * 생성 기록이 있는 AI 인사이트 화면(ROC-229). "지금"은 MOCK_INSIGHT_NOW(2026-10-26 12:00 한국 시간)라 10-26 기록이 오늘이다.
  */
-const bizInsightsHistoryScreen = (items: readonly InsightHistoryItem[]) => (
+const bizInsightsHistoryScreen = (
+  items: readonly InsightHistoryItem[],
+  props: Partial<InsightsTabProps> = {},
+) => (
   <InsightsHistoryPreview
     items={items}
-    render={(history) => bizInsightsScreen({ now: new Date(MOCK_INSIGHT_NOW), history })}
+    render={(history) => bizInsightsScreen({ now: new Date(MOCK_INSIGHT_NOW), history, ...props })}
   />
 );
 
@@ -1881,6 +1884,32 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: 'AI 인사이트 · 월 예산 상한(AI_BUDGET_EXCEEDED, 생성 일시 중단, Figma에 없음)',
     figmaNodes: [],
     render: () => bizInsightsScreen({ insight: { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED } }),
+  },
+  {
+    id: 'biz-insights-history-failed',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 지난 기록이 있는데 새로 만들기 실패(지난 리포트·기록 고르기 그대로, 머리 아래에 실패 안내, Figma에 없음 — 122:2965 요소 조합)',
+    figmaNodes: ['122:2965', '517:5036'],
+    render: () =>
+      bizInsightsHistoryScreen(MOCK_INSIGHT_PAST_HISTORY, {
+        insight: insightJob({
+          status: 'FAILED',
+          traceId: MOCK_RUNNING_TRACE_ID,
+          error: MOCK_VALIDATION_FAILED,
+        }),
+      }),
+  },
+  {
+    id: 'biz-insights-history-paused',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 지난 기록이 있는데 월 예산 상한(지난 리포트 그대로, 머리 아래에 일시 중단 안내, 다시 시도 없음, Figma에 없음)',
+    figmaNodes: ['517:5036'],
+    render: () =>
+      bizInsightsHistoryScreen(MOCK_INSIGHT_PAST_HISTORY, {
+        insight: { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED },
+      }),
   },
   {
     id: 'biz-insights-no-data',
