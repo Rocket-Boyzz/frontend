@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MOCK_INSIGHT_HISTORY, MOCK_INSIGHT_RESULT, MOCK_VALIDATION_FAILED } from './insightMocks';
-import type { InsightPanelState } from './insightTypes';
-import { type HistoryForPanel, resolveInsightPanelState } from './insightView';
+import {
+  MOCK_BUDGET_EXCEEDED,
+  MOCK_INSIGHT_HISTORY,
+  MOCK_INSIGHT_RESULT,
+  MOCK_NO_DATA,
+  MOCK_RUNNING_TRACE_ID,
+  MOCK_VALIDATION_FAILED,
+} from './insightMocks';
+import type { InsightJob, InsightPanelState } from './insightTypes';
+import { type HistoryForPanel, insightViewOf, resolveInsightPanelState } from './insightView';
 
 const [LATEST] = MOCK_INSIGHT_HISTORY;
 const READY: HistoryForPanel = {
@@ -54,23 +61,115 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
     expect(resolveInsightPanelState(IDLE, READY, false)).toBe(IDLE);
   });
 
-  it('생성 중·실패는 기록이 있어도 작업 상태를 보인다', () => {
+  it('생성 중·접수 중이면 기록이 있어도 작업 상태를 보인다', () => {
     const running: InsightPanelState = {
       kind: 'job',
       job: { jobId: 'job-9', status: 'RUNNING' },
-    };
-    const failed: InsightPanelState = {
-      kind: 'job',
-      job: { jobId: 'job-9', status: 'FAILED', error: MOCK_VALIDATION_FAILED },
     };
     expect(resolveInsightPanelState({ kind: 'submitting' }, READY)).toEqual({
       kind: 'submitting',
     });
     expect(resolveInsightPanelState(running, READY)).toBe(running);
-    expect(resolveInsightPanelState(failed, READY)).toBe(failed);
   });
 
-  it('검사를 통과해 완료된 작업은 기록 맨 앞에 들어가므로 기록에서 고른 결과를 보이고, 통과하지 못한 완료는 작업 상태(실패)다', () => {
+  describe('ROC-63 기록이 있는 상품·기간에서 새로 만들기가 실패해도 지난 리포트를 가리지 않는다', () => {
+    const failed: InsightPanelState = {
+      kind: 'job',
+      job: { jobId: 'job-9', status: 'FAILED', error: MOCK_VALIDATION_FAILED },
+    };
+    const reportJob = {
+      jobId: LATEST.id,
+      status: 'COMPLETED',
+      traceId: MOCK_INSIGHT_RESULT.traceId,
+      result: MOCK_INSIGHT_RESULT,
+    };
+
+    it('작업이 실패하면 고른 기록의 리포트에 실패 안내를 더한다', () => {
+      expect(resolveInsightPanelState(failed, READY)).toEqual({
+        kind: 'reportWithFailure',
+        job: reportJob,
+        failure: failed,
+      });
+    });
+
+    it('월 예산 상한(접수 거절)도 같은 원칙이다', () => {
+      const paused: InsightPanelState = { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED };
+      expect(resolveInsightPanelState(paused, READY)).toEqual({
+        kind: 'reportWithFailure',
+        job: reportJob,
+        failure: paused,
+      });
+    });
+
+    it('접수 거절 중 일반 실패(그 밖의 오류 코드)도 지난 리포트를 가리지 않는다', () => {
+      const rejected: InsightPanelState = {
+        kind: 'rejected',
+        error: { code: 'AI_UNAVAILABLE', message: 'LLM 응답 오류' },
+      };
+      expect(resolveInsightPanelState(rejected, READY)).toMatchObject({
+        kind: 'reportWithFailure',
+        failure: rejected,
+      });
+    });
+
+    it('검사를 통과하지 못한 완료도 저장되지 않는 실패라 지난 리포트에 안내를 더한다', () => {
+      const unverified: InsightPanelState = {
+        kind: 'job',
+        job: {
+          jobId: 'job-9',
+          status: 'COMPLETED',
+          result: {
+            ...MOCK_INSIGHT_RESULT,
+            checks: { ...MOCK_INSIGHT_RESULT.checks, numbers: 'fail' },
+          },
+        },
+      };
+      expect(resolveInsightPanelState(unverified, READY)).toEqual({
+        kind: 'reportWithFailure',
+        job: reportJob,
+        failure: unverified,
+      });
+    });
+
+    it('고른 기록을 바꾸면 바꾼 기록의 리포트에 실패 안내가 따라온다', () => {
+      const other = MOCK_INSIGHT_HISTORY[1];
+      const result = { ...MOCK_INSIGHT_RESULT, traceId: other.traceId };
+      expect(
+        resolveInsightPanelState(failed, {
+          ...READY,
+          selectedId: other.id,
+          selected: { status: 'ready', result },
+        }),
+      ).toMatchObject({
+        kind: 'reportWithFailure',
+        job: { jobId: other.id, result },
+        failure: failed,
+      });
+    });
+
+    it('데이터 없음(NO_DATA)은 지금처럼 작업 상태를 그대로 보인다', () => {
+      const noData: InsightPanelState = { kind: 'rejected', error: MOCK_NO_DATA };
+      expect(resolveInsightPanelState(noData, READY)).toBe(noData);
+    });
+
+    it('기록이 하나도 없으면 지금처럼 실패 화면(작업 상태)이다', () => {
+      const paused: InsightPanelState = { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED };
+      expect(resolveInsightPanelState(failed, { status: 'ready', items: [] })).toBe(failed);
+      expect(resolveInsightPanelState(paused, { status: 'ready', items: [] })).toBe(paused);
+    });
+
+    it('기록을 아직 모르면(불러오는 중·목록 오류) 실패 화면을 그대로 둔다', () => {
+      const error = { code: 'INTERNAL_ERROR', message: '오류' };
+      expect(resolveInsightPanelState(failed, { status: 'loading', items: [] })).toBe(failed);
+      expect(resolveInsightPanelState(failed, { status: 'error', items: [], error })).toBe(failed);
+    });
+
+    it('수집된 반응이 없으면 기록을 보지 않고 작업 상태 그대로다', () => {
+      expect(resolveInsightPanelState(failed, READY, false)).toBe(failed);
+    });
+  });
+
+  it('검사를 통과해 완료된 작업은 기록 맨 앞에 들어가므로 기록에서 고른 결과를 보인다', () => {
     const done: InsightPanelState = {
       kind: 'job',
       job: { jobId: 'job-9', status: 'COMPLETED', result: MOCK_INSIGHT_RESULT },
@@ -79,17 +178,67 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
       kind: 'job',
       job: { jobId: LATEST.id },
     });
-    const unverified: InsightPanelState = {
-      kind: 'job',
-      job: {
-        jobId: 'job-9',
-        status: 'COMPLETED',
-        result: {
-          ...MOCK_INSIGHT_RESULT,
-          checks: { ...MOCK_INSIGHT_RESULT.checks, numbers: 'fail' },
+  });
+});
+
+describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바꾼다', () => {
+  const report: InsightJob = {
+    jobId: LATEST.id,
+    status: 'COMPLETED',
+    traceId: MOCK_INSIGHT_RESULT.traceId,
+    result: MOCK_INSIGHT_RESULT,
+  };
+
+  it('작업 실패면 리포트 상태에 사유·실행 ID·운영자 알림 여부를 담은 failed 안내가 붙는다', () => {
+    const view = insightViewOf(
+      {
+        kind: 'reportWithFailure',
+        job: report,
+        failure: {
+          kind: 'job',
+          job: {
+            jobId: 'job-9',
+            status: 'FAILED',
+            traceId: MOCK_RUNNING_TRACE_ID,
+            error: MOCK_VALIDATION_FAILED,
+          },
         },
       },
-    };
-    expect(resolveInsightPanelState(unverified, READY)).toBe(unverified);
+      true,
+    );
+    expect(view).toEqual({
+      kind: 'report',
+      result: MOCK_INSIGHT_RESULT,
+      failure: {
+        kind: 'failed',
+        message: MOCK_VALIDATION_FAILED.message,
+        traceId: MOCK_RUNNING_TRACE_ID,
+        hasOperatorAlert: true,
+      },
+    });
+  });
+
+  it('월 예산 상한이면 paused 안내가 붙는다(다시 시도 없음)', () => {
+    expect(
+      insightViewOf(
+        {
+          kind: 'reportWithFailure',
+          job: report,
+          failure: { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED },
+        },
+        true,
+      ),
+    ).toEqual({
+      kind: 'report',
+      result: MOCK_INSIGHT_RESULT,
+      failure: { kind: 'paused', message: MOCK_BUDGET_EXCEEDED.message },
+    });
+  });
+
+  it('실패가 없는 완료 리포트에는 failure가 없다', () => {
+    expect(insightViewOf({ kind: 'job', job: report }, true)).toEqual({
+      kind: 'report',
+      result: MOCK_INSIGHT_RESULT,
+    });
   });
 });
