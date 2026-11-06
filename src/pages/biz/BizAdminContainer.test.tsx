@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MOCK_COMPANY_PRODUCTS } from '../dashboard/dashboardMocks';
+import { MOCK_COMPANY_PRODUCTS, MOCK_HELD_PRODUCT } from '../dashboard/dashboardMocks';
 import { AI_JOB_POLL_INTERVAL_MS } from '../insights/useInsightJob';
 import { metricsWireBody, serveDashboardMetrics } from '../../test/dashboardMetricsApi';
 import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
@@ -84,39 +84,47 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
   });
 
   it(
-    'ROC-61: ?tab=insights면 판정 카드와 리포트 칸을 보이고, 리포트 만들기를 누르면 생성 중을 거쳐 리포트가 나온다',
+    'ROC-61·229: ?tab=insights면 판정 카드와 최신 생성 기록을 보이고, 기록 없는 상품에서 만들면 생성 중을 거쳐 새 기록이 선다',
     async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
         renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
         expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
-        // 요청 전·생성 중·완료는 서로 다른 칸이라 단계마다 다시 찾는다(ROC-229).
+        // 생성 기록 불러오기·생성 중·완료는 서로 다른 칸이라 단계마다 다시 찾는다(ROC-229).
         const panel = () => within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
-        await screen.findByRole('region', { name: 'AI 인사이트 리포트' });
         // 서버 판정 카드(proposed.judgements)는 서버가 주는 5장(표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향)이다.
-        const judgements = within(screen.getByRole('list', { name: '서버 판정' }));
+        const judgements = within(await screen.findByRole('list', { name: '서버 판정' }));
         expect(judgements.getAllByRole('listitem')).toHaveLength(5);
         expect(judgements.getByText('표본 충분도')).toBeInTheDocument();
         expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
 
-        fireEvent.click(panel().getByRole('button', { name: '리포트 만들기' }));
+        // 첫 상품 전체 기간은 목 생성 기록 3건이 있어 가장 최신 기록을 보인다.
+        // 이 테스트의 오늘(2026-10-25, 한국 시간)에 만든 기록이 있어 새로 만들기는 막혀 있다.
+        const history = await screen.findByLabelText<HTMLSelectElement>('생성 기록');
+        expect(within(history).getAllByRole('option')).toHaveLength(3);
+        expect(screen.getByRole('region', { name: '한 줄 결론' })).toBeInTheDocument();
+        expect(panel().getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+
+        // 기록이 없는 상품(판정 보류 막국수)은 요청 전이고, 만들면 생성 중을 거쳐 새 기록 하나가 선다.
+        fireEvent.change(screen.getByLabelText('상품'), {
+          target: { value: MOCK_HELD_PRODUCT.id },
+        });
+        fireEvent.click(
+          await within(
+            await screen.findByRole('region', { name: 'AI 인사이트 리포트' }),
+          ).findByRole('button', { name: '리포트 만들기' }),
+        );
         expect(panel().getByRole('button', { name: '만드는 중…' })).toBeDisabled();
         await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
         expect(panel().getByText(/^실행 ID run-/)).toBeInTheDocument();
         await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
+
         // 한 줄 결론은 리포트 칸이 아니라 판정 카드 위 카드에 있다(ROC-229).
         expect(screen.getByRole('region', { name: '한 줄 결론' })).toBeInTheDocument();
-        expect(panel().getByRole('button', { name: '다시 만들기' })).toBeInTheDocument();
-
-        // 상품을 바꾸면 그 상품은 아직 요청 전이다
-        fireEvent.change(screen.getByLabelText('상품'), {
-          target: { value: MOCK_COMPANY_PRODUCTS[1].id },
-        });
-        expect(
-          await within(
-            await screen.findByRole('region', { name: 'AI 인사이트 리포트' }),
-          ).findByRole('button', { name: '리포트 만들기' }),
-        ).toBeInTheDocument();
+        const options = within(panel().getByLabelText('생성 기록')).getAllByRole('option');
+        expect(options).toHaveLength(1);
+        expect(options[0]).toHaveTextContent(/· 오늘$/);
+        expect(panel().getByRole('button', { name: '새로 만들기' })).toBeDisabled();
       } finally {
         vi.useRealTimers();
       }

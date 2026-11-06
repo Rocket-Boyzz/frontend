@@ -1,10 +1,11 @@
 import { type CSSProperties, type ReactNode, useId } from 'react';
-import { Button, Notice } from '../../components/ui';
+import { Button, Notice, SelectField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { trendRateAxis } from '../dashboard/chartScale';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatRate } from '../dashboard/dashboardFormat';
+import { toSeoulDate } from '../dashboard/dashboardPeriods';
 import type { ProductMetrics, Ratio } from '../dashboard/dashboardTypes';
 import { formatEvidenceValue, formatGeneratedAt, passedCheckLabels } from './insightFormat';
 import {
@@ -18,7 +19,7 @@ import {
   weeklyTrend,
   type WeeklyTrendPoint,
 } from './insightReportData';
-import type { InsightResult } from './insightTypes';
+import type { InsightHistoryItem, InsightResult } from './insightTypes';
 
 /*
  * SCR-023 AI 인사이트 리포트 완료(ROC-229, Figma v2 507:4691 · 모바일 512:4787).
@@ -30,6 +31,27 @@ import type { InsightResult } from './insightTypes';
 const REPORT_NOTICE =
   '서버 판정을 근거로 쓴 리포트입니다. 문장 속 수치는 모두 대시보드 데이터에서 가져왔고, AI는 수치를 계산하지 않습니다. 가상 구매 결과라 실제 구매보다 높게 나올 수 있습니다.';
 
+/** 하루 한 번 만들 수 있다(2026-11-05 회의, Jira ROC-222와 겹침). 오늘(한국 시간) 만든 기록이 있으면 막는다. */
+const CREATED_TODAY_HINT = '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.';
+const CAN_CREATE_HINT = '최신 데이터로 새 리포트를 만들 수 있어요. 하루에 한 번 만들 수 있어요.';
+
+/** 생성 기록 고르기(ROC-229). 고른 기간의 기록만, 최신순 */
+export interface InsightReportHistory {
+  items: readonly InsightHistoryItem[];
+  selectedId?: string;
+  onSelect: (insightId: string) => void;
+}
+
+function isToday(iso: string, now: Date): boolean {
+  return toSeoulDate(iso) === toSeoulDate(now.toISOString());
+}
+
+/** "2026-10-26 09:12 생성 · 오늘"(Figma Insight/History Option 515:142) */
+function historyLabel(item: InsightHistoryItem, now: Date): string {
+  const label = `${formatGeneratedAt(item.generatedAt)} 생성`;
+  return isToday(item.generatedAt, now) ? `${label} · 오늘` : label;
+}
+
 export interface InsightReportProps {
   result: InsightResult;
   /** 차트·가격 카드 값. 없으면 차트 없이 문장만 그린다. */
@@ -39,6 +61,10 @@ export interface InsightReportProps {
   onCreate: () => void;
   /** 소표본 경고(공통 Notice warn). 리포트 안내 아래에 둔다. */
   smallSampleNotice?: ReactNode;
+  /** 생성 기록. 없으면(연결 전) 기록 고르기·하루 한 번 안내 없이 새로 만들기만 둔다. */
+  history?: InsightReportHistory;
+  /** 오늘 판단 기준 시각. 테스트·상태 미리보기가 넘긴다. */
+  now?: Date;
 }
 
 export function InsightReport({
@@ -47,13 +73,16 @@ export function InsightReport({
   testPrice,
   onCreate,
   smallSampleNotice,
+  history,
+  now = new Date(),
 }: InsightReportProps) {
   const titleId = useId();
+  const hintId = useId();
   const { insight } = result;
   const generatedAt = result.generatedAt && formatGeneratedAt(result.generatedAt);
-  const runLine = [generatedAt && `${generatedAt} 생성`, `실행 ID ${result.traceId}`]
-    .filter(Boolean)
-    .join(' · ');
+  // 어느 기록을 보고 있든 오늘 만든 기록이 하나라도 있으면 새로 만들기를 막는다.
+  const hasToday = history?.items.some((item) => isToday(item.generatedAt, now)) ?? false;
+  const hint = history && (hasToday ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
   const trendLabel = metrics?.proposed?.judgements?.find((item) => item.key === 'trend')?.judgement
     .label;
 
@@ -63,19 +92,50 @@ export function InsightReport({
         aria-labelledby={titleId}
         className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface py-2 xl:flex-1"
       >
+        {/* 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기 → 실행 ID. 모바일은 고르기 아래로 버튼 줄이 내려간다. */}
         <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
-          <div className="flex flex-col gap-1">
-            <h3 id={titleId} className="text-h3 text-fg">
-              AI 인사이트 리포트
-            </h3>
-            <p className="text-caption break-all text-cap">{runLine}</p>
+          <h3 id={titleId} className="text-h3 text-fg">
+            AI 인사이트 리포트
+          </h3>
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5">
+            {history && (
+              <div className="w-full xl:w-75">
+                {/* 네이티브 select(공통 SelectField). 펼친 목록은 브라우저 기본 모양이라 Figma 516:4908 메뉴와 다르다. */}
+                <SelectField
+                  label="생성 기록"
+                  value={history.selectedId ?? ''}
+                  onChange={(event) => history.onSelect(event.target.value)}
+                >
+                  {history.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {historyLabel(item, now)}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+            )}
+            <div className="flex w-full items-center gap-2.5 xl:w-auto xl:pb-1">
+              <Button
+                variant="primary"
+                size="sm"
+                className="shrink-0"
+                disabled={hasToday}
+                aria-describedby={hint ? hintId : undefined}
+                onClick={onCreate}
+              >
+                새로 만들기
+              </Button>
+              {hint && (
+                <p
+                  id={hintId}
+                  className="min-w-0 flex-1 text-body-sm break-keep text-sub xl:flex-none xl:whitespace-nowrap"
+                >
+                  {hint}
+                </p>
+              )}
+            </div>
           </div>
-          {/* 하루 한 번 제한(자정 전 비활성)은 ROC-222. 지금은 누르면 다시 만든다. */}
-          <div>
-            <Button variant="primary" size="sm" onClick={onCreate}>
-              다시 만들기
-            </Button>
-          </div>
+          <p className="text-caption break-all text-cap">실행 ID {result.traceId}</p>
         </div>
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
           <Notice>{REPORT_NOTICE}</Notice>

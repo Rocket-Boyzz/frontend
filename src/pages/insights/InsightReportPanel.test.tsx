@@ -5,6 +5,9 @@ import { MOCK_COMPANY_PRODUCTS, MOCK_DASHBOARD_PERIODS } from '../dashboard/dash
 import { InsightReportPanel, type InsightReportPanelProps } from './InsightReportPanel';
 import {
   MOCK_BUDGET_EXCEEDED,
+  MOCK_INSIGHT_HISTORY,
+  MOCK_INSIGHT_NOW,
+  MOCK_INSIGHT_PAST_HISTORY,
   MOCK_INSIGHT_RESULT,
   mockInsightMetrics,
   MOCK_NO_DATA,
@@ -89,9 +92,11 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
   it('ROC-229 완료면 리포트 머리·안내·6개 항목과 근거 지표 칸을 보인다(Figma 507:4691)', () => {
     const { onCreate, panel } = renderPanel(COMPLETED);
 
-    fireEvent.click(panel.getByRole('button', { name: '다시 만들기' }));
+    fireEvent.click(panel.getByRole('button', { name: '새로 만들기' }));
     expect(onCreate).toHaveBeenCalledOnce();
-    expect(panel.getByText('2026-10-26 09:12 생성 · 실행 ID run-q8w2e5r1t9')).toBeInTheDocument();
+    // 생성 기록이 없으면(연결 전) 기록 고르기 없이 실행 ID만 보인다.
+    expect(panel.queryByLabelText('생성 기록')).not.toBeInTheDocument();
+    expect(panel.getByText('실행 ID run-q8w2e5r1t9')).toBeInTheDocument();
     expect(
       panel.getByText(
         '서버 판정을 근거로 쓴 리포트입니다. 문장 속 수치는 모두 대시보드 데이터에서 가져왔고, AI는 수치를 계산하지 않습니다. 가상 구매 결과라 실제 구매보다 높게 나올 수 있습니다.',
@@ -297,6 +302,109 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  describe('ROC-229 생성 기록(Figma 507:4691·517:5036)', () => {
+    const NOW = new Date(MOCK_INSIGHT_NOW);
+
+    it('고른 기간의 기록을 최신순으로 고를 수 있고, 고른 기록의 실행 ID를 머리에 보인다', () => {
+      const onSelect = vi.fn();
+      const { panel } = renderPanel(COMPLETED, {
+        now: NOW,
+        history: { items: MOCK_INSIGHT_HISTORY, selectedId: MOCK_INSIGHT_HISTORY[0].id, onSelect },
+      });
+      const select = panel.getByLabelText<HTMLSelectElement>('생성 기록');
+      expect(select.value).toBe(MOCK_INSIGHT_HISTORY[0].id);
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['2026-10-26 09:12 생성 · 오늘', '2026-10-25 10:40 생성', '2026-10-24 14:05 생성']);
+      fireEvent.change(select, { target: { value: MOCK_INSIGHT_HISTORY[2].id } });
+      expect(onSelect).toHaveBeenCalledWith(MOCK_INSIGHT_HISTORY[2].id);
+    });
+
+    it('오늘(한국 시간) 만든 기록이 있으면 어느 기록을 보든 새로 만들기를 막고 자정 안내를 보인다', () => {
+      const { onCreate, panel } = renderPanel(COMPLETED, {
+        now: NOW,
+        history: {
+          items: MOCK_INSIGHT_HISTORY,
+          selectedId: MOCK_INSIGHT_HISTORY[2].id,
+          onSelect: () => {},
+        },
+      });
+      const button = panel.getByRole('button', { name: '새로 만들기' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(
+        '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.',
+      );
+      fireEvent.click(button);
+      expect(onCreate).not.toHaveBeenCalled();
+    });
+
+    it('지난 기록만 있으면 새로 만들기를 누를 수 있고 하루 한 번 안내를 보인다(Figma 517:5036)', () => {
+      const { onCreate, panel } = renderPanel(COMPLETED, {
+        now: NOW,
+        history: {
+          items: MOCK_INSIGHT_PAST_HISTORY,
+          selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
+          onSelect: () => {},
+        },
+      });
+      const button = panel.getByRole('button', { name: '새로 만들기' });
+      expect(button).toBeEnabled();
+      expect(button).toHaveAccessibleDescription(
+        '최신 데이터로 새 리포트를 만들 수 있어요. 하루에 한 번 만들 수 있어요.',
+      );
+      fireEvent.click(button);
+      expect(onCreate).toHaveBeenCalledOnce();
+      expect(
+        within(panel.getByLabelText('생성 기록'))
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['2026-10-25 10:40 생성', '2026-10-24 14:05 생성']);
+    });
+
+    it('한국 시간 자정이 지나면 전날 만든 기록은 오늘이 아니다', () => {
+      // 2026-10-26 15:00Z = 10-27 00:00 KST
+      const { panel } = renderPanel(COMPLETED, {
+        now: new Date('2026-10-26T15:00:00Z'),
+        history: {
+          items: MOCK_INSIGHT_HISTORY,
+          selectedId: MOCK_INSIGHT_HISTORY[0].id,
+          onSelect: () => {},
+        },
+      });
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+      expect(panel.getByRole('option', { name: '2026-10-26 09:12 생성' })).toBeInTheDocument();
+    });
+
+    it('기록을 불러오는 중이면 자리표시를 보이고 버튼을 두지 않는다', () => {
+      renderInRouter(
+        <InsightReportPanel
+          state={{ kind: 'loading' }}
+          reportMeta={REPORT_META}
+          onCreate={() => {}}
+          onRetry={() => {}}
+        />,
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('생성 기록을 불러오는 중');
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('기록을 불러오지 못하면 오류와 다시 시도를 보인다(Figma에 없음)', () => {
+      const onReloadHistory = vi.fn();
+      const { panel } = renderPanel(
+        {
+          kind: 'historyError',
+          error: { code: 'INTERNAL_ERROR', message: '서버 오류', requestId: 'req_1' },
+        },
+        { onReloadHistory },
+      );
+      expect(panel.getByRole('alert')).toHaveTextContent('생성 기록을 불러오지 못했어요.');
+      fireEvent.click(panel.getByRole('button', { name: '다시 시도' }));
+      expect(onReloadHistory).toHaveBeenCalledOnce();
+    });
   });
 
   describe('소표본(고유 조회자 30명 미만)이어도 만들 수 있고 표본이 적다는 것을 보인다', () => {

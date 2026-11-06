@@ -7,7 +7,13 @@ import {
   mockEmptyPeriodMetrics,
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
-import { MOCK_INSIGHT_RESULT, MOCK_NO_DATA, MOCK_RUNNING_TRACE_ID } from './insightMocks';
+import {
+  MOCK_INSIGHT_HISTORY,
+  MOCK_INSIGHT_NOW,
+  MOCK_INSIGHT_RESULT,
+  MOCK_NO_DATA,
+  MOCK_RUNNING_TRACE_ID,
+} from './insightMocks';
 import { InsightsTab, type InsightsTabProps } from './InsightsTab';
 import type { InsightPanelState } from './insightTypes';
 
@@ -196,6 +202,62 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
       });
       expect(screen.queryByRole('region', { name: '한 줄 결론' })).not.toBeInTheDocument();
       expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+    });
+  });
+  describe('ROC-229 생성 기록', () => {
+    const history = {
+      items: MOCK_INSIGHT_HISTORY,
+      selectedId: MOCK_INSIGHT_HISTORY[0].id,
+      select: vi.fn(),
+      reload: vi.fn(),
+    };
+
+    it('기록이 있으면 요청 전이어도 고른 기록의 결론 카드·리포트를 보이고, 기록을 고르면 알린다', () => {
+      const select = vi.fn();
+      renderTab({
+        now: new Date(MOCK_INSIGHT_NOW),
+        history: {
+          ...history,
+          select,
+          status: 'ready',
+          selected: { status: 'ready', result: MOCK_INSIGHT_RESULT },
+        },
+      });
+      expect(screen.getByRole('region', { name: '한 줄 결론' })).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+      const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+      fireEvent.change(panel.getByLabelText('생성 기록'), {
+        target: { value: MOCK_INSIGHT_HISTORY[1].id },
+      });
+      expect(select).toHaveBeenCalledWith(MOCK_INSIGHT_HISTORY[1].id);
+    });
+
+    it('기록을 불러오는 중이면 판정 카드는 두고 리포트 자리만 자리표시다', () => {
+      renderTab({ history: { ...history, status: 'loading', items: [], selectedId: undefined } });
+      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('생성 기록을 불러오는 중');
+      expect(screen.queryByRole('region', { name: '한 줄 결론' })).not.toBeInTheDocument();
+    });
+
+    it('기록이 없으면 요청 전(리포트 만들기)이다', () => {
+      renderTab({ history: { ...history, status: 'ready', items: [], selectedId: undefined } });
+      expect(screen.getByRole('button', { name: '리포트 만들기' })).toBeEnabled();
+    });
+
+    it('기록을 불러오지 못해 다시 시도하면 다시 불러온다', () => {
+      const reload = vi.fn();
+      renderTab({
+        history: {
+          ...history,
+          reload,
+          status: 'error',
+          items: [],
+          error: { code: 'INTERNAL_ERROR', message: '오류' },
+        },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+      expect(reload).toHaveBeenCalledOnce();
     });
   });
 });

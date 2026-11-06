@@ -16,7 +16,14 @@ import type {
   TrendUnit,
 } from '../dashboard/dashboardTypes';
 import { formatReportSpan } from './insightFormat';
-import type { AiError, InsightEvidence, InsightJob, InsightResult } from './insightTypes';
+import type {
+  AiError,
+  InsightEvidence,
+  InsightHistoryItem,
+  InsightJob,
+  InsightResult,
+} from './insightTypes';
+import type { InsightHistoryApi } from './useInsightHistory';
 import type { InsightJobApi } from './useInsightJob';
 
 /*
@@ -107,6 +114,65 @@ export function mockInsightMetrics(
       judgements: proposed.judgements?.map((item) =>
         item.key === 'price' ? { ...item, basis: MOCK_INSIGHT_PRICE_BASIS } : item,
       ),
+    },
+  };
+}
+
+/**
+ * 생성 기록 목의 "지금"(ROC-229). Figma 507:4691 "2026-10-26 09:12 생성 · 오늘"이 오늘인 시각(한국 시간 10-26 12:00).
+ * 상태 미리보기·테스트가 이 시각을 넘겨 오늘 만든 기록이 있는 화면을 그린다.
+ */
+export const MOCK_INSIGHT_NOW = '2026-10-26T03:00:00Z';
+
+/**
+ * 첫 상품 전체 기간의 생성 기록 3건(최신순): 오늘 1건, 지난날 2건. 명세 미반영·제안 중인 목록 응답 모양이다.
+ * 오늘 기록의 결과는 MOCK_INSIGHT_RESULT이고, 지난 기록은 같은 문장에 실행 ID·생성 시각만 다르다.
+ */
+export const MOCK_INSIGHT_HISTORY: readonly InsightHistoryItem[] = [
+  {
+    id: '6f1c2a90-3d4b-4e8f-9a21-7b5c0d9e8f13',
+    generatedAt: '2026-10-26T00:12:00Z',
+    traceId: 'run-q8w2e5r1t9',
+  },
+  {
+    id: '2b7e4d16-8c3a-4f05-b1d9-5e6a7c8b9d20',
+    generatedAt: '2026-10-25T01:40:00Z',
+    traceId: 'run-p3k8d1m6v2',
+  },
+  {
+    id: '9a3f5c27-1e8d-4b6a-8c04-2d7e9f1a3b46',
+    generatedAt: '2026-10-24T05:05:00Z',
+    traceId: 'run-h7c2x9n4b5',
+  },
+];
+
+/** 오늘 만든 기록이 없는 경우(Figma 517:5036 "지난 기록") */
+export const MOCK_INSIGHT_PAST_HISTORY: readonly InsightHistoryItem[] =
+  MOCK_INSIGHT_HISTORY.slice(1);
+
+/** 생성 기록 한 건의 결과(상세 응답). 문장은 MOCK_INSIGHT_RESULT와 같고 실행 ID·생성 시각만 그 기록 값이다. */
+export function mockHistoryResult(item: InsightHistoryItem): InsightResult {
+  return { ...MOCK_INSIGHT_RESULT, traceId: item.traceId, generatedAt: item.generatedAt };
+}
+
+/**
+ * 목 생성 기록 API(ROC-229). API를 부르지 않는다. 연동 때 같은 모양(InsightHistoryApi)의 실제 API 함수로 바꾼다.
+ * 첫 상품 전체 기간에만 기록이 있고, 그 밖의 조합은 빈 목록이다.
+ */
+export function createMockInsightHistoryApi({
+  items = MOCK_INSIGHT_HISTORY,
+}: { items?: readonly InsightHistoryItem[] } = {}): InsightHistoryApi {
+  return {
+    list: async ({ productId, period }) =>
+      productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === DEFAULT_PERIOD_ID
+        ? [...items]
+        : [],
+    get: async ({ insightId }) => {
+      const item = items.find((record) => record.id === insightId);
+      if (!item) {
+        throw new ApiError({ status: 404, code: 'NOT_FOUND', message: '기록을 찾을 수 없습니다.' });
+      }
+      return mockHistoryResult(item);
     },
   };
 }
@@ -284,7 +350,10 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
       type: 'insight',
       status: 'COMPLETED',
       traceId,
-      result: mockSmallSampleInsightResult(metrics, traceId, testPrice),
+      result: {
+        ...mockSmallSampleInsightResult(metrics, traceId, testPrice),
+        generatedAt: new Date().toISOString(),
+      },
     };
   }
   if (record.productId === first.id && record.period.id === DEFAULT_PERIOD_ID) {
@@ -293,7 +362,8 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
       type: 'insight',
       status: 'COMPLETED',
       traceId,
-      result: { ...MOCK_INSIGHT_RESULT, traceId },
+      // 새로 만든 결과는 지금 시각에 생성된 것으로 둔다(생성 기록 맨 앞에 들어가 오늘 기록이 된다).
+      result: { ...MOCK_INSIGHT_RESULT, traceId, generatedAt: new Date().toISOString() },
     };
   }
   const base =

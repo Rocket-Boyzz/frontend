@@ -16,7 +16,7 @@ import type {
 import { InsightHero } from './InsightHero';
 import { InsightReportPanel } from './InsightReportPanel';
 import type { InsightPanelState } from './insightTypes';
-import { insightViewOf } from './insightView';
+import { type HistoryForPanel, insightViewOf, resolveInsightPanelState } from './insightView';
 import { JudgementCards } from './JudgementCards';
 
 export interface InsightsTabProps {
@@ -38,6 +38,13 @@ export interface InsightsTabProps {
   insight: InsightPanelState;
   onCreateInsight: () => void;
   onRetryInsight: () => void;
+  /**
+   * 고른 상품·기간의 생성 기록(ROC-229, useInsightHistory). 요청 전이면 최신 기록의 결과를 보인다.
+   * 없으면(연결 전) 작업 상태만 그린다.
+   */
+  history?: HistoryForPanel & { select: (insightId: string) => void; reload: () => void };
+  /** 오늘 판단 기준 시각(하루 한 번 만들기). 테스트·상태 미리보기가 넘기고, 없으면 지금 시각이다. */
+  now?: Date;
 }
 
 /**
@@ -104,13 +111,16 @@ function InsightsBody({
   insight,
   onCreateInsight,
   onRetryInsight,
-}: Pick<InsightsTabProps, 'insight' | 'onCreateInsight' | 'onRetryInsight'> & {
+  history,
+  now,
+}: Pick<InsightsTabProps, 'insight' | 'onCreateInsight' | 'onRetryInsight' | 'history' | 'now'> & {
   metrics: ProductMetrics;
   judgements: readonly ServerJudgement[];
   testPrice: number;
 }) {
   const hasData = hasCollectedData(metrics.core);
-  const view = insightViewOf(insight, hasData);
+  const state = resolveInsightPanelState(insight, history);
+  const view = insightViewOf(state, hasData);
   const showsJudgements = judgements.length > 0 && view.kind !== 'noData';
   return (
     <>
@@ -119,7 +129,16 @@ function InsightsBody({
       )}
       {showsJudgements && <JudgementCards judgements={judgements} />}
       <InsightReportPanel
-        state={insight}
+        state={state}
+        history={
+          history && {
+            items: history.items,
+            selectedId: history.selectedId,
+            onSelect: history.select,
+          }
+        }
+        onReloadHistory={history?.reload}
+        now={now}
         reportMeta={{ uniqueViewers: metrics.core.uniqueViewers, price: testPrice }}
         metrics={metrics}
         onCreate={onCreateInsight}

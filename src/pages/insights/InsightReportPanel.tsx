@@ -1,13 +1,13 @@
 import { type ReactNode, useId } from 'react';
 import { Link } from 'react-router';
-import { Button, buttonClassName, Notice } from '../../components/ui';
+import { Button, buttonClassName, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
 import spinnerIcon from '../../components/ui/icons/spinner.svg';
 import { bizAdminTabPath } from '../biz/bizAdminTabs';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatCount } from '../dashboard/dashboardFormat';
 import type { ProductMetrics } from '../dashboard/dashboardTypes';
-import { InsightReport } from './InsightReport';
+import { InsightReport, type InsightReportHistory } from './InsightReport';
 import type { InsightPanelState } from './insightTypes';
 import { type InsightView, insightViewOf } from './insightView';
 
@@ -45,6 +45,12 @@ export interface InsightReportPanelProps {
    * 데이터 없음 안내(NO_DATA 화면과 같다)를 보이고 리포트 만들기 버튼을 두지 않는다.
    */
   hasCollectedData?: boolean;
+  /** 생성 기록 고르기(ROC-229). 없으면(연결 전) 고르기를 그리지 않는다. */
+  history?: InsightReportHistory;
+  /** 생성 기록을 다시 불러오기(목록 조회 실패 후) */
+  onReloadHistory?: () => void;
+  /** 오늘 판단 기준 시각(테스트·상태 미리보기) */
+  now?: Date;
 }
 
 /** 소표본 경고를 보이는 칸 상태: 요청 전·생성 중·완료. 실패 안내에는 겹쳐 보이지 않는다. */
@@ -62,6 +68,9 @@ export function InsightReportPanel({
   hasJudgements = false,
   isSmallSample = false,
   hasCollectedData = true,
+  history,
+  onReloadHistory,
+  now,
 }: InsightReportPanelProps) {
   const view = insightViewOf(state, hasCollectedData);
   const smallSampleNotice = isSmallSample && SMALL_SAMPLE_VISIBLE_VIEWS.has(view.kind) && (
@@ -81,7 +90,41 @@ export function InsightReportPanel({
           testPrice={reportMeta.price}
           onCreate={onCreate}
           smallSampleNotice={smallSampleNotice}
+          history={history}
+          now={now}
         />
+      );
+    case 'loading':
+      return (
+        // Figma에 생성 기록 불러오는 중 프레임이 없어 리포트 머리 모양의 자리표시로 만들었다.
+        <SkeletonGroup
+          label="생성 기록을 불러오는 중"
+          className="flex flex-col gap-3 rounded-md border border-line3 bg-surface px-4 py-4 xl:px-6"
+        >
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-11 w-full xl:w-75" />
+          <Skeleton className="h-3 w-1/2" />
+          <Skeleton className="h-16 w-full" />
+        </SkeletonGroup>
+      );
+    case 'historyError':
+      return (
+        // Figma에 프레임이 없어 공통 Notice(error)·Button으로 만들었다.
+        <StatePanel>
+          <Notice
+            tone="error"
+            requestId={view.error.requestId}
+            actions={
+              onReloadHistory && (
+                <Button size="sm" onClick={onReloadHistory}>
+                  다시 시도
+                </Button>
+              )
+            }
+          >
+            생성 기록을 불러오지 못했어요. {view.error.message}
+          </Notice>
+        </StatePanel>
       );
     case 'running':
       return (
