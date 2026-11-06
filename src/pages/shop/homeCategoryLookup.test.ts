@@ -47,6 +47,7 @@ describe('홈 배너의 분류 찾기 (ROC-36)', () => {
       '50014240',
       '50023159',
     ]);
+    expect(toHomeBanners(ITEMS)).toHaveLength(5);
     expect(toHomeBanners(ITEMS).every((banner) => banner.mobileActionLabel === '둘러보기')).toBe(
       true,
     );
@@ -114,5 +115,26 @@ describe('홈 섹션의 분류 찾기 (ROC-36)', () => {
       ),
     ).toEqual(['냉동/간편조리식품']);
     expect(resolveHomeSectionTargets([])).toEqual([]);
+  });
+});
+
+describe('홈 배너·섹션은 중분류만 가리킨다 (ROC-36 검토 반영)', () => {
+  /** 라면/면류(50013960)의 단계를 바꾼 목록. 코드는 같지만 중분류가 아니다. */
+  function withNoodleDepth(depth: CategoryItem['depth']): CategoryItem[] {
+    return ITEMS.map((item) => (item.naverCategoryCode === '50013960' ? { ...item, depth } : item));
+  }
+
+  it('ROC-36: 코드의 분류가 중분류(depth 2)가 아니면 배너·섹션에서 뺀다', () => {
+    for (const depth of [1, 3] as const) {
+      const items = withNoodleDepth(depth);
+
+      expect(toHomeBanners(items).map((banner) => banner.actionLabel)).not.toContain(
+        '라면/면류 둘러보기',
+      );
+      expect(toHomeBanners(items)).toHaveLength(4);
+      expect(resolveHomeSectionTargets(items).map((target) => target.title)).toEqual([
+        '냉동/간편조리식품',
+      ]);
+    }
   });
 });

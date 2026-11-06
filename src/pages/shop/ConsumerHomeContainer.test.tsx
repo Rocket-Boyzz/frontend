@@ -203,7 +203,7 @@ describe('ConsumerHomeContainer 분류 연동 (ROC-36)', () => {
     renderHomeWithApiCategories();
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('서버와 연결하지 못했어요.');
+    expect(alert).toHaveTextContent('카테고리를 불러오지 못했어요 서버와 연결하지 못했어요.');
     expect(screen.queryByRole('link', { name: /둘러보기/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /전체보기/ })).not.toBeInTheDocument();
 
@@ -242,5 +242,33 @@ describe('ConsumerHomeContainer 분류 연동 (ROC-36)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '오늘의 장보기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /둘러보기|전체보기/ })).not.toBeInTheDocument();
+  });
+
+  it('ROC-36: 코드를 못 찾아 배너·섹션을 뺄 때 못 찾은 코드를 console.warn으로 한 번만 남긴다(화면은 조용히 생략)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    serveCategories(
+      SHOP_CATEGORY_MOCKS.items.filter((item) => item.naverCategoryCode !== '50013960'),
+    );
+    renderHomeWithApiCategories();
+    await screen.findByRole('region', { name: FIRST_TITLE });
+
+    const homeWarnings = warn.mock.calls.filter(([message]) =>
+      String(message).startsWith('[home]'),
+    );
+    expect(homeWarnings).toHaveLength(1);
+    expect(String(homeWarnings[0][0])).toContain('banner-noodle(50013960)');
+    expect(String(homeWarnings[0][0])).toContain('라면/면류(50013960)');
+    expect(screen.queryByRole('region', { name: '라면/면류' })).not.toBeInTheDocument();
+    warn.mockRestore();
+  });
+
+  it('ROC-36: 모두 찾으면 경고하지 않는다', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    serveCategories(SHOP_CATEGORY_MOCKS.items);
+    renderHomeWithApiCategories();
+    await screen.findByRole('region', { name: FIRST_TITLE });
+
+    expect(warn.mock.calls.filter(([message]) => String(message).startsWith('[home]'))).toEqual([]);
+    warn.mockRestore();
   });
 });

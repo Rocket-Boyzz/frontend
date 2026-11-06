@@ -1,4 +1,4 @@
-import { findOpenCategoryByNaverCode } from '../../components/shop/categoryTree';
+import { findHomeCategory } from './homeCategoryLookup';
 import { shopCategoryPath } from '../../components/shop/productPaths';
 import type { CategoryItem } from '../biz/productCreateTypes';
 import type { HomeBanner } from './ConsumerHomePage';
@@ -70,7 +70,7 @@ export const HOME_BANNER_DEFINITIONS: readonly HomeBannerDefinition[] = [
  */
 export function toHomeBanners(categories: readonly CategoryItem[]): HomeBanner[] {
   return HOME_BANNER_DEFINITIONS.flatMap(({ naverCategoryCode, ...banner }) => {
-    const category = findOpenCategoryByNaverCode(categories, naverCategoryCode);
+    const category = findHomeCategory(categories, naverCategoryCode);
     return category ? [{ ...banner, to: shopCategoryPath(category.id) }] : [];
   });
 }

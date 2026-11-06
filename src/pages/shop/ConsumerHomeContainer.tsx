@@ -4,6 +4,7 @@ import { ConsumerHomePage } from './ConsumerHomePage';
 import { toHomeBanners } from './homeBanners';
 import { WORLD_CUP_COMING_SOON_MESSAGE } from './homeMessages';
 import { useHomeSections } from './useHomeSections';
+import { useHomeCategoryWarning } from './useHomeCategoryWarning';
 import { useShopCategories } from './useShopCategories';
 
 /** 모바일 하단 탭(61px) 위로 띄운다. 데스크톱은 Toast 기본 위치(아래 48px)다. */
@@ -17,7 +18,12 @@ const TOAST_PLACEMENT = 'inset-x-4 bottom-20 xl:bottom-12';
 export function ConsumerHomeContainer() {
   const { sections, isLoading, error, retry } = useHomeSections();
   // 같은 조회(분류 목록 캐시)를 쓴다. 불러오는 중·오류는 useHomeSections가 함께 알려 주므로 목록만 받는다.
-  const { categories } = useShopCategories();
+  const {
+    categories,
+    isLoading: isCategoriesLoading,
+    error: categoriesError,
+  } = useShopCategories();
+  useHomeCategoryWarning(categories, !isCategoriesLoading && !categoriesError);
   const [isWorldCupNoticeOpen, setIsWorldCupNoticeOpen] = useState(false);
 
   return (

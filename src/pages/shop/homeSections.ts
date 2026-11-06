@@ -1,4 +1,4 @@
-import { findOpenCategoryByNaverCode } from '../../components/shop/categoryTree';
+import { findHomeCategory } from './homeCategoryLookup';
 import type { ProductSummary } from '../../components/shop/productTypes';
 import type { CategoryItem } from '../biz/productCreateTypes';
 
@@ -43,7 +43,7 @@ export function resolveHomeSectionTargets(
   categories: readonly CategoryItem[],
 ): HomeSectionTarget[] {
   return HOME_SECTION_DEFINITIONS.flatMap((definition) => {
-    const category = findOpenCategoryByNaverCode(categories, definition.naverCategoryCode);
+    const category = findHomeCategory(categories, definition.naverCategoryCode);
     return category ? [{ ...definition, categoryId: category.id }] : [];
   });
 }

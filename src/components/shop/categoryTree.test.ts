@@ -166,3 +166,21 @@ describe('findOpenCategoryByNaverCode (ROC-36)', () => {
     expect(findOpenCategoryByNaverCode(orphan, '50013960')).toBeUndefined();
   });
 });
+
+describe('findOpenCategoryByNaverCode depth 조건 (ROC-36 검토 반영)', () => {
+  const items = SHOP_CATEGORY_MOCKS.items;
+
+  it('ROC-36: depth를 주면 그 단계의 분류만 찾는다(대분류·소분류 코드는 중분류로 찾지 못한다)', () => {
+    expect(findOpenCategoryByNaverCode(items, '50013960', { depth: 2 })?.id).toBe(
+      MIDDLE_CATEGORY_IDS.noodle,
+    );
+    expect(findOpenCategoryByNaverCode(items, '50000006', { depth: 2 })).toBeUndefined();
+    expect(findOpenCategoryByNaverCode(items, 'mock-7', { depth: 2 })).toBeUndefined();
+    expect(findOpenCategoryByNaverCode(items, 'mock-7', { depth: 3 })?.id).toBe(7);
+  });
+
+  it('ROC-36: depth를 주지 않으면 단계와 관계없이 찾는다', () => {
+    expect(findOpenCategoryByNaverCode(items, '50000006')?.id).toBe(FOOD_CATEGORY_ID);
+    expect(findOpenCategoryByNaverCode(items, 'mock-7')?.id).toBe(7);
+  });
+});
