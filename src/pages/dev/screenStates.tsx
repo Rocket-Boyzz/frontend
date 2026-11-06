@@ -61,10 +61,13 @@ import {
   MOCK_NO_DATA,
   MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
+  MOCK_INSIGHT_HISTORY,
+  MOCK_INSIGHT_NOW,
+  MOCK_INSIGHT_PAST_HISTORY,
   mockInsightMetrics,
   mockSmallSampleInsightResult,
 } from '../insights/insightMocks';
-import type { InsightJob, InsightPanelState } from '../insights/insightTypes';
+import type { InsightHistoryItem, InsightJob, InsightPanelState } from '../insights/insightTypes';
 import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
 import { MyPage, type MyPageProps } from '../my/MyPage';
@@ -75,6 +78,7 @@ import { HOME_BANNERS } from '../shop/homeBanners';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { SHOP_CATEGORY_MOCKS } from '../shop/categoryMocks';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
+import { InsightsHistoryPreview } from './InsightsHistoryPreview';
 import { CartPreview } from './CartPreview';
 import { IdeaInputPreview } from './IdeaInputPreview';
 import { IdeaResultPage } from '../biz/IdeaResultPage';
@@ -459,6 +463,16 @@ const DEV_PARTIAL_EMPTY_METRICS = mockEmptyPeriodMetrics(
   DEV_PARTIAL_EMPTY_PERIOD,
   'week',
 );
+/**
+ * 생성 기록이 있는 AI 인사이트 화면(ROC-229). "지금"은 MOCK_INSIGHT_NOW(2026-10-26 12:00 한국 시간)라 10-26 기록이 오늘이다.
+ */
+const bizInsightsHistoryScreen = (items: readonly InsightHistoryItem[]) => (
+  <InsightsHistoryPreview
+    items={items}
+    render={(history) => bizInsightsScreen({ now: new Date(MOCK_INSIGHT_NOW), history })}
+  />
+);
+
 const insightJob = (job: Omit<InsightJob, 'jobId' | 'type'>): InsightPanelState => ({
   kind: 'job',
   job: { jobId: '9d1c7f20-0000-4000-8000-000000000001', type: 'insight', ...job },
@@ -1755,8 +1769,40 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-completed',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 리포트 생성 완료(한 줄 결론 카드 + 6개 항목 + 근거 지표 칸)',
+    title:
+      'AI 인사이트 · 리포트 생성 완료(생성 기록 3건 중 최신, 오늘 만든 기록이 있어 새로 만들기 막힘)',
     figmaNodes: ['507:4691', '512:4787'],
+    render: () => bizInsightsHistoryScreen(MOCK_INSIGHT_HISTORY),
+  },
+  {
+    id: 'biz-insights-history-past',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 지난 기록만 있음(새로 만들기 가능, 하루 한 번 안내)',
+    figmaNodes: ['517:5036'],
+    render: () => bizInsightsHistoryScreen(MOCK_INSIGHT_PAST_HISTORY),
+  },
+  {
+    id: 'biz-insights-history-empty',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 생성 기록 없음(요청 전, 리포트 만들기)',
+    figmaNodes: [],
+    render: () => bizInsightsHistoryScreen([]),
+  },
+  {
+    id: 'biz-insights-history-loading',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 생성 기록 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsScreen({
+        history: { status: 'loading', items: [], select: noop, reload: noop },
+      }),
+  },
+  {
+    id: 'biz-insights-completed-job',
+    screenId: 'SCR-023',
+    title: 'AI 인사이트 · 방금 만든 리포트(생성 기록 연결 전 작업 결과 그대로)',
+    figmaNodes: ['507:4691'],
     render: () =>
       bizInsightsScreen({
         insight: insightJob({
