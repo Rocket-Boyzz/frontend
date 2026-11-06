@@ -74,9 +74,8 @@ import { MyPage, type MyPageProps } from '../my/MyPage';
 import { MOCK_VIRTUAL_ORDERS } from '../my/myOrderMocks';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
 import { ConsumerHomePage } from '../shop/ConsumerHomePage';
-import { HOME_BANNERS } from '../shop/homeBanners';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
-import { SHOP_CATEGORY_MOCKS } from '../shop/categoryMocks';
+import { MIDDLE_CATEGORY_IDS, SHOP_CATEGORY_MOCKS_WITH_CLOSED } from '../shop/categoryMocks';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
 import { InsightsHistoryPreview } from './InsightsHistoryPreview';
 import { CartPreview } from './CartPreview';
@@ -104,6 +103,7 @@ import {
   DEV_BUY_NOW_ITEMS,
   DEV_CART_ITEMS,
   DEV_CATEGORIES,
+  DEV_HOME_BANNERS,
   DEV_CHECKOUT_ITEMS,
   DEV_COMPLETED_ORDER,
   DEV_CONSUMER_HEADER,
@@ -183,7 +183,7 @@ const DETAIL_DEFAULT: ProductDetailPageProps = {
 
 /** 소비자 홈 기본 화면. SCR-009·010 모달 프레임(100:500 등)의 배경도 이 화면이다. */
 const homeDefaultPage = () => (
-  <ConsumerHomePage banners={HOME_BANNERS} sections={DEV_HOME_SECTIONS} />
+  <ConsumerHomePage banners={DEV_HOME_BANNERS} sections={DEV_HOME_SECTIONS} />
 );
 
 /*
@@ -752,14 +752,17 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-005',
     title: '소비자 홈 · 카테고리 메뉴 펼침(마우스 오버)',
     figmaNodes: ['187:1756'],
-    render: () => homeScreen(homeDefaultPage(), { categoryMenuPreview: { activeCategoryId: 1 } }),
+    render: () =>
+      homeScreen(homeDefaultPage(), {
+        categoryMenuPreview: { activeCategoryId: MIDDLE_CATEGORY_IDS.noodle },
+      }),
   },
   {
     id: 'consumer-home-empty',
     screenId: 'SCR-005',
     title: '소비자 홈 · 진열 상품 없음(Figma에 없음)',
     figmaNodes: [],
-    render: () => homeScreen(<ConsumerHomePage banners={HOME_BANNERS} />),
+    render: () => homeScreen(<ConsumerHomePage banners={DEV_HOME_BANNERS} />),
   },
   {
     id: 'shop',
@@ -822,7 +825,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       shopScreen(
         <ShopPage
           categories={DEV_CATEGORIES}
-          selectedCategoryId={3}
+          selectedCategoryId={MIDDLE_CATEGORY_IDS.mealKit}
           products={[]}
           totalCount={0}
         />,
@@ -831,10 +834,12 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'shop-category-menu',
     screenId: 'SCR-006',
-    title: '장보기 · 카테고리 메뉴 펼침(과자/떡/베이커리 오버)',
+    title: '장보기 · 카테고리 메뉴 펼침(스낵/과자 오버)',
     figmaNodes: ['187:1965'],
     render: () =>
-      shopScreen(<ShopPage {...SHOP_DEFAULT} />, { categoryMenuPreview: { activeCategoryId: 2 } }),
+      shopScreen(<ShopPage {...SHOP_DEFAULT} />, {
+        categoryMenuPreview: { activeCategoryId: MIDDLE_CATEGORY_IDS.snack },
+      }),
   },
   {
     id: 'shop-mobile-search',
@@ -852,9 +857,40 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       shopScreen(
         <ShopPage
           {...SHOP_DEFAULT}
-          categoryItems={SHOP_CATEGORY_MOCKS.items}
+          categoryItems={SHOP_CATEGORY_MOCKS_WITH_CLOSED.items}
           isCategoryMenuOpen
           onCloseCategoryMenu={() => {}}
+        />,
+      ),
+  },
+  {
+    id: 'shop-categories-loading',
+    screenId: 'SCR-006',
+    title: '장보기 · 분류 불러오는 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      shopScreen(
+        <ShopPage
+          products={DEV_SHOP_PRODUCTS}
+          totalCount={24}
+          categoryLoad={{ isLoading: true }}
+          categoryItems={[]}
+          isCategoryMenuOpen
+          onCloseCategoryMenu={() => {}}
+        />,
+      ),
+  },
+  {
+    id: 'shop-categories-error',
+    screenId: 'SCR-006',
+    title: '장보기 · 분류 조회 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      shopScreen(
+        <ShopPage
+          products={DEV_SHOP_PRODUCTS}
+          totalCount={24}
+          categoryLoad={{ error: DEV_LOAD_ERROR, onRetry: () => {} }}
         />,
       ),
   },
