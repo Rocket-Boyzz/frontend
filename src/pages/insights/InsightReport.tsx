@@ -1,0 +1,662 @@
+import { type CSSProperties, type ReactNode, useEffect, useId, useState } from 'react';
+import { Button, Notice, SelectField } from '../../components/ui';
+import { cx } from '../../components/ui/classNames';
+import { trendRateAxis } from '../dashboard/chartScale';
+import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
+import { JudgementPill } from '../dashboard/DashboardSummary';
+import { formatRate } from '../dashboard/dashboardFormat';
+import { toSeoulDate } from '../dashboard/dashboardPeriods';
+import type { ProductMetrics, Ratio } from '../dashboard/dashboardTypes';
+import { formatEvidenceValue, formatGeneratedAt, passedCheckLabels } from './insightFormat';
+import {
+  compareBars,
+  type InsightStat,
+  priceCards,
+  type RateBar,
+  rateBarMax,
+  sampleMeter,
+  targetBars,
+  weeklyTrend,
+  type WeeklyTrendPoint,
+} from './insightReportData';
+import type { InsightHistoryItem, InsightResult } from './insightTypes';
+
+/*
+ * SCR-023 AI 인사이트 리포트 완료(ROC-229, Figma v2 507:4691 · 모바일 512:4787).
+ * 왼쪽 리포트 카드(머리 · 안내 · 6개 항목)와 오른쪽 근거 지표 칸(340px, xl에서 따라 내려옴). 모바일은 근거 지표 칸이 리포트 아래로 간다.
+ * 항목 문장은 응답 그대로 쓰고 화면이 고치지 않는다(강조 표시 **…** 해석은 ROC-219).
+ * 차트·카드 수치는 지표 응답(proposed 포함)에서 가져오고, 값이 없으면 그 차트·카드만 뺀다.
+ */
+
+const REPORT_NOTICE =
+  '서버 판정을 근거로 쓴 리포트입니다. 문장 속 수치는 모두 대시보드 데이터에서 가져왔고, AI는 수치를 계산하지 않습니다. 가상 구매 결과라 실제 구매보다 높게 나올 수 있습니다.';
+
+/** 하루 한 번 만들 수 있다(2026-11-05 회의, Jira ROC-222와 겹침). 오늘(한국 시간) 만든 기록이 있으면 막는다. */
+const CREATED_TODAY_HINT = '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.';
+const CAN_CREATE_HINT = '최신 데이터로 새 리포트를 만들 수 있어요. 하루에 한 번 만들 수 있어요.';
+
+/** 생성 기록 고르기(ROC-229). 고른 기간의 기록만, 최신순 */
+export interface InsightReportHistory {
+  items: readonly InsightHistoryItem[];
+  selectedId?: string;
+  onSelect: (insightId: string) => void;
+}
+
+function isToday(iso: string, now: Date): boolean {
+  return toSeoulDate(iso) === toSeoulDate(now.toISOString());
+}
+
+/** "2026-10-26 09:12 생성 · 오늘"(Figma Insight/History Option 515:142) */
+function historyLabel(item: InsightHistoryItem, now: Date): string {
+  const label = `${formatGeneratedAt(item.generatedAt)} 생성`;
+  return isToday(item.generatedAt, now) ? `${label} · 오늘` : label;
+}
+
+export interface InsightReportProps {
+  result: InsightResult;
+  /** 차트·가격 카드 값. 없으면 차트 없이 문장만 그린다. */
+  metrics?: ProductMetrics;
+  /** 테스트 가격(원). 가격 카드 보조 줄에 쓴다. */
+  testPrice: number;
+  onCreate: () => void;
+  /** 소표본 경고(공통 Notice warn). 리포트 안내 아래에 둔다. */
+  smallSampleNotice?: ReactNode;
+  /** 생성 기록. 없으면(연결 전) 기록 고르기·하루 한 번 안내 없이 새로 만들기만 둔다. */
+  history?: InsightReportHistory;
+  /** 오늘 판단 기준 시각. 테스트·상태 미리보기가 넘긴다. */
+  now?: Date;
+}
+
+export function InsightReport({
+  result,
+  metrics,
+  testPrice,
+  onCreate,
+  smallSampleNotice,
+  history,
+  now,
+}: InsightReportProps) {
+  const titleId = useId();
+  const { insight } = result;
+  const generatedAt = result.generatedAt && formatGeneratedAt(result.generatedAt);
+  const trendLabel = metrics?.proposed?.judgements?.find((item) => item.key === 'trend')?.judgement
+    .label;
+
+  return (
+    <div className="flex flex-col gap-3.5 xl:flex-row xl:items-start xl:gap-5">
+      <section
+        aria-labelledby={titleId}
+        className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface py-2 xl:flex-1"
+      >
+        <ReportHead
+          titleId={titleId}
+          history={history}
+          now={now}
+          onCreate={onCreate}
+          traceId={result.traceId}
+        />
+        <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
+          <Notice>{REPORT_NOTICE}</Notice>
+          {smallSampleNotice}
+        </div>
+        <ReportSection number={1} title="관심도·가상 구매 반응" isFirst>
+          <ReportText>{insight.summary}</ReportText>
+          {metrics && <CompareChart bars={compareBars(metrics)} />}
+        </ReportSection>
+        <ReportSection number={2} title="핵심 타깃">
+          <ReportText>{insight.target}</ReportText>
+          {metrics && <TargetChart bars={targetBars(metrics)} />}
+        </ReportSection>
+        <ReportSection number={3} title="가격 개선 방향">
+          <ReportText>{insight.improve}</ReportText>
+          {metrics && <PriceCards cards={priceCards(metrics.proposed?.pricePosition, testPrice)} />}
+        </ReportSection>
+        <ReportSection number={4} title="위험 요인">
+          <ReportText>{insight.risk}</ReportText>
+          {metrics && <TrendChart metrics={metrics} judgementLabel={trendLabel} />}
+        </ReportSection>
+        <ReportSection number={5} title="표본 한계">
+          <ReportText>{insight.limit}</ReportText>
+          {metrics && <SampleMeter meter={sampleMeter(metrics)} />}
+        </ReportSection>
+        <ReportSection number={6} title="추가 검증 사항">
+          <ul aria-label="추가 검증 사항" className="flex flex-col gap-2">
+            {insight.next.map((item, index) => (
+              // 응답 문구가 겹칠 수 있어 순서와 함께 쓴다.
+              <li
+                key={`${index}-${item}`}
+                className="flex items-start gap-2.5 rounded-md bg-sunk px-3 py-2.5"
+              >
+                {/* Figma 509:4763 빈 체크 상자. 확인 표시용 그림이라 조작하지 않는다. */}
+                <span
+                  aria-hidden="true"
+                  className="size-4 shrink-0 rounded-bar border-emphasis border-cap"
+                />
+                <span className="min-w-0 flex-1 text-body break-keep text-fg2">{item}</span>
+              </li>
+            ))}
+          </ul>
+        </ReportSection>
+      </section>
+      <EvidenceAside result={result} generatedAt={generatedAt} />
+    </div>
+  );
+}
+
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** 자정 바로 뒤에 깨도록 조금 늦춘다(타이머가 몇 ms 일찍 깨어 아직 전날로 계산하는 것을 막는다). */
+const MIDNIGHT_MARGIN_MS = 50;
+
+/** 지금부터 다음 한국 시간 자정까지(ms) */
+function msUntilNextSeoulMidnight(nowMs: number): number {
+  const seoulDayStart = Math.floor((nowMs + SEOUL_OFFSET_MS) / DAY_MS) * DAY_MS;
+  return seoulDayStart + DAY_MS - SEOUL_OFFSET_MS - nowMs + MIDNIGHT_MARGIN_MS;
+}
+
+/**
+ * 오늘 판단 기준 시각. 정한 시각(fixed, 테스트·상태 미리보기)이 없으면 지금 시각을 쓰고,
+ * 다음 한국 시간 자정에 다시 그려 하루 한 번 제한이 새로고침 없이 풀리게 한다(화면을 떠나면 타이머를 지운다).
+ */
+function useSeoulNow(fixed: Date | undefined): Date {
+  const [tick, setTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (fixed) return;
+    const timer = setTimeout(() => setTick(Date.now()), msUntilNextSeoulMidnight(Date.now()));
+    return () => clearTimeout(timer);
+  }, [fixed, tick]);
+  return fixed ?? new Date(tick);
+}
+
+/**
+ * 리포트 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기 → 실행 ID. 모바일은 고르기 아래로 버튼 줄이 내려간다.
+ * 고른 기록의 결과를 불러오지 못했을 때도 이 머리는 그대로 둔다(다른 기록을 고르거나 새로 만들 수 있게).
+ */
+export function ReportHead({
+  titleId,
+  history,
+  now: fixedNow,
+  onCreate,
+  traceId,
+}: {
+  titleId: string;
+  history?: InsightReportHistory;
+  now?: Date;
+  onCreate: () => void;
+  /** 고른 기록의 실행 ID. 결과를 못 불러왔으면 기록 목록의 값을 쓴다. */
+  traceId?: string;
+}) {
+  const hintId = useId();
+  const now = useSeoulNow(fixedNow);
+  // 어느 기록을 보고 있든 오늘 만든 기록이 하나라도 있으면 새로 만들기를 막는다.
+  const hasToday = history?.items.some((item) => isToday(item.generatedAt, now)) ?? false;
+  const hint = history && (hasToday ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
+  return (
+    <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
+      <h3 id={titleId} className="text-h3 text-fg">
+        AI 인사이트 리포트
+      </h3>
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5">
+        {history && (
+          <div className="w-full xl:w-75">
+            {/* 네이티브 select(공통 SelectField). 펼친 목록은 브라우저 기본 모양이라 Figma 516:4908 메뉴와 다르다. */}
+            <SelectField
+              label="생성 기록"
+              value={history.selectedId ?? ''}
+              onChange={(event) => history.onSelect(event.target.value)}
+            >
+              {history.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {historyLabel(item, now)}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        )}
+        <div className="flex w-full items-center gap-2.5 xl:w-auto xl:pb-1">
+          <Button
+            variant="primary"
+            size="sm"
+            className="shrink-0"
+            disabled={hasToday}
+            aria-describedby={hint ? hintId : undefined}
+            onClick={onCreate}
+          >
+            새로 만들기
+          </Button>
+          {hint && (
+            <p
+              id={hintId}
+              className="min-w-0 flex-1 text-body-sm break-keep text-sub xl:flex-none xl:whitespace-nowrap"
+            >
+              {hint}
+            </p>
+          )}
+        </div>
+      </div>
+      {traceId && <p className="text-caption break-all text-cap">실행 ID {traceId}</p>}
+    </div>
+  );
+}
+
+/** 항목 머리(Figma Insight/Section Head 507:137): 번호 원 + 제목 */
+function ReportSection({
+  number,
+  title,
+  isFirst = false,
+  children,
+}: {
+  number: number;
+  title: string;
+  isFirst?: boolean;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={cx(
+        'flex flex-col gap-3 px-4 py-4 xl:px-6 xl:py-5',
+        !isFirst && 'border-t border-line',
+      )}
+    >
+      <h4 id={titleId} className="flex items-center gap-2.5 text-panel text-fg">
+        <span className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary">
+          {number}
+        </span>
+        {title}
+      </h4>
+      <div className="flex flex-col gap-3 xl:pl-9">{children}</div>
+    </section>
+  );
+}
+
+function ReportText({ children }: { children: string }) {
+  return <p className="text-body break-keep text-fg2">{children}</p>;
+}
+
+/** 차트 상자(Figma 508:4665): 테두리 border/default, 안쪽 16·14, 간격 10 */
+function ChartBox({
+  title,
+  foot,
+  children,
+}: {
+  title: string;
+  foot?: string;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <div
+      role="group"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-2.5 rounded-md border border-line px-4 py-3.5"
+    >
+      <p id={titleId} className="text-body-sm-strong text-sub">
+        {title}
+      </p>
+      {children}
+      {foot && <p className="text-caption break-keep text-cap">{foot}</p>}
+    </div>
+  );
+}
+
+function barEndText(max: number): string {
+  return `막대 끝 = ${Math.round(max * 100)}%.`;
+}
+
+/** 1. 가상 구매 전환율 비교(Figma 508:4665). 이 상품은 point, 평균은 text/caption 색 */
+function CompareChart({ bars }: { bars: RateBar[] }) {
+  if (bars.length === 0) return null;
+  const max = rateBarMax(bars.map((bar) => bar.rate));
+  return (
+    <ChartBox
+      title="가상 구매 전환율 비교"
+      foot={`${barEndText(max)} '다른 테스트 상품 평균'은 이 비교 영역에서만 보여 줍니다(다른 판정에는 쓰지 않음).`}
+    >
+      <RateBars bars={bars} max={max} restClassName="bg-cap" />
+    </ChartBox>
+  );
+}
+
+/** 2. 고객군별 가상 구매 전환율(Figma 508:4694). 가장 높은 고객군은 point, 나머지는 primary */
+function TargetChart({ bars }: { bars: RateBar[] }) {
+  if (bars.length === 0) return null;
+  const max = rateBarMax(bars.map((bar) => bar.rate));
+  return (
+    <ChartBox title="고객군별 가상 구매 전환율" foot={barEndText(max)}>
+      <RateBars bars={bars} max={max} restClassName="bg-primary" />
+    </ChartBox>
+  );
+}
+
+/** 막대 줄(Figma 509:4907): 이름 170px(모바일 92px) · 트랙 10px · 값. 첫 막대가 강조다. */
+function RateBars({
+  bars,
+  max,
+  restClassName,
+}: {
+  bars: RateBar[];
+  max: number;
+  restClassName: string;
+}) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {bars.map((bar, index) => {
+        const isLead = index === 0;
+        return (
+          <li key={bar.key} className="flex items-center gap-2.5">
+            <span
+              className={cx(
+                'w-23 shrink-0 break-keep text-fg xl:w-42.5',
+                isLead ? 'text-body-sm-strong' : 'text-body-sm',
+              )}
+            >
+              {bar.label}
+            </span>
+            <span
+              aria-hidden="true"
+              className="relative h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-sunk2"
+            >
+              <span
+                className={cx(
+                  'absolute inset-y-0 left-0 rounded-full',
+                  isLead ? 'bg-point' : restClassName,
+                )}
+                style={{ width: `${Math.min(100, (bar.rate / max) * 100)}%` }}
+              />
+            </span>
+            <span className="min-w-10 shrink-0 text-right text-body-sm-strong whitespace-nowrap text-fg">
+              {formatRate(bar.rate)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** 3. 100g당 가격 카드(Figma KPI Card 30:78). 데스크톱 한 줄 3장, 모바일은 세로로 쌓는다. */
+function PriceCards({ cards }: { cards: InsightStat[] }) {
+  if (cards.length === 0) return null;
+  return (
+    <ul aria-label="가격 비교" className="flex flex-col gap-2.5 xl:flex-row">
+      {cards.map((card) => (
+        <li
+          key={card.key}
+          className="flex min-w-0 flex-col gap-0.5 rounded-md border border-line bg-surface p-4 whitespace-nowrap xl:flex-1"
+        >
+          <span className="text-caption text-cap">{card.label}</span>
+          <span className="text-kpi text-fg">{card.value}</span>
+          <span className="text-caption text-cap">{card.description}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 5. 표본 미터(Figma 509:4743): 연령대×성별 칸마다 한 칸, 조회자 30명 이상이면 채운다. */
+function SampleMeter({ meter }: { meter: ReturnType<typeof sampleMeter> }) {
+  if (!meter) return null;
+  const caption = `${SMALL_SAMPLE_MIN_VIEWERS}명 이상 ${meter.passed}/${meter.total}칸`;
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="img" aria-label={`연령대×성별 고객군 ${caption}`} className="flex gap-1">
+        {Array.from({ length: meter.total }, (_, index) => (
+          <span
+            key={index}
+            className={cx(
+              'h-3 min-w-0 flex-1 rounded-xs',
+              index < meter.passed ? 'bg-primary' : 'border border-line bg-sunk',
+            )}
+          />
+        ))}
+      </div>
+      <p aria-hidden="true" className="text-caption text-cap">
+        {caption}
+      </p>
+    </div>
+  );
+}
+
+/*
+ * 4. 주별 가상 구매 전환율 선 차트(Figma 509:4708, 520×170 · 모바일 294×170).
+ * 세로는 Figma px 그대로(축 끝 y 20 · 0% y 170), 가로는 눈금선 영역(데스크톱 왼쪽 44·오른쪽 20, 모바일 34·4) 안의 비율로 놓는다.
+ * 점은 눈금선 영역 양 끝에서 안쪽으로 66/456만큼 들어간 곳부터 같은 간격이다(Figma 3주: 110·272·434).
+ */
+const TREND_PLOT_HEIGHT = 170;
+const TREND_AXIS_TOP = 20;
+const TREND_POINT_INSET = 66 / 456;
+/** 95% 구간이 축 끝보다 높을 때 그리는 한계(대시보드 추이와 같은 축 끝의 115%) */
+const TREND_INTERVAL_OVERFLOW = 1.15;
+
+function trendX(fraction: number): string {
+  return `calc(var(--plot-left) + (100% - var(--plot-left) - var(--plot-right)) * ${fraction})`;
+}
+
+function pointFraction(index: number, count: number): number {
+  if (count === 1) return 0.5;
+  return TREND_POINT_INSET + (index * (1 - 2 * TREND_POINT_INSET)) / (count - 1);
+}
+
+function TrendChart({
+  metrics,
+  judgementLabel,
+}: {
+  metrics: ProductMetrics;
+  judgementLabel?: string;
+}) {
+  const trend = weeklyTrend(metrics);
+  if (!trend) return null;
+  const { points, baseline } = trend;
+  const axis = trendRateAxis(Math.max(...points.map((point) => point.rate), baseline ?? 0));
+  const limit = axis.max * TREND_INTERVAL_OVERFLOW;
+  const y = (rate: Ratio) =>
+    TREND_PLOT_HEIGHT - (Math.min(rate, limit) / axis.max) * (TREND_PLOT_HEIGHT - TREND_AXIS_TOP);
+  const title = judgementLabel
+    ? `주별 가상 구매 전환율 · ${judgementLabel}`
+    : '주별 가상 구매 전환율';
+
+  return (
+    <ChartBox title={title} foot="연한 막대는 첫 주와 마지막 주의 95% 구간입니다.">
+      <div
+        aria-hidden="true"
+        className="relative w-full max-w-130 [--axis-left:4px] [--plot-left:34px] [--plot-right:4px] xl:[--axis-left:12px] xl:[--plot-left:44px] xl:[--plot-right:20px]"
+        style={{ height: TREND_PLOT_HEIGHT }}
+      >
+        {axis.ticks
+          .filter((tick) => tick > 0)
+          .map((tick) => (
+            <div key={tick}>
+              <span
+                className="absolute right-(--plot-right) left-(--plot-left) h-px bg-line"
+                style={{ top: y(tick) - 0.5 }}
+              />
+              <span
+                className="absolute left-(--axis-left) text-caption text-cap"
+                style={{ top: y(tick) - 11 }}
+              >
+                {Math.round(tick * 100)}%
+              </span>
+            </div>
+          ))}
+        {baseline !== undefined && (
+          <>
+            <span
+              className="absolute right-(--plot-right) left-(--plot-left) h-[1.5px] bg-[repeating-linear-gradient(90deg,var(--color-cap)_0_5px,transparent_5px_9px)]"
+              style={{ top: y(baseline) - 0.75 }}
+            />
+            <span
+              className="absolute text-caption whitespace-nowrap text-sub"
+              style={{ left: 'calc(var(--plot-left) + 4px)', top: y(baseline) + 4.5 }}
+            >
+              기존 평균 {formatRate(baseline)}
+            </span>
+          </>
+        )}
+        {points.map((point, index) => {
+          if (!point.interval) return null;
+          const top = y(point.interval.upper);
+          return (
+            <span
+              key={`ci-${point.period}`}
+              // 둥근 끝(선 두께 8의 절반)만큼 위아래로 늘린다(Figma stroke-linecap round).
+              className="absolute w-2 -translate-x-1/2 rounded-full bg-tint2"
+              style={{
+                left: trendX(pointFraction(index, points.length)),
+                top: top - 4,
+                height: y(point.interval.lower) - top + 8,
+              }}
+            />
+          );
+        })}
+        <svg
+          className="absolute top-0 left-(--plot-left) h-full overflow-visible"
+          style={{ width: 'calc(100% - var(--plot-left) - var(--plot-right))' }}
+          viewBox={`0 0 100 ${TREND_PLOT_HEIGHT}`}
+          preserveAspectRatio="none"
+        >
+          {points.length > 1 && (
+            <polyline
+              className="stroke-primary"
+              fill="none"
+              strokeWidth={2.5}
+              vectorEffect="non-scaling-stroke"
+              points={points
+                .map(
+                  (point, index) => `${pointFraction(index, points.length) * 100},${y(point.rate)}`,
+                )
+                .join(' ')}
+            />
+          )}
+        </svg>
+        {points.map((point, index) => (
+          <TrendPoint
+            key={point.period}
+            point={point}
+            left={trendX(pointFraction(index, points.length))}
+            top={y(point.rate)}
+          />
+        ))}
+      </div>
+      <table className="sr-only">
+        <caption>주별 가상 구매 전환율</caption>
+        <thead>
+          <tr>
+            <th scope="col">주</th>
+            <th scope="col">가상 구매 전환율</th>
+            <th scope="col">95% 구간</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((point) => (
+            <tr key={point.period}>
+              <th scope="row">{`${point.label} ${point.range}`}</th>
+              <td>{formatRate(point.rate)}</td>
+              <td>
+                {point.interval
+                  ? `${formatRate(point.interval.lower)} ~ ${formatRate(point.interval.upper)}`
+                  : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ChartBox>
+  );
+}
+
+/**
+ * 점 하나와 값·주 이름. 95% 구간 막대가 있는 점은 값을 막대 오른쪽 위에, 나머지는 점 바로 위 가운데에 둔다(Figma 509:4729~4731).
+ * 주 이름은 데스크톱 한 줄("1주차 10/05~11"), 모바일 두 줄이다(Figma 512:5194·512:5197).
+ */
+function TrendPoint({ point, left, top }: { point: WeeklyTrendPoint; left: string; top: number }) {
+  const valueStyle: CSSProperties = point.interval
+    ? { left: `calc(${left} + 4.5px)`, top: top - 22 }
+    : { left, top: top - 28 };
+  return (
+    <>
+      <span
+        className="absolute size-3 -translate-1/2 rounded-full border-2 border-primary bg-surface"
+        style={{ left, top }}
+      />
+      <span
+        className={cx(
+          'absolute text-body-sm-strong whitespace-nowrap text-fg',
+          !point.interval && '-translate-x-1/2',
+        )}
+        style={valueStyle}
+      >
+        {formatRate(point.rate)}
+      </span>
+      <span
+        className="absolute top-34.25 -translate-x-1/2 text-center text-caption whitespace-nowrap text-sub xl:top-36.75"
+        style={{ left }}
+      >
+        <span className="block xl:inline">{point.label}</span>
+        <span className="block xl:ml-1 xl:inline">{point.range}</span>
+      </span>
+    </>
+  );
+}
+
+/** 근거 지표 칸(Figma 508:4646, Insight/Evidence Row 507:133). 데스크톱은 340px로 오른쪽에 두고 스크롤을 따라 내려온다. */
+function EvidenceAside({
+  result,
+  generatedAt,
+}: {
+  result: InsightResult;
+  generatedAt: string | undefined;
+}) {
+  const titleId = useId();
+  const checks = passedCheckLabels(result.checks);
+  return (
+    <aside
+      aria-labelledby={titleId}
+      className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-4 xl:sticky xl:top-6 xl:w-85 xl:shrink-0 xl:p-5"
+    >
+      <div className="flex flex-col gap-0.5">
+        <h3 id={titleId} className="text-panel text-fg">
+          근거 지표
+        </h3>
+        {result.checks.numbers === 'pass' && (
+          <p className="text-caption break-keep text-sub">
+            리포트 속 수치를 대시보드 집계와 대조해 모두 일치했습니다.
+          </p>
+        )}
+      </div>
+      <ul aria-label="근거 지표 목록" className="flex flex-col">
+        {result.insight.evidence.map((item, index) => (
+          <li
+            key={`${index}-${item.metric}`}
+            className="flex min-h-10 items-center gap-2 border-b border-dashed border-line py-2 last:border-b-0"
+          >
+            <span aria-hidden="true" className="text-body-sm-strong text-ok">
+              ✓
+            </span>
+            <span className="min-w-0 flex-1 text-body break-keep text-fg">{item.metric}</span>
+            <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">
+              {formatEvidenceValue(item)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {checks.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-caption text-sub">통과한 검사</p>
+          <ul aria-label="통과한 검사" className="flex flex-wrap gap-1.5">
+            {checks.map((label) => (
+              <li key={label} className="flex">
+                <JudgementPill judgement={{ tone: 'positive', label }} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="text-caption text-cap">
+        <p className="break-all">실행 ID {result.traceId}</p>
+        {generatedAt && <p>{generatedAt} 생성</p>}
+      </div>
+    </aside>
+  );
+}

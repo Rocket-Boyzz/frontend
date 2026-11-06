@@ -139,6 +139,29 @@ describe('ROC-61 AI 인사이트 작업: 접수(202 + jobId) → 2초 간격 조
     expect(api.getJob).toHaveBeenCalledTimes(2);
   });
 
+  it('ROC-229 완료(COMPLETED + result)되면 그 상품·기간과 작업을 onCompleted로 알리고, 실패는 알리지 않는다', async () => {
+    const result = { traceId: 'run-1' } as InsightJob['result'];
+    const onCompleted = vi.fn();
+    const done = fakeApi([RUNNING, { status: 'COMPLETED', traceId: 'run-1', result }]);
+    const { result: hook } = renderHook(() => useInsightJob(done, 'p1', ALL, onCompleted));
+    await startJob(hook.current);
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
+    expect(onCompleted).toHaveBeenCalledOnce();
+    expect(onCompleted).toHaveBeenCalledWith(
+      { productId: 'p1', period: ALL },
+      expect.objectContaining({ jobId: 'job-1', status: 'COMPLETED', result }),
+    );
+
+    const failedCallback = vi.fn();
+    const failed = fakeApi([FAILED]);
+    const { result: failedHook } = renderHook(() =>
+      useInsightJob(failed, 'p1', ALL, failedCallback),
+    );
+    await startJob(failedHook.current);
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
+    expect(failedCallback).not.toHaveBeenCalled();
+  });
+
   it('화면을 떠나면 조회를 멈춘다', async () => {
     const api = fakeApi([RUNNING]);
     const { result, unmount } = renderHook(() => useInsightJob(api, 'p1', ALL));

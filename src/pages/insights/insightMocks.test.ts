@@ -8,7 +8,12 @@ import {
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
 import { periodOptions } from '../dashboard/dashboardPeriods';
-import { createMockInsightApi, mockSmallSampleInsightResult } from './insightMocks';
+import {
+  createMockInsightApi,
+  MOCK_INSIGHT_RESULT,
+  mockInsightMetrics,
+  mockSmallSampleInsightResult,
+} from './insightMocks';
 
 const [FIRST, SECOND, THIRD] = MOCK_COMPANY_PRODUCTS;
 const [ALL, , LAST_WEEK] = MOCK_DASHBOARD_PERIODS;
@@ -25,6 +30,40 @@ async function pollAll(productId: string, period = ALL) {
   }
   return { accepted, jobs };
 }
+
+describe('ROC-229 AI 인사이트 화면 목 지표', () => {
+  it('첫 상품은 가격 위치·판정 카드 가격 근거만 v2 숫자(100g당 942원·중앙값 870원·+8.3%)이고 리포트 근거 지표와 같다', () => {
+    const insight = mockInsightMetrics(FIRST.id, ALL, 'week')!;
+    expect(insight.proposed?.pricePosition).toMatchObject({
+      diffRate: 0.083,
+      medianPrice: 870,
+      p25Price: 760,
+      p75Price: 1010,
+      unitPrice: 942,
+    });
+    expect(insight.proposed?.judgements?.find((card) => card.key === 'price')?.basis).toBe(
+      '중앙값 대비 +8.3%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
+    );
+    const priceEvidence = MOCK_INSIGHT_RESULT.insight.evidence.find(
+      (item) => item.metric === '카테고리 중앙값 대비 가격 차이',
+    );
+    expect(priceEvidence?.value).toBe(insight.proposed?.pricePosition?.diffRate);
+    // 가격 위치·판정 근거 밖의 값은 대시보드 목과 같다.
+    const dashboard = mockProductMetrics(FIRST.id, ALL, 'week')!;
+    expect({ ...insight, proposed: undefined }).toEqual({ ...dashboard, proposed: undefined });
+    expect(insight.proposed?.categoryBaseline).toEqual(dashboard.proposed?.categoryBaseline);
+  });
+
+  it('대시보드 목 지표는 그대로(+9.4% · 중앙값 4,480원)이고 다른 상품은 대시보드 목과 같다', () => {
+    expect(mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.pricePosition).toMatchObject({
+      diffRate: 0.094,
+      medianPrice: 4480,
+    });
+    expect(mockInsightMetrics(SECOND.id, ALL, 'week')).toEqual(
+      mockProductMetrics(SECOND.id, ALL, 'week'),
+    );
+  });
+});
 
 describe('ROC-61 목 인사이트 API(202 + jobId, 작업 조회)', () => {
   it('접수는 202 응답 모양이고 jobId·statusUrl을 준다', async () => {

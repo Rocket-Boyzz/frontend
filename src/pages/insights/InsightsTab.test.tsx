@@ -7,10 +7,23 @@ import {
   mockEmptyPeriodMetrics,
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
+import {
+  MOCK_INSIGHT_HISTORY,
+  MOCK_INSIGHT_NOW,
+  MOCK_INSIGHT_RESULT,
+  MOCK_NO_DATA,
+  MOCK_RUNNING_TRACE_ID,
+} from './insightMocks';
 import { InsightsTab, type InsightsTabProps } from './InsightsTab';
+import type { InsightPanelState } from './insightTypes';
 
 const [PRODUCT] = MOCK_COMPANY_PRODUCTS;
 const [ALL] = MOCK_DASHBOARD_PERIODS;
+
+const COMPLETED: InsightPanelState = {
+  kind: 'job',
+  job: { jobId: 'job-1', status: 'COMPLETED', traceId: 'run-1', result: MOCK_INSIGHT_RESULT },
+};
 
 const BASE: InsightsTabProps = {
   products: MOCK_COMPANY_PRODUCTS,
@@ -122,7 +135,7 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
     expect(panel.getByRole('button', { name: '리포트 만들기' })).toBeEnabled();
   });
 
-  it('고유 조회자 0명(core 모두 0)이면 소표본 경고 대신 데이터 없음 안내를 보이고 만들기 버튼을 두지 않는다', () => {
+  it('고유 조회자 0명(core 모두 0)이면 소표본 경고 대신 데이터 없음 안내를 보이고 판정 카드·버튼을 두지 않는다(ROC-229, Figma 511:4970)', () => {
     const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
     renderTab({
       metrics: {
@@ -132,21 +145,148 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
       },
     });
     const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
-    expect(panel.getByText('아직 수집된 반응이 없습니다.')).toBeInTheDocument();
+    expect(panel.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
     expect(panel.queryByText(/^표본이 적어요/)).not.toBeInTheDocument();
-    expect(panel.queryByRole('button', { name: '리포트 만들기' })).not.toBeInTheDocument();
-    expect(panel.getByRole('link', { name: '대시보드에서 지표 보기' })).toBeInTheDocument();
+    expect(panel.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '서버 판정' })).not.toBeInTheDocument();
   });
 
-  it('ROC-181 진열일 이후부터 고른 기간에 반응이 없으면 "고른 기간에 수집된 반응이 없습니다."를 보인다', () => {
+  it('ROC-181 진열일 이후부터 고른 기간에 반응이 없어도 같은 데이터 없음 안내를 보인다', () => {
     const lastWeek = MOCK_DASHBOARD_PERIODS[MOCK_DASHBOARD_PERIODS.length - 1];
     renderTab({
       selectedPeriodId: lastWeek.id,
       metrics: mockEmptyPeriodMetrics(PRODUCT.id, lastWeek, 'week'),
     });
     const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
-    expect(panel.getByText('고른 기간에 수집된 반응이 없습니다.')).toBeInTheDocument();
-    expect(panel.queryByText('아직 수집된 반응이 없습니다.')).not.toBeInTheDocument();
+    expect(panel.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
     expect(panel.queryByRole('button', { name: '리포트 만들기' })).not.toBeInTheDocument();
+  });
+
+  it('ROC-229 접수가 NO_DATA로 거절되면 판정 카드를 그리지 않는다', () => {
+    renderTab({ insight: { kind: 'rejected', error: MOCK_NO_DATA } });
+    expect(screen.queryByRole('list', { name: '서버 판정' })).not.toBeInTheDocument();
+    expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
+  });
+
+  describe('ROC-229 한 줄 결론 카드(Figma 507:4863)', () => {
+    it('완료면 판정 카드 위에 결론 첫 문장을 제목, 나머지를 설명으로 보이고 핵심 수치를 둔다', () => {
+      renderTab({ insight: COMPLETED });
+      const hero = screen.getByRole('region', { name: '한 줄 결론' });
+      expect(
+        within(hero).getByText(
+          '기존 비빔면보다 반응이 높지만, 반응이 이어지는지 3주 더 확인한 뒤 판단하세요.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(hero).getByText(/^가상 구매 결과라 실제 구매보다/)).toBeInTheDocument();
+      const stats = within(within(hero).getByRole('list', { name: '핵심 수치' })).getAllByRole(
+        'listitem',
+      );
+      expect(stats.map((stat) => stat.textContent)).toEqual([
+        '가상 구매 전환율33.2%조회자 214명 중 71명',
+        '기존 비빔면 대비1.51배기존 평균 22.0%',
+        '20대 여성54.2%조회자 48명',
+      ]);
+      // 순서: 결론 카드 → 판정 카드 → 리포트
+      const judgements = screen.getByRole('list', { name: '서버 판정' });
+      expect(hero.compareDocumentPosition(judgements) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('생성 중·요청 전에는 결론 카드가 없고 판정 카드는 그대로다', () => {
+      renderTab({
+        insight: {
+          kind: 'job',
+          job: { jobId: 'job-1', status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID },
+        },
+      });
+      expect(screen.queryByRole('region', { name: '한 줄 결론' })).not.toBeInTheDocument();
+      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+    });
+  });
+  describe('ROC-229 생성 기록', () => {
+    const history = {
+      items: MOCK_INSIGHT_HISTORY,
+      selectedId: MOCK_INSIGHT_HISTORY[0].id,
+      select: vi.fn(),
+      reload: vi.fn(),
+      retrySelected: vi.fn(),
+    };
+
+    it('기록이 있으면 요청 전이어도 고른 기록의 결론 카드·리포트를 보이고, 기록을 고르면 알린다', () => {
+      const select = vi.fn();
+      renderTab({
+        now: new Date(MOCK_INSIGHT_NOW),
+        history: {
+          ...history,
+          select,
+          status: 'ready',
+          selected: { status: 'ready', result: MOCK_INSIGHT_RESULT },
+        },
+      });
+      expect(screen.getByRole('region', { name: '한 줄 결론' })).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+      const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+      fireEvent.change(panel.getByLabelText('생성 기록'), {
+        target: { value: MOCK_INSIGHT_HISTORY[1].id },
+      });
+      expect(select).toHaveBeenCalledWith(MOCK_INSIGHT_HISTORY[1].id);
+    });
+
+    it('기록을 불러오는 중이면 판정 카드는 두고 리포트 자리만 자리표시다', () => {
+      renderTab({ history: { ...history, status: 'loading', items: [], selectedId: undefined } });
+      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('생성 기록을 불러오는 중');
+      expect(screen.queryByRole('region', { name: '한 줄 결론' })).not.toBeInTheDocument();
+    });
+
+    it('수집된 반응이 없으면 기록을 불러오는 중·실패여도 데이터 없음을 먼저 보인다', () => {
+      const metrics = mockProductMetrics(PRODUCT.id, ALL, 'week')!;
+      const empty = {
+        ...metrics,
+        core: { views: 0, purchases: 0, uniqueViewers: 0, uniqueBuyers: 0 },
+        conversionRate: null,
+      };
+      const { unmount } = renderTab({
+        metrics: empty,
+        history: { ...history, status: 'loading', items: [], selectedId: undefined },
+      });
+      expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      unmount();
+
+      renderTab({
+        metrics: empty,
+        history: {
+          ...history,
+          status: 'error',
+          items: [],
+          error: { code: 'INTERNAL_ERROR', message: '오류' },
+        },
+      });
+      expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('기록이 없으면 요청 전(리포트 만들기)이다', () => {
+      renderTab({ history: { ...history, status: 'ready', items: [], selectedId: undefined } });
+      expect(screen.getByRole('button', { name: '리포트 만들기' })).toBeEnabled();
+    });
+
+    it('기록을 불러오지 못해 다시 시도하면 다시 불러온다', () => {
+      const reload = vi.fn();
+      renderTab({
+        history: {
+          ...history,
+          reload,
+          status: 'error',
+          items: [],
+          error: { code: 'INTERNAL_ERROR', message: '오류' },
+        },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+      expect(reload).toHaveBeenCalledOnce();
+    });
   });
 });
