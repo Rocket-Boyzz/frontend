@@ -153,19 +153,6 @@ const MOCK_PRICE_POSITION = {
   amountUnit: 'g',
 } as const;
 
-/**
- * 첫 상품(불향 마라 비빔면, 테스트 가격 4,900원·520g)의 가격 위치. AI 인사이트 v2(Figma 507:4691, ROC-229) 숫자다.
- * 100g당 942원(4,900원 ÷ 5.2)이 카테고리 100g당 중앙값 870원보다 8.3% 높고, 25~75% 값은 760·1,010원이다.
- */
-const FIRST_PRODUCT_PRICE_POSITION = {
-  diffRate: 0.083,
-  medianPrice: 870,
-  p25Price: 760,
-  p75Price: 1010,
-  unitPrice: 942,
-  amountUnit: 'g',
-} as const;
-
 const BASES: Record<string, MockBase> = {
   [MOCK_COMPANY_PRODUCTS[0].id]: {
     uniqueViewers: 214,
@@ -179,7 +166,7 @@ const BASES: Record<string, MockBase> = {
       uniqueViewers: 640,
       testProducts: { conversionRate: 0.239, uniqueViewers: 402 },
     },
-    pricePosition: { ...FIRST_PRODUCT_PRICE_POSITION },
+    pricePosition: { ...MOCK_PRICE_POSITION },
   },
   [MOCK_COMPANY_PRODUCTS[1].id]: {
     uniqueViewers: 96,
@@ -734,7 +721,7 @@ const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
     key: 'price',
     label: '가격 검토 방향',
     judgement: { tone: 'positive', label: '현재 가격 유지 검토' },
-    // 가격 위치는 중앙값 기준(ADR-035). 표기는 Figma 119:2381이고, 숫자는 첫 상품 가격 위치(+8.3%, ROC-229)에 맞췄다.
-    basis: '중앙값 대비 +8.3%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
+    // 가격 위치는 중앙값 기준(ADR-035). Figma 119:2381 표기 그대로다.
+    basis: '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
   },
 ];

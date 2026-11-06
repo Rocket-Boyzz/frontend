@@ -1,15 +1,12 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
-import {
-  MOCK_COMPANY_PRODUCTS,
-  MOCK_DASHBOARD_PERIODS,
-  mockProductMetrics,
-} from '../dashboard/dashboardMocks';
+import { MOCK_COMPANY_PRODUCTS, MOCK_DASHBOARD_PERIODS } from '../dashboard/dashboardMocks';
 import { InsightReportPanel, type InsightReportPanelProps } from './InsightReportPanel';
 import {
   MOCK_BUDGET_EXCEEDED,
   MOCK_INSIGHT_RESULT,
+  mockInsightMetrics,
   MOCK_NO_DATA,
   MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
@@ -21,7 +18,7 @@ const REPORT_META: InsightReportPanelProps['reportMeta'] = {
   price: 4900,
 };
 
-const METRICS = mockProductMetrics(MOCK_COMPANY_PRODUCTS[0].id, MOCK_DASHBOARD_PERIODS[0], 'week')!;
+const METRICS = mockInsightMetrics(MOCK_COMPANY_PRODUCTS[0].id, MOCK_DASHBOARD_PERIODS[0], 'week')!;
 
 function renderPanel(state: InsightPanelState, props: Partial<InsightReportPanelProps> = {}) {
   const onCreate = vi.fn();

@@ -21,7 +21,7 @@ import type { InsightJobApi } from './useInsightJob';
 
 /*
  * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 때 지운다.
- * 완료 리포트 문장·숫자는 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간) 그대로다. 목 지표의 첫 상품 가격 위치도 같은 숫자다.
+ * 완료 리포트 문장·숫자는 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간) 그대로다. 가격 숫자는 mockInsightMetrics의 가격 위치와 같다.
  * 문장은 AIR-008을 지킨다: 적정가 확정·구매력 단정·출시 성공 보장 표현이 없고, 소표본 고객군으로 결론 내리지 않는다.
  */
 
@@ -68,6 +68,48 @@ export const MOCK_INSIGHT_RESULT: InsightResult = {
   failedAttempts: [{ attempt: 1, reasons: ['금지 표현: 성공을 보장'] }],
   generatedAt: '2026-10-26T00:12:00Z',
 };
+
+/**
+ * AI 인사이트 v2 화면용 첫 상품 가격 위치(Figma 507:4729, ROC-229). 100g당 942원(4,900원 · 520g)이 카테고리 100g당 중앙값 870원보다 8.3% 높다.
+ * 대시보드 목(Figma 116:2052·119:2381의 +9.4% · 4,480원)은 그대로 두고 인사이트 화면 목에서만 덮어쓴다(사용자 결정).
+ */
+const MOCK_INSIGHT_PRICE_POSITION = {
+  diffRate: 0.083,
+  medianPrice: 870,
+  p25Price: 760,
+  p75Price: 1010,
+  unitPrice: 942,
+  amountUnit: 'g',
+} as const;
+
+/** 위 가격 위치에 맞춘 판정 카드 가격 근거(표기는 Figma 119:2381) */
+const MOCK_INSIGHT_PRICE_BASIS = '중앙값 대비 +8.3%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)';
+
+/**
+ * AI 인사이트 화면 목 지표. 대시보드 목 지표(mockProductMetrics)에서 첫 상품의 가격 위치와 판정 카드 가격 근거만 v2 숫자로 바꾼다.
+ * 그 밖의 상품·값은 대시보드 목과 같다.
+ */
+export function mockInsightMetrics(
+  productId: string,
+  period: DashboardPeriod,
+  unit: TrendUnit,
+): ProductMetrics | undefined {
+  const metrics = mockProductMetrics(productId, period, unit);
+  const proposed = metrics?.proposed;
+  if (!metrics || !proposed?.pricePosition || productId !== MOCK_COMPANY_PRODUCTS[0].id) {
+    return metrics;
+  }
+  return {
+    ...metrics,
+    proposed: {
+      ...proposed,
+      pricePosition: { ...MOCK_INSIGHT_PRICE_POSITION },
+      judgements: proposed.judgements?.map((item) =>
+        item.key === 'price' ? { ...item, basis: MOCK_INSIGHT_PRICE_BASIS } : item,
+      ),
+    },
+  };
+}
 
 /** 검사 3번 모두 실패(BE-API §11 FAILED 예) */
 export const MOCK_VALIDATION_FAILED: AiError = {
