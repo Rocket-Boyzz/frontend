@@ -74,7 +74,7 @@ describe('헤더 검색창 → 장보기 검색 결과 (ROC-35)', () => {
   });
 
   it('ROC-35: 분류를 고른 상태에서 검색하면 분류는 풀고 검색어만 건다', async () => {
-    renderAt('/shop?categoryId=3');
+    renderAt('/shop?categoryId=5');
 
     searchFor('콜라');
 
@@ -112,10 +112,10 @@ describe('헤더 검색창 → 장보기 검색 결과 (ROC-35)', () => {
 
 describe('장보기 분류 칩과 주소 (ROC-35)', () => {
   it('ROC-35: 주소의 categoryId에 맞는 분류 칩이 선택된 상태로 보인다(홈 배너·전체보기 이동)', async () => {
-    renderAt('/shop?categoryId=2');
+    renderAt('/shop?categoryId=3');
 
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
-    expect(chips().getByRole('button', { name: '과자/떡/베이커리' })).toHaveAttribute(
+    expect(chips().getByRole('button', { name: '스낵/과자' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -123,7 +123,7 @@ describe('장보기 분류 칩과 주소 (ROC-35)', () => {
   });
 
   it('ROC-35: 소분류 id로 들어오면 그 소분류의 중분류 칩이 선택된 상태로 보인다', async () => {
-    renderAt('/shop?categoryId=201');
+    renderAt('/shop?categoryId=7');
 
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
     expect(chips().getByRole('button', { name: '라면/면류' })).toHaveAttribute(
@@ -136,22 +136,22 @@ describe('장보기 분류 칩과 주소 (ROC-35)', () => {
     renderAt('/shop?keyword=%EB%9D%BC%EB%A9%B4');
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
 
-    fireEvent.click(chips().getByRole('button', { name: '음료' }));
+    fireEvent.click(chips().getByRole('button', { name: '밀키트' }));
 
-    expectLocation('/shop', `?categoryId=3&keyword=${encodeURIComponent('라면')}`);
-    expect(chips().getByRole('button', { name: '음료' })).toHaveAttribute('aria-pressed', 'true');
+    expectLocation('/shop', `?categoryId=5&keyword=${encodeURIComponent('라면')}`);
+    expect(chips().getByRole('button', { name: '밀키트' })).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(chips().getByRole('button', { name: '전체' }));
 
     expectLocation('/shop', `?keyword=${encodeURIComponent('라면')}`);
   });
 
-  it('ROC-35: 분류 칩은 네이버 중분류 13개를 보여 준다', async () => {
+  it('ROC-35: 분류 칩은 네이버 중분류 5개를 보여 준다', async () => {
     renderAt('/shop');
 
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
-    // 전체 + 중분류 13개
-    expect(chips().getAllByRole('button')).toHaveLength(14);
+    // 전체 + 중분류 5개
+    expect(chips().getAllByRole('button')).toHaveLength(6);
   });
 });
 
@@ -165,13 +165,13 @@ describe('검색 결과 없음 (ROC-35, Figma 97:251)', () => {
     expect(screen.getByText('상품 0개')).toBeInTheDocument();
 
     const empty = within(screen.getByRole('region', { name: '조건에 맞는 상품이 없습니다.' }));
-    fireEvent.click(empty.getByRole('link', { name: '과자/떡/베이커리' }));
+    fireEvent.click(empty.getByRole('link', { name: '스낵/과자' }));
 
-    expectLocation('/shop', '?categoryId=2');
+    expectLocation('/shop', '?categoryId=3');
   });
 
   it('ROC-35: 전체 상품 보기를 누르면 조건을 모두 푼다', async () => {
-    renderAt('/shop?categoryId=2&keyword=%ED%8A%B8%EB%9F%AC%ED%94%8C', EMPTY_REPLY);
+    renderAt('/shop?categoryId=3&keyword=%ED%8A%B8%EB%9F%AC%ED%94%8C', EMPTY_REPLY);
     await screen.findByRole('heading', { name: '조건에 맞는 상품이 없습니다.' });
 
     fireEvent.click(screen.getByRole('link', { name: '전체 상품 보기' }));
@@ -194,12 +194,12 @@ describe('카테고리 메뉴 (ROC-35, Figma 187:1756·187:1965·187:2159)', () 
     const button = await screen.findByRole('button', { name: '카테고리' });
 
     fireEvent.mouseEnter(button);
-    fireEvent.mouseEnter(screen.getByRole('link', { name: /과자\/떡\/베이커리/ }));
+    fireEvent.mouseEnter(screen.getByRole('link', { name: /스낵\/과자/ }));
     fireEvent.click(
       within(screen.getByRole('list', { name: '소분류' })).getByRole('link', { name: '스낵' }),
     );
 
-    expectLocation('/shop', '?categoryId=211');
+    expectLocation('/shop', '?categoryId=17');
     expect(screen.queryByRole('navigation', { name: '전체 카테고리' })).not.toBeInTheDocument();
   });
 
@@ -213,11 +213,11 @@ describe('카테고리 메뉴 (ROC-35, Figma 187:1756·187:1965·187:2159)', () 
       .find((button) => button.hasAttribute('aria-expanded'));
     fireEvent.mouseEnter(headerButton as HTMLElement);
     fireEvent.click(
-      within(screen.getByRole('list', { name: '중분류' })).getByRole('link', { name: /음료/ }),
+      within(screen.getByRole('list', { name: '중분류' })).getByRole('link', { name: /밀키트/ }),
     );
 
-    expectLocation('/shop', '?categoryId=3');
-    expect(chips().getByRole('button', { name: '음료' })).toHaveAttribute('aria-pressed', 'true');
+    expectLocation('/shop', '?categoryId=5');
+    expect(chips().getByRole('button', { name: '밀키트' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('ROC-35: 모바일 카테고리 칩을 누르면 전체 화면이 열리고, 소분류를 누르면 이동하며 닫힌다', async () => {
@@ -230,10 +230,10 @@ describe('카테고리 메뉴 (ROC-35, Figma 187:1756·187:1965·187:2159)', () 
     fireEvent.click(within(chipRow).getByRole('button', { name: '카테고리' }));
 
     const sheet = within(screen.getByRole('dialog', { name: '카테고리' }));
-    fireEvent.click(sheet.getByRole('button', { name: '과자/떡/베이커리' }));
+    fireEvent.click(sheet.getByRole('button', { name: '스낵/과자' }));
     fireEvent.click(sheet.getByRole('link', { name: /쿠키·비스킷/ }));
 
-    expectLocation('/shop', '?categoryId=212');
+    expectLocation('/shop', '?categoryId=18');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
@@ -258,10 +258,10 @@ describe('검색 조건으로 목록 조회 (ROC-35)', () => {
   }
 
   it('ROC-35: 주소의 분류·검색어를 GET /products에 넘긴다(중분류 id 그대로, 하위 분류는 서버가 포함)', async () => {
-    renderAt(`/shop?categoryId=2&${KEYWORD_QUERY}`);
+    renderAt(`/shop?categoryId=3&${KEYWORD_QUERY}`);
 
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
-    expect(calls()).toEqual([`GET /products?categoryId=2&${KEYWORD_QUERY}`]);
+    expect(calls()).toEqual([`GET /products?categoryId=3&${KEYWORD_QUERY}`]);
   });
 
   it('ROC-35: 조건이 없으면 쿼리 없이 조회한다', async () => {
@@ -280,33 +280,33 @@ describe('검색 조건으로 목록 조회 (ROC-35)', () => {
             data: { items: [listItem('p-1', '불맛 마라 비빔면')], nextCursor: 'c-2' },
           },
     );
-    renderWithRoute(`/shop?categoryId=2&${KEYWORD_QUERY}`, TEST_AUTH_STATES.consumerComplete);
+    renderWithRoute(`/shop?categoryId=3&${KEYWORD_QUERY}`, TEST_AUTH_STATES.consumerComplete);
 
     fireEvent.click(await screen.findByRole('button', { name: '상품 더 보기' }));
 
     await screen.findByRole('link', { name: /버터풍미 오징어채/ });
     expect(calls()).toEqual([
-      `GET /products?categoryId=2&${KEYWORD_QUERY}`,
-      `GET /products?categoryId=2&${KEYWORD_QUERY}&cursor=c-2`,
+      `GET /products?categoryId=3&${KEYWORD_QUERY}`,
+      `GET /products?categoryId=3&${KEYWORD_QUERY}&cursor=c-2`,
     ]);
   });
 
   it('ROC-35: 분류 칩을 바꾸면 그 조건으로 새로 조회하고, 결과가 없으면 결과 없음 안내가 나온다', async () => {
     server = mockApi((call) =>
-      call.url === '/products?categoryId=3'
+      call.url === '/products?categoryId=5'
         ? EMPTY_REPLY
         : { status: 200, data: { items: [listItem('p-1', '불맛 마라 비빔면')], nextCursor: null } },
     );
     renderWithRoute('/shop', TEST_AUTH_STATES.consumerComplete);
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
 
-    fireEvent.click(chips().getByRole('button', { name: '음료' }));
+    fireEvent.click(chips().getByRole('button', { name: '밀키트' }));
 
     expect(
       await screen.findByRole('heading', { name: '조건에 맞는 상품이 없습니다.' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /불맛 마라 비빔면/ })).not.toBeInTheDocument();
-    expect(calls()).toEqual(['GET /products', 'GET /products?categoryId=3']);
+    expect(calls()).toEqual(['GET /products', 'GET /products?categoryId=5']);
   });
 
   it('ROC-35: 헤더에서 새 검색어를 제출하면 그 검색어로 새로 조회한다', async () => {
@@ -326,7 +326,7 @@ describe('검색 조건으로 목록 조회 (ROC-35)', () => {
 
   it('ROC-35: 조건마다 목록을 따로 보여 준다(다른 조건의 상품이 남지 않는다)', async () => {
     server = mockApi((call) =>
-      call.url === '/products?categoryId=3'
+      call.url === '/products?categoryId=5'
         ? {
             status: 200,
             data: { items: [listItem('p-2', '콜라향 제로 탄산수')], nextCursor: null },
@@ -336,7 +336,7 @@ describe('검색 조건으로 목록 조회 (ROC-35)', () => {
     renderWithRoute('/shop', TEST_AUTH_STATES.consumerComplete);
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
 
-    fireEvent.click(chips().getByRole('button', { name: '음료' }));
+    fireEvent.click(chips().getByRole('button', { name: '밀키트' }));
 
     expect(await screen.findByRole('link', { name: /콜라향 제로 탄산수/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /불맛 마라 비빔면/ })).not.toBeInTheDocument();

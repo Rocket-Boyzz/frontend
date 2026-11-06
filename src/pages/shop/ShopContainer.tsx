@@ -17,14 +17,24 @@ import { useShopCategories } from './useShopCategories';
  * 검색·분류 조건(ROC-35)은 주소 쿼리(`/shop?categoryId=…&keyword=…`)가 원본이다. 헤더 검색창·카테고리 메뉴·홈 배너가 같은 주소로 들어온다.
  * 이 화면은 쿼리를 읽어 분류 칩·제목에 반영하고, 칩을 누르면 쿼리를 바꾼다. 같은 조건을 GET /products에 넘긴다.
  * 중분류 id를 그대로 넘기면 하위 분류 상품까지 서버가 찾는다(backend ROC-125). 조건이 바뀌면 조회 키가 달라 새로 조회한다.
- * 분류 목록은 목 데이터(useShopCategories)다. 실제 GET /categories 연동은 ROC-36.
+ * 분류 목록은 GET /categories(useShopCategories, ROC-36)다. 분류를 불러오는 중이거나 실패해도 상품 목록은 따로 조회한다.
  * 노출(impression) 이벤트는 ROC-76.
  */
 export function ShopContainer() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { categoryId, keyword } = parseShopSearch(searchParams);
-  const { categories } = useShopCategories();
+  const {
+    categories,
+    isLoading: isCategoriesLoading,
+    error: categoriesError,
+    retry: retryCategories,
+  } = useShopCategories();
+  const categoryLoad = {
+    isLoading: isCategoriesLoading,
+    error: categoriesError,
+    onRetry: retryCategories,
+  };
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
 
   const query = useInfiniteQuery({
@@ -69,6 +79,7 @@ export function ShopContainer() {
       onSelectCategory={handleSelectCategory}
       keyword={keyword}
       categoryItems={categories}
+      categoryLoad={categoryLoad}
       isCategoryMenuOpen={isCategoryMenuOpen}
       onOpenCategoryMenu={() => setIsCategoryMenuOpen(true)}
       onCloseCategoryMenu={() => setIsCategoryMenuOpen(false)}

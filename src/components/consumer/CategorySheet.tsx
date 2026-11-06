@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import type { CategoryItem } from '../../pages/biz/productCreateTypes';
+import type { CategoryLoadState } from '../shop/categoryLoadState';
+import { CategoryLoadStatus } from '../shop/CategoryLoadStatus';
 import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categoryTree';
 import { shopCategoryPath } from '../shop/productPaths';
 import { Icon, ModalFrame, TabChip } from '../ui';
@@ -10,6 +12,8 @@ import { useCloseAtDesktopWidth } from './useCloseAtDesktopWidth';
 export interface CategorySheetProps {
   /** GET /categories 응답의 items(평평한 목록). */
   categories: readonly CategoryItem[];
+  /** 분류 목록을 불러오는 중이거나 실패했을 때 오른쪽 칸에 그 상태를 보여 준다(ROC-36). */
+  loadState?: CategoryLoadState;
   /** 닫기 요청: X 버튼, Esc, 분류 링크를 누를 때. 닫는 일(열림 상태 변경)은 부모가 한다. */
   onClose: () => void;
 }
@@ -20,7 +24,7 @@ export interface CategorySheetProps {
  * 위에서부터 제목·X, 대분류 탭, 왼쪽 중분류 목록과 오른쪽 소분류 목록이다. 중분류는 눌러서 고르고, 소분류·'전체'는 링크다.
  * 대화상자 동작(포커스 가두기·Esc·배경 스크롤 막기)은 ModalFrame이 맡는다.
  */
-export function CategorySheet({ categories, onClose }: CategorySheetProps) {
+export function CategorySheet({ categories, loadState, onClose }: CategorySheetProps) {
   useCloseAtDesktopWidth(onClose);
   const [activeMiddleId, setActiveMiddleId] = useState<number>();
   const titleId = useId();
@@ -125,6 +129,8 @@ export function CategorySheet({ categories, onClose }: CategorySheetProps) {
                   </ul>
                 )}
               </>
+            ) : loadState?.isLoading || loadState?.error ? (
+              <CategoryLoadStatus {...loadState} />
             ) : (
               <p className="text-body-sm text-cap">보여 줄 카테고리가 없어요</p>
             )}

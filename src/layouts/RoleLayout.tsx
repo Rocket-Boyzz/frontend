@@ -31,13 +31,16 @@ function useConsumerNickname(): string | undefined {
 /**
  * 보는 사람의 역할에 맞는 레이아웃을 고른다.
  * 화면 주인이 아니라 보는 사람 기준이라, 운영자가 장보기를 보거나 다른 역할 화면에서 접근 불가 안내를 볼 때도 자기 헤더가 유지된다.
- * 헤더의 로그아웃 버튼과 소비자 닉네임을 세션에 연결한다(ROC-30). 소비자 헤더의 검색창·카테고리 메뉴는 장보기 검색 조건 주소에 연결한다(ROC-35).
+ * 헤더의 로그아웃 버튼과 소비자 닉네임을 세션에 연결한다(ROC-30). 소비자 헤더의 검색창·카테고리 메뉴는 장보기 검색 조건 주소에 연결하고(ROC-35), 카테고리 메뉴의 분류는 GET /categories로 채운다(ROC-36).
  */
 export function RoleLayout({ role, children }: RoleLayoutProps) {
   const nickname = useConsumerNickname();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { categories } = useShopCategories();
+  // 분류는 소비자 헤더(카테고리 메뉴)만 쓴다. 기업·운영자 레이아웃에서는 부르지 않는다(ROC-36).
+  const { categories, isLoading, error, retry } = useShopCategories({
+    enabled: role === 'consumer',
+  });
 
   switch (role) {
     case 'consumer':
@@ -47,6 +50,7 @@ export function RoleLayout({ role, children }: RoleLayoutProps) {
             nickname,
             onLogout: handleLogout,
             categories,
+            categoryLoad: { isLoading, error, onRetry: retry },
             // 검색어는 주소(/shop?keyword=…)가 원본이라 장보기 검색 결과에서는 검색창에 채워진다.
             searchKeyword: parseShopSearch(searchParams).keyword,
             // 검색은 분류를 풀고 검색어만 건다(Figma 97:251은 전체 분류에서의 검색 결과).
