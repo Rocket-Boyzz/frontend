@@ -89,6 +89,18 @@ export function productDraftRestoredText(savedAt: string): string {
   return `임시 저장한 내용을 불러왔어요 · ${formatSavedAt(savedAt)}. 대표 이미지는 저장되지 않아 다시 올려 주세요.`;
 }
 
+/** 한 줄 소개가 비었을 때 입력 칸 아래 안내와 접수 오류(ONE_LINER_REQUIRED)가 함께 쓰는 문구. */
+export const ONE_LINER_REQUIRED_MESSAGE = '한 줄 소개를 입력해야 분석을 시작할 수 있어요.';
+/** 한 줄 소개가 200자를 넘어 접수가 거절됐을 때(400 INVALID_INPUT, 서버는 앞뒤 공백을 지운 뒤 센다). Figma에 없는 상태라 기존 말투로 정했다. */
+export const ONE_LINER_TOO_LONG_MESSAGE =
+  '한 줄 소개는 200자까지 입력할 수 있어요. 줄여서 다시 시도해 주세요.';
+/** 작업 조회가 404일 때(보관 기간 지남·서버 재시작). 이어 조회하던 작업이 없는 경우다. Figma에 없는 상태라 기존 말투로 정했다. */
+export const JOB_NOT_FOUND_MESSAGE =
+  '진행 중이던 분석을 찾을 수 없어요. 보관 기간이 지났을 수 있어요. 다시 시도하거나, 분석 없이 상품 페이지를 바로 만들 수 있어요.';
+/** 작업 조회가 403 FORBIDDEN_COMPANY일 때(다른 기업의 작업). Figma에 없는 상태라 기존 말투로 정했다. */
+export const FORBIDDEN_COMPANY_MESSAGE =
+  '이 분석은 현재 계정으로 볼 수 없어요. 다시 시도하거나, 분석 없이 상품 페이지를 바로 만들 수 있어요.';
+
 /** 분류 불가 문구(Figma 171:3343). */
 export const CATEGORY_UNMAPPED_MESSAGE =
   '분류할 수 없어요. 가공식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.';
@@ -100,9 +112,25 @@ export const INTERNAL_ERROR_MESSAGE =
 export const IDEA_ANALYSIS_FALLBACK_MESSAGE =
   '1차 분석을 끝내지 못했어요. 잠시 후 다시 시도해 주세요.';
 
-/** 작업 FAILED·접수 실패의 오류 문구. 코드별 고정 문구가 없는 오류(AI_UNAVAILABLE·AI_BUDGET_EXCEEDED 등)는 서버 message를 그대로 쓴다. */
+function isOneLinerFieldError(error: AiJobError): boolean {
+  const fields = error.details?.fields;
+  return Array.isArray(fields) && fields.some((item) => item?.field === 'oneLiner');
+}
+
+/**
+ * 작업 FAILED·접수 실패·작업 조회 오류의 문구. 코드별 고정 문구가 없는 오류(AI_UNAVAILABLE·AI_BUDGET_EXCEEDED·401·403 등)는
+ * 서버 message를 그대로 쓴다.
+ */
 export function ideaErrorMessage(error: AiJobError): string {
   switch (error.code) {
+    case IDEA_ANALYSIS_ERROR_CODES.oneLinerRequired:
+      return ONE_LINER_REQUIRED_MESSAGE;
+    case IDEA_ANALYSIS_ERROR_CODES.invalidInput:
+      return isOneLinerFieldError(error) ? ONE_LINER_TOO_LONG_MESSAGE : error.message;
+    case IDEA_ANALYSIS_ERROR_CODES.jobNotFound:
+      return JOB_NOT_FOUND_MESSAGE;
+    case IDEA_ANALYSIS_ERROR_CODES.forbiddenCompany:
+      return FORBIDDEN_COMPANY_MESSAGE;
     case IDEA_ANALYSIS_ERROR_CODES.categoryUnmapped:
       return CATEGORY_UNMAPPED_MESSAGE;
     case IDEA_ANALYSIS_ERROR_CODES.waitExpired:
@@ -112,6 +140,16 @@ export function ideaErrorMessage(error: AiJobError): string {
     default:
       return error.message || IDEA_ANALYSIS_FALLBACK_MESSAGE;
   }
+}
+
+/**
+ * 분석 중 단계 표시. 서버는 작업 전체 상태(CREATED·RUNNING)만 주고 단계별 상태는 주지 않는다.
+ * 어느 단계까지 끝났는지 알 수 없으므로 "완료"로 바꾸지 않는다: 접수만 된 CREATED는 모두 대기, RUNNING은 모두 진행 중이다.
+ * (Figma 171:3105는 분류 완료·가격 진행 중으로 그리지만 실제 API로는 알 수 없는 값이다.)
+ */
+export function agentStatusesForRunning(jobStatus: 'CREATED' | 'RUNNING'): AnalysisAgentStatuses {
+  const status = jobStatus === 'RUNNING' ? 'running' : 'waiting';
+  return { category: status, price: status, trend: status };
 }
 
 /**

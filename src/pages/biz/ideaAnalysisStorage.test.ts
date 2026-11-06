@@ -4,14 +4,18 @@ import { registerSignInCleanup } from '../../auth/signInCleanup';
 import { registerSignOutCleanup } from '../../auth/signOutCleanup';
 import {
   clearIdeaAnalysisStorage,
+  clearIdeaJob,
   CREATE_ROUTE_DRAFT_STORAGE_KEY,
   IDEA_ANALYSIS_STORAGE_KEY,
   IDEA_DRAFT_STORAGE_KEY,
+  IDEA_JOB_STORAGE_KEY,
   loadIdeaAnalysis,
   loadIdeaDraft,
+  loadIdeaJob,
   loadInitialOneLiner,
   saveIdeaAnalysis,
   saveIdeaDraft,
+  saveIdeaJob,
   saveRouteSwitchDraft,
   takeProductRouteSwitchDraft,
 } from './ideaAnalysisStorage';
@@ -214,5 +218,92 @@ describe('ROC-41 시작 방식 탭을 떠날 때 입력 자동 보관(사용자 
     clearIdeaAnalysisStorage();
 
     expect(window.localStorage.getItem(CREATE_ROUTE_DRAFT_STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe('ROC-42 진행 중인 1차 분석 작업 보관(naeil.biz.ideaJob, 새로고침 뒤 폴링을 잇기 위함)', () => {
+  const JOB = {
+    jobId: 'job-1',
+    oneLiner: '매콤 닭가슴살 컵밥',
+    startedAt: '2026-11-05T01:00:00.000Z',
+  };
+
+  it('키 이름은 naeil.biz.ideaJob이고 { jobId, oneLiner, startedAt }을 저장해 다시 읽는다', () => {
+    expect(IDEA_JOB_STORAGE_KEY).toBe('naeil.biz.ideaJob');
+
+    saveIdeaJob(JOB);
+
+    expect(JSON.parse(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY) ?? 'null')).toEqual(JOB);
+    expect(loadIdeaJob()).toEqual(JOB);
+  });
+
+  it('새 작업이 이전 작업을 덮어쓰고, clearIdeaJob은 이 키만 지운다', () => {
+    saveIdeaJob(JOB);
+    saveIdeaJob({ ...JOB, jobId: 'job-2' });
+    saveIdeaDraft('임시 저장');
+    expect(loadIdeaJob()?.jobId).toBe('job-2');
+
+    clearIdeaJob();
+
+    expect(loadIdeaJob()).toBeNull();
+    expect(loadIdeaDraft()).not.toBeNull();
+  });
+
+  it('모양이 다른 값(jobId 없음·startedAt이 날짜가 아님)이나 깨진 JSON은 없는 것으로 본다', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    window.localStorage.setItem(IDEA_JOB_STORAGE_KEY, JSON.stringify({ ...JOB, jobId: '' }));
+    expect(loadIdeaJob()).toBeNull();
+    window.localStorage.setItem(IDEA_JOB_STORAGE_KEY, JSON.stringify({ ...JOB, startedAt: 'x' }));
+    expect(loadIdeaJob()).toBeNull();
+    window.localStorage.setItem(IDEA_JOB_STORAGE_KEY, JSON.stringify({ jobId: 'job-1' }));
+    expect(loadIdeaJob()).toBeNull();
+    window.localStorage.setItem(IDEA_JOB_STORAGE_KEY, '{broken');
+    expect(loadIdeaJob()).toBeNull();
+  });
+
+  it('저장소를 쓸 수 없어도 화면을 멈추지 않는다', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+
+    expect(() => saveIdeaJob(JOB, blocked)).not.toThrow();
+    expect(loadIdeaJob(blocked)).toBeNull();
+    expect(() => clearIdeaJob(blocked)).not.toThrow();
+  });
+
+  it('1차 분석 보관을 지울 때 진행 중인 작업도 함께 지운다', () => {
+    saveIdeaJob(JOB);
+    window.localStorage.setItem('naeil.other', 'keep');
+
+    clearIdeaAnalysisStorage();
+
+    expect(loadIdeaJob()).toBeNull();
+    expect(window.localStorage.getItem('naeil.other')).toBe('keep');
+  });
+
+  it('로그아웃·세션 만료 때 지운다(정리 등록은 main.tsx)', () => {
+    const unregister = registerSignOutCleanup(clearIdeaAnalysisStorage);
+    for (const reason of ['logout', 'expired'] as const) {
+      saveIdeaJob(JOB);
+      clearSession({ role: 'company', reason });
+      expect(loadIdeaJob()).toBeNull();
+    }
+    unregister();
+  });
+
+  it('새 로그인 때 지운다(같은 계정이어도 이어 가지 않는다)', () => {
+    const unregister = registerSignInCleanup(clearIdeaAnalysisStorage);
+    saveIdeaJob(JOB);
+
+    signIn({
+      role: 'company',
+      accessToken: 'a',
+      company: { id: 'c-1', name: '가온식품', maskedBizRegNo: '123-45-*****' },
+    });
+
+    expect(loadIdeaJob()).toBeNull();
+    unregister();
+    clearSession();
   });
 });

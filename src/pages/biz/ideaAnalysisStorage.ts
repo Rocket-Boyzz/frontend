@@ -1,3 +1,4 @@
+import { isIdeaAnalysisResult } from '../../api/ideaAnalysisGuards';
 import type { CreateRoute } from './createFlow';
 import type { IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
@@ -7,10 +8,12 @@ import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './product
  * (공통 ADR-007·ADR-005, 서버 저장 없음. 저장소 ADR 2026-11-03-idea-analysis-storage-and-start-route).
  * 키 이름은 기존 키(naeil.auth.signupToken 등)처럼 `naeil.<영역>.<이름>`을 따른다.
  * 새 값이 이전 값을 덮어쓰고, 로그아웃·세션 만료·새 로그인 때 모두 지운다(clearIdeaAnalysisStorage).
+ * 진행 중인 1차 분석 작업(naeil.biz.ideaJob, ROC-42)도 같은 키 묶음이다. 결과가 아니라 "어느 작업을 조회하던 중인지"만 담는다.
  */
 export const IDEA_ANALYSIS_STORAGE_KEY = 'naeil.biz.ideaAnalysis';
 export const IDEA_DRAFT_STORAGE_KEY = 'naeil.biz.ideaDraft';
 export const CREATE_ROUTE_DRAFT_STORAGE_KEY = 'naeil.biz.createRouteDraft';
+export const IDEA_JOB_STORAGE_KEY = 'naeil.biz.ideaJob';
 
 /** 접근 자체가 예외를 던질 수 있다(사생활 보호 모드, 저장소 차단). */
 type GetStorage = () => Storage;
@@ -26,51 +29,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
 /**
- * 가격 참고가 지금 필드(중앙값·25%·75% 값, ROC-179)인지 확인한다. 가격 통계를 받지 못한 결과는 null이다.
- * 평균 기준 필드(avgPrice 등)로 저장된 이전 결과는 화면에 숫자를 그릴 수 없어 없는 것으로 본다.
+ * 조회 중인 1차 분석 작업. 네이버 조회는 작업 조회가 와야 이어 가서(backend ADR 2026-11-04-idea-analysis) 조회가 멈춘 채
+ * 30분이 지나면 작업이 WAIT_EXPIRED로 끝난다. 새로고침한 뒤 이 jobId로 조회를 잇는다.
  */
-function isIdeaPriceStats(value: unknown): boolean {
-  if (value === null) return true;
-  if (!isRecord(value)) return false;
-  if (value.status === 'insufficient') return true;
-  return (
-    value.status === 'ok' &&
-    typeof value.medianPrice === 'number' &&
-    typeof value.p25Price === 'number' &&
-    typeof value.p75Price === 'number'
-  );
+export interface IdeaJob {
+  jobId: string;
+  oneLiner: string;
+  /** 접수한 시각. ISO 8601 UTC */
+  startedAt: string;
 }
 
-/** 트렌드 해석(ROC-195 이후 모양)인지 확인한다. 이전 모양(trends[])은 화면이 읽을 수 없어 없는 것으로 본다. */
-function isIdeaTrend(value: unknown): boolean {
+function isIdeaJob(value: unknown): value is IdeaJob {
   return (
     isRecord(value) &&
-    Array.isArray(value.cards) &&
-    Array.isArray(value.facts) &&
-    isRecord(value.interpretation) &&
-    Array.isArray(value.interpretation.insights) &&
-    isRecord(value.period)
-  );
-}
-
-/** 저장된 값은 다른 버전 코드가 썼을 수 있어 화면이 쓰는 필드만 확인한다. */
-function isIdeaAnalysisResult(value: unknown): value is IdeaAnalysisResult {
-  if (!isRecord(value)) return false;
-  const { category, priceStats, trend } = value;
-  return (
+    typeof value.jobId === 'string' &&
+    value.jobId.length > 0 &&
     typeof value.oneLiner === 'string' &&
-    isRecord(category) &&
-    typeof category.id === 'number' &&
-    isStringArray(category.path) &&
-    Array.isArray(value.elements) &&
-    isStringArray(value.keywords) &&
-    isIdeaPriceStats(priceStats) &&
-    (trend === undefined || isIdeaTrend(trend))
+    typeof value.startedAt === 'string' &&
+    !Number.isNaN(Date.parse(value.startedAt))
   );
 }
 
@@ -103,6 +80,24 @@ function write(key: string, value: unknown, getStorage: GetStorage): boolean {
 
 export function saveIdeaAnalysis(result: IdeaAnalysisResult, getStorage = defaultStorage) {
   write(IDEA_ANALYSIS_STORAGE_KEY, result, getStorage);
+}
+
+/** 접수한 작업을 담는다. 새 작업이 이전 작업을 덮어쓴다. */
+export function saveIdeaJob(job: IdeaJob, getStorage = defaultStorage) {
+  write(IDEA_JOB_STORAGE_KEY, job, getStorage);
+}
+
+export function loadIdeaJob(getStorage = defaultStorage): IdeaJob | null {
+  return read(IDEA_JOB_STORAGE_KEY, isIdeaJob, getStorage);
+}
+
+/** 작업이 끝났거나(완료·실패·404) 사용자가 분석을 그만두면 지운다. */
+export function clearIdeaJob(getStorage = defaultStorage) {
+  try {
+    getStorage().removeItem(IDEA_JOB_STORAGE_KEY);
+  } catch (error) {
+    console.warn(`[idea-analysis] ${IDEA_JOB_STORAGE_KEY}를 지우지 못했습니다.`, error);
+  }
 }
 
 export function loadIdeaAnalysis(getStorage = defaultStorage): IdeaAnalysisResult | null {
@@ -222,7 +217,7 @@ export function loadInitialOneLiner(getStorage = defaultStorage): string {
 }
 
 /**
- * 1차 결과·임시 저장·탭 전환 자동 보관을 지운다. 로그아웃·세션 만료·새 로그인 때 부른다(사용자 결정 2026-11-03, main.tsx에서 등록).
+ * 1차 결과·임시 저장·탭 전환 자동 보관·진행 중인 작업을 지운다. 로그아웃·세션 만료·새 로그인 때 부른다(사용자 결정 2026-11-03, main.tsx에서 등록).
  * 새로고침·앱 시작의 세션 복원 때는 부르지 않는다.
  * 같은 브라우저에서 다음에 로그인한 기업이 앞 기업의 분석 결과·입력을 보지 않게 하기 위해서다.
  */
@@ -232,6 +227,7 @@ export function clearIdeaAnalysisStorage(getStorage = defaultStorage) {
     storage.removeItem(IDEA_ANALYSIS_STORAGE_KEY);
     storage.removeItem(IDEA_DRAFT_STORAGE_KEY);
     storage.removeItem(CREATE_ROUTE_DRAFT_STORAGE_KEY);
+    storage.removeItem(IDEA_JOB_STORAGE_KEY);
   } catch (error) {
     console.warn('[idea-analysis] 1차 분석 결과·입력 보관을 지우지 못했습니다.', error);
   }

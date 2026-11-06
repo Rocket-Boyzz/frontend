@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   agentStatusesForError,
+  agentStatusesForRunning,
   ideaErrorMessage,
   loadedAnalysisNotice,
   toProductPrefill,
@@ -83,5 +84,60 @@ describe('ROC-41 SCR-017 분석 실패', () => {
       price: 'waiting',
       trend: 'waiting',
     });
+  });
+});
+
+describe('ROC-42 SCR-017 분석 중 단계 표시(서버는 작업 전체 상태 하나만 준다)', () => {
+  it('CREATED는 모든 단계를 대기로, RUNNING은 모든 단계를 진행 중으로 두고 완료로 바꾸지 않는다', () => {
+    expect(agentStatusesForRunning('CREATED')).toEqual({
+      category: 'waiting',
+      price: 'waiting',
+      trend: 'waiting',
+    });
+    expect(agentStatusesForRunning('RUNNING')).toEqual({
+      category: 'running',
+      price: 'running',
+      trend: 'running',
+    });
+  });
+});
+
+describe('ROC-42 SCR-017 접수·조회 오류 문구', () => {
+  it('한 줄 소개 누락(ONE_LINER_REQUIRED)은 입력 칸 안내와 같은 문구를 쓴다', () => {
+    expect(ideaErrorMessage({ code: 'ONE_LINER_REQUIRED', message: '서버 문구' })).toBe(
+      '한 줄 소개를 입력해야 분석을 시작할 수 있어요.',
+    );
+  });
+
+  it('200자 초과(INVALID_INPUT의 oneLiner 칸 오류)는 글자 수를 안내하고, 다른 입력 오류는 서버 문구를 쓴다', () => {
+    const fields = [{ field: 'oneLiner', reason: '200자 이하여야 합니다.' }];
+    expect(
+      ideaErrorMessage({
+        code: 'INVALID_INPUT',
+        message: '입력 값을 확인해 주세요.',
+        details: { fields },
+      }),
+    ).toBe('한 줄 소개는 200자까지 입력할 수 있어요. 줄여서 다시 시도해 주세요.');
+    expect(ideaErrorMessage({ code: 'INVALID_INPUT', message: '입력 값을 확인해 주세요.' })).toBe(
+      '입력 값을 확인해 주세요.',
+    );
+  });
+
+  it('JOB_NOT_FOUND는 보관 기간이 지났을 수 있다고, FORBIDDEN_COMPANY는 이 계정으로 볼 수 없다고 안내하고 재시도·직접 진행을 알린다', () => {
+    expect(ideaErrorMessage({ code: 'JOB_NOT_FOUND', message: '서버 문구' })).toMatch(
+      /보관 기간.*다시 시도.*바로 만들 수/,
+    );
+    expect(ideaErrorMessage({ code: 'FORBIDDEN_COMPANY', message: '서버 문구' })).toMatch(
+      /현재 계정.*다시 시도.*바로 만들 수/,
+    );
+  });
+
+  it('503 AI_UNAVAILABLE(접수)·500 INTERNAL_ERROR(접수)·401·403은 서버·고정 문구를 쓴다', () => {
+    expect(ideaErrorMessage({ code: 'FORBIDDEN', message: '접근 권한이 없습니다.' })).toBe(
+      '접근 권한이 없습니다.',
+    );
+    expect(
+      ideaErrorMessage({ code: 'INTERNAL_ERROR', message: '서버와 연결하지 못했어요.' }),
+    ).toMatch(/서버에서 문제/);
   });
 });

@@ -94,6 +94,7 @@ import {
 } from '../biz/ideaAnalysisMocks';
 import {
   agentStatusesForError,
+  agentStatusesForRunning,
   loadedAnalysisNotice,
   toProductPrefill,
 } from '../biz/ideaAnalysisText';
@@ -1114,6 +1115,22 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
+    id: 'biz-idea-running-server',
+    screenId: 'SCR-017',
+    title:
+      '아이디어 사전 분석 입력 · 분석 중(실제 API 기준: 서버 상태 하나라 모든 단계 진행 중, Figma 171:3105와 다름)',
+    figmaNodes: [],
+    render: () =>
+      bizIdeaInputScreen({
+        initialOneLiner: IDEA_ONE_LINER,
+        analysis: {
+          status: 'running',
+          agents: agentStatusesForRunning('RUNNING'),
+          traceId: IDEA_TRACE_ID,
+        },
+      }),
+  },
+  {
     id: 'biz-idea-unmapped',
     screenId: 'SCR-017',
     title: '아이디어 사전 분석 입력 · 분류 불가(CATEGORY_UNMAPPED)',
@@ -1166,6 +1183,18 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         message: '서버 내부 오류가 발생했습니다.',
         requestId: 'req_7f3c21',
         details: { traceId: IDEA_TRACE_ID },
+      }),
+  },
+  {
+    id: 'biz-idea-job-not-found',
+    screenId: 'SCR-017',
+    title: '아이디어 사전 분석 입력 · 이어 조회하던 작업이 없음(JOB_NOT_FOUND, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizIdeaFailedScreen({
+        code: 'JOB_NOT_FOUND',
+        message: '작업이 없거나 보관 기간이 지났습니다.',
+        requestId: 'req_7f3c21',
       }),
   },
   {
