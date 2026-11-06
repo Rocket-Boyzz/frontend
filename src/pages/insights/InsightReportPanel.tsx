@@ -1,12 +1,11 @@
 import { type ReactNode, useId } from 'react';
-import { Link } from 'react-router';
-import { Button, buttonClassName, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
+import { Button, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
 import spinnerIcon from '../../components/ui/icons/spinner.svg';
-import { bizAdminTabPath } from '../biz/bizAdminTabs';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatCount } from '../dashboard/dashboardFormat';
 import type { ProductMetrics } from '../dashboard/dashboardTypes';
+import { InsightFailureNotice } from './InsightFailureNotice';
 import { InsightReport, type InsightReportHistory, ReportHead } from './InsightReport';
 import type { InsightPanelState } from './insightTypes';
 import { type InsightView, insightViewOf } from './insightView';
@@ -16,7 +15,9 @@ import { type InsightView, insightViewOf } from './insightView';
  * - 생성 중(ROC-229, Figma v2 511:4702): "생성 중" 표시·회전 표시·안내 문구. 다시 만드는 중에도 같은 화면이다.
  * - 완료(ROC-229, Figma v2 507:4691): 리포트 카드 + 근거 지표 칸(InsightReport). 검사를 모두 통과한 인사이트만 그린다(AIR-006).
  * - 데이터 없음(ROC-229, Figma v2 511:4970): 안내만 두고 버튼은 두지 않는다.
- * - 실패(122:2965)·요청 전·예산 상한: ROC-63 범위라 v1 구성 그대로 둔다.
+ * - 실패(122:2965)·요청 전·예산 상한(기록 없음): v1 구성 그대로 리포트 칸 전체에 그린다(LegacyPanel).
+ * - 생성 기록이 있는데 새로 만들기가 실패·예산 상한(ROC-63, Figma에 프레임 없음): 지난 리포트·기록 고르기·버튼은 그대로 두고
+ *   122:2965의 Notice·목록·버튼(InsightFailureNotice)을 리포트 머리 아래에 둔다.
  * 요청 전 상태와 예산 상한 안내는 Figma에 프레임이 없어 같은 칸 구성과 공통 Notice·Button으로 만들었다.
  */
 
@@ -31,7 +32,7 @@ export interface InsightReportPanelProps {
   metrics?: ProductMetrics;
   /** 리포트 만들기·다시 만들기 */
   onCreate: () => void;
-  /** 실패 후 다시 시도(재시도 연동은 ROC-63·64) */
+  /** 실패 후 다시 시도(새로 만들기와 같은 생성 요청) */
   onRetry: () => void;
   /** 위에 서버 판정 카드가 있는지. 없으면 실패 안내에서 "위 판정 카드…" 문구를 뺀다. */
   hasJudgements?: boolean;
@@ -57,9 +58,6 @@ export interface InsightReportPanelProps {
 
 /** 소표본 경고를 보이는 칸 상태: 요청 전·생성 중·완료. 실패 안내에는 겹쳐 보이지 않는다. */
 const SMALL_SAMPLE_VISIBLE_VIEWS: ReadonlySet<string> = new Set(['idle', 'running', 'report']);
-
-const FAILED_LEAD = '리포트를 만들지 못했어요.';
-const DASHBOARD_STILL_AVAILABLE = '위 판정 카드와 대시보드 탭의 지표는 그대로 볼 수 있어요.';
 
 export function InsightReportPanel({
   state,
@@ -93,6 +91,7 @@ export function InsightReportPanel({
           testPrice={reportMeta.price}
           onCreate={onCreate}
           smallSampleNotice={smallSampleNotice}
+          failure={view.failure && { view: view.failure, onRetry, hasJudgements }}
           history={history}
           now={now}
         />
@@ -352,70 +351,13 @@ function LegacyBody({
   onRetry: () => void;
   hasJudgements: boolean;
 }) {
-  const stillAvailable = hasJudgements && DASHBOARD_STILL_AVAILABLE;
-  switch (view.kind) {
-    case 'idle':
-      return (
-        // Figma 382:3942. 소표본이 아닌 요청 전에도 같은 안내를 쓴다.
-        <p className="text-caption break-keep text-cap">
-          아직 만든 리포트가 없어요. ‘리포트 만들기’를 누르면 서버 판정을 근거로 리포트를 만들어요.
-        </p>
-      );
-    case 'failed':
-      return (
-        <>
-          <Notice tone="error">
-            {FAILED_LEAD} {view.message}
-          </Notice>
-          <Bullets
-            items={[
-              view.traceId && `실행 ID ${view.traceId} — 문의할 때 알려 주세요.`,
-              view.hasOperatorAlert && '운영자에게 실패 알림을 보냈어요.',
-              stillAvailable,
-            ]}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" size="sm" onClick={onRetry}>
-              다시 시도
-            </Button>
-            <DashboardLink />
-          </div>
-        </>
-      );
-    case 'paused':
-      return (
-        <>
-          <Notice tone="warn">리포트 생성을 일시 중단했어요. {view.message}</Notice>
-          <Bullets items={[stillAvailable]} />
-          <div>
-            <DashboardLink />
-          </div>
-        </>
-      );
+  if (view.kind === 'idle') {
+    return (
+      // Figma 382:3942. 소표본이 아닌 요청 전에도 같은 안내를 쓴다.
+      <p className="text-caption break-keep text-cap">
+        아직 만든 리포트가 없어요. ‘리포트 만들기’를 누르면 서버 판정을 근거로 리포트를 만들어요.
+      </p>
+    );
   }
-}
-
-/** 대시보드 직접 확인 경로(AC-12). 탭 이동이라 링크다. */
-function DashboardLink() {
-  return (
-    <Link to={bizAdminTabPath('dashboard')} className={buttonClassName({ size: 'sm' })}>
-      대시보드에서 지표 보기
-    </Link>
-  );
-}
-
-/** "· " 앞말 목록(Figma 122:3117). 빈 항목은 뺀다. 남은 항목이 없으면 목록을 그리지 않는다. */
-function Bullets({ items }: { items: readonly (string | false | undefined)[] }) {
-  const lines = items.filter((item): item is string => Boolean(item));
-  if (lines.length === 0) return null;
-  return (
-    <ul className="flex flex-col gap-1.5 text-body-sm break-keep text-fg2">
-      {lines.map((item, index) => (
-        <li key={`${index}-${item}`}>
-          <span aria-hidden="true">· </span>
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
+  return <InsightFailureNotice view={view} onRetry={onRetry} hasJudgements={hasJudgements} />;
 }

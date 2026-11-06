@@ -7,6 +7,7 @@ import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatRate } from '../dashboard/dashboardFormat';
 import { toSeoulDate } from '../dashboard/dashboardPeriods';
 import type { ProductMetrics, Ratio } from '../dashboard/dashboardTypes';
+import { InsightFailureNotice, type InsightFailureNoticeProps } from './InsightFailureNotice';
 import { formatEvidenceValue, formatGeneratedAt, passedCheckLabels } from './insightFormat';
 import {
   compareBars,
@@ -46,6 +47,11 @@ function isToday(iso: string, now: Date): boolean {
   return toSeoulDate(iso) === toSeoulDate(now.toISOString());
 }
 
+/** 어느 기록을 보고 있든 오늘 만든 기록이 하나라도 있으면 새로 만들기를 막는다. */
+function hasCreatedToday(history: InsightReportHistory | undefined, now: Date): boolean {
+  return history?.items.some((item) => isToday(item.generatedAt, now)) ?? false;
+}
+
 /** "2026-10-26 09:12 생성 · 오늘"(Figma Insight/History Option 515:142) */
 function historyLabel(item: InsightHistoryItem, now: Date): string {
   const label = `${formatGeneratedAt(item.generatedAt)} 생성`;
@@ -61,6 +67,11 @@ export interface InsightReportProps {
   onCreate: () => void;
   /** 소표본 경고(공통 Notice warn). 리포트 안내 아래에 둔다. */
   smallSampleNotice?: ReactNode;
+  /**
+   * 지난 리포트를 보이는 중 새로 만들기가 실패했을 때의 안내(ROC-63). 리포트 머리 바로 아래에만 둔다.
+   * 다시 시도는 새로 만들기와 같은 하루 한 번 제한을 따른다.
+   */
+  failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'isOverReport'>;
   /** 생성 기록. 없으면(연결 전) 기록 고르기·하루 한 번 안내 없이 새로 만들기만 둔다. */
   history?: InsightReportHistory;
   /** 오늘 판단 기준 시각. 테스트·상태 미리보기가 넘긴다. */
@@ -73,10 +84,12 @@ export function InsightReport({
   testPrice,
   onCreate,
   smallSampleNotice,
+  failure,
   history,
-  now,
+  now: fixedNow,
 }: InsightReportProps) {
   const titleId = useId();
+  const now = useSeoulNow(fixedNow);
   const { insight } = result;
   const generatedAt = result.generatedAt && formatGeneratedAt(result.generatedAt);
   const trendLabel = metrics?.proposed?.judgements?.find((item) => item.key === 'trend')?.judgement
@@ -95,6 +108,16 @@ export function InsightReport({
           onCreate={onCreate}
           traceId={result.traceId}
         />
+        {failure && (
+          // 실패 안내(Figma 122:2965 구성)는 머리 바로 아래에만 둔다. 지난 리포트·기록 고르기·버튼은 그대로다.
+          <div className="flex flex-col gap-3 px-4 pt-1 pb-2 xl:px-6">
+            <InsightFailureNotice
+              {...failure}
+              isOverReport
+              canRetry={!hasCreatedToday(history, now)}
+            />
+          </div>
+        )}
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
           <Notice>{REPORT_NOTICE}</Notice>
           {smallSampleNotice}
@@ -188,8 +211,7 @@ export function ReportHead({
 }) {
   const hintId = useId();
   const now = useSeoulNow(fixedNow);
-  // 어느 기록을 보고 있든 오늘 만든 기록이 하나라도 있으면 새로 만들기를 막는다.
-  const hasToday = history?.items.some((item) => isToday(item.generatedAt, now)) ?? false;
+  const hasToday = hasCreatedToday(history, now);
   const hint = history && (hasToday ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
   return (
     <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
