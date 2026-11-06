@@ -22,7 +22,7 @@ const IDLE: InsightPanelState = { kind: 'idle' };
 const POLLING_STATUSES: ReadonlySet<string> = new Set(['CREATED', 'RUNNING']);
 
 /** 접수·조회 요청 자체가 실패했을 때(400·503·연결 실패). 서버 문구 규칙은 getApiErrorMessage를 따른다. */
-function toAiError(error: unknown): AiError {
+export function toAiError(error: unknown): AiError {
   const apiError = toApiError(error);
   const traceId = apiError.details?.traceId;
   return {
@@ -34,7 +34,7 @@ function toAiError(error: unknown): AiError {
 }
 
 /** 리포트는 상품·기간마다 따로다. 기간은 날짜로 구분한다(같은 id라도 운영 기간이 늘면 다른 기간). */
-function jobKey(productId: string, period: DashboardPeriod): string {
+export function jobKey(productId: string, period: DashboardPeriod): string {
   return `${productId}|${period.from}|${period.to}`;
 }
 
@@ -43,11 +43,13 @@ function jobKey(productId: string, period: DashboardPeriod): string {
  * 상품·기간마다 작업을 따로 기억해, 다른 조합으로 옮겼다 돌아와도 그 조합의 상태가 보인다.
  * 다른 조합으로 옮겨도 진행 중이던 조회는 계속하고, 같은 조합을 다시 시작하면 이전 작업의 늦은 응답은 무시한다.
  * 화면을 떠나면 모든 조회를 멈춘다.
+ * 완료(COMPLETED + result)되면 onCompleted로 그 상품·기간과 작업을 알린다(ROC-229: 생성 기록 맨 앞에 넣는다).
  */
 export function useInsightJob(
   api: InsightJobApi,
   productId: string | undefined,
   period: DashboardPeriod | undefined,
+  onCompleted?: (target: { productId: string; period: DashboardPeriod }, job: InsightJob) => void,
 ) {
   const [states, setStates] = useState<Readonly<Record<string, InsightPanelState>>>({});
   // 조합별 작업 번호와 조회 대기 타이머. 화면에 그리지 않는 값이라 ref에 둔다.
@@ -108,6 +110,7 @@ export function useInsightJob(
         return;
       }
       update({ kind: 'job', job });
+      if (job.status === 'COMPLETED' && job.result) onCompleted?.({ productId, period }, job);
       if (!POLLING_STATUSES.has(job.status)) return;
     }
   }

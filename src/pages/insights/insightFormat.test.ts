@@ -6,7 +6,6 @@ import {
   formatReportSpan,
   isInsightVerified,
   passedCheckLabels,
-  runningStepIndex,
   traceIdOf,
 } from './insightFormat';
 import type { InsightChecks, InsightEvidence, InsightResult } from './insightTypes';
@@ -20,11 +19,11 @@ const ALL_PASS: InsightChecks = {
 };
 
 describe('ROC-61 AI 인사이트 표기', () => {
-  it('근거 지표 값은 unit으로 표기한다: count는 단위 없는 숫자, rate는 %, times는 소수 둘째 자리 숫자(단위는 지표 이름의 "(배)", Figma 119:2397)', () => {
+  it('근거 지표 값은 unit으로 표기한다: count는 단위 없는 숫자, rate는 %, times는 소수 둘째 자리 "배"(ROC-229 Figma 509:4787 "1.51배")', () => {
     expect(formatEvidenceValue({ value: 214, unit: 'count' })).toBe('214');
     expect(formatEvidenceValue({ value: 1234, unit: 'count' })).toBe('1,234');
     expect(formatEvidenceValue({ value: 0.332, unit: 'rate' })).toBe('33.2%');
-    expect(formatEvidenceValue({ value: 1.51, unit: 'times' })).toBe('1.51');
+    expect(formatEvidenceValue({ value: 1.51, unit: 'times' })).toBe('1.51배');
   });
 
   it('비율 0·1도 %로 보인다(값 모양으로 추정하지 않는다)', () => {
@@ -33,8 +32,8 @@ describe('ROC-61 AI 인사이트 표기', () => {
   });
 
   it('1보다 작은 배수·정수 배수도 소수 둘째 자리로 보인다', () => {
-    expect(formatEvidenceValue({ value: 0.85, unit: 'times' })).toBe('0.85');
-    expect(formatEvidenceValue({ value: 2, unit: 'times' })).toBe('2.00');
+    expect(formatEvidenceValue({ value: 0.85, unit: 'times' })).toBe('0.85배');
+    expect(formatEvidenceValue({ value: 2, unit: 'times' })).toBe('2.00배');
   });
 
   it('단위가 없거나 모르는 값이면 추측하지 않고 숫자를 그대로 보인다', () => {
@@ -97,11 +96,6 @@ describe('ROC-61 AI 인사이트 표기', () => {
     expect(failureKind('INSIGHT_VALIDATION_FAILED')).toBe('failed');
     expect(failureKind('AI_UNAVAILABLE')).toBe('failed');
     expect(failureKind('SOMETHING_NEW')).toBe('failed');
-  });
-
-  it('생성 중 단계: CREATED는 1단계, RUNNING은 2단계가 현재다', () => {
-    expect(runningStepIndex('CREATED')).toBe(0);
-    expect(runningStepIndex('RUNNING')).toBe(1);
   });
 
   it('실행 ID는 작업 응답 → 결과 → 오류 details 순서로 찾는다', () => {

@@ -110,4 +110,28 @@ export type InsightPanelState =
   | { kind: 'idle' }
   | { kind: 'submitting' }
   | { kind: 'job'; job: InsightJob }
-  | { kind: 'rejected'; error: AiError };
+  | { kind: 'rejected'; error: AiError }
+  /** 생성 기록·고른 기록의 결과를 불러오는 중(ROC-229) */
+  | { kind: 'loading' }
+  /** 생성 기록 목록을 불러오지 못함(ROC-229). Figma에 프레임이 없다. */
+  | { kind: 'historyError'; error: AiError }
+  /** 목록은 있는데 고른 기록의 결과를 불러오지 못함(ROC-229). 기록 고르기는 남긴다. Figma에 프레임이 없다. */
+  | { kind: 'detailError'; error: AiError };
+
+/*
+ * ===== 생성 기록(ROC-229) =====
+ * 명세 미반영·제안 중, backend 작업 등록 후 확정. 경로·필드 이름은 화면이 쓰려는 모양을 적은 제안이다.
+ * 2026-11-05 회의: 검사를 통과해 완료된 결과만 저장하고(ROC-203), 실패한 생성은 저장하지 않는다.
+ * - 목록: GET /api/v1/company/products/{productId}/insights?from=YYYY-MM-DD&to=YYYY-MM-DD → { items: InsightHistoryItem[] } (최신순)
+ * - 상세: GET /api/v1/company/products/{productId}/insights/{insightId} → InsightResult(작업 조회 result와 같은 모양)
+ */
+
+/** 생성 기록 한 줄. 명세 미반영·제안 중, backend 작업 등록 후 확정. */
+export interface InsightHistoryItem {
+  /** 저장된 인사이트 id(uuid) */
+  id: string;
+  /** 생성 시각 ISO UTC */
+  generatedAt: string;
+  /** 실행 ID */
+  traceId: string;
+}

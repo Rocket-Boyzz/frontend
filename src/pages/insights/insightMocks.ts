@@ -16,12 +16,19 @@ import type {
   TrendUnit,
 } from '../dashboard/dashboardTypes';
 import { formatReportSpan } from './insightFormat';
-import type { AiError, InsightEvidence, InsightJob, InsightResult } from './insightTypes';
+import type {
+  AiError,
+  InsightEvidence,
+  InsightHistoryItem,
+  InsightJob,
+  InsightResult,
+} from './insightTypes';
+import type { InsightHistoryApi } from './useInsightHistory';
 import type { InsightJobApi } from './useInsightJob';
 
 /*
  * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 때 지운다.
- * 완료 리포트 문장·숫자는 Figma 119:2382(첫 상품 전체 기간) 그대로다.
+ * 완료 리포트 문장·숫자는 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간) 그대로다. 가격 숫자는 mockInsightMetrics의 가격 위치와 같다.
  * 문장은 AIR-008을 지킨다: 적정가 확정·구매력 단정·출시 성공 보장 표현이 없고, 소표본 고객군으로 결론 내리지 않는다.
  */
 
@@ -32,30 +39,30 @@ export const MOCK_INSIGHT_RESULT: InsightResult = {
   attempts: 2,
   insight: {
     conclusion:
-      '출시 검토를 이어 갈 근거는 있습니다. 다만 반응이 매주 줄고 있어, 신상 효과인지 지속 수요인지 3주 더 확인한 뒤 판단하는 것을 권합니다. 타깃은 20대 여성에서 먼저 검증하고, 가격은 지금 단계에서 바꿀 근거가 없습니다.',
+      '기존 비빔면보다 반응이 높지만, 반응이 이어지는지 3주 더 확인한 뒤 판단하세요. 가상 구매 결과라 실제 구매보다 높게 나올 수 있고, 타깃은 20대 여성부터 검증하며 가격은 점검 신호가 없습니다.',
     summary:
-      '3주 동안 조회자 214명 중 71명이 가상 구매해 전환율은 33.2%(95% 구간 27.2%~39.7%)입니다. 구간 하한도 비빔면 기존 상품 평균 22.0%보다 높아 ‘높음’으로 판정했고, 표본은 판정 가능 단계입니다.',
+      '3주 동안 조회자 214명 중 71명이 가상 구매해 전환율은 33.2%(95% 구간 27.2~39.7%)입니다. 구간 하한도 기존 비빔면 평균 22.0%보다 높아 카테고리 대비 반응은 ‘높음’으로 판정됐습니다. 다만 가상 구매라 실제 구매에서는 이보다 낮을 수 있습니다.',
     evidence: [
       { metric: '고유 조회자 수', value: 214, unit: 'count' },
-      { metric: '고유 구매자 수', value: 71, unit: 'count' },
+      { metric: '고유 가상 구매자 수', value: 71, unit: 'count' },
       { metric: '가상 구매 전환율', value: 0.332, unit: 'rate' },
-      { metric: '기존 상품 대비 상대 반응 (배)', value: 1.51, unit: 'times' },
+      { metric: '기존 상품 대비 상대 반응', value: 1.51, unit: 'times' },
       { metric: '다른 테스트 상품 평균 전환율', value: 0.239, unit: 'rate' },
-      { metric: '20대 여성 가상 구매 전환율', value: 0.542, unit: 'rate' },
+      { metric: '20대·여 가상 구매 전환율', value: 0.542, unit: 'rate' },
       { metric: '노출 대비 조회율', value: 0.274, unit: 'rate' },
-      { metric: '가격 평가 ‘비싸다’ 비율 (응답 52명)', value: 0.288, unit: 'rate' },
+      { metric: '카테고리 중앙값 대비 가격 차이', value: 0.083, unit: 'rate' },
     ],
     target:
-      '20대 여성이 핵심 타깃 후보입니다. 조회자 48명 중 54.2%가 구매해 전체의 1.63배이고, 구간 하한 40.3%도 전체 전환율보다 높습니다. 20대 전체(45.1%)도 후보이며, 20대 남성(32.4%)은 전체와 비슷합니다.',
+      '20대 여성이 핵심 타깃 후보입니다. 조회자 48명 중 54.2%가 가상 구매해 전체의 1.63배이고, 구간 하한 40.3%도 전체 전환율보다 높습니다. 20대 전체(45.1%)도 후보라서 20대를 함께 보되, 주별 반응이 이어지는지 확인한 뒤 좁히는 편이 안전합니다.',
     improve:
-      '테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높지만 25~75% 구간 안에 있고 반응도 높습니다. 가격 평가 응답 52명 중 ‘비싸다’는 28.8%로 같은 카테고리 테스트 상품 평균(31.4%)과 비슷합니다. 지금 가격이 선택을 막는다는 신호는 없으므로 가격 조정보다 반응의 지속성 확인이 먼저입니다.',
+      '가격 점검 신호는 없습니다. 테스트 상품 100g당 가격은 942원으로 카테고리 100g당 중앙값 870원보다 8.3% 높고, 카테고리 상품 절반가량이 760~1,010원 사이입니다. 가격보다 반응이 이어지는지 확인하는 것이 먼저입니다.',
     limit:
-      '연령대×성별 10칸 중 조회자 30명 이상은 3칸뿐입니다. 10대·50대+는 소표본이라 결론에 쓰지 않았습니다. 30대 남성(28명)과 40대는 아직 판정할 수 없습니다.',
-    risk: '가상 구매는 실제 결제와 다를 수 있습니다. 주별 전환율이 32.3% → 27.9% → 22.9%로 매주 낮아졌고, 3주차는 기존 상품 평균(22.0%)과 비슷합니다. 구간이 겹쳐 ‘하락’으로 판정하지는 않았지만 신상 효과가 빠지는 중일 수 있습니다.',
+      '연령대×성별 고객군 중 고유 조회자 30명 미만인 곳이 많아 세부 해석에 한계가 있습니다. 10대·50대 이상은 소표본이라 결론에 쓰지 않았고, 30대 남성(28명)과 40대도 아직 판정할 수 없습니다.',
+    risk: '주별 전환율은 32.3%, 27.9%, 22.9%였지만 첫 주와 마지막 주의 95% 구간이 겹쳐 기간 추이는 ‘변화 판정 없음’입니다. 신상 효과가 줄어드는 중인지는 아직 알 수 없어 같은 흐름이 이어지는지 확인이 필요합니다. 가상 구매는 실제 결제와 다를 수 있습니다.',
     next: [
-      '3주 더 수집해 주별 전환율이 기존 평균 아래로 내려가는지 확인',
-      '30·40대 남성 조회자를 각 30명 이상 확보해 타깃 범위 재판정',
-      '노출 대비 조회율이 27.4%에 그친 원인(상품명·대표 이미지) 점검',
+      '3주 더 수집해 주별 전환율이 기존 평균 근처로 내려가는지 확인합니다.',
+      '30·40대 남성 조회자를 각각 30명 이상 모아 타깃 범위를 다시 판정합니다.',
+      '노출 대비 조회율이 27.4%에 그친 원인을 상품명과 대표 이미지를 바꾼 두 버전으로 비교합니다.',
     ],
   },
   checks: {
@@ -68,6 +75,107 @@ export const MOCK_INSIGHT_RESULT: InsightResult = {
   failedAttempts: [{ attempt: 1, reasons: ['금지 표현: 성공을 보장'] }],
   generatedAt: '2026-10-26T00:12:00Z',
 };
+
+/**
+ * AI 인사이트 v2 화면용 첫 상품 가격 위치(Figma 507:4729, ROC-229). 100g당 942원(4,900원 · 520g)이 카테고리 100g당 중앙값 870원보다 8.3% 높다.
+ * 대시보드 목(Figma 116:2052·119:2381의 +9.4% · 4,480원)은 그대로 두고 인사이트 화면 목에서만 덮어쓴다(사용자 결정).
+ */
+const MOCK_INSIGHT_PRICE_POSITION = {
+  diffRate: 0.083,
+  medianPrice: 870,
+  p25Price: 760,
+  p75Price: 1010,
+  unitPrice: 942,
+  amountUnit: 'g',
+} as const;
+
+/** 위 가격 위치에 맞춘 판정 카드 가격 근거(표기는 Figma 119:2381) */
+const MOCK_INSIGHT_PRICE_BASIS = '중앙값 대비 +8.3%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)';
+
+/**
+ * AI 인사이트 화면 목 지표. 대시보드 목 지표(mockProductMetrics)에서 첫 상품의 가격 위치와 판정 카드 가격 근거만 v2 숫자로 바꾼다.
+ * 그 밖의 상품·값은 대시보드 목과 같다.
+ */
+export function mockInsightMetrics(
+  productId: string,
+  period: DashboardPeriod,
+  unit: TrendUnit,
+): ProductMetrics | undefined {
+  const metrics = mockProductMetrics(productId, period, unit);
+  const proposed = metrics?.proposed;
+  if (!metrics || !proposed?.pricePosition || productId !== MOCK_COMPANY_PRODUCTS[0].id) {
+    return metrics;
+  }
+  return {
+    ...metrics,
+    proposed: {
+      ...proposed,
+      pricePosition: { ...MOCK_INSIGHT_PRICE_POSITION },
+      judgements: proposed.judgements?.map((item) =>
+        item.key === 'price' ? { ...item, basis: MOCK_INSIGHT_PRICE_BASIS } : item,
+      ),
+    },
+  };
+}
+
+/**
+ * 생성 기록 목의 "지금"(ROC-229). Figma 507:4691 "2026-10-26 09:12 생성 · 오늘"이 오늘인 시각(한국 시간 10-26 12:00).
+ * 상태 미리보기·테스트가 이 시각을 넘겨 오늘 만든 기록이 있는 화면을 그린다.
+ */
+export const MOCK_INSIGHT_NOW = '2026-10-26T03:00:00Z';
+
+/**
+ * 첫 상품 전체 기간의 생성 기록 3건(최신순): 오늘 1건, 지난날 2건. 명세 미반영·제안 중인 목록 응답 모양이다.
+ * 오늘 기록의 결과는 MOCK_INSIGHT_RESULT이고, 지난 기록은 같은 문장에 실행 ID·생성 시각만 다르다.
+ */
+export const MOCK_INSIGHT_HISTORY: readonly InsightHistoryItem[] = [
+  {
+    id: '6f1c2a90-3d4b-4e8f-9a21-7b5c0d9e8f13',
+    generatedAt: '2026-10-26T00:12:00Z',
+    traceId: 'run-q8w2e5r1t9',
+  },
+  {
+    id: '2b7e4d16-8c3a-4f05-b1d9-5e6a7c8b9d20',
+    generatedAt: '2026-10-25T01:40:00Z',
+    traceId: 'run-p3k8d1m6v2',
+  },
+  {
+    id: '9a3f5c27-1e8d-4b6a-8c04-2d7e9f1a3b46',
+    generatedAt: '2026-10-24T05:05:00Z',
+    traceId: 'run-h7c2x9n4b5',
+  },
+];
+
+/** 오늘 만든 기록이 없는 경우(Figma 517:5036 "지난 기록") */
+export const MOCK_INSIGHT_PAST_HISTORY: readonly InsightHistoryItem[] =
+  MOCK_INSIGHT_HISTORY.slice(1);
+
+/** 생성 기록 한 건의 결과(상세 응답). 문장은 MOCK_INSIGHT_RESULT와 같고 실행 ID·생성 시각만 그 기록 값이다. */
+export function mockHistoryResult(item: InsightHistoryItem): InsightResult {
+  return { ...MOCK_INSIGHT_RESULT, traceId: item.traceId, generatedAt: item.generatedAt };
+}
+
+/**
+ * 목 생성 기록 API(ROC-229). API를 부르지 않는다. 연동 때 같은 모양(InsightHistoryApi)의 실제 API 함수로 바꾼다.
+ * 첫 상품 전체 기간에만 기록이 있고, 그 밖의 조합은 빈 목록이다.
+ */
+export function createMockInsightHistoryApi({
+  items = MOCK_INSIGHT_HISTORY,
+}: { items?: readonly InsightHistoryItem[] } = {}): InsightHistoryApi {
+  return {
+    list: async ({ productId, period }) =>
+      productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === DEFAULT_PERIOD_ID
+        ? [...items]
+        : [],
+    get: async ({ insightId }) => {
+      const item = items.find((record) => record.id === insightId);
+      if (!item) {
+        throw new ApiError({ status: 404, code: 'NOT_FOUND', message: '기록을 찾을 수 없습니다.' });
+      }
+      return mockHistoryResult(item);
+    },
+  };
+}
 
 /** 검사 3번 모두 실패(BE-API §11 FAILED 예) */
 export const MOCK_VALIDATION_FAILED: AiError = {
@@ -135,7 +243,7 @@ export function mockSmallSampleInsightResult(
   ];
   if (baseline?.ratio != null) {
     evidence.push({
-      metric: '기존 상품 대비 상대 반응 (배)',
+      metric: '기존 상품 대비 상대 반응',
       value: baseline.ratio,
       unit: 'times',
     });
@@ -202,7 +310,9 @@ function priceSentence(
   categoryName: string | undefined,
 ): string {
   const direction = price.diffRate > 0 ? '높고' : price.diffRate < 0 ? '낮고' : '같고';
-  const isInRange = testPrice >= price.p25Price && testPrice <= price.p75Price;
+  // 중앙값·25~75% 값은 100g(ml)당이라 구간 안팎은 같은 단위인 테스트 상품 단위 가격으로 본다(없으면 테스트 가격).
+  const comparable = price.unitPrice ?? testPrice;
+  const isInRange = comparable >= price.p25Price && comparable <= price.p75Price;
   const median = `${categoryName ? `${categoryName} ` : ''}중앙값 ${formatPrice(price.medianPrice)}`;
   return `테스트 가격 ${formatPrice(testPrice)}은 ${median}보다 ${formatSignedPercent(price.diffRate)} ${direction} 25~75% 구간 ${isInRange ? '안' : '밖'}에 있습니다.`;
 }
@@ -240,7 +350,10 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
       type: 'insight',
       status: 'COMPLETED',
       traceId,
-      result: mockSmallSampleInsightResult(metrics, traceId, testPrice),
+      result: {
+        ...mockSmallSampleInsightResult(metrics, traceId, testPrice),
+        generatedAt: new Date().toISOString(),
+      },
     };
   }
   if (record.productId === first.id && record.period.id === DEFAULT_PERIOD_ID) {
@@ -249,7 +362,8 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
       type: 'insight',
       status: 'COMPLETED',
       traceId,
-      result: { ...MOCK_INSIGHT_RESULT, traceId },
+      // 새로 만든 결과는 지금 시각에 생성된 것으로 둔다(생성 기록 맨 앞에 들어가 오늘 기록이 된다).
+      result: { ...MOCK_INSIGHT_RESULT, traceId, generatedAt: new Date().toISOString() },
     };
   }
   const base =
