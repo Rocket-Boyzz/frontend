@@ -131,7 +131,7 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
     const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
     const result = mockSmallSampleInsightResult(metrics, 'run-1', 4900);
     expect(result.insight.improve).toBe(
-      '테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+      '테스트 가격 4,900원은 비빔면 중앙값 870원보다 +8.3% 높고 25~75% 구간 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
     );
     expect(result.insight.improve).not.toContain('평균');
   });
@@ -187,10 +187,12 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
     expect(mockSmallSampleInsightResult(metrics, 'run-1', 2500).insight.risk).toBe(later);
   });
 
-  it('첫 상품 판정 카드의 가격 근거는 Figma 119:2381 표기(중앙값 대비·25~75% 구간)다', () => {
-    const cards = mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.judgements ?? [];
+  it('첫 상품 판정 카드의 가격 근거는 Figma 119:2381 표기(중앙값 대비·25~75% 구간)이고 숫자는 가격 위치와 같다', () => {
+    const metrics = mockProductMetrics(FIRST.id, ALL, 'week')!;
+    const cards = metrics.proposed?.judgements ?? [];
+    expect(metrics.proposed?.pricePosition?.diffRate).toBe(0.083);
     expect(cards.find((card) => card.key === 'price')?.basis).toBe(
-      '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
+      '중앙값 대비 +8.3%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
     );
   });
 });

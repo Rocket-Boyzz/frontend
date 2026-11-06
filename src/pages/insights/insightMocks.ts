@@ -21,7 +21,7 @@ import type { InsightJobApi } from './useInsightJob';
 
 /*
  * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 때 지운다.
- * 완료 리포트 문장은 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간)을 따르고, 가격 숫자만 목 지표(100g당 4,900원·중앙값 4,480원)에 맞췄다.
+ * 완료 리포트 문장·숫자는 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간) 그대로다. 목 지표의 첫 상품 가격 위치도 같은 숫자다.
  * 문장은 AIR-008을 지킨다: 적정가 확정·구매력 단정·출시 성공 보장 표현이 없고, 소표본 고객군으로 결론 내리지 않는다.
  */
 
@@ -43,12 +43,12 @@ export const MOCK_INSIGHT_RESULT: InsightResult = {
       { metric: '다른 테스트 상품 평균 전환율', value: 0.239, unit: 'rate' },
       { metric: '20대·여 가상 구매 전환율', value: 0.542, unit: 'rate' },
       { metric: '노출 대비 조회율', value: 0.274, unit: 'rate' },
-      { metric: '카테고리 중앙값 대비 가격 차이', value: 0.094, unit: 'rate' },
+      { metric: '카테고리 중앙값 대비 가격 차이', value: 0.083, unit: 'rate' },
     ],
     target:
       '20대 여성이 핵심 타깃 후보입니다. 조회자 48명 중 54.2%가 가상 구매해 전체의 1.63배이고, 구간 하한 40.3%도 전체 전환율보다 높습니다. 20대 전체(45.1%)도 후보라서 20대를 함께 보되, 주별 반응이 이어지는지 확인한 뒤 좁히는 편이 안전합니다.',
     improve:
-      '가격 점검 신호는 없습니다. 테스트 상품 100g당 가격은 4,900원으로 카테고리 100g당 중앙값 4,480원보다 9.4% 높고, 카테고리 상품 절반가량이 3,900~5,200원 사이입니다. 가격보다 반응이 이어지는지 확인하는 것이 먼저입니다.',
+      '가격 점검 신호는 없습니다. 테스트 상품 100g당 가격은 942원으로 카테고리 100g당 중앙값 870원보다 8.3% 높고, 카테고리 상품 절반가량이 760~1,010원 사이입니다. 가격보다 반응이 이어지는지 확인하는 것이 먼저입니다.',
     limit:
       '연령대×성별 고객군 중 고유 조회자 30명 미만인 곳이 많아 세부 해석에 한계가 있습니다. 10대·50대 이상은 소표본이라 결론에 쓰지 않았고, 30대 남성(28명)과 40대도 아직 판정할 수 없습니다.',
     risk: '주별 전환율은 32.3%, 27.9%, 22.9%였지만 첫 주와 마지막 주의 95% 구간이 겹쳐 기간 추이는 ‘변화 판정 없음’입니다. 신상 효과가 줄어드는 중인지는 아직 알 수 없어 같은 흐름이 이어지는지 확인이 필요합니다. 가상 구매는 실제 결제와 다를 수 있습니다.',
@@ -202,7 +202,9 @@ function priceSentence(
   categoryName: string | undefined,
 ): string {
   const direction = price.diffRate > 0 ? '높고' : price.diffRate < 0 ? '낮고' : '같고';
-  const isInRange = testPrice >= price.p25Price && testPrice <= price.p75Price;
+  // 중앙값·25~75% 값은 100g(ml)당이라 구간 안팎은 같은 단위인 테스트 상품 단위 가격으로 본다(없으면 테스트 가격).
+  const comparable = price.unitPrice ?? testPrice;
+  const isInRange = comparable >= price.p25Price && comparable <= price.p75Price;
   const median = `${categoryName ? `${categoryName} ` : ''}중앙값 ${formatPrice(price.medianPrice)}`;
   return `테스트 가격 ${formatPrice(testPrice)}은 ${median}보다 ${formatSignedPercent(price.diffRate)} ${direction} 25~75% 구간 ${isInRange ? '안' : '밖'}에 있습니다.`;
 }

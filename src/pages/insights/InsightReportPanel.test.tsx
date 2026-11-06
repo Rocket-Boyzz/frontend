@@ -72,7 +72,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     });
     expect(panel.getByRole('button', { name: '만드는 중…' })).toBeDisabled();
     expect(panel.getByText('생성 중')).toBeInTheDocument();
-    expect(panel.getByText('AI가 리포트를 만들고 있어요')).toBeInTheDocument();
+    expect(panel.getByRole('status')).toHaveTextContent('AI가 리포트를 만들고 있어요');
     expect(
       panel.getByText(
         '검사를 통과할 때까지 최대 3번 다시 쓰기 때문에 30초에서 3분쯤 걸릴 수 있어요. 이 화면을 나가도 계속 만들어요.',
@@ -129,7 +129,11 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     const prices = within(panel.getByRole('list', { name: '가격 비교' }));
     expect(prices.getAllByRole('listitem')).toHaveLength(3);
     expect(prices.getByText('카테고리 절반가량')).toBeInTheDocument();
-    expect(prices.getByText('3,900~5,200원')).toBeInTheDocument();
+    // 첫 카드는 100g당 가격, 보조 줄은 테스트 가격(Figma 508:4730)
+    const [unitCard] = prices.getAllByRole('listitem');
+    expect(within(unitCard).getByText('942원')).toBeInTheDocument();
+    expect(within(unitCard).getByText('4,900원')).toBeInTheDocument();
+    expect(prices.getByText('760~1,010원')).toBeInTheDocument();
 
     expect(panel.getByRole('group', { name: /^주별 가상 구매 전환율/ })).toBeInTheDocument();
     expect(panel.getByText('30명 이상 3/10칸')).toBeInTheDocument();

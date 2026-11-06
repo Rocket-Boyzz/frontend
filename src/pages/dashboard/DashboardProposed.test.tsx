@@ -222,9 +222,10 @@ describe('ROC-54 서버 응답 모양의 proposed로 대시보드 카드를 그�
     renderDashboard();
     await screen.findByRole('group', { name: '가상 구매 전환율' });
 
-    expect(card('가격 위치 (중앙값 대비)').getByText('+9.4%')).toBeInTheDocument();
-    expect(card('가격 위치 (중앙값 대비)').getByText('100g당 중앙값 4,480원')).toBeInTheDocument();
-    expect(card('가격 위치 (중앙값 대비)').getByText('25~75% 3,900 ~ 5,200원')).toBeInTheDocument();
+    // 첫 상품 목 가격 위치(100g당 942원·중앙값 870원, ROC-229)
+    expect(card('가격 위치 (중앙값 대비)').getByText('+8.3%')).toBeInTheDocument();
+    expect(card('가격 위치 (중앙값 대비)').getByText('100g당 중앙값 870원')).toBeInTheDocument();
+    expect(card('가격 위치 (중앙값 대비)').getByText('25~75% 760 ~ 1,010원')).toBeInTheDocument();
   });
 
   it('ROC-54: ml 카테고리는 100ml당으로 보이고, 중앙값보다 싼 음수·3배인 큰 값도 부호와 함께 그린다', async () => {
