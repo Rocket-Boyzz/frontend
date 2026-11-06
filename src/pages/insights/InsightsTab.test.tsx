@@ -178,7 +178,7 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
       expect(stats.map((stat) => stat.textContent)).toEqual([
         '가상 구매 전환율33.2%조회자 214명 중 71명',
         '기존 비빔면 대비1.51배기존 평균 22.0%',
-        '20대 전체45.1%조회자 82명',
+        '20대 여성54.2%조회자 48명',
       ]);
       // 순서: 결론 카드 → 판정 카드 → 리포트
       const judgements = screen.getByRole('list', { name: '서버 판정' });

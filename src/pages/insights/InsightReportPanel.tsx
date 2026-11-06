@@ -102,10 +102,13 @@ export function InsightReportPanel({
             height={28}
             className="animate-spin motion-reduce:animate-none"
           />
-          <StateText
-            title="AI가 리포트를 만들고 있어요"
-            body="검사를 통과할 때까지 최대 3번 다시 쓰기 때문에 30초에서 3분쯤 걸릴 수 있어요. 이 화면을 나가도 계속 만들어요."
-          />
+          {/* 화면 읽기 프로그램이 생성 시작을 알리도록 정중한 알림 영역에 둔다. */}
+          <div role="status" className="flex flex-col items-center gap-3">
+            <StateText
+              title="AI가 리포트를 만들고 있어요"
+              body="검사를 통과할 때까지 최대 3번 다시 쓰기 때문에 30초에서 3분쯤 걸릴 수 있어요. 이 화면을 나가도 계속 만들어요."
+            />
+          </div>
           {/* 실행 ID는 생성 중에도 보인다(FR-041, ADR-019). Figma 511:4702에는 자리가 없어 보조 글자로 둔다. */}
           {view.traceId && (
             <p className="text-caption break-all text-cap">실행 ID {view.traceId}</p>

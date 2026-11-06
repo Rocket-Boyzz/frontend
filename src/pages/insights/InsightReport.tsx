@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useId } from 'react';
 import { Button, Notice } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { trendRateAxis } from '../dashboard/chartScale';
+import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatRate } from '../dashboard/dashboardFormat';
 import type { ProductMetrics, Ratio } from '../dashboard/dashboardTypes';
@@ -283,7 +284,7 @@ function PriceCards({ cards }: { cards: InsightStat[] }) {
 /** 5. 표본 미터(Figma 509:4743): 연령대×성별 칸마다 한 칸, 조회자 30명 이상이면 채운다. */
 function SampleMeter({ meter }: { meter: ReturnType<typeof sampleMeter> }) {
   if (!meter) return null;
-  const caption = `30명 이상 ${meter.passed}/${meter.total}칸`;
+  const caption = `${SMALL_SAMPLE_MIN_VIEWERS}명 이상 ${meter.passed}/${meter.total}칸`;
   return (
     <div className="flex flex-col gap-3">
       <div role="img" aria-label={`연령대×성별 고객군 ${caption}`} className="flex gap-1">

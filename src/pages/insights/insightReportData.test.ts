@@ -14,6 +14,7 @@ import {
   segmentLabel,
   splitConclusion,
   targetBars,
+  topKeyTarget,
   weeklyTrend,
 } from './insightReportData';
 
@@ -59,12 +60,9 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
   });
 
   describe('결론 옆 핵심 수치(Figma 507:4868)', () => {
-    it('전환율·기존 카테고리 대비 배수·핵심 타깃 고객군을 보인다', () => {
-      const metrics: ProductMetrics = {
-        ...METRICS,
-        proposed: { ...METRICS.proposed, keyTargetGroups: ['20대·여', '20대'] },
-      };
-      expect(heroStats(metrics)).toEqual([
+    it('전환율·기존 카테고리 대비 배수·핵심 타깃 고객군(전환율이 가장 높은 후보)을 보인다', () => {
+      // 목 지표의 keyTargetGroups는 ['20대', '20대·여'] 순서다. 순서가 아니라 전환율로 고른다.
+      expect(heroStats(METRICS)).toEqual([
         {
           key: 'conversion',
           label: '가상 구매 전환율',
@@ -88,6 +86,38 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
         proposed: { keyTargetGroups: ['없는 고객군'] },
       };
       expect(heroStats(metrics)).toEqual([]);
+    });
+  });
+
+  describe('핵심 타깃 고르기(결론 카드·고객군 막대가 같은 고객군을 가리킨다)', () => {
+    const base: ProductMetrics = {
+      ...METRICS,
+      segments: {
+        ageGroup: [segment('20대', 102, 0.451), segment('30대', 80, 0.451)],
+        gender: [],
+        ageGroupGender: [segment('20대·여', 48, 0.542), segment('40대·남', 0, null)],
+      },
+    };
+    const withTargets = (groups: string[]): ProductMetrics => ({
+      ...base,
+      proposed: { keyTargetGroups: groups },
+    });
+
+    it('후보 중 전환율이 가장 높은 고객군이고, 고객군 막대의 첫 막대(전체 제외)와 같다', () => {
+      const metrics = withTargets(['20대', '20대·여']);
+      expect(topKeyTarget(metrics)?.group).toBe('20대·여');
+      expect(targetBars(metrics).find((bar) => bar.key !== 'overall')?.key).toBe('20대·여');
+    });
+
+    it('전환율이 같으면 서버가 준 후보 순서에서 앞선 고객군이다', () => {
+      expect(topKeyTarget(withTargets(['30대', '20대']))?.group).toBe('30대');
+      expect(topKeyTarget(withTargets(['20대', '30대']))?.group).toBe('20대');
+    });
+
+    it('전환율이 없거나 고객군에 없는 후보는 건너뛰고, 남는 후보가 없으면 없다', () => {
+      expect(topKeyTarget(withTargets(['40대·남', '20대']))?.group).toBe('20대');
+      expect(topKeyTarget(withTargets(['40대·남', '없는 고객군']))).toBeUndefined();
+      expect(topKeyTarget({ ...base, proposed: {} })).toBeUndefined();
     });
   });
 

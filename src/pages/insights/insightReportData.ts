@@ -54,9 +54,28 @@ export interface InsightStat {
   description: string;
 }
 
+/** 핵심 타깃 후보 중 응답 고객군에서 찾았고 전환율이 있는 것(서버가 준 후보 순서 그대로) */
+function keyTargetSegments(metrics: ProductMetrics): (SegmentMetric & { rate: Ratio })[] {
+  return (metrics.proposed?.keyTargetGroups ?? []).flatMap((group) => {
+    const item = findSegment(metrics, group);
+    return item && item.rate !== null ? [{ ...item, rate: item.rate }] : [];
+  });
+}
+
+/**
+ * 대표 핵심 타깃: 후보 중 전환율이 가장 높은 고객군. 같으면 서버가 준 후보 순서에서 앞선 것이다.
+ * 고객군별 막대(targetBars)의 첫 막대(전체 제외)와 같은 고객군이라 결론 카드·2번 항목 차트가 어긋나지 않는다.
+ */
+export function topKeyTarget(metrics: ProductMetrics): SegmentMetric | undefined {
+  return keyTargetSegments(metrics).reduce<(SegmentMetric & { rate: Ratio }) | undefined>(
+    (best, item) => (best === undefined || item.rate > best.rate ? item : best),
+    undefined,
+  );
+}
+
 /**
  * 한 줄 결론 옆 핵심 수치(Figma Insight/Hero Stat 507:141). 값이 없는 수치는 뺀다.
- * 핵심 타깃은 keyTargetGroups의 첫 고객군이다(서버가 준 순서를 그대로 따른다).
+ * 핵심 타깃은 후보 중 전환율이 가장 높은 고객군이다(topKeyTarget).
  */
 export function heroStats(metrics: ProductMetrics): InsightStat[] {
   const stats: InsightStat[] = [];
@@ -78,8 +97,7 @@ export function heroStats(metrics: ProductMetrics): InsightStat[] {
       description: `기존 평균 ${formatRate(baseline.conversionRate)}`,
     });
   }
-  const [targetGroup] = proposed.keyTargetGroups ?? [];
-  const target = targetGroup ? findSegment(metrics, targetGroup) : undefined;
+  const target = topKeyTarget(metrics);
   if (target && target.rate !== null) {
     stats.push({
       key: 'target',
@@ -127,13 +145,13 @@ const MAX_TARGET_BARS = 4;
  * 다른 테스트 상품·기존 평균 막대는 두지 않는다(ROC-214). 핵심 타깃이 없으면 그리지 않는다.
  */
 export function targetBars(metrics: ProductMetrics): RateBar[] {
-  const targets = (metrics.proposed?.keyTargetGroups ?? []).flatMap((group) => {
-    const item = findSegment(metrics, group);
-    return item && item.rate !== null
-      ? [{ key: item.group, label: segmentLabel(item.group), rate: item.rate }]
-      : [];
-  });
+  const targets = keyTargetSegments(metrics).map((item) => ({
+    key: item.group,
+    label: segmentLabel(item.group),
+    rate: item.rate,
+  }));
   if (targets.length === 0 || metrics.conversionRate === null) return [];
+  // 정렬은 안정 정렬이라 전환율이 같으면 후보 순서를 지키고, 전체는 같은 값의 후보 뒤에 온다(topKeyTarget과 같은 규칙).
   return [...targets, { key: 'overall', label: '전체', rate: metrics.conversionRate }]
     .sort((a, b) => b.rate - a.rate)
     .slice(0, MAX_TARGET_BARS);
@@ -192,7 +210,10 @@ function medianDiffText(diffRate: number): string {
   return `중앙값보다 ${formatRate(Math.abs(diffRate))} ${diffRate > 0 ? '높음' : '낮음'}`;
 }
 
-/** 5. 표본 미터(Figma 509:4743): 연령대×성별 칸 중 고유 조회자 30명 이상 칸 수. 칸이 없으면 그리지 않는다. */
+/**
+ * 5. 표본 미터(Figma 509:4743): 연령대×성별 칸 중 고유 조회자 30명 이상 칸 수. 칸이 없으면 그리지 않는다.
+ * 전체 칸 수는 받은 칸 수다. 서버가 조회자 0명 칸까지 연령대×성별 모든 칸(10칸)을 보낸다는 가정이다(지표 정의 4절, 연동 때 확인).
+ */
 export function sampleMeter(
   metrics: ProductMetrics,
 ): { passed: number; total: number } | undefined {
@@ -227,6 +248,7 @@ export function weeklyTrend(
   metrics: ProductMetrics,
 ): { points: WeeklyTrendPoint[]; baseline?: Ratio } | undefined {
   const intervals = metrics.proposed?.trendIntervals ?? [];
+  // 전환율이 없는 주(조회자 0명)는 점을 찍지 않고 건너뛴다. 95% 구간은 전환율이 있는 주 중 첫 주·마지막 주에 붙인다.
   const rated = metrics.trend.filter((point) => point.conversionRate !== null);
   if (rated.length === 0) return undefined;
   const points = rated.map((point, index): WeeklyTrendPoint => {

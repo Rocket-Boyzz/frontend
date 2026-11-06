@@ -90,20 +90,23 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
       try {
         renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
         expect(screen.getByText('AI 인사이트를 불러오는 중')).toBeInTheDocument();
-        const panel = within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' }));
+        // 요청 전·생성 중·완료는 서로 다른 칸이라 단계마다 다시 찾는다(ROC-229).
+        const panel = () => within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+        await screen.findByRole('region', { name: 'AI 인사이트 리포트' });
         // 서버 판정 카드(proposed.judgements)는 서버가 주는 5장(표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향)이다.
         const judgements = within(screen.getByRole('list', { name: '서버 판정' }));
         expect(judgements.getAllByRole('listitem')).toHaveLength(5);
         expect(judgements.getByText('표본 충분도')).toBeInTheDocument();
         expect(screen.queryByRole('group', { name: '추이 단위' })).not.toBeInTheDocument();
 
-        fireEvent.click(panel.getByRole('button', { name: '리포트 만들기' }));
-        expect(panel.getByRole('button', { name: '생성 중…' })).toBeDisabled();
+        fireEvent.click(panel().getByRole('button', { name: '리포트 만들기' }));
+        expect(panel().getByRole('button', { name: '만드는 중…' })).toBeDisabled();
         await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
-        expect(panel.getByText(/^실행 ID run-/)).toBeInTheDocument();
+        expect(panel().getByText(/^실행 ID run-/)).toBeInTheDocument();
         await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
-        expect(panel.getByText('한 줄 결론')).toBeInTheDocument();
-        expect(panel.getByRole('button', { name: '다시 만들기' })).toBeInTheDocument();
+        // 한 줄 결론은 리포트 칸이 아니라 판정 카드 위 카드에 있다(ROC-229).
+        expect(screen.getByRole('region', { name: '한 줄 결론' })).toBeInTheDocument();
+        expect(panel().getByRole('button', { name: '다시 만들기' })).toBeInTheDocument();
 
         // 상품을 바꾸면 그 상품은 아직 요청 전이다
         fireEvent.change(screen.getByLabelText('상품'), {
