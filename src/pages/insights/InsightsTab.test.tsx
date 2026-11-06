@@ -8,11 +8,14 @@ import {
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
 import {
+  MOCK_BUDGET_EXCEEDED,
   MOCK_INSIGHT_HISTORY,
   MOCK_INSIGHT_NOW,
+  MOCK_INSIGHT_PAST_HISTORY,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
   MOCK_RUNNING_TRACE_ID,
+  MOCK_VALIDATION_FAILED,
 } from './insightMocks';
 import { InsightsTab, type InsightsTabProps } from './InsightsTab';
 import type { InsightPanelState } from './insightTypes';
@@ -232,6 +235,72 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
         target: { value: MOCK_INSIGHT_HISTORY[1].id },
       });
       expect(select).toHaveBeenCalledWith(MOCK_INSIGHT_HISTORY[1].id);
+    });
+
+    it('ROC-63 기록이 있는데 새로 만들기가 실패하면 결론 카드·판정 카드·지난 리포트는 그대로 두고 머리 아래에 실패 안내를 보인다', () => {
+      renderTab({
+        now: new Date(MOCK_INSIGHT_NOW),
+        insight: {
+          kind: 'job',
+          job: {
+            jobId: 'job-9',
+            status: 'FAILED',
+            traceId: MOCK_RUNNING_TRACE_ID,
+            error: MOCK_VALIDATION_FAILED,
+          },
+        },
+        history: {
+          ...history,
+          items: MOCK_INSIGHT_PAST_HISTORY,
+          selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
+          status: 'ready',
+          selected: { status: 'ready', result: MOCK_INSIGHT_RESULT },
+        },
+      });
+      expect(screen.getByRole('region', { name: '한 줄 결론' })).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: '서버 판정' })).toBeInTheDocument();
+      const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+      expect(panel.getByLabelText('생성 기록')).toBeInTheDocument();
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+      expect(panel.getAllByRole('heading', { level: 4 })).toHaveLength(6);
+      expect(panel.getByRole('alert')).toHaveTextContent(
+        '새 리포트를 만들지 못했어요. 아래는 지난 리포트예요.',
+      );
+    });
+
+    it('ROC-63 월 예산 상한이어도 지난 리포트를 보이고 안내만 머리 아래에 더한다', () => {
+      renderTab({
+        now: new Date(MOCK_INSIGHT_NOW),
+        insight: { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED },
+        history: {
+          ...history,
+          items: MOCK_INSIGHT_PAST_HISTORY,
+          selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
+          status: 'ready',
+          selected: { status: 'ready', result: MOCK_INSIGHT_RESULT },
+        },
+      });
+      expect(screen.getByRole('region', { name: '한 줄 결론' })).toBeInTheDocument();
+      const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+      expect(panel.getAllByRole('heading', { level: 4 })).toHaveLength(6);
+      expect(panel.getByText(/^리포트 생성을 일시 중단했어요\./)).toBeInTheDocument();
+      expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    });
+
+    it('ROC-63 기록이 하나도 없으면 지금처럼 리포트 칸에 실패 화면을 보인다', () => {
+      renderTab({
+        insight: {
+          kind: 'job',
+          job: { jobId: 'job-9', status: 'FAILED', error: MOCK_VALIDATION_FAILED },
+        },
+        history: { ...history, status: 'ready', items: [], selectedId: undefined },
+      });
+      expect(screen.queryByRole('region', { name: '한 줄 결론' })).not.toBeInTheDocument();
+      const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+      expect(panel.queryByLabelText('생성 기록')).not.toBeInTheDocument();
+      expect(panel.getByRole('alert')).toHaveTextContent('리포트를 만들지 못했어요.');
+      expect(panel.getByRole('alert')).not.toHaveTextContent('아래는 지난 리포트예요');
+      expect(panel.getAllByRole('button', { name: '다시 시도' })).toHaveLength(2);
     });
 
     it('기록을 불러오는 중이면 판정 카드는 두고 리포트 자리만 자리표시다', () => {

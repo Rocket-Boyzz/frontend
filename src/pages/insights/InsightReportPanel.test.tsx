@@ -462,6 +462,199 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     });
   });
 
+  describe('ROC-63 기록이 있는 상품·기간에서 새로 만들기가 실패해도 지난 리포트를 가리지 않는다(Figma 프레임 없음, 122:2965 요소 조합)', () => {
+    const NOW = new Date(MOCK_INSIGHT_NOW);
+    const PAST = {
+      items: MOCK_INSIGHT_PAST_HISTORY,
+      selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
+      onSelect: () => {},
+    };
+    const failure = {
+      kind: 'job' as const,
+      job: {
+        jobId: 'job-9',
+        status: 'FAILED' as const,
+        traceId: MOCK_RUNNING_TRACE_ID,
+        error: MOCK_VALIDATION_FAILED,
+      },
+    };
+    const withFailure = (
+      failed: Extract<InsightPanelState, { kind: 'job' | 'rejected' }>,
+    ): InsightPanelState => ({ kind: 'reportWithFailure', job: COMPLETED.job, failure: failed });
+
+    it('지난 리포트·생성 기록 드롭다운·새로 만들기는 그대로 두고, 실패 안내는 머리 바로 아래에만 보인다', () => {
+      const { panel } = renderPanel(withFailure(failure), { now: NOW, history: PAST });
+      expect(panel.getByLabelText<HTMLSelectElement>('생성 기록').value).toBe(PAST.selectedId);
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+      expect(panel.getAllByRole('heading', { level: 4 })).toHaveLength(6);
+      expect(panel.getByText(/^3주 동안 조회자 214명 중 71명이/)).toBeInTheDocument();
+
+      const alert = panel.getByRole('alert');
+      // 사용자 확정 문구(Figma 없음): 지난 리포트를 보고 있다는 말을 앞에 붙이고 서버 사유를 잇는다.
+      expect(alert).toHaveTextContent(
+        '새 리포트를 만들지 못했어요. 아래는 지난 리포트예요. 3번 시도 모두 검사를 통과하지 못했습니다.',
+      );
+      // 안내는 리포트 안내문(REPORT_NOTICE)·1번 항목보다 앞, 머리(실행 ID 줄)보다 뒤다.
+      const order = (a: Element, b: Element) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(order(panel.getByText('실행 ID run-q8w2e5r1t9'), alert)).toBeTruthy();
+      expect(order(alert, panel.getByText(/^서버 판정을 근거로 쓴 리포트입니다/))).toBeTruthy();
+      expect(order(alert, panel.getByRole('heading', { level: 4, name: /관심도/ }))).toBeTruthy();
+      // 실패 안내는 한 번만 보인다(리포트 칸 위·아래로 나뉘지 않는다).
+      expect(panel.getAllByRole('alert')).toHaveLength(1);
+    });
+
+    it('사유·실행 ID·운영자 알림·판정 카드 문구와 다시 시도·대시보드 링크를 보인다(AC-12)', () => {
+      const { onRetry, panel } = renderPanel(withFailure(failure), {
+        now: NOW,
+        history: PAST,
+      });
+      expect(
+        panel.getByText('실행 ID run-a7k3m9x2p4 — 문의할 때 알려 주세요.'),
+      ).toBeInTheDocument();
+      expect(panel.getByText('운영자에게 실패 알림을 보냈어요.')).toBeInTheDocument();
+      expect(
+        panel.getByText('위 판정 카드와 대시보드 탭의 지표는 그대로 볼 수 있어요.'),
+      ).toBeInTheDocument();
+      expect(panel.getByRole('link', { name: '대시보드에서 지표 보기' })).toHaveAttribute(
+        'href',
+        '/biz/admin?tab=dashboard',
+      );
+      // 머리에는 새로 만들기가 있고 위쪽 다시 시도는 없다. 다시 시도는 안내 아래 한 곳이다.
+      const retry = panel.getByRole('button', { name: '다시 시도' });
+      fireEvent.click(retry);
+      expect(onRetry).toHaveBeenCalledOnce();
+    });
+
+    it('실패한 생성은 저장되지 않으므로 같은 날에도 다시 시도할 수 있다(오늘 기록이 없을 때)', () => {
+      const { onRetry, panel } = renderPanel(withFailure(failure), {
+        now: NOW,
+        history: PAST,
+      });
+      const retry = panel.getByRole('button', { name: '다시 시도' });
+      expect(retry).toBeEnabled();
+      fireEvent.click(retry);
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+    });
+
+    it('오늘 만든 기록이 이미 있으면 새로 만들기와 같이 다시 시도도 막는다(하루 한 번 규칙 그대로)', () => {
+      const { onRetry, panel } = renderPanel(withFailure(failure), {
+        now: NOW,
+        history: {
+          items: MOCK_INSIGHT_HISTORY,
+          selectedId: MOCK_INSIGHT_HISTORY[0].id,
+          onSelect: () => {},
+        },
+      });
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+      const retry = panel.getByRole('button', { name: '다시 시도' });
+      expect(retry).toBeDisabled();
+      fireEvent.click(retry);
+      expect(onRetry).not.toHaveBeenCalled();
+    });
+
+    it('월 예산 상한이면 지난 리포트는 그대로 두고 머리 아래에 일시 중단 안내만 보인다(다시 시도 없음)', () => {
+      const { panel } = renderPanel(
+        withFailure({ kind: 'rejected', error: MOCK_BUDGET_EXCEEDED }),
+        { now: NOW, history: PAST },
+      );
+      expect(panel.getAllByRole('heading', { level: 4 })).toHaveLength(6);
+      expect(panel.getByLabelText('생성 기록')).toBeInTheDocument();
+      expect(panel.getByText(/^리포트 생성을 일시 중단했어요\./)).toBeInTheDocument();
+      expect(panel.getByRole('link', { name: '대시보드에서 지표 보기' })).toBeInTheDocument();
+      expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+    });
+
+    it('실패한 뒤 다른 기록을 고르는 동안(불러오는 중)에도 같은 실패 안내가 남는다', () => {
+      // 불러오는 중에는 리포트 칸(region)이 없어 화면 전체에서 찾는다.
+      const onRetry = vi.fn();
+      renderInRouter(
+        <InsightReportPanel
+          state={{ kind: 'loading', failure }}
+          reportMeta={REPORT_META}
+          onCreate={() => {}}
+          onRetry={onRetry}
+          hasJudgements
+          now={NOW}
+          history={PAST}
+        />,
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('생성 기록을 불러오는 중');
+      // 아래에 지난 리포트가 아직 없어 "아래는 지난 리포트예요."는 뺀다(사용자 확정 문구).
+      const alert = screen.getByRole('alert');
+      expect(alert).toHaveTextContent(
+        '새 리포트를 만들지 못했어요. 3번 시도 모두 검사를 통과하지 못했습니다.',
+      );
+      expect(alert).not.toHaveTextContent('아래는 지난 리포트예요');
+      fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+      expect(onRetry).toHaveBeenCalledOnce();
+    });
+
+    it('실패 없이 불러오는 중이면 자리표시만 보인다(기존 모양)', () => {
+      renderInRouter(
+        <InsightReportPanel
+          state={{ kind: 'loading' }}
+          reportMeta={REPORT_META}
+          onCreate={() => {}}
+          onRetry={() => {}}
+        />,
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('실패한 뒤 고른 기록의 결과를 못 불러와도 머리 아래 실패 안내와 결과 조회 오류가 함께 보인다', () => {
+      const onRetryHistoryDetail = vi.fn();
+      const { onRetry, panel } = renderPanel(
+        {
+          kind: 'detailError',
+          error: { code: 'INTERNAL_ERROR', message: '서버 오류' },
+          failure,
+        },
+        { now: NOW, history: PAST, onRetryHistoryDetail },
+      );
+      expect(panel.getByLabelText('생성 기록')).toBeInTheDocument();
+      const alerts = panel.getAllByRole('alert');
+      expect(alerts).toHaveLength(2);
+      // 결과를 못 불러와 지난 리포트가 보이지 않으므로 "아래는 지난 리포트예요."는 뺀다(사용자 확정 문구).
+      expect(alerts[0]).toHaveTextContent(
+        '새 리포트를 만들지 못했어요. 3번 시도 모두 검사를 통과하지 못했습니다.',
+      );
+      expect(alerts[0]).not.toHaveTextContent('아래는 지난 리포트예요');
+      expect(alerts[1]).toHaveTextContent('리포트를 불러오지 못했어요. 서버 오류');
+      // 안내(머리 아래)가 결과 조회 오류보다 위, 각 다시 시도는 자기 일만 한다.
+      const [failureRetry, detailRetry] = panel.getAllByRole('button', { name: '다시 시도' });
+      fireEvent.click(failureRetry);
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(onRetryHistoryDetail).not.toHaveBeenCalled();
+      fireEvent.click(detailRetry);
+      expect(onRetryHistoryDetail).toHaveBeenCalledOnce();
+    });
+
+    it('판정 카드가 없으면 "위 판정 카드…" 문구를 뺀다', () => {
+      const { panel } = renderPanel(withFailure(failure), {
+        now: NOW,
+        history: PAST,
+        hasJudgements: false,
+      });
+      expect(panel.queryByText(/위 판정 카드/)).not.toBeInTheDocument();
+    });
+
+    it('실패 안내가 없는 완료 리포트에는 안내를 그리지 않는다', () => {
+      const { panel } = renderPanel(COMPLETED, { now: NOW, history: PAST });
+      expect(panel.queryByRole('alert')).not.toBeInTheDocument();
+      expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    });
+
+    it('기록이 없을 때(작업 상태 그대로)는 지금처럼 리포트 칸 전체에 실패 화면을 보인다', () => {
+      const { panel } = renderPanel(failure, { now: NOW });
+      expect(panel.queryByLabelText('생성 기록')).not.toBeInTheDocument();
+      expect(panel.queryByRole('heading', { level: 4 })).not.toBeInTheDocument();
+      expect(panel.getAllByRole('button', { name: '다시 시도' })).toHaveLength(2);
+    });
+  });
+
   describe('소표본(고유 조회자 30명 미만)이어도 만들 수 있고 표본이 적다는 것을 보인다', () => {
     const SMALL_META = { ...REPORT_META, uniqueViewers: 19 };
     const WARNING =
