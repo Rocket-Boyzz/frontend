@@ -6,6 +6,7 @@ import {
   type CartProduct,
   MAX_CART_QUANTITY,
   removeCartItem,
+  removeCartItems,
 } from './cartItems';
 
 /*
@@ -188,6 +189,37 @@ export function setCartItemQuantity(productId: string, quantity: number): void {
 
 export function removeProductFromCart(productId: string): void {
   mutate((items) => ({ items: removeCartItem(items, productId), result: undefined }), undefined);
+}
+
+/** 지금 장바구니 주인(로그인한 소비자 id). 비로그인·기업·운영자면 null. 요청을 보낸 때의 주인을 기억해 두는 데 쓴다. */
+export function getCartOwnerId(): string | null {
+  return syncOwner().owner;
+}
+
+/**
+ * 여러 상품을 한 번에 뺀다(ROC-40: 주문한 상품, 판매가 끝나 주문할 수 없는 상품). 한 번에 저장하고 한 번만 알린다.
+ * 저장하지 못해도 메모리 사본에서는 빠지고 화면은 멈추지 않는다(위 mutate와 같은 규칙, ADR 2026-11-09-local-cart-storage).
+ *
+ * owner를 주면 그 계정의 장바구니에서 뺀다. 주문 요청을 보낸 뒤 응답 전에 로그아웃하거나 다른 소비자가 로그인해도
+ * 응답이 온 시점의 계정 장바구니를 건드리지 않게 하려는 것이다. 지금 계정이 아니면 그 계정의 저장 값만 고치고
+ * 지금 계정의 사본·알림은 그대로 둔다. null이면(요청 때 소비자 로그인이 아니었음) 아무것도 하지 않는다.
+ * 생략하면 지금 계정이다.
+ */
+export function removeProductsFromCart(productIds: readonly string[], owner?: string | null): void {
+  const current = syncOwner().owner;
+  const target = owner === undefined ? current : owner;
+  if (target === null) return;
+  if (target === current) {
+    mutate(
+      (items) => ({ items: removeCartItems(items, productIds), result: undefined }),
+      undefined,
+    );
+    return;
+  }
+  const stored = readStored(target);
+  if (stored === null) return;
+  const next = removeCartItems(stored, productIds);
+  if (next !== stored) writeStored(target, next);
 }
 
 /**

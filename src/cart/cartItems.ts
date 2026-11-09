@@ -71,3 +71,14 @@ export function changeCartQuantity(
 export function removeCartItem(items: readonly CartItem[], productId: string): readonly CartItem[] {
   return items.filter((item) => item.productId !== productId);
 }
+
+/** 주문한 상품처럼 여러 상품의 행을 한꺼번에 뺀다. 뺄 행이 없으면 같은 목록 객체를 돌려준다. */
+export function removeCartItems(
+  items: readonly CartItem[],
+  productIds: readonly string[],
+): readonly CartItem[] {
+  if (productIds.length === 0) return items;
+  const ids = new Set(productIds);
+  const next = items.filter((item) => !ids.has(item.productId));
+  return next.length === items.length ? items : next;
+}

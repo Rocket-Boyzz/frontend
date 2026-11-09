@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
 import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
-import { createVirtualOrder, VIRTUAL_ORDERS_PATH } from './virtualOrders';
+import {
+  createVirtualOrder,
+  getVirtualOrder,
+  getVirtualOrdersPage,
+  VIRTUAL_ORDERS_PATH,
+} from './virtualOrders';
 
 const PRODUCT_ID = '3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42';
 const IDEMPOTENCY_KEY = '0b7c6f4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f';
@@ -109,5 +114,83 @@ describe('가상 주문 API (ROC-34)', () => {
       message: '진열 중이 아닌 상품입니다.',
       requestId: 'req_test',
     });
+  });
+});
+
+describe('가상 주문 목록·상세 API (ROC-40)', () => {
+  it('ROC-40: GET /virtual-orders 에 size=20을 보내고 cursor는 있을 때만 붙인다', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [], nextCursor: null } }));
+
+    await getVirtualOrdersPage();
+    await getVirtualOrdersPage({ cursor: 'abc=' });
+
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([
+      ['GET', '/virtual-orders?size=20'],
+      ['GET', '/virtual-orders?size=20&cursor=abc%3D'],
+    ]);
+  });
+
+  it('ROC-40: 주문 목록은 받은 순서대로 돌려주고 nextCursor가 없으면 null이다', async () => {
+    const second = { ...CREATED_ORDER, id: 'order-2', orderNo: 'VO-20261030-0002' };
+    server = mockApi(() => ({
+      status: 200,
+      data: { items: [second, CREATED_ORDER], nextCursor: 'next-1' },
+    }));
+
+    await expect(getVirtualOrdersPage()).resolves.toEqual({
+      items: [second, CREATED_ORDER],
+      nextCursor: 'next-1',
+    });
+
+    server.restore();
+    server = mockApi(() => ({ status: 200, data: { items: [CREATED_ORDER], nextCursor: null } }));
+    await expect(getVirtualOrdersPage()).resolves.toMatchObject({ nextCursor: null });
+  });
+
+  it.each([
+    ['items가 배열이 아님', { items: null, nextCursor: null }],
+    [
+      '주문 한 건의 모양이 틀림',
+      { items: [{ ...CREATED_ORDER, orderNo: undefined }], nextCursor: null },
+    ],
+    ['본문이 없음', undefined],
+  ])('ROC-40: 목록 응답 모양이 다르면(%s) UNEXPECTED_RESPONSE 오류를 던진다', async (_, data) => {
+    server = mockApi(() => ({ status: 200, data }));
+
+    await expect(getVirtualOrdersPage()).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+      status: 200,
+    });
+  });
+
+  it('ROC-40: 목록 조회의 서버 오류(CONSUMER_ONLY)는 ApiError로 던진다', async () => {
+    server = mockApi(() => ({
+      status: 403,
+      data: errorBody('CONSUMER_ONLY', '소비자만 쓸 수 있어요.'),
+    }));
+
+    await expect(getVirtualOrdersPage()).rejects.toMatchObject({
+      status: 403,
+      code: 'CONSUMER_ONLY',
+    });
+  });
+
+  it('ROC-40: 주문 상세는 GET /virtual-orders/{id} 로 한 건을 돌려준다', async () => {
+    server = mockApi(() => ({ status: 200, data: CREATED_ORDER }));
+
+    await expect(getVirtualOrder(CREATED_ORDER.id)).resolves.toEqual(CREATED_ORDER);
+    expect(server.calls[0]).toMatchObject({
+      method: 'GET',
+      url: `/virtual-orders/${CREATED_ORDER.id}`,
+    });
+  });
+
+  it.each([
+    [404, 'ORDER_NOT_FOUND'],
+    [403, 'FORBIDDEN_ORDER'],
+  ])('ROC-40: 주문 상세의 %i %s 오류를 ApiError로 던진다', async (status, code) => {
+    server = mockApi(() => ({ status, data: errorBody(code, '안내') }));
+
+    await expect(getVirtualOrder(CREATED_ORDER.id)).rejects.toMatchObject({ status, code });
   });
 });

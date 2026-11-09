@@ -2,7 +2,7 @@ import type { CheckoutItem } from '../checkout/checkoutTypes';
 
 /*
  * 장바구니(SCR-008)가 받는 값. 브라우저 저장(localStorage)과 담기 이벤트(cart_add)는 src/cart(ROC-38)가 붙였다.
- * 장바구니 결제 요청(POST /virtual-orders, purchasePath cart)은 ROC-40이 붙인다.
+ * 장바구니 결제 요청(POST /virtual-orders, purchasePath cart)은 src/cart/useCartCheckout(ROC-40)이 보낸다.
  */
 
 /**

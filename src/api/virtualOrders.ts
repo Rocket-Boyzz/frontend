@@ -1,9 +1,11 @@
 import { unexpectedResponseError } from './apiError';
-import { postJson } from './client';
+import { getJson, postJson } from './client';
+import type { CursorPage } from './cursorPages';
 import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
 
 /*
  * 가상 주문 API(백엔드 API 명세 §8, backend VirtualOrderController 기준). 실제 결제·배송은 없다(BR-001).
+ * 목록·상세(GET)는 본인 주문만 돌려주고 주문 당시 스냅샷(상품명·가격·수량)이라 이미지·상품 링크는 없다.
  * 소비자만 부를 수 있다(기업·운영자 403 CONSUMER_ONLY, 탈퇴 계정 403 ACCOUNT_WITHDRAWN).
  * 오류: 400 INVALID_INPUT(details.fields), 400 INVALID_QUANTITY(1~99개), 400 PRODUCT_NOT_LISTED(진열 중이 아님).
  *
@@ -118,3 +120,41 @@ export function createVirtualOrder(
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
   });
 }
+
+/** 주문 목록 한 쪽의 크기. 서버 기본값(20)과 같지만 화면이 정한 값이라 명시해 보낸다(허용 1~100). */
+export const VIRTUAL_ORDERS_PAGE_SIZE = 20;
+
+export type VirtualOrderPage = CursorPage<VirtualOrder>;
+
+function parseVirtualOrderPage(data: unknown, status: number): VirtualOrderPage {
+  if (!isRecord(data) || !Array.isArray(data.items)) throw unexpectedResponseError(status);
+  const items = data.items.map((value) => parseVirtualOrder(value, status));
+  const nextCursor = isNonEmptyString(data.nextCursor) ? data.nextCursor : null;
+  return { items, nextCursor };
+}
+
+/**
+ * 본인 가상 주문 목록 한 쪽. 서버가 정한 순서(createdAt 내림차순) 그대로 돌려준다.
+ * cursor는 이전 응답의 nextCursor이고 첫 쪽은 비운다. nextCursor가 null이면 마지막 쪽이다.
+ */
+export function getVirtualOrdersPage({
+  cursor,
+}: { cursor?: string } = {}): Promise<VirtualOrderPage> {
+  const params = new URLSearchParams({ size: String(VIRTUAL_ORDERS_PAGE_SIZE) });
+  if (cursor) params.set('cursor', cursor);
+  return getJson(`${VIRTUAL_ORDERS_PATH}?${params.toString()}`, parseVirtualOrderPage);
+}
+
+/**
+ * 본인 주문 한 건. 없으면 404 ORDER_NOT_FOUND, 다른 소비자의 주문이면 403 FORBIDDEN_ORDER.
+ * 주문 상세 화면은 화면 흐름도에 없어(주문 내역 카드가 품목을 보여 준다) 아직 화면에서 부르지 않는다.
+ */
+export function getVirtualOrder(orderId: string): Promise<VirtualOrder> {
+  return getJson(`${VIRTUAL_ORDERS_PATH}/${encodeURIComponent(orderId)}`, parseVirtualOrder);
+}
+
+/** 400. 요청한 상품 중 진열 중이 아닌(내려간·없는) 상품이 있다. details.productIds에 그 상품 id가 요청 순서대로 온다(소문자 uuid). */
+export const PRODUCT_NOT_LISTED_CODE = 'PRODUCT_NOT_LISTED';
+
+/** 주문 목록 조회 쿼리 키의 뿌리. 주문이 만들어지면 이 뿌리로 모든 쪽을 무효화한다. 로그아웃하면 캐시와 함께 비운다. */
+export const VIRTUAL_ORDERS_QUERY_KEY = ['virtual-orders'] as const;
