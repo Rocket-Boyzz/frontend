@@ -2,12 +2,14 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createStaticAuthSource } from '../../auth/staticAuthSource';
 import { errorBody } from '../../test/mockApi';
 import { serveCompanyProductsApi } from '../../test/companyProductsApi';
 import {
   createTestQueryClient,
   LOCATION_TEST_ID,
   renderWithRoute,
+  renderWithRouteSource,
   TEST_AUTH_STATES,
 } from '../../test/renderWithRoute';
 import { COMPANY_PRODUCTS_QUERY_KEY } from '../dashboard/useCompanyProducts';
@@ -112,7 +114,9 @@ describe('ROC-48 기업 관리자 페이지의 상품·진열 요청 탭(API 연
     server = serveCompanyProductsApi();
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(COMPANY_PRODUCTS_QUERY_KEY, []);
-    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company, { queryClient });
+    renderWithRouteSource('/biz/admin', createStaticAuthSource(TEST_AUTH_STATES.company), {
+      queryClient,
+    });
     await screen.findByRole('table', { name: '우리 회사 상품 목록' });
     const opener = within(productTable()).getByRole('button', {
       name: `${LISTED.name} 진열 중단`,

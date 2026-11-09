@@ -180,3 +180,48 @@ describe('ROC-47 진열 요청 결과를 모르는 실패 표시(Idempotency-Key
     expect(toSubmitFailure(error).isResultUnknown).toBe(false);
   });
 });
+
+describe('ROC-48 진열 요청 입력 오류를 입력칸 문구로 나누기', () => {
+  it('REQUIRED_FIELD_MISSING·INVALID_INPUT의 details.fields를 칸별 문구와 대표 이미지 문구로 나눈다', () => {
+    for (const code of ['REQUIRED_FIELD_MISSING', 'INVALID_INPUT']) {
+      const failure = toSubmitFailure(
+        apiError(400, code, '입력값을 확인해 주세요.', {
+          fields: [
+            { field: 'name', reason: '상품명을 입력해 주세요.' },
+            { field: 'categoryId', reason: '소분류를 골라 주세요.' },
+            { field: 'keywords[2]', reason: '키워드는 20자 이하여야 해요.' },
+            { field: 'mainProductImageId', reason: '대표 이미지를 올려 주세요.' },
+          ],
+        }),
+      );
+
+      expect(failure.fieldErrors).toEqual({
+        name: '상품명을 입력해 주세요.',
+        subCategoryId: '소분류를 골라 주세요.',
+        keywords: '키워드는 20자 이하여야 해요.',
+      });
+      expect(failure.imageError).toBe('대표 이미지를 올려 주세요.');
+      // 칸에 보여도 화면 위 안내 문구는 그대로 있다(작성 화면이 칸에 보이면 위 안내는 숨긴다).
+      expect(failure.error?.message).toContain('입력값을 확인해 주세요.');
+    }
+  });
+
+  it('칸으로 나눌 수 없는 항목(Idempotency-Key 헤더 등)만 있으면 칸 문구는 비어 있다', () => {
+    const failure = toSubmitFailure(
+      apiError(400, 'INVALID_INPUT', '요청 형식이 올바르지 않습니다.', {
+        fields: [{ field: 'Idempotency-Key', reason: '필수 헤더입니다.' }],
+      }),
+    );
+
+    expect(failure.fieldErrors).toBeUndefined();
+    expect(failure.error?.message).toBe('요청 형식이 올바르지 않습니다.');
+  });
+
+  it('다른 오류 코드는 details.fields가 있어도 칸 문구를 만들지 않는다', () => {
+    const failure = toSubmitFailure(
+      apiError(409, 'CONFLICT', '', { fields: [{ field: 'name', reason: '이유' }] }),
+    );
+
+    expect(failure.fieldErrors).toBeUndefined();
+  });
+});

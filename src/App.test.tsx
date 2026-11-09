@@ -1,7 +1,8 @@
 import { act, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { AuthState } from './auth/types';
 import { ROUTES } from './routes/paths';
+import { serveCompanyProductsApi } from './test/companyProductsApi';
 import { createMutableAuthSource } from './test/createMutableAuthSource';
 import {
   FROM_TEST_ID,
@@ -427,14 +428,22 @@ describe('없는 주소(404)', () => {
 });
 
 describe('상품 생성 도우미 진입', () => {
+  let server: ReturnType<typeof serveCompanyProductsApi> | undefined;
+
+  afterEach(() => {
+    server?.restore();
+    server = undefined;
+  });
+
   it('기업 상단 메뉴와 관리자 페이지 안의 링크가 모두 /biz/create 로 간다', async () => {
+    server = serveCompanyProductsApi();
     renderWithRoute('/biz/admin', company);
 
     const headerLink = within(screen.getByRole('navigation', { name: '기업 메뉴' })).getByRole(
       'link',
       { name: '상품 생성 도우미' },
     );
-    // 목록(목데이터)의 요청 전 상품 "이어서 작성"이 상품 생성 도우미로 간다(ROC-47). 표(데스크톱)와 카드(모바일)에 하나씩 있다.
+    // 목록(가짜 백엔드)의 요청 전 상품 "이어서 작성"이 상품 생성 도우미로 간다(ROC-47). 표(데스크톱)와 카드(모바일)에 하나씩 있다.
     const pageLinks = await within(screen.getByRole('main')).findAllByRole('link', {
       name: '흑임자 두유 라떼 이어서 작성',
     });

@@ -2,7 +2,8 @@ import { type ApiError, getApiErrorMessage, toApiError } from '../../api/apiErro
 import { isResultUnknown } from '../../api/idempotency';
 import { type ContentHit, type ProductCheck, readContentHit } from '../../api/productCheck';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
-import { DRAFT_NOT_FOUND_CODE } from './productDraftErrors';
+import type { ProductCreateErrors } from './productCreateForm';
+import { DRAFT_NOT_FOUND_CODE, toFieldFeedback } from './productDraftErrors';
 
 /*
  * 진열 요청(POST /product-drafts/{id}/submit) 오류를 SCR-020 안내로 나눈다
@@ -18,6 +19,7 @@ import { DRAFT_NOT_FOUND_CODE } from './productDraftErrors';
 
 const CONTENT_CHECK_FAILED_CODE = 'CONTENT_CHECK_FAILED';
 const REQUIRED_FIELD_MISSING_CODE = 'REQUIRED_FIELD_MISSING';
+const INVALID_INPUT_CODE = 'INVALID_INPUT';
 
 /** 서버 message가 비어 있을 때 쓰는 코드별 기본 문구(Figma 없음, 문구는 서버 ADR 메시지를 따라 정했다). */
 const FALLBACK_MESSAGES: Readonly<Record<string, string>> = {
@@ -61,6 +63,13 @@ export interface SubmitFailure {
   error?: LoadError;
   /** 400 CONTENT_CHECK_FAILED의 감지 결과. 최종 미리보기의 금지어 검사를 미통과로 바꾼다. */
   check?: ProductCheck;
+  /**
+   * 400 REQUIRED_FIELD_MISSING·INVALID_INPUT의 details.fields를 입력칸별로 나눈 문구(ROC-48). 입력칸이 보이는 재요청 화면(SCR-022)이 칸에 보인다.
+   * 칸으로 나눌 수 있는 항목이 없으면 없다. error의 화면 위 안내는 그대로 두므로, 칸에 보이는 화면이 위 안내를 숨길지 정한다.
+   */
+  fieldErrors?: ProductCreateErrors;
+  /** 같은 오류 중 대표 이미지(mainProductImageId) 문구. */
+  imageError?: string;
   /** 등록 건이 없다는 오류(404 DRAFT_NOT_FOUND). 다음 저장에서 등록 건을 새로 만들어야 한다. */
   isDraftMissing: boolean;
   /**
@@ -128,8 +137,16 @@ export function toSubmitFailure(error: unknown, now: Date = new Date()): SubmitF
     }
   }
 
+  const isInputError =
+    apiError.code === REQUIRED_FIELD_MISSING_CODE || apiError.code === INVALID_INPUT_CODE;
+  const feedback = isInputError ? toFieldFeedback(apiError) : undefined;
+  const hasFieldFeedback =
+    feedback !== undefined &&
+    (Object.keys(feedback.fieldErrors).length > 0 || feedback.imageError !== undefined);
+
   return {
     error: { message, ...(apiError.requestId && { requestId: apiError.requestId }) },
+    ...(hasFieldFeedback && feedback),
     isDraftMissing,
     isResultUnknown: isResultUnknown(apiError),
   };

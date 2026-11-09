@@ -47,9 +47,12 @@ function toInputField(serverField: string): ProductCreateFieldName | undefined {
   return SERVER_FIELD_TO_INPUT[serverField];
 }
 
-export function toSaveFailure(error: unknown): SaveFailure {
+/** 오류 응답의 details.fields를 입력칸·대표 이미지 문구로 나눈다(REQUIRED_FIELD_MISSING·INVALID_INPUT). 칸으로 나눌 수 없는 항목은 뺀다. */
+export function toFieldFeedback(error: unknown): {
+  fieldErrors: ProductCreateErrors;
+  imageError?: string;
+} {
   const apiError = error instanceof ApiError ? error : undefined;
-  const isDraftMissing = apiError?.code === DRAFT_NOT_FOUND_CODE;
   const fieldErrors: ProductCreateErrors = {};
   let imageError: string | undefined;
 
@@ -62,6 +65,13 @@ export function toSaveFailure(error: unknown): SaveFailure {
     // 같은 칸에 여러 이유가 오면 먼저 온 것을 보인다.
     if (inputField && !fieldErrors[inputField]) fieldErrors[inputField] = reason;
   }
+  return { fieldErrors, ...(imageError !== undefined && { imageError }) };
+}
+
+export function toSaveFailure(error: unknown): SaveFailure {
+  const apiError = error instanceof ApiError ? error : undefined;
+  const isDraftMissing = apiError?.code === DRAFT_NOT_FOUND_CODE;
+  const { fieldErrors, imageError } = toFieldFeedback(error);
 
   const hasFieldFeedback = Object.keys(fieldErrors).length > 0 || imageError !== undefined;
   if (!hasFieldFeedback && apiError?.message) {
