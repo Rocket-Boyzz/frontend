@@ -214,10 +214,12 @@ export function ProductResubmitContainer({ source }: ProductResubmitContainerPro
   const query = useQuery({
     queryKey: productDraftQueryKey(productDraftId),
     queryFn: ({ signal }) => activeSource.loadDetail(productDraftId, signal),
-    // 등록 건 상태는 바뀌므로 화면에 들어올 때마다 새로 받고, 떠나면 버린다.
-    // 재요청이 접수돼 승인 대기가 된 뒤 창 초점으로 다시 받아 완료 카드를 안내로 바꾸지 않게 초점 재조회도 끈다.
+    // 등록 건 상태는 바뀌므로 화면에 들어올 때마다 새로 받고(gcTime 0: 떠나면 버린다), 보는 동안에는 자동으로 다시 받지 않는다.
+    // 재요청이 접수돼 승인 대기가 된 뒤 창 초점·네트워크 재연결로 다시 받으면 완료 카드가 "반려된 상품만…" 안내로 바뀐다.
     gcTime: 0,
+    staleTime: Infinity,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const categoriesQuery = useQuery({
     queryKey: CATEGORIES_QUERY_KEY,

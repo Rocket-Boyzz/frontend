@@ -1,5 +1,10 @@
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  focusManager,
+  onlineManager,
+  QueryClientProvider,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IDEMPOTENCY_KEY_HEADER } from '../../api/idempotency';
@@ -173,6 +178,30 @@ describe('ROC-48 SCR-022 반려 상품 재요청(API 연동)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '새 상품 만들기' }));
     expect(await screen.findByText('상품 생성 도우미 화면')).toBeInTheDocument();
+  });
+
+  it('재요청이 접수된 뒤 창 초점·네트워크 재연결이 있어도 등록 건을 다시 받지 않아 완료 카드가 그대로다', async () => {
+    server = serveCompanyProductsApi();
+    renderResubmit(MOCK_REJECTED_DRAFT_ID);
+    await findForm();
+    pressResubmit();
+    await screen.findByRole('heading', { name: '진열 요청을 보냈어요' });
+    const detailUrl = `/product-drafts/${MOCK_REJECTED_DRAFT_ID}`;
+    const detailCalls = () =>
+      server?.calls.filter((call) => call.method === 'GET' && call.url === detailUrl).length;
+    const before = detailCalls();
+
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(detailCalls()).toBe(before);
+    expect(screen.getByRole('heading', { name: '진열 요청을 보냈어요' })).toBeInTheDocument();
+    expect(screen.queryByText(/반려된 상품만 수정·재요청할 수 있어요/)).not.toBeInTheDocument();
   });
 
   it('입력 검사에 걸리면 저장·재요청을 보내지 않고 해당 칸에 오류를 보인다', async () => {
