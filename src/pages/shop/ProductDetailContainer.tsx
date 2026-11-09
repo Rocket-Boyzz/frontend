@@ -6,6 +6,7 @@ import { getProduct, isProductId, PRODUCT_NOT_FOUND_CODE } from '../../api/produ
 import { createVirtualOrder, type VirtualOrder } from '../../api/virtualOrders';
 import { useAuth } from '../../auth/useAuth';
 import { useCart } from '../../cart/useCart';
+import { ORDER_RESULT_UNKNOWN_MESSAGE } from '../../components/checkout/checkoutMessages';
 import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes';
 import { toLoadError } from '../../components/shop/loadError';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
@@ -50,14 +51,6 @@ function useProductViewEvent(product: ProductDetail | undefined, canSend: boolea
   }, [canSend, product]);
 }
 
-/**
- * 주문 결과를 알 수 없을 때(응답을 받지 못함: 시간 초과·연결 끊김, 또는 게이트웨이 502·503·504) 보이는 문구.
- * 서버가 주문을 이미 저장했을 수 있어 "다시 시도"만 권하면 같은 주문이 두 번 생길 수 있다(ROC-34 브라우저 확인에서 실제로 발생).
- * 백엔드가 Idempotency-Key를 읽기 전(ROC-126)까지의 완화책이다.
- */
-export const ORDER_RESULT_UNKNOWN_MESSAGE =
-  '주문 결과를 확인하지 못했어요. 주문이 이미 접수됐을 수 있으니 주문 내역을 확인한 뒤 다시 시도해 주세요.';
-
 const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
 
 /** 주문 결과를 알 수 없는 실패인지. 응답을 받은 4xx·500은 주문이 저장되지 않았다고 본다. */
@@ -84,6 +77,8 @@ interface BuyNowOrderVariables {
  * 바로 구매 주문(POST /virtual-orders, purchasePath 'direct', ROC-34).
  * - 주문은 다시 보내면 중복될 수 있어 자동으로 재시도하지 않는다(retry: false). 사용자가 결제하기를 다시 누를 때만 보낸다.
  * - Idempotency-Key는 결제 모달을 연 한 번의 주문 시도마다 새로 만들고, 그 시도 안에서 실패 후 다시 누르면 같은 값을 쓴다.
+ *   서버는 같은 키·같은 본문의 재요청에 처음 결과를 돌려주고(backend ADR virtual-order-idempotency), 업무 오류(4xx)·500이면 기록을 롤백한다.
+ *   바로 구매는 본문(상품·수량)이 시도 안에서 바뀌지 않아 키를 그대로 써도 409 CONFLICT가 나지 않는다.
  * - 구매 이벤트(virtual_purchase)는 보내지 않는다. 서버가 주문 저장과 같은 트랜잭션에서 기록한다(공통 ADR-028, 백엔드 ROC-117).
  */
 function useBuyNowOrder() {

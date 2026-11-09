@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RETRY_LATER_MESSAGE } from '../../api/apiError';
-import { ORDER_RESULT_UNKNOWN_MESSAGE } from './ProductDetailContainer';
+import { ORDER_RESULT_UNKNOWN_MESSAGE } from '../../components/checkout/checkoutMessages';
 import App from '../../App';
 import { AuthProvider } from '../../auth/AuthProvider';
 import { clearSession, signIn } from '../../auth/session';
