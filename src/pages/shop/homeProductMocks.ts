@@ -1,9 +1,11 @@
 import type { ProductSummary } from '../../components/shop/productTypes';
+import { HOME_SECTION_SIZE, type HomeSectionTarget } from './homeSections';
 
 /**
- * GET /api/v1/products 응답 항목의 모양에 목 데이터가 속한 분류를 네이버 분류 코드로 붙인 것. 홈은 productType으로 거르지 않는다(FR-023).
- * 분류 id는 환경마다 다를 수 있어 목 상품은 id가 아니라 코드를 들고 있고, 섹션이 실제 분류 id로 찾아 둔 뒤
- * 같은 코드의 상품을 돌려준다(homeProducts.ts). API 연동(ROC-192)에서는 이 목 데이터가 없어진다.
+ * 테스트·개발용 픽스처다. 화면 경로(ConsumerHomeContainer·useHomeSections)는 쓰지 않고 GET /products를 부른다(ROC-192).
+ * 개발 미리보기(pages/dev)와 테스트가 GET /products 응답 모양의 홈 상품을 만들 때 쓴다.
+ * 분류 id는 환경마다 다를 수 있어 목 상품은 id가 아니라 네이버 분류 코드를 들고 있고, 섹션이 실제 분류 id로 찾아 둔 뒤
+ * 같은 코드의 상품을 돌려준다. 홈은 productType으로 거르지 않는다(FR-023).
  */
 export interface HomeProductItem extends Omit<ProductSummary, 'categoryId'> {
   productType: 'upcoming' | 'existing';
@@ -28,7 +30,7 @@ function item(
 }
 
 /**
- * 홈 상품 목 데이터(API 연동은 ROC-192). 섹션 분류(냉동/간편조리식품, 라면/면류)마다 출시 예정과 기존 상품을 섞어 두었고,
+ * 홈 상품 목 데이터. 섹션 분류(냉동/간편조리식품, 라면/면류)마다 출시 예정과 기존 상품을 섞어 두었고,
  * 분류로 거르는지 확인할 수 있게 다른 분류 상품도 넣었다. 일부 이름·가격은 Figma SCR-005(96:5) 예시다.
  * 이미지는 Figma에서 이미지 자리라 비워 둔다.
  */
@@ -109,3 +111,35 @@ export const HOME_PRODUCT_MOCKS: readonly HomeProductItem[] = [
     1500,
   ),
 ];
+
+/**
+ * 섹션 하나에 보여 줄 목 상품. 분류로 거른 앞의 size개이고, 상품의 categoryId는 섹션이 찾은 실제 분류 id다.
+ * 목 상품은 id가 아니라 네이버 분류 코드로 분류를 들고 있어, 환경마다 id가 달라도 섹션에 계속 보인다.
+ */
+export function homeSectionMockProducts(
+  { categoryId, naverCategoryCode }: Pick<HomeSectionTarget, 'categoryId' | 'naverCategoryCode'>,
+  size: number = HOME_SECTION_SIZE,
+): ProductSummary[] {
+  return HOME_PRODUCT_MOCKS.filter((product) => product.naverCategoryCode === naverCategoryCode)
+    .slice(0, size)
+    .map(({ id, name, price, unitLabel, imageUrl }) => ({
+      id,
+      name,
+      price,
+      unitLabel,
+      imageUrl,
+      categoryId,
+    }));
+}
+
+/** GET /products?categoryId=…&size=… 응답 본문 모양의 목 데이터. productType을 포함하고 nextCursor는 없다. */
+export function homeProductsResponse(
+  target: Pick<HomeSectionTarget, 'categoryId' | 'naverCategoryCode'>,
+  size: number = HOME_SECTION_SIZE,
+) {
+  const items = homeSectionMockProducts(target, size).map((product) => ({
+    ...product,
+    productType: HOME_PRODUCT_MOCKS.find((mock) => mock.id === product.id)?.productType,
+  }));
+  return { items, nextCursor: null };
+}

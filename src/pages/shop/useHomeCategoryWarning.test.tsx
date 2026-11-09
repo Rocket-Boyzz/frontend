@@ -33,8 +33,8 @@ describe('findUnresolvedHomeCategories (ROC-36)', () => {
     ]);
   });
 
-  it('ROC-36: 분류 목록이 비어 있으면 배너 5장·섹션 2개가 모두 못 찾은 것이다', () => {
-    expect(findUnresolvedHomeCategories([])).toHaveLength(7);
+  it('ROC-36: 분류 목록이 비어 있으면 배너 5장·섹션 후보 5개가 모두 못 찾은 것이다', () => {
+    expect(findUnresolvedHomeCategories([])).toHaveLength(10);
   });
 });
 

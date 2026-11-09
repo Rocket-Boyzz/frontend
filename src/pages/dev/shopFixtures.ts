@@ -21,8 +21,12 @@ import {
   SHOP_CATEGORY_MOCKS_WITH_CLOSED,
 } from '../shop/categoryMocks';
 import { toHomeBanners } from '../shop/homeBanners';
-import { homeSectionMockProducts } from '../shop/homeProducts';
-import { resolveHomeSectionTargets, type HomeSection } from '../shop/homeSections';
+import { homeSectionMockProducts } from '../shop/homeProductMocks';
+import {
+  HOME_SECTION_DEFINITIONS,
+  resolveHomeSectionTargets,
+  type HomeSection,
+} from '../shop/homeSections';
 // Figma Image/Product Default(47:22) 원본(1186×1326 PNG, 2.1MB)을 가로 1040px JPEG로 줄인 파일. 개발 미리보기에만 쓴다.
 import productDefaultImage from './assets/product-default.jpg';
 
@@ -115,9 +119,15 @@ export const DEV_SHOP_PRODUCTS: readonly ProductSummary[] = [
   TRUFFLE,
 ];
 
+const DEV_HOME_SECTION_CODES: readonly string[] = ['50000026', '50013960'];
+
 /** SCR-005 홈 분류별 섹션(목 데이터와 같은 값). 불러오는 중·오류는 화면 상태 미리보기가 따로 그린다. */
 export const DEV_HOME_SECTIONS: readonly HomeSection[] = resolveHomeSectionTargets(
   SHOP_CATEGORY_MOCKS.items,
+  // 실제 홈은 후보 5개 중 2개를 무작위로 고른다. 미리보기는 모양이 항상 같도록 상품이 4개씩 있는 두 분류로 고정한다.
+  HOME_SECTION_DEFINITIONS.filter(({ naverCategoryCode }) =>
+    DEV_HOME_SECTION_CODES.includes(naverCategoryCode),
+  ),
 ).map((target) => ({ ...target, products: homeSectionMockProducts(target) }));
 
 /** SCR-007 상품 상세(98:268). */

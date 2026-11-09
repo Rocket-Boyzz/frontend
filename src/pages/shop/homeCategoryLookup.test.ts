@@ -82,13 +82,19 @@ describe('홈 배너의 분류 찾기 (ROC-36)', () => {
 });
 
 describe('홈 섹션의 분류 찾기 (ROC-36)', () => {
-  it('ROC-36: 섹션 둘은 냉동/간편조리식품·라면/면류의 실제 분류 id를 가진다', () => {
+  it('ROC-192: 섹션 후보 다섯은 배너와 같은 중분류 5개의 실제 분류 id를 가진다', () => {
     const targets = resolveHomeSectionTargets(ITEMS);
 
     expect(targets.map(({ title, categoryId }) => [title, categoryId])).toEqual([
       ['냉동/간편조리식품', MIDDLE_CATEGORY_IDS.frozenMeal],
+      ['스낵/과자', MIDDLE_CATEGORY_IDS.snack],
       ['라면/면류', MIDDLE_CATEGORY_IDS.noodle],
+      ['밀키트', MIDDLE_CATEGORY_IDS.mealKit],
+      ['아이스크림/빙수', MIDDLE_CATEGORY_IDS.iceCream],
     ]);
+    expect(targets.map((target) => target.naverCategoryCode)).toEqual(
+      HOME_BANNER_DEFINITIONS.map((banner) => banner.naverCategoryCode),
+    );
     expect(targets.map((target) => target.subtitle)).toEqual(
       HOME_SECTION_DEFINITIONS.map((definition) => definition.subtitle),
     );
@@ -97,24 +103,34 @@ describe('홈 섹션의 분류 찾기 (ROC-36)', () => {
   it('ROC-36: id가 다른 환경에서도 같은 코드의 분류를 찾는다', () => {
     const targets = resolveHomeSectionTargets(withShiftedIds(ITEMS, 1000));
 
-    expect(targets.map((target) => target.categoryId)).toEqual([
-      MIDDLE_CATEGORY_IDS.frozenMeal + 1000,
-      MIDDLE_CATEGORY_IDS.noodle + 1000,
-    ]);
+    expect(targets.map((target) => target.categoryId)).toEqual(
+      Object.values(MIDDLE_CATEGORY_IDS).map((id) => id + 1000),
+    );
   });
 
   it('ROC-36: 코드를 찾지 못했거나 준비 중인 섹션은 빼고, 목록이 없으면 섹션도 없다', () => {
     const withoutFrozen = ITEMS.filter((item) => item.naverCategoryCode !== '50000026');
 
     expect(resolveHomeSectionTargets(withoutFrozen).map((target) => target.title)).toEqual([
+      '스낵/과자',
       '라면/면류',
+      '밀키트',
+      '아이스크림/빙수',
     ]);
     expect(
       resolveHomeSectionTargets(close(ITEMS, MIDDLE_CATEGORY_IDS.noodle)).map(
         (target) => target.title,
       ),
-    ).toEqual(['냉동/간편조리식품']);
+    ).toEqual(['냉동/간편조리식품', '스낵/과자', '밀키트', '아이스크림/빙수']);
     expect(resolveHomeSectionTargets([])).toEqual([]);
+  });
+
+  it('ROC-192: 넘긴 후보 순서를 그대로 따른다(섞은 후보의 순서가 섹션 순서가 된다)', () => {
+    const reversed = [...HOME_SECTION_DEFINITIONS].reverse();
+
+    expect(resolveHomeSectionTargets(ITEMS, reversed).map((target) => target.title)).toEqual(
+      reversed.map((definition) => definition.title),
+    );
   });
 });
 
@@ -132,9 +148,10 @@ describe('홈 배너·섹션은 중분류만 가리킨다 (ROC-36 검토 반영)
         '라면/면류 둘러보기',
       );
       expect(toHomeBanners(items)).toHaveLength(4);
-      expect(resolveHomeSectionTargets(items).map((target) => target.title)).toEqual([
-        '냉동/간편조리식품',
-      ]);
+      expect(resolveHomeSectionTargets(items).map((target) => target.title)).not.toContain(
+        '라면/면류',
+      );
+      expect(resolveHomeSectionTargets(items)).toHaveLength(4);
     }
   });
 });

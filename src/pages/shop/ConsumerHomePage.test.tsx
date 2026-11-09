@@ -101,4 +101,45 @@ describe('ConsumerHomePage(SCR-005)', () => {
     renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 0)]} />);
     expect(screen.getByRole('heading', { name: '아직 진열된 상품이 없어요' })).toBeInTheDocument();
   });
+
+  it('ROC-192: 아직 받지 못한 섹션은 숨기지 않고 그 자리에 섹션 자리표시를 그린다(오류 안내 없음)', () => {
+    const loading: HomeSection = { ...makeSection(1, '나분류', 0), isLoading: true };
+    renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 2), loading]} />);
+
+    expect(screen.getByRole('region', { name: '가분류' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '나분류' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('나분류 상품을 불러오는 중');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: '아직 진열된 상품이 없어요' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('ROC-192: 상품이 0개로 받은 섹션과 받는 중인 섹션이 함께 있으면 비었다고 하지 않는다. 받는 중인 섹션이 없고 모두 0개일 때만 빈 결과 안내를 보인다', () => {
+    const loading: HomeSection = { ...makeSection(1, '나분류', 0), isLoading: true };
+    const { unmount } = renderInRouter(
+      <ConsumerHomePage sections={[makeSection(4, '가분류', 0), loading]} />,
+    );
+    expect(
+      screen.queryByRole('heading', { name: '아직 진열된 상품이 없어요' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('나분류 상품을 불러오는 중');
+    unmount();
+
+    renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 0)]} />);
+    expect(screen.getByRole('heading', { name: '아직 진열된 상품이 없어요' })).toBeInTheDocument();
+  });
+
+  it('ROC-192: 모바일은 섹션마다 앞의 2개만 보이지만 4개 모두 DOM에 그리고 뒤의 2개만 CSS로 숨긴다', () => {
+    renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 4)]} />);
+
+    const cards = within(screen.getByRole('region', { name: '가분류' })).getAllByRole('listitem');
+    expect(cards).toHaveLength(HOME_SECTION_SIZE);
+    expect(cards.map((card) => card.className.includes('max-xl:hidden'))).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+  });
 });

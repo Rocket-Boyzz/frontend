@@ -11,7 +11,6 @@ import {
   TEST_AUTH_STATES,
 } from '../../test/renderWithRoute';
 import { SHOP_CATEGORY_MOCKS } from './categoryMocks';
-import { HOME_SECTION_DEFINITIONS } from './homeSections';
 
 /*
  * ROC-76 장보기 목록(SCR-006) 노출 이벤트 연결. 전송·재시도·임시 큐는 src/events의 단위 테스트가 확인하므로,
@@ -177,17 +176,6 @@ describe('장보기 목록 노출 이벤트 (ROC-76)', () => {
 
     renderWithRoute('/shop', TEST_AUTH_STATES.operator);
     await screen.findByRole('link', { name: /상품 p-1/ });
-
-    expect(track).not.toHaveBeenCalled();
-  });
-});
-
-describe('소비자 홈 노출 이벤트는 아직 연결하지 않는다 (ROC-76, ROC-192 뒤에 연결)', () => {
-  it('ROC-76: 홈은 목 데이터라 가짜 상품 id로 impression을 보내지 않는다', async () => {
-    server = mockApi(() => ({ status: 500, data: errorBody('UNEXPECTED', '부르면 안 되는 요청') }));
-
-    renderWithRoute('/home', TEST_AUTH_STATES.consumerComplete);
-    await screen.findByRole('region', { name: HOME_SECTION_DEFINITIONS[0].title });
 
     expect(track).not.toHaveBeenCalled();
   });
