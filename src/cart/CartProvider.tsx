@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react';
+import { useLocation } from 'react-router';
 import { CartModal } from '../components/cart/CartModal';
 import { trackEvent } from '../events/trackEvent';
 import type { CartProduct } from './cartItems';
@@ -15,6 +16,14 @@ import { useCartItems } from './useCart';
 export function CartProvider({ children }: { children: ReactNode }) {
   const items = useCartItems();
   const [isOpen, setIsOpen] = useState(false);
+  // 같은 레이아웃 안의 이동(장보기 ↔ 상세, 뒤로 가기)은 이 컴포넌트를 다시 만들지 않아 state가 남는다.
+  // 모달은 연 화면에 속하므로 주소(location.key)가 바뀌면 닫는다. 렌더 중에 맞추면 닫힌 모달이 한 번도 그려지지 않는다.
+  const { key: locationKey } = useLocation();
+  const [openedLocationKey, setOpenedLocationKey] = useState(locationKey);
+  if (openedLocationKey !== locationKey) {
+    setOpenedLocationKey(locationKey);
+    setIsOpen(false);
+  }
 
   const controls = useMemo<CartControls>(
     () => ({

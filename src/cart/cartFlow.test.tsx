@@ -1,10 +1,15 @@
-import { type QueryClient } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import App from '../App';
+import { AuthProvider } from '../auth/AuthProvider';
+import { CATEGORIES_QUERY_KEY } from '../api/categories';
 import { clearSession, signIn } from '../auth/session';
 import { createStaticAuthSource } from '../auth/staticAuthSource';
 import type { AuthState } from '../auth/types';
 import { resetEventTrackerForTest } from '../events/trackEvent';
+import { SHOP_CATEGORY_MOCKS } from '../pages/shop/categoryMocks';
 import { productDetailQueryKey } from '../pages/shop/productQueryKeys';
 import { makeAccessToken } from '../test/accessTokens';
 import { mockApi, type MockApiCall } from '../test/mockApi';
@@ -66,6 +71,33 @@ function renderDetail(authState: AuthState = TEST_AUTH_STATES.consumerComplete) 
   const queryClient: QueryClient = createTestQueryClient();
   queryClient.setQueryData(productDetailQueryKey(PRODUCT_ID), DETAIL);
   return renderWithRouteSource(DETAIL_PATH, createStaticAuthSource(authState), { queryClient });
+}
+
+/** 열린 장바구니 모달을 둔 채 앱 안에서 주소를 바꾸는 버튼(모달 밖 조작을 흉내 낸다). */
+function NavigateButton({ to }: { to: string }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(to)}>
+      {`이동 ${to}`}
+    </button>
+  );
+}
+
+function renderNavigableDetail(extraPath: string) {
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(productDetailQueryKey(PRODUCT_ID), DETAIL);
+  queryClient.setQueryData(CATEGORIES_QUERY_KEY, SHOP_CATEGORY_MOCKS);
+  const source = createStaticAuthSource(TEST_AUTH_STATES.consumerComplete);
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider source={source}>
+        <MemoryRouter initialEntries={[DETAIL_PATH]}>
+          <App />
+          <NavigateButton to={extraPath} />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
 }
 
 function sentEvents(calls: MockApiCall[]) {
@@ -243,5 +275,39 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     expect(screen.queryByRole('button', { name: '장바구니 담기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '장바구니' })).not.toBeInTheDocument();
     expect(window.localStorage.length).toBe(0);
+  });
+
+  it('ROC-38: 98개에서 3개를 담으면 99로 맞춰지고 cart_add 는 1건이며, 99개에서 다시 담아도 늘지 않아 더 보내지 않는다', async () => {
+    const { calls } = serve();
+    signInSessionAs('consumer-1');
+    window.localStorage.setItem(CART_KEY, JSON.stringify([cartRow(98)]));
+    renderDetail();
+
+    clickIncrease();
+    clickIncrease();
+    clickAddToCart();
+
+    expect(within(cartDialog()).getByRole('group', { name: QUANTITY_GROUP })).toHaveTextContent(
+      '99',
+    );
+    expect(storedCart()).toEqual([cartRow(99)]);
+    fireEvent.click(within(cartDialog()).getByRole('button', { name: '닫기' }));
+    clickAddToCart();
+
+    expect(storedCart()).toEqual([cartRow(99)]);
+    await waitFor(() => expect(sentEvents(calls).length).toBeGreaterThan(0));
+    expect(cartAddEvents(calls)).toHaveLength(1);
+  });
+
+  it('ROC-38: 장바구니 모달을 연 채 다른 소비자 화면으로 이동하면 모달이 닫힌다', async () => {
+    serve();
+    signInSessionAs('consumer-1');
+    renderNavigableDetail('/shop');
+    clickAddToCart();
+    expect(cartDialog()).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '이동 /shop' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '장바구니' })).toBeNull());
   });
 });
