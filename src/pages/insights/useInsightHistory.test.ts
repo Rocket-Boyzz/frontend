@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
 import { MOCK_INSIGHT_RESULT } from './insightMocks';
-import type { InsightHistoryItem, InsightResult } from './insightTypes';
+import type { InsightHistoryItem, InsightHistoryList, InsightResult } from './insightTypes';
 import { type InsightHistoryApi, useInsightHistory } from './useInsightHistory';
 
 const ALL: DashboardPeriod = { id: 'all', from: '2026-10-05', to: '2026-10-25' };
@@ -32,9 +32,10 @@ function resultOf(item: InsightHistoryItem): InsightResult {
 function fakeApi(lists: Record<string, InsightHistoryItem[]>) {
   const all = Object.values(lists).flat();
   const api = {
-    list: vi.fn(async ({ productId, period }: { productId: string; period: DashboardPeriod }) => [
-      ...(lists[`${productId}|${period.id}`] ?? []),
-    ]),
+    list: vi.fn(async ({ productId, period }: { productId: string; period: DashboardPeriod }) => ({
+      items: [...(lists[`${productId}|${period.id}`] ?? [])],
+      canCreateToday: true,
+    })),
     get: vi.fn(async ({ insightId }: { productId: string; insightId: string }) => {
       const item = all.find((record) => record.id === insightId);
       if (!item) throw new ApiError({ status: 404, code: 'NOT_FOUND', message: '없음' });
@@ -171,7 +172,10 @@ describe('ROC-229 생성 기록(useInsightHistory)', () => {
     let resolveList: (items: InsightHistoryItem[]) => void = () => {};
     const api = fakeApi({});
     api.list.mockImplementationOnce(
-      () => new Promise<InsightHistoryItem[]>((resolve) => (resolveList = resolve)),
+      () =>
+        new Promise<InsightHistoryList>(
+          (resolve) => (resolveList = (items) => resolve({ items, canCreateToday: true })),
+        ),
     );
     const { result } = renderHook(() => useInsightHistory(api, 'p1', ALL));
     act(() => result.current.add({ productId: 'p1', period: ALL }, NEW, resultOf(NEW)));

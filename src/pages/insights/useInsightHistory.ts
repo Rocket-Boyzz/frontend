@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
-import type { AiError, InsightHistoryItem, InsightResult } from './insightTypes';
+import type {
+  AiError,
+  InsightHistoryItem,
+  InsightHistoryList,
+  InsightResult,
+} from './insightTypes';
 import { jobKey, toAiError } from './useInsightJob';
 
 /**
- * 생성 기록 조회(ROC-229). 명세 미반영·제안 중, backend 작업 등록 후 확정.
- * 지금은 목(createMockInsightHistoryApi)을 넘기고, 연동 때 이 모양의 실제 API 함수로 바꾼다.
+ * 생성 기록 조회(ROC-229 화면, ROC-62 연동). 실제 API는 api/insights.ts(insightHistoryApi), 목은 insightMocks.ts(createMockInsightHistoryApi, 테스트·미리보기용).
  */
 export interface InsightHistoryApi {
-  /** 제안: GET /api/v1/company/products/{productId}/insights?from&to. 고른 기간의 기록만 */
-  list: (request: { productId: string; period: DashboardPeriod }) => Promise<InsightHistoryItem[]>;
-  /** 제안: GET /api/v1/company/products/{productId}/insights/{insightId}. 작업 조회 result와 같은 모양 */
+  /** GET /api/v1/company/products/{productId}/insights?from&to. 고른 기간의 완료 리포트만(최신순). canCreateToday·regenerableAt은 ROC-222가 쓴다. */
+  list: (request: { productId: string; period: DashboardPeriod }) => Promise<InsightHistoryList>;
+  /** GET /api/v1/company/products/{productId}/insights/{insightId}. 작업 조회 result와 같은 모양 */
   get: (request: { productId: string; insightId: string }) => Promise<InsightResult>;
 }
 
@@ -111,7 +115,7 @@ export function useInsightHistory(
       listRunsRef.current.set(targetKey, runId);
       const isStale = () => !isMountedRef.current || listRunsRef.current.get(targetKey) !== runId;
       api.list({ productId: targetProductId, period: targetPeriod }).then(
-        (received) => {
+        ({ items: received }) => {
           if (isStale()) return;
           // 응답을 기다리는 사이 새로 만든 기록(add)이 있으면 응답에 없어도 남긴다.
           const added = addedRef.current.get(targetKey) ?? [];

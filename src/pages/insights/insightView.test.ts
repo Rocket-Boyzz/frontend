@@ -290,3 +290,59 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
     });
   });
 });
+
+describe('ROC-62 실제 응답 모양: 실행 ID·생성 시각은 결과 안이 아니라 작업 응답·기록에 있다', () => {
+  const { traceId: _traceId, generatedAt: _generatedAt, ...REAL_RESULT } = MOCK_INSIGHT_RESULT;
+  void _traceId;
+  void _generatedAt;
+
+  it('완료 작업 응답 최상위의 traceId·generatedAt을 리포트 결과에 채운다', () => {
+    const view = insightViewOf(
+      {
+        kind: 'job',
+        job: {
+          jobId: 'job-1',
+          status: 'COMPLETED',
+          traceId: 'run-top',
+          generatedAt: '2026-10-26T00:12:00Z',
+          result: REAL_RESULT,
+        },
+      },
+      true,
+    );
+    expect(view).toMatchObject({
+      kind: 'report',
+      result: { traceId: 'run-top', generatedAt: '2026-10-26T00:12:00Z' },
+    });
+  });
+
+  it('결과 안에 이미 있는 값(이전 모양)은 그대로 둔다', () => {
+    const view = insightViewOf(
+      {
+        kind: 'job',
+        job: {
+          jobId: 'job-1',
+          status: 'COMPLETED',
+          traceId: 'run-top',
+          result: { ...REAL_RESULT, traceId: 'run-inside' },
+        },
+      },
+      true,
+    );
+    expect(view).toMatchObject({ kind: 'report', result: { traceId: 'run-inside' } });
+  });
+
+  it('고른 기록의 상세 결과에는 목록 기록의 traceId·generatedAt을 채운다', () => {
+    const panel = resolveInsightPanelState(IDLE, {
+      ...READY,
+      selected: { status: 'ready', result: REAL_RESULT },
+    });
+    expect(panel).toMatchObject({
+      kind: 'job',
+      job: {
+        traceId: LATEST.traceId,
+        result: { traceId: LATEST.traceId, generatedAt: LATEST.generatedAt },
+      },
+    });
+  });
+});

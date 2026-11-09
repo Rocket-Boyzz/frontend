@@ -51,6 +51,8 @@ describe('ROC-61 AI 인사이트 표기', () => {
 
   it('생성 시각은 Asia/Seoul "YYYY-MM-DD HH:mm"이다', () => {
     expect(formatGeneratedAt('2026-10-26T00:12:00Z')).toBe('2026-10-26 09:12');
+    // 서버는 생성 시각에 마이크로초(6자리)를 붙여 보낸다.
+    expect(formatGeneratedAt('2026-11-09T07:24:55.114348Z')).toBe('2026-11-09 16:24');
   });
 
   it('통과한 검사 이름을 Figma 푸터 순서로 보인다', () => {
@@ -63,7 +65,7 @@ describe('ROC-61 AI 인사이트 표기', () => {
     ]);
     const { judgement: _omit, ...withoutJudgement } = ALL_PASS;
     void _omit;
-    expect(passedCheckLabels(withoutJudgement)).toHaveLength(4);
+    expect(passedCheckLabels(withoutJudgement as InsightChecks)).toHaveLength(4);
   });
 
   it('검사를 하나라도 통과하지 못하면 인사이트를 그리지 않는다(AIR-006)', () => {
@@ -74,7 +76,7 @@ describe('ROC-61 AI 인사이트 표기', () => {
     );
   });
 
-  it('필수 검사 4개(schema·numbers·bannedPhrases·smallSample)가 모두 pass일 때만 통과다. 빠졌거나 checks가 없으면 미통과', () => {
+  it('ROC-62 검사 5개(schema·numbers·bannedPhrases·smallSample·judgement)가 모두 pass일 때만 통과다(ADR-017). 빠졌거나 checks가 없으면 미통과', () => {
     const base = { checks: ALL_PASS } as InsightResult;
     const { smallSample: _small, ...withoutSmallSample } = ALL_PASS;
     void _small;
@@ -83,10 +85,10 @@ describe('ROC-61 AI 인사이트 표기', () => {
     expect(isInsightVerified({ ...base, checks: undefined } as unknown as InsightResult)).toBe(
       false,
     );
-    // 판정 일치(judgement)는 명세에 없는 선택 검사라 없어도 통과로 본다.
-    const { judgement: _judgement, ...required } = ALL_PASS;
+    // 판정 일치(judgement)도 ai가 항상 내는 검사라 없으면 미통과로 본다.
+    const { judgement: _judgement, ...withoutJudgement } = ALL_PASS;
     void _judgement;
-    expect(isInsightVerified({ ...base, checks: required })).toBe(true);
+    expect(isInsightVerified({ ...base, checks: withoutJudgement as InsightChecks })).toBe(false);
     expect(isInsightVerified({ ...base, checks: { ...ALL_PASS, judgement: 'fail' } })).toBe(false);
   });
 

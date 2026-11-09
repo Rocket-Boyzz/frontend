@@ -1,9 +1,10 @@
 /*
- * AI 인사이트 작업 응답 모양(ROC-61). 연동(ROC-62)은 하지 않고 목으로 상태만 흉내 내지만, 타입은 응답 형식을 따른다.
- * - 접수: POST(인사이트 요청) → 202 { jobId, type: "insight", status, statusUrl } (ADR-013)
+ * AI 인사이트 작업 응답 모양(ROC-61, 연동 ROC-62). 타입은 backend·ai 실제 구현과 공통 ADR-061(제안)을 따른다.
+ * - 접수: POST /company/products/{productId}/insights → 202 { jobId, type: "insight", status, statusUrl, regenerableAt? } (ADR-013)
  * - 조회: GET /api/v1/ai-jobs/{jobId}를 2초 간격으로 부른다. 상태는 CREATED·RUNNING·COMPLETED·FAILED(WAITING 없음).
- * - 완료 result는 BE-API §11 초안 + ADR-030(제안) 항목 이름. 명세에 없는 새 필드는 공통 ADR-037(제안, 2026-11-03)로 제안 중이다.
- *   검사를 모두 통과한 인사이트만 그린다(AIR-006).
+ * - 완료 result는 ai가 내는 { attempts, insight, checks, failedAttempts }다. 생성 시각·실행 ID·기록 ID·다시 만들 수 있는 시각은
+ *   result 안이 아니라 작업 응답 최상위에 있다. 이전 모양(result 안의 traceId·generatedAt, evidence의 unit)이 와도 읽을 수 있게 선택 필드로 남겼다.
+ *   검사를 모두 통과한 인사이트만 그린다(AIR-006, ADR-017).
  */
 
 export type AiJobStatus = 'CREATED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
@@ -14,14 +15,23 @@ export interface AiJobAccepted {
   type: 'insight';
   status: AiJobStatus;
   statusUrl: string;
+  /** 같은 날 완료 결과를 다시 쓴 응답(status가 COMPLETED)에만 있다. 새로 만들 수 있는 시각(다음 KST 자정, ISO UTC). */
+  regenerableAt?: string;
 }
 
 /**
- * AI 오류 코드. 명세서가 제안한 이름이고, 모르는 코드는 일반 실패로 그린다.
- * NO_DATA(422)·AI_BUDGET_EXCEEDED(503)는 접수 응답에서 바로 오고, 나머지는 작업 조회 응답의 error로 온다.
+ * AI 오류 코드. 모르는 코드는 일반 실패로 그린다.
+ * - 작업 조회의 실패(error): NO_DATA(표본 부족)와 INSIGHT_FAILED(그 외 전부) 두 가지다(backend ROC-213).
+ *   INSIGHT_VALIDATION_FAILED·AI_UNAVAILABLE은 이전 코드라 와도 일반 실패로 처리한다.
+ * - 접수 응답의 오류: NO_DATA(422)·AI_BUDGET_EXCEEDED(503) 등. 접수 오류 코드 전체는 api/insights.ts에 적었다.
  */
 export type InsightErrorCode =
-  'INSIGHT_VALIDATION_FAILED' | 'AI_UNAVAILABLE' | 'AI_BUDGET_EXCEEDED' | 'NO_DATA' | (string & {});
+  | 'INSIGHT_FAILED'
+  | 'NO_DATA'
+  | 'AI_BUDGET_EXCEEDED'
+  | 'INSIGHT_VALIDATION_FAILED'
+  | 'AI_UNAVAILABLE'
+  | (string & {});
 
 /** 공통 오류 형식의 error(api-convention). details.traceId가 화면의 '실행 ID'다. */
 export interface AiError {
@@ -31,15 +41,18 @@ export interface AiError {
   details?: { traceId?: string; attempts?: number };
 }
 
-/** 근거 지표 값의 단위. count 개수, rate 0~1 비율, times 배수. */
+/** (이전 모양) 근거 지표 값의 단위. count 개수, rate 0~1 비율, times 배수. */
 export type InsightEvidenceUnit = 'count' | 'rate' | 'times';
 
-/** 근거 지표 한 줄. 화면 표기는 unit으로 정한다(insightFormat). */
+/**
+ * 근거 지표 한 줄. ai는 { metric, value }만 내고 단위는 지표 이름 끝에 있다: (%)·(원)·(배)·(%p), 없으면 개수.
+ * 비율은 퍼센트 값이다(17.7 = 17.7%). 값 표기는 ROC-219가 이 규칙으로 바꾼다.
+ */
 export interface InsightEvidence {
   metric: string;
   value: number;
   /**
-   * 값 단위. 명세 미반영·제안 중(ADR-037 제안, 2026-11-03). §11은 value 숫자만 있다.
+   * (이전 모양) 값 단위. 지금 ai는 보내지 않는다(ADR-061 제안). 와도 깨지지 않게 읽는다.
    * 없거나 모르는 값이면 화면은 숫자를 그대로 보이고 단위를 추측하지 않는다.
    */
   unit?: InsightEvidenceUnit;
@@ -70,24 +83,39 @@ export interface Insight {
 
 export type InsightCheckResult = 'pass' | 'fail';
 
-/** 출력 검사 결과(§11). 앞의 4개가 명세의 필수 검사다. */
+/** 출력 검사 결과. ai가 5개를 모두 내고, 모두 pass인 결과만 보인다(ADR-017). */
 export interface InsightChecks {
   schema: InsightCheckResult;
   numbers: InsightCheckResult;
   bannedPhrases: InsightCheckResult;
   smallSample: InsightCheckResult;
-  /** Figma 푸터의 "판정 일치". 명세 미반영·제안 중(ADR-037 제안)이라 선택이다. */
-  judgement?: InsightCheckResult;
+  /** Figma 푸터의 "판정 일치" */
+  judgement: InsightCheckResult;
 }
 
-/** 완료 result(BE-API §11 초안) */
+/**
+ * 어느 섹션에 그래프를 그릴지(ADR-061 제안). ai는 아직 내지 않는다(ROC-210). 렌더링은 ROC-219 범위라 받아만 둔다.
+ */
+export interface InsightCharts {
+  summary: boolean;
+  target: boolean;
+  improve: boolean;
+  risk: boolean;
+  limit: boolean;
+}
+
+/** 완료 result. ai가 내는 { attempts, insight, checks, failedAttempts } 모양이다. */
 export interface InsightResult {
-  traceId: string;
-  attempts: number;
+  /** 시도 횟수. 선택으로 읽는다. */
+  attempts?: number;
   insight: Insight;
   checks: InsightChecks;
   failedAttempts?: { attempt: number; reasons: string[] }[];
-  /** 생성 시각 ISO UTC. Figma 푸터 "2026-10-26 09:12 생성"에 쓴다. 명세 미반영·제안 중(ADR-037 제안)이라 선택이다. */
+  /** 선택. 어느 섹션에 그래프를 그릴지(ADR-061 제안, ai 미구현). */
+  charts?: InsightCharts;
+  /** (이전 모양) 실행 ID. 지금은 작업 응답 최상위 traceId와 기록의 traceId에 있다. */
+  traceId?: string;
+  /** (이전 모양) 생성 시각 ISO UTC. 지금은 작업 응답 최상위 generatedAt과 기록의 generatedAt에 있다. */
   generatedAt?: string;
 }
 
@@ -98,8 +126,15 @@ export interface InsightJob {
   status: AiJobStatus;
   /** 실행 ID. 생성 중에도 보인다(FR-041, ADR-019). 응답에 아직 없으면 줄을 그리지 않는다. */
   traceId?: string;
+  createdAt?: string;
   result?: InsightResult;
   error?: AiError;
+  /** 완료한 인사이트에만. backend가 완료를 처음 본 시각(ISO UTC). 기록의 generatedAt과 같다. */
+  generatedAt?: string;
+  /** 완료한 인사이트에만. 새로 만들 수 있는 시각(접수일 다음 KST 자정, ISO UTC). 버튼 상태는 ROC-222가 서버 기준으로 바꾼다. */
+  regenerableAt?: string;
+  /** 완료한 인사이트가 DB에 저장됐을 때만. 생성 기록 목록·상세의 id와 같다. */
+  insightId?: string;
 }
 
 /**
@@ -135,19 +170,30 @@ export type InsightGenerationFailure =
   { kind: 'job'; job: InsightJob } | { kind: 'rejected'; error: AiError };
 
 /*
- * ===== 생성 기록(ROC-229) =====
- * 명세 미반영·제안 중, backend 작업 등록 후 확정. 경로·필드 이름은 화면이 쓰려는 모양을 적은 제안이다.
- * 2026-11-05 회의: 검사를 통과해 완료된 결과만 저장하고(ROC-203), 실패한 생성은 저장하지 않는다.
- * - 목록: GET /api/v1/company/products/{productId}/insights?from=YYYY-MM-DD&to=YYYY-MM-DD → { items: InsightHistoryItem[] } (최신순)
- * - 상세: GET /api/v1/company/products/{productId}/insights/{insightId} → InsightResult(작업 조회 result와 같은 모양)
+ * ===== 생성 기록(ROC-229 화면, ROC-230 backend 연동은 ROC-62) =====
+ * 완료한 결과만 저장하고 실패한 생성은 저장하지 않는다(ROC-203).
+ * - 목록: GET /api/v1/company/products/{productId}/insights?from=YYYY-MM-DD&to=YYYY-MM-DD → { from, to, items, canCreateToday, regenerableAt? } (같은 기간의 완료 리포트, 최신순)
+ * - 상세: GET /api/v1/company/products/{productId}/insights/{insightId} → InsightResult(작업 조회 result와 같은 모양, 감싸지 않음)
  */
 
-/** 생성 기록 한 줄. 명세 미반영·제안 중, backend 작업 등록 후 확정. */
+/** 생성 기록 한 줄 */
 export interface InsightHistoryItem {
   /** 저장된 인사이트 id(uuid) */
   id: string;
   /** 생성 시각 ISO UTC */
   generatedAt: string;
-  /** 실행 ID */
-  traceId: string;
+  /** 실행 ID. 없을 수 있다. */
+  traceId?: string;
+}
+
+/**
+ * 생성 기록 목록 응답. 오늘 생성 가능 여부는 서버가 정한다.
+ * 버튼 상태를 이 값으로 바꾸는 일은 ROC-222다. 이번에는 받아 두기만 한다.
+ */
+export interface InsightHistoryList {
+  items: InsightHistoryItem[];
+  /** 오늘(KST) 이 기간으로 만든 리포트가 없으면 true */
+  canCreateToday: boolean;
+  /** canCreateToday가 false일 때만. 새로 만들 수 있는 시각(다음 KST 자정, ISO UTC) */
+  regenerableAt?: string;
 }

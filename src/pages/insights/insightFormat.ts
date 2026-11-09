@@ -58,30 +58,27 @@ export function passedCheckLabels(checks: InsightChecks): string[] {
   return CHECK_LABELS.filter(([key]) => checks[key] === 'pass').map(([, label]) => label);
 }
 
-/** 명세(§11)의 필수 검사. 하나라도 없거나 pass가 아니면 미통과다. */
+/** ai가 내는 검사 5개. 하나라도 없거나 pass가 아니면 미통과다(ADR-017). */
 const REQUIRED_CHECKS: readonly (keyof InsightChecks)[] = [
   'schema',
   'numbers',
   'bannedPhrases',
   'smallSample',
+  'judgement',
 ];
 
-/**
- * 인사이트를 그려도 되는지(AIR-006). 필수 검사 4개가 모두 pass여야 하고, checks가 없으면 미통과다.
- * 판정 일치(judgement)는 명세에 없는 선택 검사라, 있을 때만 pass인지 본다.
- */
+/** 인사이트를 그려도 되는지(AIR-006). 검사 5개가 모두 pass여야 하고, checks가 없으면 미통과다. */
 export function isInsightVerified(result: InsightResult): boolean {
   const checks: Partial<InsightChecks> | undefined = result.checks;
   if (!checks) return false;
-  const requiredPass = REQUIRED_CHECKS.every((key) => checks[key] === 'pass');
-  return requiredPass && (checks.judgement === undefined || checks.judgement === 'pass');
+  return REQUIRED_CHECKS.every((key) => checks[key] === 'pass');
 }
 
 export type InsightFailureKind = 'failed' | 'paused' | 'noData';
 
 /**
  * 오류 코드별 안내. AI_BUDGET_EXCEEDED는 생성 일시 중단(재시도 없음), NO_DATA는 "아직 수집된 반응이 없습니다.",
- * 그 밖(INSIGHT_VALIDATION_FAILED·AI_UNAVAILABLE·모르는 코드)은 실행 ID·재시도·대시보드 경로(AC-12).
+ * 그 밖(INSIGHT_FAILED·이전 코드 INSIGHT_VALIDATION_FAILED·AI_UNAVAILABLE·모르는 코드)은 실행 ID·재시도·대시보드 경로(AC-12).
  */
 export function failureKind(code: string): InsightFailureKind {
   if (code === 'AI_BUDGET_EXCEEDED') return 'paused';
@@ -89,7 +86,24 @@ export function failureKind(code: string): InsightFailureKind {
   return 'failed';
 }
 
-/** 실행 ID(traceId). 작업 응답 → 완료 결과 → 오류 details 순서로 찾는다. */
+/**
+ * 화면은 결과의 traceId·generatedAt을 읽는다. 지금 서버는 이 값을 결과 안이 아니라 작업 응답 최상위·기록 목록에 주므로
+ * 그 값을 결과에 채운다. 결과 안에 이미 있는 값(이전 모양)은 그대로 둔다.
+ */
+export function withResultMeta(
+  result: InsightResult,
+  meta: { traceId?: string; generatedAt?: string },
+): InsightResult {
+  const traceId = result.traceId ?? meta.traceId;
+  const generatedAt = result.generatedAt ?? meta.generatedAt;
+  return {
+    ...result,
+    ...(traceId !== undefined && { traceId }),
+    ...(generatedAt !== undefined && { generatedAt }),
+  };
+}
+
+/** 실행 ID(traceId). 작업 응답 → 완료 결과(이전 모양) → 오류 details 순서로 찾는다. */
 export function traceIdOf(job: InsightJob): string | undefined {
   return job.traceId ?? job.result?.traceId ?? job.error?.details?.traceId;
 }

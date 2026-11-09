@@ -692,7 +692,7 @@ function EvidenceAside({
         </div>
       )}
       <div className="text-caption text-cap">
-        <p className="break-all">실행 ID {result.traceId}</p>
+        {result.traceId && <p className="break-all">실행 ID {result.traceId}</p>}
         {generatedAt && <p>{generatedAt} 생성</p>}
       </div>
     </aside>

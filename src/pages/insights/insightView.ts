@@ -1,4 +1,4 @@
-import { failureKind, isInsightVerified, traceIdOf } from './insightFormat';
+import { failureKind, isInsightVerified, traceIdOf, withResultMeta } from './insightFormat';
 import type {
   AiError,
   AiJobStatus,
@@ -106,7 +106,7 @@ export function insightViewOf(state: InsightPanelState, hasCollectedData: boolea
       return { kind: 'running', status: job.status, traceId };
     case 'COMPLETED':
       return job.result && isInsightVerified(job.result)
-        ? { kind: 'report', result: job.result }
+        ? { kind: 'report', result: withResultMeta(job.result, job) }
         : failedView(UNVERIFIED_MESSAGE, traceId);
     case 'FAILED':
       return job.error
@@ -172,11 +172,14 @@ export function resolveInsightPanelState(
   if (selected.status === 'error') {
     return { kind: 'detailError', error: selected.error, ...(failure && { failure }) };
   }
+  // 상세 응답은 저장된 결과 JSON뿐이라 실행 ID·생성 시각은 목록의 기록에서 가져온다.
+  const item = history.items.find((record) => record.id === selectedId);
+  const result = withResultMeta(selected.result, item ?? {});
   const reportJob: InsightJob = {
     jobId: selectedId,
     status: 'COMPLETED',
-    traceId: selected.result.traceId,
-    result: selected.result,
+    ...(result.traceId !== undefined && { traceId: result.traceId }),
+    result,
   };
   return failure
     ? { kind: 'reportWithFailure', job: reportJob, failure }

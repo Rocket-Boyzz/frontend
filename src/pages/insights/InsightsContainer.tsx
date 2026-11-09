@@ -1,51 +1,46 @@
-import { useState } from 'react';
+import { insightHistoryApi, insightJobApi } from '../../api/insights';
 import { useProductMetrics } from '../dashboard/useProductMetrics';
 import { isInsightVerified } from './insightFormat';
-import { createMockInsightApi, createMockInsightHistoryApi } from './insightMocks';
 import { InsightsTab } from './InsightsTab';
 import { type InsightHistoryApi, useInsightHistory } from './useInsightHistory';
 import { type InsightJobApi, useInsightJob } from './useInsightJob';
 
 export interface InsightsContainerProps {
-  /** 인사이트 접수·작업 조회. 없으면 목(createMockInsightApi)을 쓴다. 연동(ROC-62) 때 실제 API를 넘긴다. */
+  /** 인사이트 접수·작업 조회. 없으면 실제 API(api/insights.ts)를 쓴다. 테스트·미리보기가 목(createMockInsightApi)을 넘긴다. */
   insightApi?: InsightJobApi;
-  /**
-   * 생성 기록 목록·상세(ROC-229, 명세 미반영·제안 중). 없으면 목(createMockInsightHistoryApi)을 쓴다.
-   * backend 작업이 등록되고 경로가 정해지면 실제 API를 넘긴다.
-   */
+  /** 생성 기록 목록·상세. 없으면 실제 API(api/insights.ts)를 쓴다. 테스트·미리보기가 목(createMockInsightHistoryApi)을 넘긴다. */
   insightHistoryApi?: InsightHistoryApi;
 }
 
 /**
- * SCR-023 AI 인사이트 탭 연결(ROC-61, ROC-229). 상품 목록·기간·지표는 대시보드와 같은 조회(useProductMetrics, 모두 실제 API)를 쓰고,
+ * SCR-023 AI 인사이트 탭 연결(ROC-61, ROC-229, ROC-62). 상품 목록·기간·지표는 대시보드와 같은 조회(useProductMetrics)를 쓰고,
  * 리포트는 고른 상품·기간의 생성 기록(useInsightHistory)에서 최신 결과를 보이며, 새로 만들기는 접수(202 + jobId) → 2초 간격 작업 조회
- * 흐름(useInsightJob)을 목 API로 돌린다. 검사를 통과해 완료된 결과는 생성 기록 맨 앞에 넣고 고른다.
- * 인사이트 연동은 ROC-62, 재시도 연동은 ROC-63·64. 이 탭에는 추이 단위 선택이 없어 지표는 주별로 조회한다.
+ * 흐름(useInsightJob)을 실제 API로 돌린다. 검사를 통과해 완료된 결과는 생성 기록 맨 앞에 넣고 고른다.
+ * 재시도 연동은 ROC-63·64, 서버 기준 버튼 상태는 ROC-222. 이 탭에는 추이 단위 선택이 없어 지표는 주별로 조회한다.
  */
-export function InsightsContainer({ insightApi, insightHistoryApi }: InsightsContainerProps) {
-  const [mockApi] = useState(createMockInsightApi);
-  const [mockHistoryApi] = useState(() => createMockInsightHistoryApi());
+export function InsightsContainer({
+  insightApi = insightJobApi,
+  insightHistoryApi: historyApi = insightHistoryApi,
+}: InsightsContainerProps) {
   const selection = useProductMetrics('week');
   const period = selection.periods.find((item) => item.id === selection.periodId);
-  const history = useInsightHistory(
-    insightHistoryApi ?? mockHistoryApi,
-    selection.productId,
-    period,
-  );
-  const insight = useInsightJob(
-    insightApi ?? mockApi,
-    selection.productId,
-    period,
-    (target, job) => {
-      const { result } = job;
-      // 실패한 생성(검사 미통과 포함)은 저장하지 않으므로 기록에 넣지 않는다.
-      if (!result || !isInsightVerified(result)) return;
-      // 저장된 기록 id는 아직 작업 응답에 없어(명세 미반영) 작업 id로 대신한다.
-      // 연동 때는 완료 응답에서 저장된 기록 id를 받거나, 완료 뒤 목록을 다시 불러 실제 id로 맞춰야 한다(둘 중 하나는 꼭 필요).
-      const generatedAt = result.generatedAt ?? new Date().toISOString();
-      history.add(target, { id: job.jobId, generatedAt, traceId: result.traceId }, result);
-    },
-  );
+  const history = useInsightHistory(historyApi, selection.productId, period);
+  const insight = useInsightJob(insightApi, selection.productId, period, (target, job) => {
+    const { result } = job;
+    // 실패한 생성(검사 미통과 포함)은 저장하지 않으므로 기록에 넣지 않는다.
+    if (!result || !isInsightVerified(result)) return;
+    // 기록 id는 작업 응답의 insightId다(목록·상세의 id와 같다). 저장되지 않아 insightId가 없으면 작업 id로 대신한다.
+    // 이 기록은 서버에 없어 세션 동안(목록을 다시 불러와도) 유지되지만, 새로고침하면 사라진다.
+    // generatedAt은 서버가 완료 응답에 늘 주므로 클라이언트 시계 폴백은 거의 쓰이지 않는다.
+    // 서버가 준 값이 아니라 이 브라우저가 지어낸 시각이라, 서버 값이 없을 때만 임시로 쓴다.
+    const generatedAt = job.generatedAt ?? result.generatedAt ?? new Date().toISOString();
+    const traceId = job.traceId ?? result.traceId;
+    history.add(
+      target,
+      { id: job.insightId ?? job.jobId, generatedAt, ...(traceId !== undefined && { traceId }) },
+      result,
+    );
+  });
 
   return (
     <InsightsTab
