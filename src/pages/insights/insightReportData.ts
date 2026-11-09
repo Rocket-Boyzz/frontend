@@ -180,15 +180,13 @@ export function priceCards(
   if (!price) return [];
   const per = price.amountUnit ? `100${price.amountUnit}당` : undefined;
   const cards: InsightStat[] = [];
-  if (price.unitPrice !== undefined) {
-    cards.push({
+  cards.push(
+    {
       key: 'unit',
       label: per ? `테스트 상품 ${per}` : '테스트 상품 단위 가격',
       value: formatPrice(price.unitPrice),
       description: formatPrice(testPrice),
-    });
-  }
-  cards.push(
+    },
     {
       key: 'median',
       label: per ? `카테고리 ${per} 중앙값` : '카테고리 중앙값',

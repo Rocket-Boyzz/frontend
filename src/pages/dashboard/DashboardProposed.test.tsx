@@ -450,6 +450,20 @@ describe('ROC-200 핵심 퍼널·테스트 가격 위치 패널', () => {
     expect(funnel.getByText('전환 33.2% · 이탈 143명')).toBeInTheDocument();
   });
 
+  it('ROC-200: pricePosition에 테스트 가격(unitPrice)이 없으면 블록을 버리고 가격 위치 카드·그림 없이 이유 안내를 보인다', async () => {
+    await openWith((proposed) => {
+      const position = { ...(proposed.pricePosition as Record<string, unknown>) };
+      delete position.unitPrice;
+      proposed.pricePosition = position;
+    });
+
+    expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('price-plot')).not.toBeInTheDocument();
+    expect(screen.getByText(/가격 위치를 계산하지 못했어요/)).toBeInTheDocument();
+    // 나머지 블록은 그대로다.
+    expect(screen.getByRole('group', { name: '노출 대비 조회율' })).toBeInTheDocument();
+  });
+
   it('ROC-200: pricePosition이 null이면 가격 위치 카드는 빠지고 패널은 이유 안내를 보인다', async () => {
     await openWith((proposed) => {
       proposed.pricePosition = null;

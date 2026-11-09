@@ -211,10 +211,10 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
       ]);
     });
 
-    it('중앙값보다 낮거나 같으면 그대로 적고, 테스트 상품 단위 가격이 없으면 첫 카드를 뺀다', () => {
-      const lower = priceCards({ ...price, diffRate: -0.05, unitPrice: undefined }, 4900);
-      expect(lower.map((card) => card.key)).toEqual(['median', 'range']);
-      expect(lower[0].description).toBe('중앙값보다 5.0% 낮음');
+    it('중앙값보다 낮거나 같으면 그대로 적는다', () => {
+      const lower = priceCards({ ...price, diffRate: -0.05 }, 4900);
+      expect(lower.map((card) => card.key)).toEqual(['unit', 'median', 'range']);
+      expect(lower[1].description).toBe('중앙값보다 5.0% 낮음');
       expect(priceCards({ ...price, diffRate: 0 }, 4900)[1].description).toBe('중앙값과 같음');
     });
 

@@ -19,7 +19,7 @@ import {
 /*
  * SCR-023 테스트 가격의 카테고리 안 위치(ROC-200, Figma 117:2189). 25~75% 값 띠, 중앙값 세로선, 테스트 가격 점을 한 줄에 그린다.
  * 값은 응답 proposed.pricePosition이다. 가격은 모두 100g(ml)당 원이고(공통 ADR-041 제안, 프론트 ADR 2026-11-03-price-stats-median-fields),
- * 테스트 가격(unitPrice)도 서버가 환산한 값만 쓴다. Figma 문구에는 "100g당"이 없어 설명 문장과 테스트 가격 글에 붙였다.
+ * 테스트 가격(unitPrice)도 서버가 환산한 값만 쓰고 직접 환산하지 않는다(unitPrice가 없는 응답은 파서가 pricePosition 블록을 비운다). Figma 문구에는 "100g당"이 없어 설명 문장과 테스트 가격 글에 붙였다.
  * Figma 모바일 프레임(123:2363)에는 이 패널이 없어 데스크톱과 같은 구성을 좁은 너비에 맞춰 그린다(그림 너비에 대한 비율 좌표).
  *
  * - 테스트 가격이 25% 값 미만·75% 값 초과여도 점은 그림 안에 그리고(pricePositionLayout.dotFraction), 글에 "25% 값 미만"·"75% 값 초과"를 붙인다.
@@ -53,14 +53,6 @@ function perUnit(amountUnit: PricePosition['amountUnit']): string {
   return amountUnit ? `100${amountUnit}당 ` : '';
 }
 
-/**
- * 테스트 가격(100g당 원). 서버가 unitPrice를 주면 그 값이고, 없으면 서버가 준 중앙값과 차이 비율로 구한다
- * (diffRate = (테스트 가격 − 중앙값) ÷ 중앙값). 이때 글자에는 가격을 쓰지 않는다.
- */
-function testPriceOf(price: PricePosition): number {
-  return price.unitPrice ?? price.medianPrice * (1 + price.diffRate);
-}
-
 export function PricePositionPanel({ metrics }: { metrics: ProductMetrics }) {
   const titleId = useId();
   const price = metrics.proposed?.pricePosition;
@@ -91,15 +83,11 @@ export function PricePositionPanel({ metrics }: { metrics: ProductMetrics }) {
 
 function PricePlot({ price }: { price: PricePosition }) {
   const { medianPrice, p25Price, p75Price, diffRate, unitPrice, amountUnit } = price;
-  const testPrice = testPriceOf(price);
-  const place = placeOf(testPrice, p25Price, p75Price);
-  const testFraction = dotFraction(rangeFraction(testPrice, p25Price, p75Price));
+  const place = placeOf(unitPrice, p25Price, p75Price);
+  const testFraction = dotFraction(rangeFraction(unitPrice, p25Price, p75Price));
   const medianFraction = rangeFraction(medianPrice, p25Price, p75Price);
   const diffText = formatSignedPercent(diffRate);
-  const testText =
-    unitPrice === undefined
-      ? `테스트 가격 (${diffText})`
-      : `테스트 ${perUnit(amountUnit)}${formatPrice(unitPrice)} (${diffText})`;
+  const testText = `테스트 ${perUnit(amountUnit)}${formatPrice(unitPrice)} (${diffText})`;
 
   return (
     <>

@@ -186,6 +186,7 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
           medianPrice: 4480,
           p25Price: 3900,
           p75Price: 5200,
+          unitPrice: 3580,
         },
       },
     };

@@ -613,6 +613,16 @@ describe('getProductMetrics proposed (ROC-54)', () => {
     ],
     ['impression', '조회율이 NaN', { uniqueImpressed: 10, viewRate: Number.NaN }],
     ['pricePosition', '중앙값이 문자열', { ...proposedWire().pricePosition, medianPrice: '4480' }],
+    [
+      'pricePosition',
+      'ROC-200: 테스트 가격(unitPrice)이 없음',
+      { ...proposedWire().pricePosition, unitPrice: undefined },
+    ],
+    [
+      'pricePosition',
+      'ROC-200: 테스트 가격이 소수',
+      { ...proposedWire().pricePosition, unitPrice: 49.5 },
+    ],
     ['pricePosition', '단위가 g·ml이 아님', { ...proposedWire().pricePosition, amountUnit: 'kg' }],
     ['pricePosition', 'diffRate가 NaN', { ...proposedWire().pricePosition, diffRate: Number.NaN }],
     [
