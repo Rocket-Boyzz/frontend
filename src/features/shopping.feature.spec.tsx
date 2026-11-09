@@ -1,6 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { expect } from 'vitest';
+import { VIRTUAL_ORDERS_PAGE_SIZE } from '../api/virtualOrders';
 import type { AuthState } from '../auth/types';
 import { formatPrice } from '../components/shop/formatPrice';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../test/mockApi';
@@ -80,6 +81,35 @@ function serveShop(products: readonly TestProduct[]) {
   });
 }
 
+/** 주문 내역 화면(SCR-011)이 부르는 GET /virtual-orders만 흉내 내는 가짜 서버. 첫 쪽만 돌려준다. */
+function serveOrderHistory(reply: { orders: unknown[]; nextCursor?: string } | 'fail') {
+  return mockApi((call: MockApiCall): MockApiReply => {
+    if (call.url === '/events') return { status: 202, data: { saved: [], duplicates: [] } };
+    if (reply === 'fail') return { status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') };
+    return { status: 200, data: { items: reply.orders, nextCursor: reply.nextCursor ?? null } };
+  });
+}
+
+/** 상품 name을 quantity개, createdAt에 산 주문. 합계는 단가 × 수량이다. */
+function makeOrder(index: number, product: TestProduct, quantity: number, createdAt: string) {
+  return {
+    id: `6a1f0c2d-3b4e-4f5a-8b6c-7d8e9f0a${String(index).padStart(4, '0')}`,
+    orderNo: `20261105-${String(index).padStart(6, '0')}`,
+    purchasePath: 'direct',
+    totalAmount: product.price * quantity,
+    payLabel: '새벽카드',
+    items: [
+      {
+        productId: product.id,
+        productName: product.name,
+        presentedPrice: product.price,
+        quantity,
+      },
+    ],
+    createdAt,
+  };
+}
+
 describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
   let products: TestProduct[] = [];
   let authState: AuthState = TEST_AUTH_STATES.anonymous;
@@ -146,4 +176,95 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario }) => {
       });
     },
   );
+  /** 마이페이지(주문 내역)를 소비자 C1로 연다. 주문은 GET /virtual-orders로 불러온다. */
+  function viewOrderHistory(reply: Parameters<typeof serveOrderHistory>[0]) {
+    server = serveOrderHistory(reply);
+    renderWithRoute('/my', TEST_AUTH_STATES.consumerComplete);
+  }
+
+  Scenario('주문 내역에 주문번호·주문 시각·품목·합계가 보인다', ({ Given, When, Then, And }) => {
+    let orders: ReturnType<typeof makeOrder>[] = [];
+
+    Given(
+      '소비자 {word}이 {any}에 상품 {word}를 {int}개 산 가상 주문 {word}이 있고',
+      (_, __: string, createdAt: string, name: string, quantity: number) => {
+        const product = products.find((candidate) => candidate.name === `상품 ${name}`);
+        if (!product) throw new Error(`Background에 없는 상품: ${name}`);
+        orders = [makeOrder(1, product, quantity, createdAt)];
+      },
+    );
+
+    When('{word}이 주문 내역 화면을 보면', async () => {
+      viewOrderHistory({ orders });
+      await screen.findAllByRole('article');
+    });
+
+    Then('{word} 카드에 주문번호가 보인다', () => {
+      const [card] = screen.getAllByRole('article');
+      expect(card).toHaveTextContent(`주문번호 ${orders[0].orderNo}`);
+    });
+
+    And('{word} 카드의 주문 시각은 한국 시간 {any}으로 보인다', (_, __: string, time: string) => {
+      const [card] = screen.getAllByRole('article');
+      // 03:00Z는 한국 시간 12:00이다(UTC+9).
+      expect(card.querySelector('time')).toHaveTextContent(time);
+    });
+
+    And(
+      '{word} 카드에 품목 상품 {word} 수량 {int}와 합계 {any}원이 보인다',
+      (_, __: string, name: string, quantity: number, total: string) => {
+        const [card] = screen.getAllByRole('article');
+        expect(card).toHaveTextContent(`상품 ${name} × ${quantity}`);
+        expect(card).toHaveTextContent(formatPrice(parseWon(total)));
+      },
+    );
+  });
+
+  Scenario('주문이 없으면 주문 내역이 없다는 안내가 보인다', ({ Given, When, Then }) => {
+    Given('소비자 {word}의 가상 주문이 없고', () => {});
+
+    When('{word}이 주문 내역 화면을 보면', () => {
+      viewOrderHistory({ orders: [] });
+    });
+
+    Then('주문 내역이 없다는 안내가 보인다', async () => {
+      expect(await screen.findByText('아직 주문이 없어요.')).toBeInTheDocument();
+    });
+  });
+
+  Scenario('주문 내역을 불러오지 못하면 다시 시도할 수 있다', ({ Given, When, Then }) => {
+    let reply: 'fail' | undefined;
+
+    Given('주문 내역 조회가 실패하고', () => {
+      reply = 'fail';
+    });
+
+    When('{word}이 주문 내역 화면을 보면', () => {
+      viewOrderHistory(reply ?? { orders: [] });
+    });
+
+    Then('다시 시도 버튼이 보인다', async () => {
+      expect(await screen.findByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    });
+  });
+
+  Scenario('주문이 더 있으면 주문 더 보기 버튼이 보인다', ({ Given, When, Then }) => {
+    let orders: ReturnType<typeof makeOrder>[] = [];
+
+    Given('소비자 {word}의 가상 주문이 한 번에 보이는 수보다 많고', () => {
+      const [product] = products;
+      orders = Array.from({ length: VIRTUAL_ORDERS_PAGE_SIZE }, (_, index) =>
+        makeOrder(index + 1, product, 1, '2026-11-05T03:00:00Z'),
+      );
+    });
+
+    When('{word}이 주문 내역 화면을 보면', async () => {
+      viewOrderHistory({ orders, nextCursor: 'next-page' });
+      await screen.findAllByRole('article');
+    });
+
+    Then('주문 더 보기 버튼이 보인다', () => {
+      expect(screen.getByRole('button', { name: '주문 더 보기' })).toBeInTheDocument();
+    });
+  });
 });

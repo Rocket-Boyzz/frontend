@@ -2,7 +2,11 @@ import { Link } from 'react-router';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { EmptyState } from '../../components/shop/EmptyState';
-import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import {
+  DEFAULT_TITLED_LOAD_ERROR_MESSAGE,
+  type LoadError,
+  LoadErrorNotice,
+} from '../../components/shop/LoadErrorNotice';
 import { Button, buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
@@ -15,6 +19,9 @@ const SCREEN_ID = 'SCR-011';
 /** 주문 조회 실패의 기본 문구. Figma에 없는 상태라 정했다(내 정보 수정의 불러오기 실패와 같은 말투). */
 export const DEFAULT_ORDERS_LOAD_ERROR =
   '주문 내역을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+/** "주문 더 보기" 실패 안내의 제목. 받은 주문은 그대로 보이므로 목록 전체 실패와 구분한다. Figma에 없는 문구다. */
+const LOAD_MORE_ERROR_TITLE = '주문을 더 불러오지 못했어요';
 
 /** 불러오는 중 자리표시 카드 수(Figma 기본 프레임의 카드 수). */
 const LOADING_CARD_COUNT = 2;
@@ -34,7 +41,7 @@ export interface MyPageProps {
   profile?: MyPageProfile;
   /**
    * 가상 주문 목록(GET /virtual-orders의 items, 최신순). 받은 순서 그대로 그린다.
-   * 이 화면은 props로 받은 값만 그린다. 조회·페이지네이션(cursor) 연결은 ROC-40이 한다.
+   * 이 화면은 props로 받은 값만 그린다. 조회·페이지네이션(cursor)은 MyPageContainer가 연결한다(ROC-40).
    */
   orders?: readonly VirtualOrder[];
   /** 가상 배송 단계를 정할 현재 시각. 없으면 지금 시각을 쓰고 1초마다 갱신한다. 넘기면 고정하고 갱신하지 않는다(테스트·화면 상태 미리보기). */
@@ -51,8 +58,13 @@ export interface MyPageProps {
   hasMore?: boolean;
   /** 다음 페이지를 불러오는 중. 버튼을 막고 aria-busy로 알린다. */
   isLoadingMore?: boolean;
-  /** "주문 더 보기". 다음 20건 요청(cursor)과 이어 붙이기는 ROC-40이 연결한다. 실패 안내는 그때 정한다. */
+  /** "주문 더 보기". 다음 20건 요청(cursor)과 이어 붙이기는 부르는 쪽이 한다. */
   onLoadMore?: () => void;
+  /**
+   * 다음 페이지 조회 실패(Figma에 없는 상태). 받은 주문 목록은 그대로 두고 목록 아래에 안내를 보인다.
+   * "주문 더 보기" 버튼이 다시 시도 역할을 한다. 첫 조회 실패(error)와 달리 목록을 지우지 않는다.
+   */
+  loadMoreError?: LoadError;
   onLogout?: () => void;
 }
 
@@ -190,6 +202,7 @@ export function MyPage({
   hasMore = false,
   isLoadingMore = false,
   onLoadMore,
+  loadMoreError,
   onLogout,
 }: MyPageProps) {
   function renderOrders() {
@@ -224,6 +237,15 @@ export function MyPage({
       <>
         <OrdersHead showDescription count={hasMore ? undefined : orders.length} />
         <OrderList orders={orders} now={now} />
+        {loadMoreError && (
+          <LoadErrorNotice
+            error={{
+              ...loadMoreError,
+              title: LOAD_MORE_ERROR_TITLE,
+              message: loadMoreError.message || DEFAULT_TITLED_LOAD_ERROR_MESSAGE,
+            }}
+          />
+        )}
         {hasMore && (
           <Button
             size="sm"

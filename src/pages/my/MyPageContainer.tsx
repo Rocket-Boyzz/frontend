@@ -3,7 +3,7 @@ import { loginMethodLabel, readLoginProvider } from '../../auth/loginMethod';
 import { getSession } from '../../auth/session';
 import { useAuth } from '../../auth/useAuth';
 import { MyPage, type MyPageProfile } from './MyPage';
-import { MOCK_VIRTUAL_ORDERS } from './myOrderMocks';
+import { useVirtualOrders } from './useVirtualOrders';
 
 function handleLogout() {
   // 실패해도 세션을 비우고 끝나므로(logOut) 기다리지 않는다. 이동은 가드가 한다.
@@ -31,10 +31,24 @@ function useConsumerProfile(): MyPageProfile {
 }
 
 /**
- * SCR-011 마이페이지·주문 내역(ROC-39). 주문은 목 데이터로 그린다.
- * 실제 조회(GET /virtual-orders, cursor 페이지네이션·로딩·오류 연결)는 ROC-40이 한다. 그때 orders·isLoading·error·onRetry를 채운다.
+ * SCR-011 마이페이지·주문 내역. 프로필 카드는 ROC-39, 주문 목록은 GET /virtual-orders로 불러온다(ROC-40, cursor 20건씩).
+ * 주문 상세 화면은 없다(화면 흐름도·Figma). 카드 안 품목 줄이 주문 당시 상품명·가격·수량이다.
  */
 export function MyPageContainer() {
   const profile = useConsumerProfile();
-  return <MyPage profile={profile} orders={MOCK_VIRTUAL_ORDERS} onLogout={handleLogout} />;
+  const orders = useVirtualOrders();
+  return (
+    <MyPage
+      profile={profile}
+      orders={orders.orders}
+      isLoading={orders.isLoading}
+      error={orders.error}
+      onRetry={orders.retry}
+      hasMore={orders.hasMore}
+      isLoadingMore={orders.isLoadingMore}
+      loadMoreError={orders.loadMoreError}
+      onLoadMore={orders.loadMore}
+      onLogout={handleLogout}
+    />
+  );
 }

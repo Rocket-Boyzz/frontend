@@ -269,6 +269,26 @@ describe('MyPage(SCR-011, ROC-39) 주문 더 보기(Figma 452:4048, 규칙 메�
     );
     expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
   });
+
+  it('ROC-40: 더 보기가 실패하면 받은 주문은 그대로 두고 목록 아래에 안내를 보이며 더 보기 버튼으로 다시 시도한다', () => {
+    const onLoadMore = vi.fn();
+    renderInRouter(
+      <MyPage
+        profile={PROFILE}
+        orders={MOCK_VIRTUAL_ORDERS}
+        now={NOW_DELIVERED}
+        hasMore
+        loadMoreError={{ message: '잠시 후 다시 시도해 주세요.' }}
+        onLoadMore={onLoadMore}
+      />,
+    );
+
+    expect(orderCards()).toHaveLength(2);
+    expect(screen.getByText('주문을 더 불러오지 못했어요')).toBeInTheDocument();
+    expect(screen.getByText('잠시 후 다시 시도해 주세요.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '주문 더 보기' }));
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('MyPage(SCR-011, ROC-39) 상태', () => {
