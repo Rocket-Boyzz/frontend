@@ -73,6 +73,14 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(within(breadcrumb).getAllByText('›')).toHaveLength(1);
   });
 
+  it('ROC-241: 숨기는 것은 분류 줄뿐이다. 용량·구성이 빈 문자열이어도 그 줄은 그대로 둔다', () => {
+    renderDetail({ product: { ...PRODUCT, unitLabel: '' } });
+
+    expect(screen.getAllByText('용량·구성').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('분류').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('배송').length).toBeGreaterThan(0);
+  });
+
   it('수량을 바꾸면 합계가 바뀌고, 담기·바로 구매는 상품 id와 수량을 넘긴다', () => {
     const handleAddToCart = vi.fn();
     const handleBuyNow = vi.fn();

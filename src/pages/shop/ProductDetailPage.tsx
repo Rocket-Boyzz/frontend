@@ -133,8 +133,10 @@ function ProductFacts({ unitLabel, categoryText, className }: FactsProps) {
     { label: '용량·구성', value: unitLabel, desktopOnly: true },
     { label: '분류', value: categoryText, desktopOnly: false },
     { label: '배송', value: VIRTUAL_DELIVERY_TEXT, desktopOnly: false },
-    // 분류 이름을 받지 못했거나 찾지 못했으면 빈 칸 대신 줄을 숨긴다(ROC-241).
-  ].filter((row) => row.value !== '');
+  ].filter(
+    // 분류 이름을 받지 못했거나 찾지 못했으면 빈 칸 대신 분류 줄만 숨긴다(ROC-241). 다른 줄은 값이 비어도 그대로 둔다.
+    (row) => row.label !== '분류' || row.value !== '',
+  );
   return (
     <dl className={cx('flex flex-col gap-2.5', className)}>
       {rows.map((row) => (
