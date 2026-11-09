@@ -24,7 +24,7 @@ beforeEach(async () => {
   actualFetch = actual.fetchHomeSectionProducts;
   source.fetch.mockReset();
   source.fetch.mockImplementation(actualFetch);
-  // 홈은 이벤트·API를 부르지 않는다(ROC-76·192 전). 요청이 생기면 아래 calls 확인에서 드러난다.
+  // 홈은 이벤트·API를 부르지 않는다(상품 API 연결은 ROC-192, 노출 이벤트는 그 뒤). 요청이 생기면 아래 calls 확인에서 드러난다.
   server = mockApi(() => ({ status: 500, data: errorBody('UNEXPECTED', '부르면 안 되는 요청') }));
 });
 
