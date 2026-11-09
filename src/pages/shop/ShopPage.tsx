@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
@@ -15,6 +16,7 @@ import {
 } from '../../components/shop/ProductCard';
 import { shopCategoryPath } from '../../components/shop/productPaths';
 import type { ProductCategory, ProductSummary } from '../../components/shop/productTypes';
+import { SubcategoryChips } from '../../components/shop/SubcategoryChips';
 import {
   Button,
   buttonClassName,
@@ -42,6 +44,17 @@ export interface ShopPageProps {
   selectedCategoryId?: number | null;
   /** 분류 칩 선택. null은 '전체'. */
   onSelectCategory?: (categoryId: number | null) => void;
+  /**
+   * 고른 중분류(selectedCategoryId)의 소분류 칩(운영 중인 것만, ROC-232). 있으면 분류 칩 줄 아래에 소분류 칩 줄을 보인다.
+   * 비어 있으면(소분류 없음·모두 준비 중·중분류를 고르지 않음) 줄을 그리지 않는다. 시안(Figma 544:3191)에 없는 경우다.
+   */
+  subcategories?: readonly ProductCategory[];
+  /** 고른 소분류 id. null이면 소분류 줄의 '전체'(중분류 전체)가 선택 상태다. */
+  selectedSubcategoryId?: number | null;
+  /** 소분류 칩 선택. null은 '전체'(중분류 전체로 돌아가기). */
+  onSelectSubcategory?: (subcategoryId: number | null) => void;
+  /** 소분류 줄을 처음부터 펼쳐 그린다. 펼침 상태 미리보기(Figma 545:3295)용이고 기본은 접힘이다. */
+  isSubcategoriesDefaultExpanded?: boolean;
   /** 지금 검색 중인 검색어(앞뒤 공백 없음). 있으면 제목이 “검색어” 검색 결과로 바뀐다(Figma 97:251). */
   keyword?: string;
   /** 모바일 '카테고리' 칩을 눌렀을 때. 열림 상태는 부모가 정한다(isCategoryMenuOpen). */
@@ -80,6 +93,8 @@ interface CategoryChipsProps {
   onOpenCategoryMenu?: () => void;
   /** 분류를 불러오는 중이면 칩 자리표시를 그린다. */
   isCategoriesLoading?: boolean;
+  /** 바깥 배치용 클래스. */
+  className?: string;
 }
 
 /** 분류 칩 자리표시 너비(Tab Chip 높이 36·pill). 이름 길이가 제각각인 칩처럼 보이게 다르게 둔다. */
@@ -91,6 +106,8 @@ const CHIP_SKELETON_WIDTH_CLASSES = ['w-24', 'w-20', 'w-28', 'w-20'];
  * 스크롤바는 Figma에 없어 숨긴다(scrollbar-none). 키보드로 칩을 옮겨 다니면 브라우저가 포커스된 칩을 보이게 스크롤한다.
  * 스크롤 줄은 위아래·왼쪽도 잘라내므로, 포커스 외곽선(2px + 간격 2px)이 보이게 4px 안쪽 여백을 두고
  * 같은 크기의 바깥 음수 여백으로 배치를 그대로 둔다.
+ * 고른 중분류 칩이 오른쪽 끝에서 잘려 있으면(소분류로 들어오거나 새로 열었을 때) 보이게 스크롤한다(ROC-232).
+ * 이미 보이면 움직이지 않고, 가장자리로 붙지 않게 scroll-px-4(16px)를 둔다.
  */
 function CategoryChips({
   categories,
@@ -98,9 +115,29 @@ function CategoryChips({
   onSelectCategory,
   onOpenCategoryMenu,
   isCategoriesLoading = false,
+  className,
 }: CategoryChipsProps) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  // 분류가 늦게 도착해 고른 칩이 나중에 생겨도 그때 스크롤하도록, 칩이 있는지도 의존성에 둔다.
+  const hasSelectedChip =
+    selectedCategoryId !== null &&
+    categories.some((category) => category.id === selectedCategoryId);
+
+  useEffect(() => {
+    if (!hasSelectedChip) return;
+    rowRef.current
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+  }, [selectedCategoryId, hasSelectedChip]);
+
   return (
-    <div className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0">
+    <div
+      ref={rowRef}
+      className={cx(
+        'scrollbar-none -my-1 -mr-4 -ml-1 flex scroll-px-4 items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0',
+        className,
+      )}
+    >
       <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
         <img src={menuIcon16} alt="" width={16} height={16} />
         카테고리
@@ -154,6 +191,10 @@ export function ShopPage({
   categories = [],
   selectedCategoryId = null,
   onSelectCategory,
+  subcategories = [],
+  selectedSubcategoryId = null,
+  onSelectSubcategory,
+  isSubcategoriesDefaultExpanded = false,
   keyword = '',
   onOpenCategoryMenu,
   categoryItems,
@@ -171,6 +212,13 @@ export function ShopPage({
 }: ShopPageProps) {
   const isSearching = keyword !== '';
   const hasCondition = isSearching || selectedCategoryId !== null;
+  // 분류를 불러오는 중이거나 실패했으면 소분류 줄을 그리지 않는다(분류 칩도 자리표시·오류 안내다).
+  const selectedMiddle = categories.find((category) => category.id === selectedCategoryId);
+  const showSubcategories =
+    selectedMiddle !== undefined &&
+    subcategories.length > 0 &&
+    !categoryLoad?.isLoading &&
+    !categoryLoad?.error;
 
   function renderList() {
     if (isLoading) {
@@ -281,16 +329,35 @@ export function ShopPage({
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+      {/*
+        분류 칩 줄(Figma category-filter 544:3259). 데스크톱: 1행에 중분류 칩(왼쪽)과 상품 수(오른쪽), 2행에 소분류 줄을 전체 너비로 12 간격 아래에 둔다.
+        모바일: 칩 줄 → 소분류 줄(12 간격) → 상품 수(20 간격, 545:3535) 순서다. 소분류 줄이 없을 때 칩 줄과 상품 수 간격은 기존 20 그대로다.
+      */}
+      <div className="grid grid-cols-1 gap-y-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4">
         <CategoryChips
           categories={categories}
           selectedCategoryId={selectedCategoryId}
           onSelectCategory={onSelectCategory}
           onOpenCategoryMenu={onOpenCategoryMenu}
           isCategoriesLoading={categoryLoad?.isLoading}
+          className="xl:col-start-1 xl:row-start-1"
         />
+        {showSubcategories && (
+          <SubcategoryChips
+            // 중분류가 바뀌면 접힌 채로 새로 시작한다.
+            key={selectedCategoryId}
+            middleName={selectedMiddle.name}
+            subcategories={subcategories}
+            selectedSubcategoryId={selectedSubcategoryId}
+            onSelectSubcategory={onSelectSubcategory}
+            defaultExpanded={isSubcategoriesDefaultExpanded}
+            className="xl:col-span-2 xl:row-start-2"
+          />
+        )}
         {showCount && !isSearching && (
-          <p className="shrink-0 text-caption text-sub xl:text-body-sm">상품 {totalCount}개</p>
+          <p className="shrink-0 text-caption text-sub max-xl:mt-2 xl:col-start-2 xl:row-start-1 xl:text-body-sm">
+            상품 {totalCount}개
+          </p>
         )}
       </div>
       {categoryLoad?.error && (

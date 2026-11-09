@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProductCategory, ProductSummary } from '../../components/shop/productTypes';
 import { renderInRouter } from '../../test/renderInRouter';
 import { SHOP_CATEGORY_MOCKS } from './categoryMocks';
@@ -317,5 +317,172 @@ describe('ShopPage 분류 목록 로딩·오류 (ROC-36)', () => {
 
     const dialog = within(screen.getByRole('dialog', { name: '카테고리' }));
     expect(dialog.getByRole('alert')).toHaveTextContent('카테고리를 불러오지 못했어요 실패');
+  });
+});
+
+describe('ShopPage 소분류 칩 줄 (ROC-232, Figma 544:3191·545:3519)', () => {
+  const SUBCATEGORIES: ProductCategory[] = [
+    { id: 11, name: '쿠키/비스킷' },
+    { id: 12, name: '일반스낵' },
+  ];
+
+  it('ROC-232: 소분류가 있으면 분류 칩 줄 아래에 그 중분류의 소분류 칩 줄을 보여 준다(고른 소분류는 "전체" 다음 맨 앞)', () => {
+    renderInRouter(
+      <ShopPage
+        categories={CATEGORIES}
+        selectedCategoryId={1}
+        subcategories={SUBCATEGORIES}
+        selectedSubcategoryId={12}
+        products={PRODUCTS}
+      />,
+    );
+
+    const middleGroup = screen.getByRole('group', { name: '분류' });
+    expect(within(middleGroup).getByRole('button', { name: '라면/면류' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const subGroup = screen.getByRole('group', { name: '라면/면류 소분류' });
+    expect(
+      within(subGroup)
+        .getAllByRole('button')
+        .map((button) => [button.textContent, button.getAttribute('aria-pressed')]),
+    ).toEqual([
+      ['전체', 'false'],
+      ['일반스낵', 'true'],
+      ['쿠키/비스킷', 'false'],
+    ]);
+    // 소분류 줄은 분류 칩 줄 다음에 온다.
+    expect(
+      middleGroup.compareDocumentPosition(subGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('ROC-232: 소분류 칩과 "전체"를 누르면 각각 소분류 id와 null을 넘긴다(중분류 칩 선택과 따로)', () => {
+    const handleSelectCategory = vi.fn();
+    const handleSelectSubcategory = vi.fn();
+    renderInRouter(
+      <ShopPage
+        categories={CATEGORIES}
+        selectedCategoryId={1}
+        onSelectCategory={handleSelectCategory}
+        subcategories={SUBCATEGORIES}
+        selectedSubcategoryId={11}
+        onSelectSubcategory={handleSelectSubcategory}
+        products={PRODUCTS}
+      />,
+    );
+
+    const subGroup = within(screen.getByRole('group', { name: '라면/면류 소분류' }));
+    fireEvent.click(subGroup.getByRole('button', { name: '일반스낵' }));
+    fireEvent.click(subGroup.getByRole('button', { name: '전체' }));
+
+    expect(handleSelectSubcategory.mock.calls).toEqual([[12], [null]]);
+    expect(handleSelectCategory).not.toHaveBeenCalled();
+  });
+
+  it('ROC-232: 소분류가 없거나 고른 중분류가 없으면 소분류 줄을 그리지 않는다', () => {
+    const { rerender } = render(
+      inRouter({ categories: CATEGORIES, selectedCategoryId: 1, products: PRODUCTS }),
+    );
+    expect(screen.queryByRole('group', { name: /소분류/ })).not.toBeInTheDocument();
+
+    rerender(
+      inRouter({
+        categories: CATEGORIES,
+        selectedCategoryId: null,
+        subcategories: SUBCATEGORIES,
+        products: PRODUCTS,
+      }),
+    );
+    expect(screen.queryByRole('group', { name: /소분류/ })).not.toBeInTheDocument();
+  });
+
+  it('ROC-232: 분류 목록을 불러오는 중이거나 불러오지 못했을 때는 소분류 줄을 그리지 않는다', () => {
+    const { rerender } = render(
+      inRouter({
+        categories: CATEGORIES,
+        selectedCategoryId: 1,
+        subcategories: SUBCATEGORIES,
+        categoryLoad: { isLoading: true },
+        products: PRODUCTS,
+      }),
+    );
+    expect(screen.queryByRole('group', { name: /소분류/ })).not.toBeInTheDocument();
+
+    rerender(
+      inRouter({
+        categories: CATEGORIES,
+        selectedCategoryId: 1,
+        subcategories: SUBCATEGORIES,
+        categoryLoad: { error: { requestId: 'req_c' }, onRetry: () => {} },
+        products: PRODUCTS,
+      }),
+    );
+    expect(screen.queryByRole('group', { name: /소분류/ })).not.toBeInTheDocument();
+  });
+
+  it('ROC-232: 상품 수는 데스크톱에서 분류 칩 줄 오른쪽(1행)에, 소분류 줄은 그 아래 전체 너비(2행)에 둔다', () => {
+    renderInRouter(
+      <ShopPage
+        categories={CATEGORIES}
+        selectedCategoryId={1}
+        subcategories={SUBCATEGORIES}
+        products={PRODUCTS}
+        totalCount={24}
+      />,
+    );
+
+    const count = screen.getByText('상품 24개');
+    expect(count).toHaveClass('xl:col-start-2', 'xl:row-start-1');
+    const subSurface = screen
+      .getByRole('group', { name: '라면/면류 소분류' })
+      .closest('.bg-sunk') as HTMLElement;
+    expect(subSurface.parentElement).toBe(count.parentElement);
+    expect(subSurface).toHaveClass('xl:col-span-2', 'xl:row-start-2');
+  });
+});
+
+describe('ShopPage 선택한 분류 칩 보이기 (ROC-232, 모바일 가로 스크롤)', () => {
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    scrollIntoView.mockClear();
+    // jsdom에는 scrollIntoView가 없다.
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    // @ts-expect-error 테스트에서 붙인 메서드를 지운다.
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it('ROC-232: 선택한 중분류 칩이 가려지지 않게 그 칩을 가로로 스크롤해 보이게 한다', () => {
+    renderInRouter(<ShopPage categories={CATEGORIES} selectedCategoryId={3} products={PRODUCTS} />);
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('button', { name: '음료' }));
+    expect(scrollIntoView).toHaveBeenCalledWith({ inline: 'nearest', block: 'nearest' });
+  });
+
+  it('ROC-232: "전체"가 선택된 상태에서는 스크롤하지 않고, 선택이 바뀌면 새 선택 칩으로 스크롤한다', () => {
+    const { rerender } = render(
+      inRouter({ categories: CATEGORIES, selectedCategoryId: null, products: PRODUCTS }),
+    );
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    rerender(inRouter({ categories: CATEGORIES, selectedCategoryId: 1, products: PRODUCTS }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('button', { name: '라면/면류' }));
+  });
+
+  it('ROC-232: 분류가 늦게 도착해 선택 칩이 나중에 생겨도 그때 스크롤한다', () => {
+    const { rerender } = render(
+      inRouter({ categories: [], selectedCategoryId: 3, products: PRODUCTS }),
+    );
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    rerender(inRouter({ categories: CATEGORIES, selectedCategoryId: 3, products: PRODUCTS }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 });
