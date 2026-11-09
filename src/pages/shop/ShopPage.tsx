@@ -51,11 +51,11 @@ export interface ShopPageProps {
    */
   subcategories?: readonly ProductCategory[];
   /**
-   * 고른 소분류 id. subcategories에 있으면 선택한 중분류 칩에 "중분류 › 소분류"로 함께 쓰고 패널 맨 앞에서 선택 표시한다.
-   * null이거나 목록에 없는 id(준비 중 소분류)면 중분류 이름만 쓰고 패널에서도 선택 표시하지 않는다.
+   * 고른 소분류 id. subcategories에 있으면 선택한 중분류 칩에 "중분류 › 소분류"로 함께 쓰고, 패널에서 중분류 칩 다음 맨 앞에서 선택 표시한다.
+   * null이거나 목록에 없는 id(준비 중 소분류)면 선택된 소분류가 없는 것이라 칩에는 중분류 이름만 쓰고 패널의 중분류 칩이 선택 상태다.
    */
   selectedSubcategoryId?: number | null;
-  /** 패널에서 소분류 칩 선택. 패널은 닫힌다. */
+  /** 패널에서 소분류 칩 선택. 패널은 닫힌다. 패널 첫 칩(중분류 전체)은 onSelectCategory(중분류 id)로 알린다. */
   onSelectSubcategory?: (subcategoryId: number) => void;
   /** 패널을 처음부터 열어 그린다. 열림 상태 미리보기(Figma 545:3295)용이고 기본은 닫힘이다. */
   isSubcategoryPanelDefaultOpen?: boolean;
@@ -226,6 +226,14 @@ function CategoryChips({
     setOpenCategoryId(selectedCategoryId);
   }
 
+  // 패널 첫 칩(중분류 전체). 소분류를 고른 상태에서 중분류 단계로 돌아가는 방법이다.
+  function handleSelectMiddle() {
+    cancelScheduledClose();
+    setOpenCategoryId(null);
+    triggerRef.current?.focus();
+    if (selectedCategoryId !== null) onSelectCategory?.(selectedCategoryId);
+  }
+
   function handleSelectSubcategory(subcategoryId: number) {
     cancelScheduledClose();
     setOpenCategoryId(null);
@@ -301,10 +309,11 @@ function CategoryChips({
         <SubcategoryPanel
           ref={panelRef}
           id={panelId}
-          middleName={selectedMiddle.name}
+          middle={selectedMiddle}
           subcategories={subcategories}
           selectedSubcategoryId={selectedSubcategory?.id ?? null}
           onSelectSubcategory={handleSelectSubcategory}
+          onSelectMiddle={handleSelectMiddle}
           onPointerEnter={handlePointerEnter}
           onPointerLeave={handlePointerLeave}
         />

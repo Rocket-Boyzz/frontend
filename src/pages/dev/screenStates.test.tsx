@@ -70,17 +70,26 @@ describe('화면 상태 미리보기 목록', () => {
 
     const open = renderInRouter(<>{find('shop-subcategory-open')?.render()}</>);
     const panel = within(screen.getByRole('group', { name: '스낵/과자 소분류' }));
-    expect(panel.getAllByRole('button')).toHaveLength(12);
+    // 첫 칩은 중분류 이름 칩(일반 상태)이고 소분류 12개가 이어진다. 고른 소분류가 그다음 맨 앞이다.
+    expect(panel.getAllByRole('button')).toHaveLength(13);
+    expect(panel.getAllByRole('button')[0]).toHaveTextContent(/^스낵\/과자$/);
+    expect(panel.getAllByRole('button')[1]).toHaveTextContent(/^쿠키\/비스킷$/);
     expect(panel.getByRole('button', { name: '쿠키/비스킷' })).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+    expect(panel.getByRole('button', { name: '스낵/과자 전체' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
     open.unmount();
 
     renderInRouter(<>{find('shop-subcategory-many')?.render()}</>);
     const many = within(screen.getByRole('group', { name: '냉동/간편조리식품 소분류' }));
-    // 소분류 19개를 모두 보이고 소분류를 고르지 않아 선택 표시가 없다.
-    expect(many.getAllByRole('button')).toHaveLength(19);
-    expect(many.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+    // 중분류 칩 + 소분류 19개를 모두 보이고, 소분류를 고르지 않아 중분류 칩이 선택 상태다(Figma 559:3646).
+    expect(many.getAllByRole('button')).toHaveLength(20);
+    expect(many.getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual([
+      '냉동/간편조리식품',
+    ]);
   });
 });

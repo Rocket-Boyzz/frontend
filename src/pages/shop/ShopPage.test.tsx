@@ -353,6 +353,12 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
     return screen.queryByRole('group', { name: '라면/면류 소분류' });
   }
 
+  function pressedPanelChips() {
+    return within(panel() as HTMLElement)
+      .getAllByRole('button', { pressed: true })
+      .map((button) => button.textContent);
+  }
+
   function panelChipNames() {
     return within(panel() as HTMLElement)
       .getAllByRole('button')
@@ -379,15 +385,13 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(chip).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('ROC-232: 고른 소분류가 소분류 목록에 없으면(준비 중 소분류) 중분류 이름만 쓰고 패널에서도 선택 표시하지 않는다', () => {
+    it('ROC-232: 고른 소분류가 소분류 목록에 없으면(준비 중 소분류) 칩에는 중분류 이름만 쓰고 패널에서는 중분류 칩이 선택 상태다', () => {
       renderPanelPage({ selectedSubcategoryId: 99999 });
 
       const chip = trigger('라면/면류');
       expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 ▾');
       fireEvent.click(chip, { detail: 1 });
-      expect(
-        within(panel() as HTMLElement).queryAllByRole('button', { pressed: true }),
-      ).toHaveLength(0);
+      expect(pressedPanelChips()).toEqual(['라면/면류']);
     });
 
     it('ROC-232: 화살표는 선택한 칩에만 두고, 다른 중분류 칩과 "전체"에는 없다', () => {
@@ -473,13 +477,13 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(trigger(/라면\/면류/)).toHaveTextContent('▾');
     });
 
-    it('ROC-232: 키보드(Enter·Space)로 열면 패널의 첫 소분류 칩으로 포커스가 가고, 마우스·탭으로 열면 포커스를 옮기지 않는다', () => {
+    it('ROC-232: 키보드(Enter·Space)로 열면 패널의 첫 칩(중분류 칩)으로 포커스가 가고, 마우스·탭으로 열면 포커스를 옮기지 않는다', () => {
       renderPanelPage({ selectedSubcategoryId: 12 });
 
       // 키보드 누름의 click은 detail이 0이다.
       fireEvent.click(trigger(/라면\/면류/), { detail: 0 });
       expect(
-        within(panel() as HTMLElement).getByRole('button', { name: '일반스낵' }),
+        within(panel() as HTMLElement).getByRole('button', { name: '라면/면류 전체' }),
       ).toHaveFocus();
 
       fireEvent.click(trigger(/라면\/면류/), { detail: 1 });
@@ -494,7 +498,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       renderPanelPage({ selectedSubcategoryId: 12 });
       fireEvent.click(trigger(/라면\/면류/), { detail: 0 });
       expect(
-        within(panel() as HTMLElement).getByRole('button', { name: '일반스낵' }),
+        within(panel() as HTMLElement).getByRole('button', { name: '라면/면류 전체' }),
       ).toHaveFocus();
 
       fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
@@ -604,7 +608,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
   });
 
   describe('패널 안', () => {
-    it('ROC-232: 소분류를 모두 줄바꿈해 보여 주고(개수 제한·더보기 없음) 고른 소분류는 맨 앞에서 tint로 선택 표시한다', () => {
+    it('ROC-232: 첫 칩은 중분류 이름 칩, 그다음 고른 소분류, 나머지 소분류 순서이고 모두 줄바꿈해 보여 준다(개수 제한·더보기 없음)', () => {
       const many = Array.from({ length: 19 }, (_, index) => ({
         id: 100 + index,
         name: `소분류${index + 1}`,
@@ -613,8 +617,8 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       fireEvent.click(trigger(/라면\/면류/), { detail: 1 });
 
       const names = panelChipNames();
-      expect(names).toHaveLength(19);
-      expect(names.slice(0, 3)).toEqual(['소분류6', '소분류1', '소분류2']);
+      expect(names).toHaveLength(20);
+      expect(names.slice(0, 4)).toEqual(['라면/면류', '소분류6', '소분류1', '소분류2']);
       const group = within(panel() as HTMLElement);
       expect(group.getByRole('button', { name: '소분류6' })).toHaveAttribute(
         'aria-pressed',
@@ -626,19 +630,51 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
         'false',
       );
       expect(group.getByRole('button', { name: '소분류1' })).toHaveClass('bg-surface');
-      expect(
-        screen.queryByRole('button', { name: /더보기|접기|전체 소분류/ }),
-      ).not.toBeInTheDocument();
+      // 소분류를 고르면 그 소분류만 선택 상태이고 중분류 칩은 일반 상태다.
+      expect(pressedPanelChips()).toEqual(['소분류6']);
+      expect(group.getByRole('button', { name: '라면/면류 전체' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+      expect(group.getByRole('button', { name: '라면/면류 전체' })).toHaveClass('bg-surface');
+      expect(screen.queryByRole('button', { name: /더보기|접기/ })).not.toBeInTheDocument();
     });
 
-    it('ROC-232: 소분류를 고르지 않았으면 선택 표시된 소분류 칩이 없고 원래 순서다', () => {
+    it('ROC-232: 소분류를 고르지 않았으면 중분류 칩이 tint 선택 상태이고 소분류는 원래 순서다', () => {
       renderPanelPage();
       fireEvent.click(trigger(), { detail: 1 });
 
-      expect(panelChipNames()).toEqual(['쿠키/비스킷', '일반스낵', '파이/케익']);
+      expect(panelChipNames()).toEqual(['라면/면류', '쿠키/비스킷', '일반스낵', '파이/케익']);
+      expect(pressedPanelChips()).toEqual(['라면/면류']);
       expect(
-        within(panel() as HTMLElement).queryAllByRole('button', { pressed: true }),
-      ).toHaveLength(0);
+        within(panel() as HTMLElement).getByRole('button', { name: '라면/면류 전체' }),
+      ).toHaveClass('bg-tint', 'text-primary');
+    });
+
+    it('ROC-232: 첫 칩은 화면 글자가 중분류 이름뿐이고 스크린리더에는 "중분류 전체"로 읽힌다', () => {
+      renderPanelPage();
+      fireEvent.click(trigger(), { detail: 1 });
+
+      const first = within(panel() as HTMLElement).getAllByRole('button')[0];
+      expect(first).toHaveTextContent(/^라면\/면류$/);
+      expect(first).toHaveAttribute('aria-label', '라면/면류 전체');
+    });
+
+    it('ROC-232: 중분류 칩을 누르면 그 중분류 id로 이동하고(소분류 선택은 부르지 않는다) 패널이 닫히며 포커스가 선택한 칩으로 돌아온다', () => {
+      const { onSelectCategory, onSelectSubcategory } = renderPanelPage({
+        selectedSubcategoryId: 12,
+      });
+      fireEvent.click(trigger(/라면\/면류/), { detail: 1 });
+
+      fireEvent.click(
+        within(panel() as HTMLElement).getByRole('button', { name: '라면/면류 전체' }),
+      );
+
+      expect(onSelectCategory).toHaveBeenCalledTimes(1);
+      expect(onSelectCategory).toHaveBeenCalledWith(1);
+      expect(onSelectSubcategory).not.toHaveBeenCalled();
+      expect(panel()).not.toBeInTheDocument();
+      expect(trigger(/라면\/면류/)).toHaveFocus();
     });
 
     it('ROC-232: 소분류 칩을 누르면 그 id를 넘기고 패널이 닫히며 포커스가 선택한 칩으로 돌아온다', () => {

@@ -77,7 +77,7 @@ async function renderShop(path: string, categories?: typeof SHOP_CATEGORY_MOCKS 
 }
 
 describe('ShopContainer 소분류 패널 (ROC-232)', () => {
-  it('ROC-232: 소분류가 있는 중분류로 들어오면 선택한 칩에 ▾가 붙고, 누르면 그 중분류의 소분류 패널이 열린다(선택 표시 없음)', async () => {
+  it('ROC-232: 소분류가 있는 중분류로 들어오면 선택한 칩에 ▾가 붙고, 누르면 중분류 칩이 첫 칩(선택 상태)인 소분류 패널이 열린다', async () => {
     await renderShop(`/shop?categoryId=${NOODLE}`);
 
     const chip = chips().getByRole('button', { name: '라면/면류' });
@@ -89,6 +89,7 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
 
     const group = within(panel('라면/면류') as HTMLElement);
     expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '라면/면류',
       '봉지라면',
       '컵라면',
       '비빔면',
@@ -100,7 +101,9 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
       '두부면',
       '소면·국수',
     ]);
-    expect(group.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+    expect(group.getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual([
+      '라면/면류',
+    ]);
     expect(calls()).toEqual([`GET /products?categoryId=${NOODLE}`]);
   });
 
@@ -115,7 +118,8 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
 
     const group = within(panel('라면/면류') as HTMLElement);
     const names = group.getAllByRole('button').map((button) => button.textContent);
-    expect(names.slice(0, 3)).toEqual(['컵라면', '봉지라면', '비빔면']);
+    expect(names.slice(0, 4)).toEqual(['라면/면류', '컵라면', '봉지라면', '비빔면']);
+    // 소분류를 골랐으므로 그 소분류만 선택 상태이고 중분류 칩은 일반 상태다.
     expect(group.getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual([
       '컵라면',
     ]);
@@ -143,6 +147,33 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
     const chip = chips().getByRole('button', { name: '라면/면류 소분류 컵라면' });
     expect(labelOf(chip)).toBe('라면/면류 › 컵라면 ▾');
     expect(chip).toHaveFocus();
+  });
+
+  it('ROC-232: 패널의 중분류 칩을 누르면 그 중분류로 돌아가고(검색어 유지) 패널이 닫히며 중분류 칩이 선택 상태가 된다', async () => {
+    await renderShop(`/shop?categoryId=${CUP_NOODLE}&keyword=${ENCODED_KEYWORD}`);
+    fireEvent.click(chips().getByRole('button', { name: /라면\/면류/ }), { detail: 1 });
+
+    fireEvent.click(
+      within(panel('라면/면류') as HTMLElement).getByRole('button', { name: '라면/면류 전체' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId(LOCATION_SEARCH_TEST_ID)).toHaveTextContent(
+        `?categoryId=${NOODLE}&keyword=${ENCODED_KEYWORD}`,
+      ),
+    );
+    await waitFor(() =>
+      expect(calls()).toContain(`GET /products?categoryId=${NOODLE}&keyword=${ENCODED_KEYWORD}`),
+    );
+    expect(panel('라면/면류')).not.toBeInTheDocument();
+    const chip = chips().getByRole('button', { name: '라면/면류' });
+    expect(labelOf(chip)).toBe('라면/면류 ▾');
+    fireEvent.click(chip, { detail: 1 });
+    expect(
+      within(panel('라면/면류') as HTMLElement)
+        .getAllByRole('button', { pressed: true })
+        .map((button) => button.textContent),
+    ).toEqual(['라면/면류']);
   });
 
   it('ROC-232: 선택하지 않은 다른 중분류 칩을 누르면 바로 그 중분류로 이동하고(패널 없음), 선택된 새 칩에 ▾가 붙는다', async () => {
@@ -193,9 +224,12 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
     const chip = chips().getByRole('button', { name: '라면/면류' });
     expect(labelOf(chip)).toBe('라면/면류 ▾');
     fireEvent.click(chip, { detail: 1 });
+    // 선택된 소분류가 없는 것으로 보고 중분류 칩이 선택 상태다.
     expect(
-      within(panel('라면/면류') as HTMLElement).queryAllByRole('button', { pressed: true }),
-    ).toHaveLength(0);
+      within(panel('라면/면류') as HTMLElement)
+        .getAllByRole('button', { pressed: true })
+        .map((button) => button.textContent),
+    ).toEqual(['라면/면류']);
     expect(screen.getByTestId(LOCATION_SEARCH_TEST_ID)).toHaveTextContent(
       `?categoryId=${CLOSED_SUB_ID}`,
     );
