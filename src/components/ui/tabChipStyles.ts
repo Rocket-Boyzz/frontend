@@ -4,7 +4,7 @@ import { cx, FOCUS_RING } from './classNames';
  * hover는 공통 hover 규칙(README "hover 규칙")을 따른다.
  * 고르지 않은 칩: 흰 바탕 → bg/sunken(규칙 2) / 고른 칩: 색 바탕이라 상태 레이어(state-dim, 규칙 3)
  */
-/** 고른 칩의 색. ink=기본(action/ink 바탕), tint=bg/tint 바탕에 action/primary 글자(장보기 소분류 줄, Figma 544:3267). */
+/** 고른 칩의 색. ink=기본(action/ink 바탕), tint=bg/tint 바탕에 action/primary 글자(장보기 소분류 패널, Figma 545:3371). */
 export type TabChipTone = 'ink' | 'tint';
 
 const SELECTED_CLASS: Record<TabChipTone, string> = {

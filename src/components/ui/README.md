@@ -281,7 +281,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | props       | 설명                                                                                           |
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `selected`  | 고른 칩이면 true(`aria-pressed`). 다른 화면을 여는 칩(장보기 모바일 '카테고리')은 비워 둡니다 |
-| `tone`      | 고른 칩의 색. 기본 `ink`, 장보기 소분류 줄(`bg/sunken` 바탕)은 `tint`(`bg/tint` 바탕 + `action/primary` 굵은 글자) |
+| `tone`      | 고른 칩의 색. 기본 `ink`, 장보기 소분류 패널은 `tint`(`bg/tint` 바탕 + `action/primary` 굵은 글자) |
 | `children`  | 칩 글자. 아이콘을 함께 넣으면 6px 간격으로 놓입니다                                            |
 | `className` | 배치용 클래스                                                                                  |
 
