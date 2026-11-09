@@ -105,3 +105,30 @@ export function findOpenCategoryByNaverCode(
   // 코드가 없거나 부모를 찾을 수 없는 분류(메뉴에도 나오지 않는다).
   return undefined;
 }
+
+/**
+ * 장보기 소분류 칩 줄(ROC-232)에 보일 소분류. 고른 중분류와 위쪽 대분류가 운영 중(isOpen)일 때만 그 중분류의
+ * 운영 중인 소분류를 sortOrder, id 순서로 낸다. "준비 중" 소분류는 칩으로 고를 수 없어 뺀다(ROC-35).
+ * 중분류가 없거나 중분류가 아닌 id, 열린 소분류가 하나도 없는 중분류는 빈 목록이다.
+ */
+export function subcategoryChips(
+  items: readonly CategoryItem[],
+  middleCategoryId: number | null,
+): ProductCategory[] {
+  if (middleCategoryId === null) return [];
+  const middle = buildCategoryTree(items)
+    .filter((major) => major.category.isOpen)
+    .flatMap((major) => major.children)
+    .find((node) => node.category.id === middleCategoryId && node.category.isOpen);
+  if (!middle) return [];
+  return openChildren(middle).map(({ category }) => ({ id: category.id, name: category.name }));
+}
+
+/** 분류 id가 소분류(depth 3)면 그 id, 아니면 null. 소분류 줄에서 고른 칩을 정할 때 쓴다. */
+export function subcategoryIdOf(
+  items: readonly CategoryItem[],
+  categoryId: number | null,
+): number | null {
+  if (categoryId === null) return null;
+  return items.find((item) => item.id === categoryId)?.depth === 3 ? categoryId : null;
+}

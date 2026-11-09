@@ -11,6 +11,8 @@ import {
   findOpenCategoryByNaverCode,
   middleCategoryChips,
   middleCategoryIdOf,
+  subcategoryChips,
+  subcategoryIdOf,
 } from './categoryTree';
 
 function item(
@@ -182,5 +184,54 @@ describe('findOpenCategoryByNaverCode depth 조건 (ROC-36 검토 반영)', () =
   it('ROC-36: depth를 주지 않으면 단계와 관계없이 찾는다', () => {
     expect(findOpenCategoryByNaverCode(items, '50000006')?.id).toBe(FOOD_CATEGORY_ID);
     expect(findOpenCategoryByNaverCode(items, 'mock-7')?.id).toBe(7);
+  });
+});
+
+describe('subcategoryChips·subcategoryIdOf (ROC-232)', () => {
+  const items = [
+    item(1, null, 1, '식품', 1),
+    item(2, null, 1, '준비 중 대분류', 2, false),
+    item(10, 1, 2, '스낵/과자', 1),
+    item(11, 1, 2, '준비 중 중분류', 2, false),
+    item(12, 1, 2, '소분류 없는 중분류', 3),
+    item(13, 1, 2, '소분류가 모두 준비 중인 중분류', 4),
+    item(20, 2, 2, '과일', 1),
+    item(101, 10, 3, '일반스낵', 2),
+    item(102, 10, 3, '쿠키/비스킷', 1),
+    item(103, 10, 3, '준비 중 소분류', 3, false),
+    item(104, 10, 3, '파이/케익', 2),
+    item(111, 11, 3, '준비 중 중분류의 소분류', 1),
+    item(130, 13, 3, '준비 중 소분류 하나', 1, false),
+    item(200, 20, 3, '준비 중 대분류의 소분류', 1),
+  ];
+
+  it('ROC-232: 중분류의 소분류를 sortOrder, id 순서로 칩으로 낸다(준비 중 소분류는 뺀다)', () => {
+    expect(subcategoryChips(items, 10)).toEqual([
+      { id: 102, name: '쿠키/비스킷' },
+      { id: 101, name: '일반스낵' },
+      { id: 104, name: '파이/케익' },
+    ]);
+  });
+
+  it('ROC-232: 중분류가 없거나 준비 중이거나 위쪽 대분류가 준비 중이면 소분류 칩이 없다', () => {
+    expect(subcategoryChips(items, null)).toEqual([]);
+    expect(subcategoryChips(items, 99999)).toEqual([]);
+    expect(subcategoryChips(items, 11)).toEqual([]);
+    expect(subcategoryChips(items, 20)).toEqual([]);
+  });
+
+  it('ROC-232: 소분류가 없거나 모두 준비 중인 중분류, 중분류가 아닌 id는 빈 목록이다', () => {
+    expect(subcategoryChips(items, 12)).toEqual([]);
+    expect(subcategoryChips(items, 13)).toEqual([]);
+    expect(subcategoryChips(items, 1)).toEqual([]);
+    expect(subcategoryChips(items, 101)).toEqual([]);
+  });
+
+  it('ROC-232: 소분류 id만 소분류로 알아보고, 중분류·대분류·없는 id는 null이다', () => {
+    expect(subcategoryIdOf(items, 101)).toBe(101);
+    expect(subcategoryIdOf(items, 10)).toBeNull();
+    expect(subcategoryIdOf(items, 1)).toBeNull();
+    expect(subcategoryIdOf(items, 99999)).toBeNull();
+    expect(subcategoryIdOf(items, null)).toBeNull();
   });
 });
