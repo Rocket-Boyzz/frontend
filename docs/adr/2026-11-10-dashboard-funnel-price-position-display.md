@@ -33,8 +33,9 @@ ROC-200에서 대시보드(SCR-023)에 핵심 퍼널과 테스트 가격의 카�
 - 가격 위치 카드를 지운다: Figma에 둘 다 있어 이번에는 유지한다.
 
 ## 영향
-- 바뀌는 것: `CoreFunnelPanel`·`PricePositionPanel`과 계산 파일(`dashboardFunnel.ts`, `pricePositionLayout.ts`), `pricePosition` 파서(`unitPrice` 필수), 화면 상태 미리보기. Figma 모바일 프레임에는 없는 노출 기준 한 줄이 더해졌다.
-- 수정해야 할 문서: Figma `117:2024`·`123:2472`의 "조회 없이 구매한 4명은 따로 셉니다"와 "노출 대비 9.1%", 설명 문구에 노출 기준 한 줄과 "100g당" 반영(디자인 쪽). 모바일 가격 위치 패널 프레임(현재 Figma에 없음).
+- 바뀌는 것: `CoreFunnelPanel`·`PricePositionPanel`과 계산 파일(`dashboardFunnel.ts`, `pricePositionLayout.ts`), `pricePosition` 파서(`unitPrice` 필수), 화면 상태 미리보기.
+- Figma 반영(2026-11-10): `117:2024` 설명 문장을 노출 기준으로 바꾸고 "노출 대비 9.1%"를 지웠다. `123:2472`에 노출 기준 한 줄(`582:5`)을 더했다. `117:2189` 설명과 테스트 가격 글에 "100g당"을 붙였다.
+- 남은 일: 모바일 가격 위치 패널 프레임(현재 Figma에 없음).
 - 후속 작업: ROC-201(가격 평가 분포 패널)이 가격 위치 패널 오른쪽 칸에 들어간다.
 
 ## 확인 필요
