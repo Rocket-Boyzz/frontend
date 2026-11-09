@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   MOCK_BUDGET_EXCEEDED,
+  MOCK_INSIGHT_FAILED,
   MOCK_INSIGHT_HISTORY,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
   MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
 } from './insightMocks';
-import type { InsightJob, InsightPanelState } from './insightTypes';
+import type { AiError, InsightJob, InsightPanelState } from './insightTypes';
 import { type HistoryForPanel, insightViewOf, resolveInsightPanelState } from './insightView';
 
 const [LATEST] = MOCK_INSIGHT_HISTORY;
@@ -221,7 +222,7 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
     result: MOCK_INSIGHT_RESULT,
   };
 
-  it('작업 실패면 리포트 상태에 사유·실행 ID·운영자 알림 여부를 담은 failed 안내가 붙는다', () => {
+  it('작업 실패면 리포트 상태에 화면 고정 문구·실행 ID를 담은 failed 안내가 붙는다(서버 문구·코드는 담지 않는다, ROC-220)', () => {
     const view = insightViewOf(
       {
         kind: 'reportWithFailure',
@@ -243,9 +244,8 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
       result: MOCK_INSIGHT_RESULT,
       failure: {
         kind: 'failed',
-        message: MOCK_VALIDATION_FAILED.message,
+        message: '생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
         traceId: MOCK_RUNNING_TRACE_ID,
-        hasOperatorAlert: true,
       },
     });
   });
@@ -343,6 +343,104 @@ describe('ROC-62 실제 응답 모양: 실행 ID·생성 시각은 결과 안이
         traceId: LATEST.traceId,
         result: { traceId: LATEST.traceId, generatedAt: LATEST.generatedAt },
       },
+    });
+  });
+});
+
+describe('ROC-220 실패를 표본 부족(NO_DATA) / 그 외 두 갈래로 나눈다', () => {
+  const GENERAL_FAILURE = '생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.';
+  const failedJob = (error: AiError, traceId?: string): InsightPanelState => ({
+    kind: 'job',
+    job: { jobId: 'job-1', status: 'FAILED', ...(traceId && { traceId }), error },
+  });
+
+  it('작업 조회의 NO_DATA는 데이터 없음(표본 부족)이고 다시 만들 수 있다', () => {
+    expect(insightViewOf(failedJob(MOCK_NO_DATA), true)).toEqual({
+      kind: 'noData',
+      canRetry: true,
+    });
+  });
+
+  it('접수 거절(422 NO_DATA)도 같은 데이터 없음이다', () => {
+    expect(insightViewOf({ kind: 'rejected', error: MOCK_NO_DATA }, true)).toEqual({
+      kind: 'noData',
+      canRetry: true,
+    });
+  });
+
+  it('수집된 반응이 없어 요청 전부터 데이터 없음인 경우는 다시 만들 수 없다', () => {
+    expect(insightViewOf({ kind: 'idle' }, false)).toEqual({ kind: 'noData' });
+  });
+
+  it('INSIGHT_FAILED는 서버 문구·코드를 쓰지 않고 일반 안내와 실행 ID만 담는다', () => {
+    expect(insightViewOf(failedJob(MOCK_INSIGHT_FAILED, 'run-1'), true)).toEqual({
+      kind: 'failed',
+      message: GENERAL_FAILURE,
+      traceId: 'run-1',
+    });
+  });
+
+  it('이전 코드·모르는 코드의 작업 실패도 서버의 상세 원인 문구 대신 같은 일반 안내를 쓴다', () => {
+    for (const code of ['INSIGHT_VALIDATION_FAILED', 'AI_UNAVAILABLE', 'SOMETHING_NEW']) {
+      expect(
+        insightViewOf(failedJob({ code, message: '인용 수치가 집계와 맞지 않아요.' }), true),
+      ).toMatchObject({ kind: 'failed', message: GENERAL_FAILURE });
+    }
+  });
+
+  it('error 없는 실패·검사 미통과 완료·모르는 상태도 같은 일반 안내다', () => {
+    const noError: InsightPanelState = { kind: 'job', job: { jobId: 'j', status: 'FAILED' } };
+    expect(insightViewOf(noError, true)).toMatchObject({
+      kind: 'failed',
+      message: GENERAL_FAILURE,
+    });
+    const unverified: InsightPanelState = {
+      kind: 'job',
+      job: {
+        jobId: 'j',
+        status: 'COMPLETED',
+        result: {
+          ...MOCK_INSIGHT_RESULT,
+          checks: { ...MOCK_INSIGHT_RESULT.checks, numbers: 'fail' },
+        },
+      },
+    };
+    expect(insightViewOf(unverified, true)).toMatchObject({
+      kind: 'failed',
+      message: GENERAL_FAILURE,
+    });
+    const unknown = {
+      kind: 'job',
+      job: { jobId: 'j', status: 'WAITING' },
+    } as unknown as InsightPanelState;
+    expect(insightViewOf(unknown, true)).toMatchObject({
+      kind: 'failed',
+      message: GENERAL_FAILURE,
+    });
+  });
+
+  it('폴링 상한(INSIGHT_POLL_TIMEOUT)은 기다림이 길었다는 자체 문구를 그대로 쓴다', () => {
+    const message = '생성이 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.';
+    expect(insightViewOf(failedJob({ code: 'INSIGHT_POLL_TIMEOUT', message }), true)).toMatchObject(
+      { kind: 'failed', message },
+    );
+  });
+
+  it('접수 거절·조회 요청 실패(429·5xx·연결 실패)는 요청 단계 문구를 그대로 쓴다', () => {
+    const error: AiError = {
+      code: 'NETWORK_ERROR',
+      message: '서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    };
+    expect(insightViewOf({ kind: 'rejected', error }, true)).toMatchObject({
+      kind: 'failed',
+      message: error.message,
+    });
+  });
+
+  it('예산 상한은 이번 분리 대상이 아니라 일시 중단 안내 그대로다', () => {
+    expect(insightViewOf({ kind: 'rejected', error: MOCK_BUDGET_EXCEEDED }, true)).toEqual({
+      kind: 'paused',
+      message: MOCK_BUDGET_EXCEEDED.message,
     });
   });
 });

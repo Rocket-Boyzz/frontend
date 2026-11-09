@@ -77,7 +77,7 @@ export function isInsightVerified(result: InsightResult): boolean {
 export type InsightFailureKind = 'failed' | 'paused' | 'noData';
 
 /**
- * 오류 코드별 안내. AI_BUDGET_EXCEEDED는 생성 일시 중단(재시도 없음), NO_DATA는 "아직 수집된 반응이 없습니다.",
+ * 오류 코드별 안내(ROC-220). AI_BUDGET_EXCEEDED는 생성 일시 중단(재시도 없음), NO_DATA는 표본 부족(데이터 없음) 안내,
  * 그 밖(INSIGHT_FAILED·이전 코드 INSIGHT_VALIDATION_FAILED·AI_UNAVAILABLE·모르는 코드)은 실행 ID·재시도·대시보드 경로(AC-12).
  */
 export function failureKind(code: string): InsightFailureKind {

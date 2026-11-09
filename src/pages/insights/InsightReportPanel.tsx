@@ -19,7 +19,7 @@ import { type InsightView, insightViewOf } from './insightView';
  * SCR-023 AI 인사이트 리포트 칸(ROC-61, FR-041·042, AC-12). 요청 전 · 생성 중 · 완료 · 실패를 그린다.
  * - 생성 중(ROC-229, Figma v2 511:4702): "생성 중" 표시·회전 표시·안내 문구. 다시 만드는 중에도 같은 화면이다.
  * - 완료(ROC-229, Figma v2 507:4691): 리포트 카드 + 근거 지표 칸(InsightReport). 검사를 모두 통과한 인사이트만 그린다(AIR-006).
- * - 데이터 없음(ROC-229, Figma v2 511:4970): 안내만 두고 버튼은 두지 않는다.
+ * - 데이터 없음(표본 부족 NO_DATA, ROC-229, Figma v2 511:4970): 안내만 두고, 요청이 NO_DATA로 끝났을 때만 보조 버튼 "다시 만들기"를 둔다(ROC-220).
  * - 실패(122:2965)·요청 전·예산 상한(기록 없음): v1 구성 그대로 리포트 칸 전체에 그린다(LegacyPanel).
  * - 생성 기록이 있는데 새로 만들기가 실패·예산 상한(ROC-63, Figma에 프레임 없음): 지난 리포트·기록 고르기·버튼은 그대로 두고
  *   122:2965의 Notice·목록·버튼(InsightFailureNotice)을 리포트 머리 아래에 둔다.
@@ -195,7 +195,16 @@ export function InsightReportPanel({
       );
     case 'noData':
       return (
-        <StatePanel>
+        <StatePanel
+          // 요청이 표본 부족으로 끝난 경우만. 강조하지 않는 보조 버튼이다(ROC-220, 결과가 같다는 안내 아래에서 누를 수 있게만 둔다).
+          action={
+            view.canRetry && (
+              <Button size="sm" onClick={onRetry}>
+                다시 만들기
+              </Button>
+            )
+          }
+        >
           <JudgementPill judgement={{ tone: 'caution', label: '데이터 없음' }} />
           <StateText
             title="아직 이 기간에 조회한 소비자가 없어요"
