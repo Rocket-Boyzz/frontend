@@ -168,7 +168,8 @@ function ProductDetailView({ productId }: { productId: string }) {
 
   // 분류 이름은 GET /categories 목록에서 상품의 categoryId로 찾는다(ROC-241). 소비자 헤더가 받은 같은 캐시를 쓴다.
   // 목록을 받는 중이거나 실패했거나 id를 찾지 못하면 분류 줄만 숨기고 상품 정보는 그대로 보인다.
-  const { categories } = useShopCategories();
+  // 상품 id 형식이 틀리면 상품 조회도 하지 않으므로 분류도 부르지 않는다.
+  const { categories } = useShopCategories({ enabled: isValidId });
   const category = query.data ? findProductCategory(categories, query.data.categoryId) : undefined;
 
   useProductViewEvent(query.data, isConsumer);

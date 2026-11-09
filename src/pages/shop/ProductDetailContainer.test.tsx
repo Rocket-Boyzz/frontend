@@ -185,6 +185,18 @@ describe('ProductDetailContainer(SCR-007) 상세 조회 연동 (ROC-32)', () => 
     expect(server?.calls).toEqual([]);
   });
 
+  it('ROC-241: 상품 id 형식이 아니면 분류 목록(GET /categories)도 요청하지 않는다', async () => {
+    serve();
+
+    // 운영자 레이아웃은 분류를 받지 않으므로, 상세가 부르면 여기서 요청이 보인다.
+    renderWithRouteSource('/shop/products/abc', createStaticAuthSource(TEST_AUTH_STATES.operator));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '판매가 끝난 상품이에요' }),
+    ).toBeInTheDocument();
+    expect(server?.calls).toEqual([]);
+  });
+
   it('ROC-32: 연결 실패는 다시 시도 문구를 보이고, 다시 시도하면 다시 부른다', async () => {
     let shouldFail = true;
     server = mockApi((call) => {
