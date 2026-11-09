@@ -2,7 +2,7 @@ import type { LoadError } from '../../components/shop/LoadErrorNotice';
 
 /*
  * 기업 상품·진열 요청 관리(SCR-016)와 반려 상품 재요청(SCR-022, ROC-47)이 쓰는 서버 응답 모양.
- * 지금은 목 데이터(companyProductMocks.ts)로 채운다. 연동(ROC-48)에서 이 모양대로 api/에 조회 함수를 만든다.
+ * 서버 응답(api/productDrafts.ts·api/companyProducts.ts)을 이 모양으로 읽는다. 화면 미리보기·테스트는 목 데이터(companyProductMocks.ts)로 채운다.
  */
 
 /**
@@ -85,7 +85,7 @@ export interface CompanyProductRow {
   hiddenAt: string | null;
 }
 
-/** 상태별 건수 카드(Figma KPI Card 30:78). 기업용 건수 API가 없어 지금은 목이다. */
+/** 상태별 건수 카드(Figma KPI Card 30:78). 기업용 건수 API가 없어 끝까지 받은 목록에서 센다(companyProductRows.ts countCompanyProducts). */
 export interface CompanyProductCounts {
   pending: number;
   listed: number;

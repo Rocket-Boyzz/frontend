@@ -1,16 +1,20 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { errorBody } from '../../test/mockApi';
+import { serveCompanyProductsApi } from '../../test/companyProductsApi';
 import {
   createTestQueryClient,
   LOCATION_TEST_ID,
   renderWithRoute,
   TEST_AUTH_STATES,
 } from '../../test/renderWithRoute';
+import { COMPANY_PRODUCTS_QUERY_KEY } from '../dashboard/useCompanyProducts';
 import { MOCK_COMPANY_PRODUCT_ROWS } from './companyProductMocks';
+import { COMPANY_PRODUCT_ROWS_QUERY_KEY } from './companyProductQueries';
 import { CompanyProductsContainer } from './CompanyProductsContainer';
-import { type CompanyProductsSource, resetMockCompanyProducts } from './companyProductsMockSource';
+import type { CompanyProductsSource } from './companyProductsSource';
 
 const LISTED = MOCK_COMPANY_PRODUCT_ROWS[2];
 
@@ -23,12 +27,17 @@ function countOf(label: string) {
   return within(cards.getByText(label).closest('li')!).getAllByText(/^\d+$/)[0].textContent;
 }
 
-describe('ROC-47 기업 관리자 페이지의 상품·진열 요청 탭(목 데이터)', () => {
-  beforeEach(() => {
-    resetMockCompanyProducts();
+describe('ROC-48 기업 관리자 페이지의 상품·진열 요청 탭(API 연동)', () => {
+  let server: ReturnType<typeof serveCompanyProductsApi> | undefined;
+
+  afterEach(() => {
+    server?.restore();
+    server = undefined;
+    vi.restoreAllMocks();
   });
 
-  it('처음 탭에서 목록과 상태별 건수를 보인다', async () => {
+  it('처음 탭에서 등록 건·자사 상품을 불러와 목록과 상태별 건수를 보인다', async () => {
+    server = serveCompanyProductsApi();
     renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
 
     expect(await screen.findByRole('table', { name: '우리 회사 상품 목록' })).toBeInTheDocument();
@@ -36,9 +45,53 @@ describe('ROC-47 기업 관리자 페이지의 상품·진열 요청 탭(목 데
     expect(countOf('진열 중')).toBe('2');
     expect(countOf('반려')).toBe('1');
     expect(countOf('요청 전')).toBe('1');
+    const paths = server.calls.map((call) => call.url.split('?')[0]);
+    expect(paths).toContain('/product-drafts');
+    expect(paths).toContain('/company/products');
   });
 
-  it('반려 상품의 "사유 확인 · 수정"을 누르면 재요청 화면(SCR-022)으로 이동한다', async () => {
+  it('반려 사유는 등록 건 상세의 최신 심사에서 받아 반려 행에 보인다', async () => {
+    server = serveCompanyProductsApi();
+    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
+    const table = await screen.findByRole('table', { name: '우리 회사 상품 목록' });
+
+    const row = within(within(table).getByText('저당 초코 그래놀라바').closest('tr')!);
+
+    expect(row.getByText(/소개문에 실제 상표명이 포함돼 있어요\./)).toBeInTheDocument();
+    // 반려·승인 대기 건(2건)만 상세를 불러온다.
+    const detailCalls = server.calls.filter((call) => /^\/product-drafts\/[^/]+$/.test(call.url));
+    expect(detailCalls).toHaveLength(2);
+  });
+
+  it('상태에서 허용된 행동만 행에 있다(요청 전 이어서 작성 · 대기 없음 · 반려 수정 · 진열 중 중단 · 중단됨 대시보드)', async () => {
+    server = serveCompanyProductsApi();
+    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
+    const table = within(await screen.findByRole('table', { name: '우리 회사 상품 목록' }));
+
+    const rowOf = (name: string) => within(table.getByText(name).closest('tr')!);
+    // 요청 전: 이어서 작성만
+    expect(rowOf('흑임자 두유 라떼').queryAllByRole('button')).toHaveLength(0);
+    expect(rowOf('흑임자 두유 라떼').getAllByRole('link')).toHaveLength(1);
+    // 승인 대기: 상태 확인만(행동 없음)
+    expect(rowOf('매콤 닭가슴살 컵밥').queryAllByRole('button')).toHaveLength(0);
+    expect(rowOf('매콤 닭가슴살 컵밥').queryAllByRole('link')).toHaveLength(0);
+    // 반려: 사유 확인·수정만
+    expect(rowOf('저당 초코 그래놀라바').getAllByRole('link')).toHaveLength(1);
+    expect(rowOf('저당 초코 그래놀라바').queryAllByRole('button')).toHaveLength(0);
+    // 진열 중: 진열 중단 + 대시보드(수정 없음)
+    expect(
+      rowOf('버터풍미 오징어채').getByRole('button', { name: /진열 중단/ }),
+    ).toBeInTheDocument();
+    expect(
+      rowOf('버터풍미 오징어채').queryByRole('link', { name: /수정/ }),
+    ).not.toBeInTheDocument();
+    // 진열 중단됨: 대시보드만(다시 진열하는 버튼 없음)
+    expect(rowOf('바삭 김부각').queryAllByRole('button')).toHaveLength(0);
+    expect(rowOf('바삭 김부각').getByRole('link', { name: /대시보드/ })).toBeInTheDocument();
+  });
+
+  it('반려 상품의 "사유 확인 · 수정"을 누르면 등록 건 id 주소의 재요청 화면(SCR-022)으로 이동한다', async () => {
+    server = serveCompanyProductsApi();
     renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
     const table = await screen.findByRole('table', { name: '우리 회사 상품 목록' });
 
@@ -52,10 +105,14 @@ describe('ROC-47 기업 관리자 페이지의 상품·진열 요청 탭(목 데
     expect(
       await screen.findByRole('heading', { level: 1, name: '반려된 상품 수정 · 재요청' }),
     ).toBeInTheDocument();
+    expect(await screen.findByRole('form', { name: '상품 정보 입력' })).toBeInTheDocument();
   });
 
-  it('진열 중단을 확인하면 그 상품이 진열 중단으로 바뀌고 건수·버튼이 맞춰진다', async () => {
-    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
+  it('진열 중단을 확인하면 PATCH로 내리고, 그 상품이 진열 중단으로 바뀌고 건수·버튼이 맞춰진다', async () => {
+    server = serveCompanyProductsApi();
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(COMPANY_PRODUCTS_QUERY_KEY, []);
+    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company, { queryClient });
     await screen.findByRole('table', { name: '우리 회사 상품 목록' });
     const opener = within(productTable()).getByRole('button', {
       name: `${LISTED.name} 진열 중단`,
@@ -67,6 +124,11 @@ describe('ROC-47 기업 관리자 페이지의 상품·진열 요청 탭(목 데
 
     await waitFor(() => expect(countOf('진열 중')).toBe('1'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const patch = server.calls.find((call) => call.method === 'PATCH');
+    expect(patch).toMatchObject({
+      url: `/company/products/${LISTED.productId}`,
+      body: { status: 'hidden' },
+    });
     const row = within(within(productTable()).getByText(LISTED.name).closest('tr')!);
     expect(row.getByText('진열 중단')).toBeInTheDocument();
     // 내린 상품은 다시 진열하는 버튼이 없고 대시보드만 있다.
@@ -74,10 +136,53 @@ describe('ROC-47 기업 관리자 페이지의 상품·진열 요청 탭(목 데
     expect(row.getByRole('link', { name: `${LISTED.name} 대시보드` })).toBeInTheDocument();
     // 누른 버튼이 사라졌으니 포커스는 목록 제목으로 간다.
     expect(screen.getByRole('heading', { name: '우리 회사 상품 · 진열 요청 현황' })).toHaveFocus();
+    // 대시보드의 상품 목록도 다시 받도록 표시한다.
+    expect(queryClient.getQueryState(COMPANY_PRODUCTS_QUERY_KEY)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(COMPANY_PRODUCT_ROWS_QUERY_KEY)?.isInvalidated).toBe(false);
+  });
+
+  it('서버가 진열 중단을 거부하면 모달이 열린 채 서버 사유를 보이고 목록은 그대로다', async () => {
+    server = serveCompanyProductsApi({
+      override: (call) =>
+        call.method === 'PATCH'
+          ? {
+              status: 403,
+              data: errorBody('FORBIDDEN_COMPANY', '다른 기업의 상품은 내릴 수 없습니다.'),
+            }
+          : undefined,
+    });
+    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
+    await screen.findByRole('table', { name: '우리 회사 상품 목록' });
+    fireEvent.click(
+      within(productTable()).getByRole('button', { name: `${LISTED.name} 진열 중단` }),
+    );
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '진열 중단' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '다른 기업의 상품은 내릴 수 없습니다.',
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(countOf('진열 중')).toBe('2');
+    // 실패했으니 목록을 다시 받지 않는다(등록 건 목록은 처음 한 번만).
+    expect(server.calls.filter((call) => call.url === '/product-drafts?size=100')).toHaveLength(1);
+  });
+
+  it('정지 기업(403 ACCOUNT_SUSPENDED)이면 오류 안내만 보이고 다시 시도 버튼은 없다', async () => {
+    server = serveCompanyProductsApi({
+      override: (call) =>
+        call.url.startsWith('/company/products')
+          ? { status: 403, data: errorBody('ACCOUNT_SUSPENDED', '정지된 계정입니다.') }
+          : undefined,
+    });
+    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('정지된 계정입니다.');
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 });
 
-describe('ROC-47 상품·진열 요청 탭의 조회 상태', () => {
+describe('ROC-48 상품·진열 요청 탭의 조회 상태', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
