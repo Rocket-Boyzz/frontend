@@ -29,7 +29,7 @@ interface UseImpressionEventsOptions {
  * 한계: 소비자 id를 effect 실행 시점에 읽고 의존성에 계정이 없다. 화면이 마운트된 채 계정만 바뀌면 조건이나 데이터가 바뀌기 전까지
  * 새 계정의 노출이 나가지 않는다. 지금 라우팅은 계정 전환 때 화면을 다시 마운트하므로 실제로는 생기지 않는다.
  *
- * 장보기(SCR-006)가 쓴다. 홈(SCR-005)은 상품이 아직 목 데이터라 ROC-192에서 실제 상품으로 바꾼 뒤 같은 훅을 붙인다.
+ * 장보기(SCR-006)와 홈(SCR-005, ROC-192에서 연결)이 쓴다. 화면 이름이 달라 서로 따로 센다.
  */
 export function useImpressionEvents({ screen, condition, products }: UseImpressionEventsOptions) {
   const conditionKey = toConditionKey(condition);
