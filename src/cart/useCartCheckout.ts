@@ -22,7 +22,7 @@ import {
   splitUnlistedItems,
   unlistedProductsMessage,
 } from './cartCheckout';
-import { removeProductsFromCart } from './cartStore';
+import { getCartOwnerId, removeProductsFromCart } from './cartStore';
 
 /** Idempotency-Key 접두어. 키는 `order-{uuid}`처럼 ASCII로만 만든다(서버는 값을 바꾸지 않고 ASCII 255자까지만 받는다). */
 const ORDER_KEY_PREFIX = 'order';
@@ -73,7 +73,6 @@ export function useCartCheckout(): CartCheckout {
   // 같은 렌더 안의 연속 입력은 isSubmitting이 아직 false라 막지 못한다. 요청을 보낸 뒤 응답 전까지는 여기서 막는다.
   const inFlightRef = useRef(false);
   const unknownAttemptRef = useRef<UnknownAttempt | null>(null);
-
   function open(nextItems: readonly CheckoutItem[]) {
     // 장바구니 행의 썸네일 주소 같은 나머지 값은 주문에 필요 없어 떼어 낸다.
     setItems(
@@ -116,10 +115,19 @@ export function useCartCheckout(): CartCheckout {
     }
   }
 
-  function handleCreated(created: VirtualOrder, ordered: readonly CheckoutItem[]) {
+  function handleCreated(
+    created: VirtualOrder,
+    ordered: readonly CheckoutItem[],
+    owner: string | null,
+  ) {
     unknownAttemptRef.current = null;
-    // 주문한 상품만 뺀다. 그 사이 다른 탭이 담은 상품은 남는다. 저장에 실패해도 이번 방문 동안은 메모리에서 빠진다(cartStore).
-    removeProductsFromCart(ordered.map((item) => item.productId));
+    // 주문한 상품만, 요청을 보낸 때의 계정 장바구니에서 뺀다. 그 사이 다른 탭이 담은 상품은 남고,
+    // 응답 전에 로그아웃하거나 다른 소비자가 로그인했어도 지금 계정의 장바구니는 건드리지 않는다.
+    // 저장에 실패해도 이번 방문 동안은 메모리에서 빠진다(cartStore).
+    removeProductsFromCart(
+      ordered.map((item) => item.productId),
+      owner,
+    );
     void queryClient.invalidateQueries({ queryKey: VIRTUAL_ORDERS_QUERY_KEY });
     setItems(null);
     setOrder(created);
@@ -129,6 +137,7 @@ export function useCartCheckout(): CartCheckout {
     failure: ApiError,
     ordered: readonly CheckoutItem[],
     attempt: UnknownAttempt,
+    owner: string | null,
   ) {
     if (isResultUnknown(failure)) {
       unknownAttemptRef.current = attempt;
@@ -146,7 +155,10 @@ export function useCartCheckout(): CartCheckout {
       setError(toLoadError(failure));
       return;
     }
-    removeProductsFromCart(unlisted.map((item) => item.productId));
+    removeProductsFromCart(
+      unlisted.map((item) => item.productId),
+      owner,
+    );
     setItems(remaining);
     setError({
       message: unlistedProductsMessage(unlisted.length, remaining.length),
@@ -172,10 +184,12 @@ export function useCartCheckout(): CartCheckout {
     setIsSubmitting(true);
     setError(undefined);
     const ordered = items;
+    // 요청을 보낸 때의 장바구니 주인. 응답이 올 때 로그인 계정이 바뀌었어도 이 계정의 장바구니에서 뺀다.
+    const owner = getCartOwnerId();
     createVirtualOrder(request, key)
       .then(
-        (created) => handleCreated(created, ordered),
-        (cause: unknown) => handleFailed(toApiError(cause), ordered, { key, fingerprint }),
+        (created) => handleCreated(created, ordered, owner),
+        (cause: unknown) => handleFailed(toApiError(cause), ordered, { key, fingerprint }, owner),
       )
       .finally(() => {
         inFlightRef.current = false;

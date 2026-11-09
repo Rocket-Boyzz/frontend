@@ -611,3 +611,64 @@ describe('주소가 바뀔 때 (ROC-40)', () => {
     expect(screen.queryByRole('dialog', { name: '장바구니' })).not.toBeInTheDocument();
   });
 });
+
+describe('요청 중 주소·계정이 바뀐 뒤 응답이 올 때 (ROC-40 리뷰 반영)', () => {
+  const OTHER_CART_KEY = 'rocket.cart.v1:consumer-2';
+  const slow = (reply: MockApiReply): OrderReply => {
+    const base = reply as { status: number; data?: unknown };
+    return { ...base, delayMs: 40 };
+  };
+  const notListed = (productIds: string[]): MockApiReply => ({
+    status: 400,
+    data: errorBody('PRODUCT_NOT_LISTED', '진열 중이 아닌 상품이 있어요.', { productIds }),
+  });
+
+  function storedCartOf(key: string): Row[] {
+    return JSON.parse(window.localStorage.getItem(key) ?? '[]') as Row[];
+  }
+
+  function switchToConsumer2() {
+    act(() => {
+      clearSession({ role: 'consumer', reason: 'logout' });
+      signInAs('consumer-2');
+    });
+  }
+
+  it('ROC-40: 요청 중 다른 소비자로 바뀐 뒤 성공 응답이 오면 요청한 계정의 장바구니에서만 빼고 지금 계정의 장바구니는 건드리지 않는다', async () => {
+    serve([
+      (call) => ({ ...(createdFor(call) as { status: number; data: unknown }), delayMs: 40 }),
+    ]);
+    renderWithCart([COLA, GIMBAP]);
+    window.localStorage.setItem(OTHER_CART_KEY, JSON.stringify([COLA, RAMEN]));
+
+    agreeAndPay(openCheckout());
+    switchToConsumer2();
+
+    await waitFor(() => expect(storedCart()).toEqual([]));
+    expect(storedCartOf(OTHER_CART_KEY).map((row) => row.productId)).toEqual([ID_COLA, ID_RAMEN]);
+  });
+
+  it('ROC-40: 요청 중 다른 소비자로 바뀐 뒤 판매 종료 응답이 와도 요청한 계정의 장바구니에서만 뺀다', async () => {
+    serve([slow(notListed([ID_COLA]))]);
+    renderWithCart([COLA, GIMBAP]);
+    window.localStorage.setItem(OTHER_CART_KEY, JSON.stringify([COLA, RAMEN]));
+
+    agreeAndPay(openCheckout());
+    switchToConsumer2();
+
+    await waitFor(() => expect(storedCart().map((row) => row.productId)).toEqual([ID_GIMBAP]));
+    expect(storedCartOf(OTHER_CART_KEY).map((row) => row.productId)).toEqual([ID_COLA, ID_RAMEN]);
+  });
+
+  it('ROC-40: 요청 중 로그아웃한 뒤 성공 응답이 와도 요청한 계정의 장바구니에서 뺀다', async () => {
+    serve([
+      (call) => ({ ...(createdFor(call) as { status: number; data: unknown }), delayMs: 40 }),
+    ]);
+    renderWithCart([COLA, GIMBAP]);
+
+    agreeAndPay(openCheckout());
+    act(() => clearSession({ role: 'consumer', reason: 'logout' }));
+
+    await waitFor(() => expect(storedCart()).toEqual([]));
+  });
+});

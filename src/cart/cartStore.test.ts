@@ -5,6 +5,7 @@ import {
   addProductToCart,
   CART_KEY_PREFIX,
   getCartItems,
+  getCartOwnerId,
   removeProductFromCart,
   removeProductsFromCart,
   resetCartStoreForTest,
@@ -294,5 +295,50 @@ describe('removeProductsFromCart (ROC-40 주문한 상품만 빼기)', () => {
   it('ROC-40: 로그인하지 않았으면 아무것도 하지 않는다', () => {
     expect(() => removeProductsFromCart(['p-cola'])).not.toThrow();
     expect(window.localStorage.length).toBe(0);
+  });
+});
+
+describe('다른 계정 장바구니에서 빼기 (ROC-40 리뷰 반영)', () => {
+  it('ROC-40: getCartOwnerId는 로그인한 소비자의 id, 아니면 null이다', () => {
+    expect(getCartOwnerId()).toBeNull();
+    signInConsumer('c-1');
+    expect(getCartOwnerId()).toBe('c-1');
+  });
+
+  it('ROC-40: 주인을 지정하면 그 계정 저장소에서만 빼고 지금 계정의 장바구니는 건드리지 않는다', () => {
+    signInConsumer('c-1');
+    addProductToCart(COLA, 2);
+    clearSession({ role: 'consumer', reason: 'logout' });
+    signInConsumer('c-2');
+    addProductToCart(COLA, 1);
+    addProductToCart(GIMBAP, 1);
+
+    removeProductsFromCart(['p-cola'], 'c-1');
+
+    expect(getCartItems().map((item) => item.productId)).toEqual(['p-cola', 'p-gimbap']);
+    expect(JSON.parse(window.localStorage.getItem('rocket.cart.v1:c-1') ?? 'null')).toEqual([]);
+    expect(JSON.parse(window.localStorage.getItem('rocket.cart.v1:c-2') ?? 'null')).toHaveLength(2);
+  });
+
+  it('ROC-40: 로그아웃한 뒤에도 지정한 계정 저장소에서 뺀다', () => {
+    signInConsumer('c-1');
+    addProductToCart(COLA, 2);
+    addProductToCart(GIMBAP, 1);
+    clearSession({ role: 'consumer', reason: 'logout' });
+
+    removeProductsFromCart(['p-cola'], 'c-1');
+
+    const stored = JSON.parse(window.localStorage.getItem('rocket.cart.v1:c-1') ?? 'null');
+    expect(stored.map((row: { productId: string }) => row.productId)).toEqual(['p-gimbap']);
+    expect(getCartItems()).toEqual([]);
+  });
+
+  it('ROC-40: 주인이 null이면(요청 때 소비자 로그인이 아니었음) 아무 계정도 건드리지 않는다', () => {
+    signInConsumer('c-1');
+    addProductToCart(COLA, 2);
+
+    removeProductsFromCart(['p-cola'], null);
+
+    expect(getCartItems()).toHaveLength(1);
   });
 });
