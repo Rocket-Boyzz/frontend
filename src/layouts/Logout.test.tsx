@@ -27,6 +27,11 @@ const OPERATOR: AuthSession = {
   operator: { id: 'o-1', loginId: 'admin' },
 };
 
+const PRODUCTS_REPLY = {
+  items: [{ id: 'p-1', name: '상품', price: 1000, unitLabel: '100g', imageUrl: '', categoryId: 2 }],
+  nextCursor: null,
+};
+
 let server: ReturnType<typeof mockApi> | undefined;
 
 function serve(logoutReply: MockApiReply = { status: 204 }) {
@@ -71,14 +76,29 @@ describe('헤더 로그아웃 (ROC-30)', () => {
   });
 
   it('ROC-30: 소비자가 로그아웃하면 POST /auth/logout 을 부르고 비로그인으로 랜딩에 간다', async () => {
-    const { calls } = serve();
+    // 홈이 부르는 GET /products는 상품 1개로 응답해, 후보를 더 바꾸지 않고 두 섹션 요청만 나가게 한다.
+    server = mockApi((call) => {
+      if (call.url === '/auth/logout') return { status: 204 };
+      if (call.url.startsWith('/products')) return { status: 200, data: PRODUCTS_REPLY };
+      return { status: 404 };
+    });
+    const { calls } = server;
     signIn(CONSUMER);
     renderWithRouteSource('/home', sessionAuthSource);
+    // 홈이 섹션 상품(GET /products 두 번, ROC-192)을 부르는 것을 기다린 뒤, 로그아웃 클릭 이후의 요청만 확인한다.
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.url.startsWith('/products')).length,
+      ).toBeGreaterThanOrEqual(2),
+    );
+    const before = calls.length;
 
     fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
 
     await waitForPathname(/^\/$/);
-    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual(['POST /auth/logout']);
+    expect(calls.slice(before).map((call) => `${call.method} ${call.url}`)).toEqual([
+      'POST /auth/logout',
+    ]);
     await waitForAnonymous();
   });
 

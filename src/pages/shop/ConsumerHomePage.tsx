@@ -37,7 +37,10 @@ export interface HomeBanner {
 
 export interface ConsumerHomePageProps {
   banners?: readonly HomeBanner[];
-  /** 분류별 상품 섹션(위에서 아래 순서). 섹션마다 앞의 HOME_SECTION_SIZE개만 보여 주고, 상품이 없는 섹션은 그리지 않는다. */
+  /**
+   * 분류별 상품 섹션(위에서 아래 순서). 섹션마다 앞의 HOME_SECTION_SIZE개만 보여 주고, 상품이 0개인 섹션은 그리지 않는다.
+   * 아직 받지 못한 섹션(isLoading)은 숨기지 않고 섹션 자리표시를 그린다.
+   */
   sections?: readonly HomeSection[];
   isLoading?: boolean;
   /** 조회 실패. 있으면 오류 상태다(message가 없으면 기본 문구). 서버 오류의 message·requestId를 넘긴다. */
@@ -185,6 +188,31 @@ function WorldCupPromo({ onJoin }: { onJoin?: () => void }) {
   );
 }
 
+/**
+ * 상품 섹션 하나의 자리표시(199:2817·199:3103의 섹션 부분). 홈 전체 자리표시와 아직 받지 못한 섹션이 같은 모양을 쓴다.
+ * 섹션 제목·부제는 아직 상품이 없어 막대로 그린다.
+ */
+function HomeSectionPlaceholder() {
+  return (
+    <div className="flex flex-col gap-3 xl:gap-4">
+      <div className="flex items-end justify-between">
+        <div className="flex flex-col gap-0.5 xl:gap-1">
+          <Skeleton className="h-4 w-36 xl:w-44" />
+          <Skeleton className="h-3 w-20.5 xl:h-3.5 xl:w-44" />
+        </div>
+        <Skeleton className="h-3.5 w-13.5" />
+      </div>
+      <div className={PRODUCT_GRID_CLASS}>
+        {Array.from({ length: HOME_SECTION_SIZE }, (_, index) => (
+          <div key={index} className={cx(index >= MOBILE_SECTION_SIZE && 'max-xl:hidden')}>
+            <ProductCardSkeleton />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** 불러오는 중(199:2817 데스크톱, 199:3103 모바일). 배너·섹션 머리·카드·월드컵 자리를 자리표시로 그린다. */
 function HomeSkeleton() {
   return (
@@ -220,22 +248,7 @@ function HomeSkeleton() {
         </div>
       </div>
       {[0, 1].map((section) => (
-        <div key={section} className="flex flex-col gap-3 xl:gap-4">
-          <div className="flex items-end justify-between">
-            <div className="flex flex-col gap-0.5 xl:gap-1">
-              <Skeleton className="h-4 w-36 xl:w-44" />
-              <Skeleton className="h-3 w-20.5 xl:h-3.5 xl:w-44" />
-            </div>
-            <Skeleton className="h-3.5 w-13.5" />
-          </div>
-          <div className={PRODUCT_GRID_CLASS}>
-            {Array.from({ length: HOME_SECTION_SIZE }, (_, index) => (
-              <div key={index} className={cx(index >= MOBILE_SECTION_SIZE && 'max-xl:hidden')}>
-                <ProductCardSkeleton />
-              </div>
-            ))}
-          </div>
-        </div>
+        <HomeSectionPlaceholder key={section} />
       ))}
       <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-4 xl:px-7 xl:py-6">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
@@ -253,8 +266,10 @@ function HomeSkeleton() {
 /**
  * SCR-005 소비자 홈(Figma 96:5 데스크톱, 102:944 모바일 390).
  * 상품을 분류별 섹션으로 나눈다. 섹션 제목·부제는 homeSections.ts에서 정한다. 상품 유형 배지·브랜드명은 두지 않는다(D21·D2).
- * 데이터 조회는 ConsumerHomeContainer가 맡는다. 노출 이벤트는 이 화면이 보내지 않고, ROC-192에서 실제 상품으로 바꾼 뒤
- * ConsumerHomeContainer가 useImpressionEvents(ROC-76)로 붙인다.
+ * 데이터 조회는 ConsumerHomeContainer가 맡는다. 노출 이벤트는 이 화면이 보내지 않고, ROC-192에서 ConsumerHomeContainer가
+ * useImpressionEvents(ROC-76)로 붙였다.
+ * 섹션은 사라지지 않는다. 일부 섹션을 받지 못했으면 그 자리에 섹션 자리표시를 두고 섹션별 오류 안내는 두지 않는다.
+ * 모바일은 섹션마다 앞의 2개만 보이지만 나머지 2개도 DOM에 그려지고 CSS(max-xl:hidden)로만 숨긴다.
  */
 export function ConsumerHomePage({
   banners = [],
@@ -264,7 +279,8 @@ export function ConsumerHomePage({
   onRetry,
   onJoinWorldCup,
 }: ConsumerHomePageProps) {
-  const isEmpty = sections.every((section) => section.products.length === 0);
+  // 아직 받지 못한 섹션이 있으면 비었다고 단정하지 않는다(그 섹션은 자리표시로 남는다).
+  const isEmpty = sections.every((section) => !section.isLoading && section.products.length === 0);
 
   function renderContent() {
     if (isLoading) return <HomeSkeleton />;
@@ -281,11 +297,19 @@ export function ConsumerHomePage({
             description="새 상품이 진열되면 여기에서 먼저 보여 드릴게요."
           />
         )}
-        {sections
-          .filter((section) => section.products.length > 0)
-          .map((section) => (
+        {sections.map((section) => {
+          // 섹션은 사라지지 않는다. 받지 못했거나 다시 받는 중인 섹션은 자리표시로 두고, 받은 섹션만 상품이 0개이면 그리지 않는다.
+          if (section.isLoading) {
+            return (
+              <SkeletonGroup key={section.categoryId} label={`${section.title} 상품을 불러오는 중`}>
+                <HomeSectionPlaceholder />
+              </SkeletonGroup>
+            );
+          }
+          return section.products.length > 0 ? (
             <ProductSection key={section.categoryId} {...section} />
-          ))}
+          ) : null;
+        })}
         <WorldCupPromo onJoin={onJoinWorldCup} />
       </>
     );

@@ -61,7 +61,7 @@ export default function App({ devRoutes }: AppProps) {
       </Route>
 
       <Route element={<RoleGuard group="consumerHome" allowedRoles={CONSUMER_ONLY} />}>
-        {/* 홈은 목 데이터로 그린다(ROC-191). 상품 조회 연동은 ROC-192. */}
+        {/* 홈 섹션 상품은 GET /products로 받는다(ROC-192). */}
         <Route path={ROUTES.consumerHome.path} element={<ConsumerHomeContainer />} />
       </Route>
 
