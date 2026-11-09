@@ -20,6 +20,7 @@ import {
   renderWithRouteSource,
   TEST_AUTH_STATES,
 } from '../../test/renderWithRoute';
+import { SHOP_CATEGORY_MOCKS } from './categoryMocks';
 import { productDetailQueryKey } from './productQueryKeys';
 
 const PRODUCT_ID = '3f6b2c1e-8a4d-4f7e-9b21-5c0d7e8a1f42';
@@ -48,6 +49,9 @@ const PRODUCT_DETAIL: ProductDetail = {
   imageUrl: '',
   description: '불향 가득한 마라 비빔면.\n4개입이에요.',
 };
+const CATEGORIES_REPLY: MockApiReply = { status: 200, data: SHOP_CATEGORY_MOCKS };
+/** 목 분류 목록의 소분류 '컵라면'(대분류 식품 > 중분류 라면/면류). */
+const CUP_NOODLE_ID = SHOP_CATEGORY_MOCKS.items.find((item) => item.name === '컵라면')?.id ?? 0;
 const OTHER_PRODUCT_ID = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
 const ACCEPTED: MockApiReply = { status: 202, data: { saved: ['e-1'], duplicates: [] } };
 const NOT_FOUND: MockApiReply = {
@@ -86,6 +90,10 @@ function serve(detailReply: MockApiReply = DETAIL, eventsReply: MockApiReply = A
   return server;
 }
 
+function productCalls(calls: MockApiCall[]) {
+  return calls.filter((call) => call.url.startsWith('/products/'));
+}
+
 function eventCalls(calls: MockApiCall[]) {
   return calls.filter((call) => call.url === '/events');
 }
@@ -94,6 +102,8 @@ interface RenderOptions {
   isStrictMode?: boolean;
   locationState?: unknown;
   queryClient?: QueryClient;
+  /** null이면 분류 캐시를 채우지 않아 GET /categories를 mockApi로 받는다. */
+  categories?: null;
 }
 
 /** 다른 상품으로 옮겨 가는 상황을 만들려고 앱 안에서 주소를 바꾸는 버튼. */
@@ -177,7 +187,8 @@ describe('ProductDetailContainer(SCR-007) 상세 조회 연동 (ROC-32)', () => 
 
   it('ROC-32: 연결 실패는 다시 시도 문구를 보이고, 다시 시도하면 다시 부른다', async () => {
     let shouldFail = true;
-    server = mockApi(() => {
+    server = mockApi((call) => {
+      if (call.url === '/categories') return CATEGORIES_REPLY;
       if (!shouldFail) return DETAIL;
       shouldFail = false;
       return 'network-error';
@@ -190,7 +201,8 @@ describe('ProductDetailContainer(SCR-007) 상세 조회 연동 (ROC-32)', () => 
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
 
     expect(await findProductHeading()).toBeInTheDocument();
-    expect(server.calls.map((call) => call.url)).toEqual([
+    // 운영자 레이아웃은 분류를 부르지 않아 상세가 분류 목록(GET /categories)을 한 번 받는다(ROC-241).
+    expect(productCalls(server.calls).map((call) => call.url)).toEqual([
       `/products/${PRODUCT_ID}`,
       `/products/${PRODUCT_ID}`,
     ]);
@@ -240,6 +252,91 @@ describe('ProductDetailContainer(SCR-007) 상세 조회 연동 (ROC-32)', () => 
         name: '장보기',
       }),
     ).toHaveAttribute('href', '/shop');
+  });
+});
+
+describe('ProductDetailContainer 분류 경로 (ROC-241)', () => {
+  const CUP_NOODLE_DETAIL: MockApiReply = {
+    status: 200,
+    data: { ...(DETAIL as { data: object }).data, categoryId: CUP_NOODLE_ID },
+  };
+
+  /** 분류 응답은 따로 정하고 상품·이벤트 응답은 기본값을 쓴다. */
+  function serveWithCategories(categoriesReply: MockApiReply, detailReply = CUP_NOODLE_DETAIL) {
+    server = mockApi((call) => {
+      if (call.url === '/categories') return categoriesReply;
+      return call.url === '/events' ? ACCEPTED : detailReply;
+    });
+    return server;
+  }
+
+  it('ROC-241: 상품의 분류 id로 GET /categories 목록에서 대 > 중 > 소 경로를 찾아 분류 줄에 보이고, 중분류 이름은 경로·모바일 제목에 쓴다', async () => {
+    serveWithCategories(CATEGORIES_REPLY);
+
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { categories: null });
+
+    await findProductHeading();
+    expect((await screen.findAllByText('식품 > 라면/면류 > 컵라면')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('분류').length).toBeGreaterThan(0);
+    expect(
+      within(screen.getByRole('navigation', { name: '경로' })).getByText('라면/면류'),
+    ).toBeInTheDocument();
+    // 모바일 상단 제목(xl 미만에서 보이는 줄).
+    expect(screen.getByText('라면/면류', { selector: 'p' })).toBeInTheDocument();
+  });
+
+  it('ROC-241: 소비자 레이아웃이 이미 받은 분류 목록(같은 캐시)을 쓰고 다시 요청하지 않는다', async () => {
+    const { calls } = serveWithCategories('network-error');
+
+    renderDetail(); // 기본은 분류 캐시를 미리 채운다.
+
+    expect((await screen.findAllByText('식품 > 라면/면류 > 컵라면')).length).toBeGreaterThan(0);
+    expect(calls.filter((call) => call.url === '/categories')).toEqual([]);
+  });
+
+  it('ROC-241: 운영자 레이아웃은 분류를 받지 않으므로 상세가 직접 GET /categories를 불러 경로를 보인다', async () => {
+    const { calls } = serveWithCategories(CATEGORIES_REPLY);
+
+    renderDetail(TEST_AUTH_STATES.operator);
+
+    expect((await screen.findAllByText('식품 > 라면/면류 > 컵라면')).length).toBeGreaterThan(0);
+    expect(calls.filter((call) => call.url === '/categories')).toHaveLength(1);
+  });
+
+  it('ROC-241: 분류 목록 조회가 실패해도 상품 정보는 그대로 보이고 분류 줄만 숨긴다', async () => {
+    serveWithCategories({ status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') });
+
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { categories: null });
+
+    await findProductHeading();
+    await waitFor(() => expect(server?.calls.map((call) => call.url)).toContain('/categories'));
+    expect(screen.getAllByText('4,500원').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: '장바구니 담기' })).toBeInTheDocument();
+    expect(screen.queryByText('분류')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+
+  it('ROC-241: 분류 목록을 불러오는 동안에도 상품은 보이고 분류 줄은 아직 없다', async () => {
+    serveWithCategories({ ...CATEGORIES_REPLY, delayMs: 200 } as MockApiReply);
+
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { categories: null });
+
+    await findProductHeading();
+    expect(screen.queryByText('분류')).not.toBeInTheDocument();
+    expect((await screen.findAllByText('식품 > 라면/면류 > 컵라면')).length).toBeGreaterThan(0);
+  });
+
+  it('ROC-241: 목록에서 상품의 분류 id를 찾지 못하면 분류 줄을 숨긴다', async () => {
+    serveWithCategories(CATEGORIES_REPLY, DETAIL); // DETAIL의 categoryId 101은 목록에 없다.
+
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { categories: null });
+
+    await findProductHeading();
+    await waitFor(() => expect(server?.calls.map((call) => call.url)).toContain('/categories'));
+    expect(screen.queryByText('분류')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: '경로' })).queryByText('라면/면류'),
+    ).not.toBeInTheDocument();
   });
 });
 

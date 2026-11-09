@@ -20,7 +20,9 @@ import { ROUTES } from '../../routes/paths';
 import { isSafeInternalPath } from '../../routes/postLoginPath';
 import { createUuidV4 } from '../../utils/uuid';
 import { ProductDetailPage } from './ProductDetailPage';
+import { findProductCategory } from './productCategoryPath';
 import { productDetailQueryKey } from './productQueryKeys';
+import { useShopCategories } from './useShopCategories';
 
 /**
  * 상세로 이동할 때 넘기는 라우터 상태. 뒤로 가면 진입한 목록(검색·분류 포함)으로 돌아가기 위한 주소다(화면 흐름도).
@@ -164,6 +166,11 @@ function ProductDetailView({ productId }: { productId: string }) {
     enabled: isValidId,
   });
 
+  // 분류 이름은 GET /categories 목록에서 상품의 categoryId로 찾는다(ROC-241). 소비자 헤더가 받은 같은 캐시를 쓴다.
+  // 목록을 받는 중이거나 실패했거나 id를 찾지 못하면 분류 줄만 숨기고 상품 정보는 그대로 보인다.
+  const { categories } = useShopCategories();
+  const category = query.data ? findProductCategory(categories, query.data.categoryId) : undefined;
+
   useProductViewEvent(query.data, isConsumer);
   const buyNow = useBuyNowOrder();
   const cart = useCart();
@@ -183,6 +190,8 @@ function ProductDetailView({ productId }: { productId: string }) {
   return (
     <ProductDetailPage
       product={query.data}
+      categoryName={category?.middleName}
+      categoryPath={category?.path}
       listPath={readListPath(location.state)}
       isLoading={isValidId && query.isPending}
       error={error}
@@ -204,7 +213,8 @@ function ProductDetailView({ productId }: { productId: string }) {
 /**
  * SCR-007 상품 상세 조회 연동(ROC-32). GET /products/{productId}를 불러 ProductDetailPage에 넘긴다.
  * 404 PRODUCT_NOT_FOUND와 형식이 틀린 상품 id는 판매가 끝난 상품 안내, 그 밖의 실패는 다시 시도할 수 있는 오류 상태다.
- * 분류 이름(categoryName·categoryPath)은 GET /categories가 백엔드에 없어 넘기지 않는다.
+ * 분류 이름(categoryName·categoryPath)은 GET /categories 목록에서 상품의 categoryId로 찾아 넘긴다(ROC-241).
+ * 목록 조회가 실패해도 상품 상세는 막지 않고 분류 줄만 숨긴다.
  * 바로 구매 주문(ROC-34)은 이 컨테이너가 요청·상태를 갖고 화면에 넘긴다.
  * 담기와 모바일 장바구니 아이콘은 소비자 레이아웃의 장바구니(CartProvider, ROC-38)에 연결한다. 담으면 cart_add를 보내고 장바구니 모달을 연다.
  *
