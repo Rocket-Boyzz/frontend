@@ -634,6 +634,63 @@ describe('요청 중 주소·계정이 바뀐 뒤 응답이 올 때 (ROC-40 리�
     });
   }
 
+  it('ROC-40: 요청 중 주소가 바뀐 뒤 판매 종료 응답이 오면 다른 화면 위에 오류를 띄우지 않고 모달을 닫되, 판매 종료 상품은 장바구니에서 뺀다', async () => {
+    serve([slow(notListed([ID_GIMBAP]))]);
+    renderWithCart([COLA, GIMBAP]);
+
+    agreeAndPay(openCheckout());
+    fireEvent.click(screen.getByRole('button', { name: '이동 /shop' }));
+
+    await waitFor(() => expect(storedCart().map((row) => row.productId)).toEqual([ID_COLA]));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText(/판매가 끝난 상품/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['400 업무 오류', { status: 400, data: errorBody('INVALID_QUANTITY', '수량 오류') }],
+    ['500', { status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') }],
+  ])(
+    'ROC-40: 요청 중 주소가 바뀐 뒤 %s 응답이 와도 모달이 남지 않고 장바구니 모달도 열리지 않는다',
+    async (_, reply) => {
+      serve([slow(reply)]);
+      renderWithCart([COLA]);
+
+      agreeAndPay(openCheckout());
+      fireEvent.click(screen.getByRole('button', { name: '이동 /shop' }));
+
+      await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(storedCart()).toHaveLength(1);
+    },
+  );
+
+  it('ROC-40: 요청 중 주소가 바뀐 뒤 결과 불명(500)으로 끝나도 키를 기억해, 같은 내용으로 다시 결제하면 같은 키를 쓴다', async () => {
+    serve([slow({ status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') })]);
+    renderWithCart([COLA]);
+
+    agreeAndPay(openCheckout());
+    fireEvent.click(screen.getByRole('button', { name: '이동 /shop' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+    agreeAndPay(openCheckout());
+
+    await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    const [first, second] = orderCalls();
+    expect(keyOf(second)).toBe(keyOf(first));
+  });
+
+  it('ROC-40: 요청 중 주소가 바뀐 뒤 성공 응답이 오면 완료 화면을 보이고 주문한 상품을 뺀다', async () => {
+    serve([
+      (call) => ({ ...(createdFor(call) as { status: number; data: unknown }), delayMs: 40 }),
+    ]);
+    renderWithCart([COLA, GIMBAP]);
+
+    agreeAndPay(openCheckout());
+    fireEvent.click(screen.getByRole('button', { name: '이동 /shop' }));
+
+    await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    expect(storedCart()).toEqual([]);
+  });
+
   it('ROC-40: 요청 중 다른 소비자로 바뀐 뒤 성공 응답이 오면 요청한 계정의 장바구니에서만 빼고 지금 계정의 장바구니는 건드리지 않는다', async () => {
     serve([
       (call) => ({ ...(createdFor(call) as { status: number; data: unknown }), delayMs: 40 }),

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { type ApiError, toApiError } from '../api/apiError';
 import { createIdempotencyKey, isResultUnknown } from '../api/idempotency';
 import {
@@ -73,7 +74,16 @@ export function useCartCheckout(): CartCheckout {
   // 같은 렌더 안의 연속 입력은 isSubmitting이 아직 false라 막지 못한다. 요청을 보낸 뒤 응답 전까지는 여기서 막는다.
   const inFlightRef = useRef(false);
   const unknownAttemptRef = useRef<UnknownAttempt | null>(null);
+  // 결제 모달을 연 화면(location.key)과 지금 화면. 요청 중 주소가 바뀌면 다른 화면 위에 오류를 띄우지 않으려고 비교한다.
+  const { key: locationKey } = useLocation();
+  const currentLocationKeyRef = useRef(locationKey);
+  const openedLocationKeyRef = useRef(locationKey);
+  useEffect(() => {
+    currentLocationKeyRef.current = locationKey;
+  }, [locationKey]);
+
   function open(nextItems: readonly CheckoutItem[]) {
+    openedLocationKeyRef.current = locationKey;
     // 장바구니 행의 썸네일 주소 같은 나머지 값은 주문에 필요 없어 떼어 낸다.
     setItems(
       nextItems.map(({ productId, productName, price, quantity }) => ({
@@ -139,8 +149,13 @@ export function useCartCheckout(): CartCheckout {
     attempt: UnknownAttempt,
     owner: string | null,
   ) {
+    // 요청 중 주소가 바뀌었으면 결제 모달은 이미 다른 화면 위에 있다. 오류를 띄우지 않고 닫는다(키·장바구니 규칙은 아래에서 그대로 한다).
+    const hasLeftScreen = currentLocationKeyRef.current !== openedLocationKeyRef.current;
+    if (hasLeftScreen) setItems(null);
+
     if (isResultUnknown(failure)) {
       unknownAttemptRef.current = attempt;
+      if (hasLeftScreen) return;
       setError({
         message: ORDER_RESULT_UNKNOWN_MESSAGE,
         ...(failure.requestId && { requestId: failure.requestId }),
@@ -152,13 +167,14 @@ export function useCartCheckout(): CartCheckout {
 
     const { unlisted, remaining } = splitUnlistedItems(ordered, readUnlistedProductIds(failure));
     if (unlisted.length === 0) {
-      setError(toLoadError(failure));
+      if (!hasLeftScreen) setError(toLoadError(failure));
       return;
     }
     removeProductsFromCart(
       unlisted.map((item) => item.productId),
       owner,
     );
+    if (hasLeftScreen) return;
     setItems(remaining);
     setError({
       message: unlistedProductsMessage(unlisted.length, remaining.length),
