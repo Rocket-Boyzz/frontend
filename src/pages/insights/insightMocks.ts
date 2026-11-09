@@ -181,7 +181,17 @@ export function createMockInsightHistoryApi({
   };
 }
 
-/** 검사 3번 모두 실패(BE-API §11 FAILED 예) */
+/**
+ * 작업 조회 실패의 일반 코드(backend ROC-213). 표본 부족(NO_DATA)이 아닌 실패는 모두 이 코드이고,
+ * message는 서버가 정한 고정 문장이다. 화면은 이 문장도 코드도 보이지 않고 자체 안내를 쓴다(ROC-220).
+ */
+export const MOCK_INSIGHT_FAILED: AiError = {
+  code: 'INSIGHT_FAILED',
+  message: '인사이트를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  details: { traceId: MOCK_RUNNING_TRACE_ID, attempts: 3 },
+};
+
+/** (이전 코드) 검사 3번 모두 실패(BE-API §11 FAILED 예) */
 export const MOCK_VALIDATION_FAILED: AiError = {
   code: 'INSIGHT_VALIDATION_FAILED',
   message: '3번 시도 모두 검사를 통과하지 못했습니다.',

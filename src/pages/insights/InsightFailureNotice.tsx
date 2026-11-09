@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button, buttonClassName, Notice } from '../../components/ui';
 import { bizAdminTabPath } from '../biz/bizAdminTabs';
@@ -5,11 +6,12 @@ import type { InsightFailureView } from './insightView';
 
 /*
  * 리포트 생성 실패·예산 상한 안내(ROC-63, AC-12). Figma 122:2965의 Notice · 목록 · 버튼 구성이다.
+ * 표본 부족(NO_DATA)은 이 안내가 아니라 데이터 없음 칸이다(InsightReportPanel). 여기는 그 외 실패와 예산 상한이다(ROC-220).
  * 기록이 없으면 리포트 칸 전체(LegacyPanel), 기록이 있으면 리포트 머리 아래(InsightReport)에 같은 내용을 둔다.
  */
 
 const FAILED_LEAD = '리포트를 만들지 못했어요.';
-/** 기록이 있는 상품·기간의 앞말(ROC-63, 사용자 확정 문구·Figma 없음). 서버 사유는 이어서 붙인다. */
+/** 기록이 있는 상품·기간의 앞말(ROC-63, 사용자 확정 문구·Figma 없음). 안내 문구(view.message)를 이어서 붙인다. */
 const FAILED_LEAD_NEW_REPORT = '새 리포트를 만들지 못했어요.';
 /** 지난 리포트가 실제로 아래에 보일 때만 덧붙인다. */
 const FAILED_LEAD_OVER_REPORT = `${FAILED_LEAD_NEW_REPORT} 아래는 지난 리포트예요.`;
@@ -27,6 +29,11 @@ const FAILED_LEADS: Record<InsightFailureLead, string> = {
   newReport: FAILED_LEAD_NEW_REPORT,
   overReport: FAILED_LEAD_OVER_REPORT,
 };
+/**
+ * 운영자 확인 문구(ROC-220). 실제 알림 채널은 없고 서버 로그만 남으므로(ADR-048) "알림을 보냈어요"라고 쓰지 않는다.
+ * 실행 ID가 있을 때만 보여 운영자가 원인을 찾을 단서가 있다는 사실과 맞춘다.
+ */
+const OPERATOR_CAN_CHECK = '운영자가 실행 ID로 원인을 확인할 수 있어요.';
 const DASHBOARD_STILL_AVAILABLE = '위 판정 카드와 대시보드 탭의 지표는 그대로 볼 수 있어요.';
 
 export interface InsightFailureNoticeProps {
@@ -55,7 +62,9 @@ export function InsightFailureNotice({
   if (view.kind === 'paused') {
     return (
       <>
-        <Notice tone="warn">리포트 생성을 일시 중단했어요. {view.message}</Notice>
+        <Notice tone="warn">
+          <KeepWords>리포트 생성을 일시 중단했어요. {view.message}</KeepWords>
+        </Notice>
         <Bullets items={[stillAvailable]} />
         <div>
           <DashboardLink />
@@ -66,12 +75,14 @@ export function InsightFailureNotice({
   return (
     <>
       <Notice tone="error">
-        {FAILED_LEADS[lead]} {view.message}
+        <KeepWords>
+          {FAILED_LEADS[lead]} {view.message}
+        </KeepWords>
       </Notice>
       <Bullets
         items={[
           view.traceId && `실행 ID ${view.traceId} — 문의할 때 알려 주세요.`,
-          view.hasOperatorAlert && '운영자에게 실패 알림을 보냈어요.',
+          view.traceId && OPERATOR_CAN_CHECK,
           stillAvailable,
         ]}
       />
@@ -83,6 +94,13 @@ export function InsightFailureNotice({
       </div>
     </>
   );
+}
+
+/**
+ * 좁은 화면(390)에서 단어 중간이 끊기지 않게 한다. 공통 Notice에는 break-keep이 없어(ADR 2026-11-06 확인 필요) 이 안내 안에서만 건다.
+ */
+function KeepWords({ children }: { children: ReactNode }) {
+  return <span className="break-keep">{children}</span>;
 }
 
 /** 대시보드 직접 확인 경로(AC-12). 탭 이동이라 링크다. */

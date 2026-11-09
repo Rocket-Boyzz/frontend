@@ -56,6 +56,7 @@ import type {
 import { InsightsTab, type InsightsTabProps } from '../insights/InsightsTab';
 import {
   MOCK_AI_UNAVAILABLE,
+  MOCK_INSIGHT_FAILED,
   MOCK_BUDGET_EXCEEDED,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
@@ -1950,6 +1951,21 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
+    id: 'biz-insights-generation-failed',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 그 외 실패(INSIGHT_FAILED, 생성 중 오류 일반 안내 + 운영자 확인 문구, Figma에 두 갈래 프레임 없음 — 122:2965 구성)',
+    figmaNodes: ['122:2965'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'FAILED',
+          traceId: MOCK_RUNNING_TRACE_ID,
+          error: MOCK_INSIGHT_FAILED,
+        }),
+      }),
+  },
+  {
     id: 'biz-insights-unavailable',
     screenId: 'SCR-023',
     title: 'AI 인사이트 · 리포트 생성 실패(AI_UNAVAILABLE)',
@@ -1997,9 +2013,20 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
+    id: 'biz-insights-no-data-job-failed',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 표본 부족(작업 조회의 NO_DATA 실패, 데이터 없음 안내 + 강조하지 않는 다시 만들기, Figma에 프레임 없음 — 511:4970 구성)',
+    figmaNodes: ['511:4970'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({ status: 'FAILED', error: MOCK_NO_DATA }),
+      }),
+  },
+  {
     id: 'biz-insights-no-data',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 데이터 없음(NO_DATA)',
+    title: 'AI 인사이트 · 표본 부족(접수 거절 422 NO_DATA, 데이터 없음 안내 + 다시 만들기)',
     figmaNodes: ['511:4970'],
     render: () => bizInsightsScreen({ insight: { kind: 'rejected', error: MOCK_NO_DATA } }),
   },
