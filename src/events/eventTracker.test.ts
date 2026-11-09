@@ -116,6 +116,122 @@ describe('공통 이벤트 전송 — 묶음 (ROC-52)', () => {
   });
 });
 
+describe('공통 이벤트 전송 — 여러 건 넣기 trackMany (ROC-76)', () => {
+  it('ROC-76: 여러 상품을 한 번에 넣으면 상품마다 이벤트를 만들어 한 요청으로 보낸다', async () => {
+    const { calls } = serve(() => ACCEPTED);
+
+    tracker.trackMany('impression', [
+      { productId: 'p-1', presentedPrice: 1000 },
+      { productId: 'p-2', presentedPrice: 2000 },
+      { productId: 'p-3', presentedPrice: 3000 },
+    ]);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+
+    expect(calls).toHaveLength(1);
+    expect(sentEvents(calls[0])).toMatchObject([
+      { eventType: 'impression', productId: 'p-1', presentedPrice: 1000 },
+      { eventType: 'impression', productId: 'p-2', presentedPrice: 2000 },
+      { eventType: 'impression', productId: 'p-3', presentedPrice: 3000 },
+    ]);
+    // 요청 필드는 id, eventType, productId, presentedPrice, occurredAt 5개뿐이다.
+    expect(Object.keys(sentEvents(calls[0])[0]).sort()).toEqual([
+      'eventType',
+      'id',
+      'occurredAt',
+      'presentedPrice',
+      'productId',
+    ]);
+    expect(new Set(sentEvents(calls[0]).map((event) => event.id)).size).toBe(3);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+
+  it('ROC-76: 임시 큐는 건수와 상관없이 한 번만 읽고 한 번만 쓴다', () => {
+    serve(() => ACCEPTED);
+    const read = vi.spyOn(store, 'read');
+    const append = vi.spyOn(store, 'append');
+
+    tracker.trackMany(
+      'impression',
+      Array.from({ length: 20 }, (_, index) => ({ productId: `p-${index}`, presentedPrice: 1000 })),
+    );
+
+    expect(append).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it(`ROC-76: 한 번에 ${MAX_BATCH_SIZE}건이 넘게 넣어도 ${MAX_BATCH_SIZE}건씩 나눠 보낸다`, async () => {
+    const { calls } = serve(() => ACCEPTED);
+
+    tracker.trackMany(
+      'impression',
+      Array.from({ length: MAX_BATCH_SIZE + 5 }, (_, index) => ({
+        productId: `p-${index}`,
+        presentedPrice: 1000,
+      })),
+    );
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+
+    expect(calls.map((call) => sentEvents(call).length)).toEqual([MAX_BATCH_SIZE, 5]);
+  });
+
+  it('ROC-76: 로그인한 소비자가 아니면 만들지도 보내지도 않는다', async () => {
+    const { calls } = serve(() => ACCEPTED);
+    consumerId = null;
+
+    tracker.trackMany('impression', [{ productId: 'p-1', presentedPrice: 1000 }]);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS * 2);
+
+    expect(calls).toHaveLength(0);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('ROC-76: 빈 목록은 아무것도 하지 않는다', async () => {
+    const { calls } = serve(() => ACCEPTED);
+    const append = vi.spyOn(store, 'append');
+
+    tracker.trackMany('impression', []);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS * 2);
+
+    expect(append).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('ROC-76: 연결 실패는 trackEvent와 같이 3회 다시 보낸 뒤 임시 큐에 둔다', async () => {
+    const { calls } = serve(() => 'network-error');
+
+    tracker.trackMany('impression', [
+      { productId: 'p-1', presentedPrice: 1000 },
+      { productId: 'p-2', presentedPrice: 2000 },
+    ]);
+    await runPastRetries();
+
+    expect(calls).toHaveLength(1 + RETRY_DELAYS_MS.length);
+    expect(store.read(CONSUMER_A).map((event) => event.productId)).toEqual(['p-1', 'p-2']);
+  });
+
+  it('ROC-76: 내린 상품이 섞여 400 INVALID_EVENT가 나면 거부된 이벤트만 버리고 나머지는 다시 보낸다', async () => {
+    const { calls } = serve((call, index) => {
+      if (index > 0) return ACCEPTED;
+      const rejected = sentEvents(call).find((event) => event.productId === 'p-2');
+      return {
+        status: 400,
+        data: errorBody('INVALID_EVENT', '내려간 상품', { eventIds: [rejected?.id] }),
+      };
+    });
+
+    tracker.trackMany('impression', [
+      { productId: 'p-1', presentedPrice: 1000 },
+      { productId: 'p-2', presentedPrice: 2000 },
+      { productId: 'p-3', presentedPrice: 3000 },
+    ]);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS + 100);
+
+    expect(calls).toHaveLength(2);
+    expect(sentEvents(calls[1]).map((event) => event.productId)).toEqual(['p-1', 'p-3']);
+    expect(queuedIds(CONSUMER_A)).toEqual([]);
+  });
+});
+
 describe('공통 이벤트 전송 — 화면을 막지 않음 (ROC-52)', () => {
   it('ROC-52: track은 기다릴 것 없이 바로 끝나고 전송이 실패해도 예외를 던지지 않는다', async () => {
     serve(() => 'network-error');
