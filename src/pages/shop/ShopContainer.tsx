@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toApiError } from '../../api/apiError';
 import { getProducts } from '../../api/products';
@@ -11,9 +11,13 @@ import {
 } from '../../components/shop/categoryTree';
 import { toLoadError } from '../../components/shop/loadError';
 import { parseShopSearch, shopSearchPath } from '../../components/shop/productPaths';
+import { useImpressionEvents } from '../../events/useImpressionEvents';
 import { productListQueryKey } from './productQueryKeys';
 import { ShopPage } from './ShopPage';
 import { useShopCategories } from './useShopCategories';
+
+/** 노출 보낸 기록의 화면 이름(ROC-76). 서버로 보내지 않는다. */
+const SHOP_IMPRESSION_SCREEN = 'shop';
 
 /**
  * SCR-006 장보기 조회 연동(ROC-32). GET /products를 cursor로 이어 받아 ShopPage에 넘긴다.
@@ -25,7 +29,9 @@ import { useShopCategories } from './useShopCategories';
  * 분류 목록은 GET /categories(useShopCategories, ROC-36)다. 분류를 불러오는 중이거나 실패해도 상품 목록은 따로 조회한다.
  * 소분류 패널(ROC-232)은 고른 중분류의 소분류를 GET /categories에서 묶어 보여 준다. 소분류도 같은 주소 쿼리를 쓴다:
  * 패널에서 소분류를 고르면 categoryId가 그 소분류 id가 된다. 검색어는 유지한다.
- * 노출(impression) 이벤트는 ROC-76.
+ * 노출(impression) 이벤트(ROC-76): 목록에 그려진 상품 카드를 useImpressionEvents로 센다. 분류·소분류·검색 결과도 이 컨테이너가 처리하므로
+ * 같은 훅으로 세고, 조건(categoryId·keyword)이 바뀌면 다시 센다. 더 보기로 붙은 상품만 추가로 보낸다.
+ * 내려간 상품이 섞여 400 INVALID_EVENT가 나면 이벤트 전송 모듈이 그 이벤트만 버리고 나머지를 다시 보낸다(화면은 처리하지 않는다).
  */
 export function ShopContainer() {
   const navigate = useNavigate();
@@ -62,7 +68,17 @@ export function ShopContainer() {
   const middleCategoryId =
     categoryId === null ? null : (middleCategoryIdOf(categories, categoryId) ?? null);
 
-  const products = query.data?.pages.flatMap((page) => page.items) ?? [];
+  // 노출 훅의 의존성이라 받은 데이터가 같으면 같은 배열을 쓴다.
+  const products = useMemo(
+    () => query.data?.pages.flatMap((page) => page.items) ?? [],
+    [query.data],
+  );
+  // 그려진 카드의 노출(ROC-76). 분류·소분류·검색어 조건을 같은 목록 조건으로 센다. 불러오는 중·오류·빈 결과는 products가 비어 보내지 않는다.
+  useImpressionEvents({
+    screen: SHOP_IMPRESSION_SCREEN,
+    condition: { categoryId, keyword },
+    products,
+  });
   // 화면 전체 오류는 받은 목록이 없을 때만 보인다. 더 보기·다시 조회(창 포커스 등)가 실패해도 받은 목록은 그대로 둔다.
   const error = query.data ? undefined : toLoadError(query.error);
 
