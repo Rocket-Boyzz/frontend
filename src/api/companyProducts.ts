@@ -10,7 +10,7 @@ import { isNonEmptyString, isRecord } from './metricsGuards';
  *
  * 내리기 오류(앞에서 걸린 하나만 응답): 403 FORBIDDEN(기업 아님) → 404 PRODUCT_NOT_FOUND → 403 FORBIDDEN_COMPANY(다른 기업 상품)
  * → 400 INVALID_STATUS(hidden이 아닌 값) · 400 INVALID_INPUT(형식이 틀린 id·깨진 본문).
- * 화면 연결(내리기 버튼)은 ROC-47·48이다.
+ * 화면 연결은 기업 상품·진열 요청 관리(SCR-016, pages/biz/companyProductsSource.ts)가 한다.
  *
  * 목록 오류(앞에서 걸린 하나만 응답): 401 UNAUTHORIZED(토큰 없음·기업 계정 없음) · 403 FORBIDDEN(기업 아님)
  * → 403 ACCOUNT_SUSPENDED(정지 기업, 이 검사는 목록에만 있다) → 400 INVALID_INPUT(cursor·size 형식, details.fields).
