@@ -26,6 +26,9 @@ interface UseImpressionEventsOptions {
  * - 로그인한 소비자가 아니면 보내지도, 보낸 것으로 기록하지도 않는다. 이후 소비자가 로그인해 같은 목록을 보면 센다.
  * - 보낸 기록은 이벤트를 큐에 넣은 직후 남긴다. 전송이 늦어지거나 실패해도 큐가 다시 보내므로 화면이 다시 넣지 않는다.
  *
+ * 한계: 소비자 id를 effect 실행 시점에 읽고 의존성에 계정이 없다. 화면이 마운트된 채 계정만 바뀌면 조건이나 데이터가 바뀌기 전까지
+ * 새 계정의 노출이 나가지 않는다. 지금 라우팅은 계정 전환 때 화면을 다시 마운트하므로 실제로는 생기지 않는다.
+ *
  * 장보기(SCR-006)가 쓴다. 홈(SCR-005)은 상품이 아직 목 데이터라 ROC-192에서 실제 상품으로 바꾼 뒤 같은 훅을 붙인다.
  */
 export function useImpressionEvents({ screen, condition, products }: UseImpressionEventsOptions) {
