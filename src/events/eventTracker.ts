@@ -38,9 +38,20 @@ const TOO_MANY_REQUESTS_STATUS = 429;
 const UNAUTHORIZED_STATUS = 401;
 const FORBIDDEN_STATUS = 403;
 
+/** 여러 건을 한 번에 넣을 때 상품마다 다른 값. 이벤트 id·시각은 tracker가 만든다. */
+export interface TrackedItem {
+  productId: string;
+  presentedPrice: number;
+}
+
 export interface EventTracker {
   /** 지금 일어난 행동을 기록한다. 바로 끝나고 예외를 던지지 않는다. 로그인한 소비자가 아니면 아무것도 하지 않는다. */
   track(eventType: BehaviorEventType, productId: string, presentedPrice: number): void;
+  /**
+   * 같은 종류의 이벤트 여러 건을 한 번에 기록한다(ROC-76, 목록 노출). track과 같은 규칙이다.
+   * 임시 큐는 건수와 상관없이 한 번만 쓰고 한 번만 읽는다. 바로 끝나고 예외를 던지지 않는다.
+   */
+  trackMany(eventType: BehaviorEventType, items: readonly TrackedItem[]): void;
   /** 묶음 대기와 쉬는 시간 없이 지금 소비자의 큐를 보낸다. 실패해도 거절되지 않는다. */
   flush(): Promise<void>;
   /** 테스트용. 묶음 타이머·쉬는 시간을 지우고 진행 중인 전송·재시도 대기의 결과를 버린다(큐는 그대로). */
@@ -244,19 +255,28 @@ export function createEventTracker({
     }, BATCH_DELAY_MS);
   }
 
+  /** 이벤트를 큐에 넣고, 큐가 한 묶음 크기에 닿았으면 바로, 아니면 묶음 대기 뒤에 보낸다. 큐를 한 번 쓰고 한 번 읽는다. */
+  function enqueue(eventType: BehaviorEventType, items: readonly TrackedItem[]) {
+    try {
+      const owner = getConsumerId();
+      if (!owner || items.length === 0) return;
+      store.append(
+        owner,
+        items.map((item) => createBehaviorEvent(eventType, item.productId, item.presentedPrice)),
+      );
+      if (store.read(owner).length >= MAX_BATCH_SIZE) void startFlush(false);
+      else scheduleFlush();
+    } catch (error) {
+      // 이벤트를 남기지 못해도 화면은 계속 동작해야 한다.
+      console.warn('[events] 이벤트를 기록하지 못했습니다.', (error as Error).name);
+    }
+  }
+
   return {
     track(eventType, productId, presentedPrice) {
-      try {
-        const owner = getConsumerId();
-        if (!owner) return;
-        store.append(owner, [createBehaviorEvent(eventType, productId, presentedPrice)]);
-        if (store.read(owner).length >= MAX_BATCH_SIZE) void startFlush(false);
-        else scheduleFlush();
-      } catch (error) {
-        // 이벤트를 남기지 못해도 화면은 계속 동작해야 한다.
-        console.warn('[events] 이벤트를 기록하지 못했습니다.', (error as Error).name);
-      }
+      enqueue(eventType, [{ productId, presentedPrice }]);
     },
+    trackMany: enqueue,
     flush: () => startFlush(true),
     reset() {
       generation += 1;

@@ -253,7 +253,8 @@ function HomeSkeleton() {
 /**
  * SCR-005 소비자 홈(Figma 96:5 데스크톱, 102:944 모바일 390).
  * 상품을 분류별 섹션으로 나눈다. 섹션 제목·부제는 homeSections.ts에서 정한다. 상품 유형 배지·브랜드명은 두지 않는다(D21·D2).
- * 데이터 조회는 ConsumerHomeContainer, 노출 이벤트는 ROC-76이 props로 넘긴다.
+ * 데이터 조회는 ConsumerHomeContainer가 맡는다. 노출 이벤트는 이 화면이 보내지 않고, ROC-192에서 실제 상품으로 바꾼 뒤
+ * ConsumerHomeContainer가 useImpressionEvents(ROC-76)로 붙인다.
  */
 export function ConsumerHomePage({
   banners = [],

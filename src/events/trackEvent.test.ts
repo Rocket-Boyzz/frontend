@@ -5,7 +5,13 @@ import { mockApi, type MockApiCall, type MockApiReply } from '../test/mockApi';
 import { makeAccessToken } from '../test/accessTokens';
 import { createEventQueueStore } from './eventQueueStore';
 import { BATCH_DELAY_MS, RETRY_DELAYS_MS } from './eventTracker';
-import { resetEventTrackerForTest, startEventTracker, trackEvent } from './trackEvent';
+import {
+  getTrackingConsumerId,
+  resetEventTrackerForTest,
+  startEventTracker,
+  trackEvent,
+  trackEvents,
+} from './trackEvent';
 
 const CONSUMER_A = 'consumer-a';
 const CONSUMER_B = 'consumer-b';
@@ -200,5 +206,66 @@ describe('trackEvent — 로그인 상태와 연결 (ROC-52)', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('trackEvents — 여러 건 넣기와 기록 대상 (ROC-76)', () => {
+  it('ROC-76: 로그인한 소비자의 여러 상품을 한 번에 그 소비자 큐에 두었다가 한 요청으로 보낸다', async () => {
+    const { calls } = (server = mockApi(() => ACCEPTED));
+    signInConsumer(CONSUMER_A);
+
+    trackEvents('impression', [
+      { productId: 'p-1', presentedPrice: 4500 },
+      { productId: 'p-2', presentedPrice: 3200 },
+    ]);
+    expect(queuedProductIds(CONSUMER_A)).toEqual(['p-1', 'p-2']);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS);
+
+    expect(calls).toHaveLength(1);
+    expect(sentProductIds(calls)).toEqual(['p-1', 'p-2']);
+    expect(queuedProductIds(CONSUMER_A)).toEqual([]);
+  });
+
+  it.each([
+    ['비로그인', () => clearSession()],
+    [
+      '기업',
+      () =>
+        signIn({
+          role: 'company',
+          accessToken: makeAccessToken({ role: 'company' }),
+          company: { id: 'c-1' },
+        }),
+    ],
+    [
+      '운영자',
+      () =>
+        signIn({
+          role: 'operator',
+          accessToken: makeAccessToken({ role: 'operator' }),
+          operator: { id: 'o-1' },
+        }),
+    ],
+  ])('ROC-76: %s 이면 만들지도 보내지도 않는다', async (_, arrange) => {
+    const { calls } = (server = mockApi(() => ACCEPTED));
+    arrange();
+
+    trackEvents('impression', [{ productId: 'p-1', presentedPrice: 4500 }]);
+    await vi.advanceTimersByTimeAsync(BATCH_DELAY_MS * 2);
+
+    expect(calls).toHaveLength(0);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it('ROC-76: getTrackingConsumerId는 로그인한 소비자의 id만 돌려준다', () => {
+    expect(getTrackingConsumerId()).toBeNull();
+    signInConsumer(CONSUMER_A);
+    expect(getTrackingConsumerId()).toBe(CONSUMER_A);
+    signIn({
+      role: 'operator',
+      accessToken: makeAccessToken({ role: 'operator' }),
+      operator: { id: 'o-1' },
+    });
+    expect(getTrackingConsumerId()).toBeNull();
   });
 });

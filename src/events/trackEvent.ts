@@ -2,19 +2,20 @@ import type { BehaviorEventType } from '../api/events';
 import { getSession, sessionAuthSource } from '../auth/session';
 import type { AuthSource } from '../auth/types';
 import { createEventQueueStore } from './eventQueueStore';
-import { createEventTracker } from './eventTracker';
+import { createEventTracker, type TrackedItem } from './eventTracker';
 
 /**
  * 큐 주인은 요청에 실제로 붙는 토큰의 계정이어야 한다. apiClient가 세션(session.ts)의 accessToken을 붙이므로
  * 화면용 인증 상태(AuthState, 계정 id 없음)가 아니라 같은 세션에서 소비자 id를 읽는다.
+ * 로그인한 소비자가 아니면 null이다. 화면이 "기록될 이벤트인지" 미리 알아야 할 때(노출 보낸 기록) 쓴다.
  */
-function getSessionConsumerId(): string | null {
+export function getTrackingConsumerId(): string | null {
   const session = getSession();
   return session?.role === 'consumer' ? session.consumer.id : null;
 }
 
 const tracker = createEventTracker({
-  getConsumerId: getSessionConsumerId,
+  getConsumerId: getTrackingConsumerId,
   store: createEventQueueStore(),
 });
 
@@ -32,6 +33,17 @@ export function trackEvent(
   presentedPrice: number,
 ): void {
   tracker.track(eventType, productId, presentedPrice);
+}
+
+/**
+ * 같은 종류의 행동 이벤트 여러 건을 한 번에 기록한다(ROC-76, 목록 노출). trackEvent와 같은 규칙(소비자만 기록, 1초·50건 묶음,
+ * 3회 재시도, 임시 큐)이고, 임시 큐는 건수와 상관없이 한 번만 읽고 쓴다.
+ * 요청 필드는 이벤트 id·종류·productId·presentedPrice·발생 시각뿐이다. 중복을 막는 일은 부르는 쪽이 한다(useImpressionEvents).
+ *
+ * 예: trackEvents('impression', products.map((product) => ({ productId: product.id, presentedPrice: product.price })))
+ */
+export function trackEvents(eventType: BehaviorEventType, items: readonly TrackedItem[]): void {
+  tracker.trackMany(eventType, items);
 }
 
 function isConsumerSignedIn(source: AuthSource): boolean {

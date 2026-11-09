@@ -12,7 +12,7 @@ export const EVENTS_PATH = '/events';
 
 /**
  * 브라우저가 보내는 이벤트 종류. virtual_purchase는 서버가 가상 주문에서 직접 기록하므로(ADR-028) 보내지 않는다.
- * impression은 ROC-76, cart_add는 ROC-38이 쓴다.
+ * impression은 목록에 그려진 상품 카드(ROC-76, 장보기에서 보냄. 홈은 ROC-192 뒤), cart_add는 ROC-38이 쓴다.
  */
 export type BehaviorEventType = 'impression' | 'product_view' | 'cart_add';
 

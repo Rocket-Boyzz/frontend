@@ -6,6 +6,10 @@
 - 결정한 사람: 강태훈
 - 관련: Jira ROC-52(에픽 ROC-8, 후속 ROC-38·ROC-76), 공통 ADR-015(확정)·ADR-026(제안)·ADR-028(제안), Confluence 서비스 플로우 §4-4, 백엔드 API 명세서 §9, 요구사항 FR-029·FR-030·NFR-001·NFR-002, 관련 ADR [로그인 유지(복원)·만료 처리·로그아웃 이동 방식](2026-10-30-session-restore-expiry-and-logout.md)
 
+> **ROC-76에서 바뀐 부분**: 아래 두 가지는 [목록 노출 이벤트 ADR](2026-11-04-impression-event-tracking.md)로 바뀌었다. 나머지 결정은 그대로다.
+> - 임시 큐가 계정당 500건을 넘을 때: "오래된 것부터"가 아니라 오래된 `impression`부터 지우고, `impression`이 없을 때만 다른 이벤트를 오래된 순서로 지운다.
+> - 목록 노출: "상품마다 `trackEvent('impression')`"가 아니라 여러 건을 한 번에 넣는 `trackEvents(type, items)`를 쓰고, 보낸 기록(sessionStorage)으로 중복 전송을 막는다.
+
 ## 배경
 
 `CLAUDE.md`와 공통 ADR-015는 "브라우저가 이벤트 `id`를 만들어 보내고, 전송 실패 시 최대 3회 재시도, 그래도 실패하면 임시 큐에 두었다가 다시 보낸다. 사용자 화면은 멈추지 않는다"만 정했다.
@@ -26,7 +30,7 @@ ROC-32는 product_view를 실패하면 버리는 단건 전송으로 붙였고, 
 ### 임시 큐
 - 이벤트를 만들자마자 localStorage에 저장하고(write-through), 서버가 받은 것(`saved`·`duplicates`)만 지운다. 응답 전에 탭이 닫혀도 잃지 않는다.
 - 키는 이벤트마다 따로 둔다: `rocket.behaviorEventQueue.v1:<consumerId>:<eventId>`. 넣기는 `setItem`, 지우기는 `removeItem` 하나라서 같은 계정 탭 여럿이 동시에 써도 서로 덮어쓰지 않는다.
-- 읽을 때 접두사로 키를 훑어 발생 시각 순으로 보낸다. 계정당 500건을 넘으면 오래된 것부터, 발생 후 7일이 지난 것은 훑을 때 지운다.
+- 읽을 때 접두사로 키를 훑어 발생 시각 순으로 보낸다. 계정당 500건을 넘으면 오래된 것부터, 발생 후 7일이 지난 것은 훑을 때 지운다. (ROC-76에서 바뀜: 넘칠 때는 오래된 `impression`부터 지운다. [목록 노출 이벤트 ADR](2026-11-04-impression-event-tracking.md))
 - localStorage를 쓸 수 없으면(용량 초과·사생활 보호 모드) 메모리에 두고, 저장소가 다시 되면 이벤트별 키로 옮긴다.
 
 ### 묶음
@@ -68,11 +72,11 @@ ROC-32는 product_view를 실패하면 버리는 단건 전송으로 붙였고, 
 ## 영향
 - 바뀌는 것
   - `src/events/`(eventQueueStore·eventTracker·trackEvent), `src/utils/uuid.ts`, `src/api/apiError.ts`(`retryAfterMs`), `src/main.tsx`(시작), `src/pages/shop/ProductDetailContainer.tsx`(product_view를 `trackEvent`로).
-  - 장바구니 담기(ROC-38)는 `trackEvent('cart_add', …)`, 목록 노출(ROC-76)은 상품마다 `trackEvent('impression', …)`를 부른다.
+  - 장바구니 담기(ROC-38)는 `trackEvent('cart_add', …)`, 목록 노출(ROC-76)은 상품마다 `trackEvent('impression', …)`를 부르기로 했으나, 여러 건을 한 번에 넣는 `trackEvents`로 바뀌었다([목록 노출 이벤트 ADR](2026-11-04-impression-event-tracking.md)).
 - 수정해야 할 문서
   - `CLAUDE.md` "이 저장소에서 지킬 것"의 행동 이벤트 목록에 `virtual_purchase`가 남아 있다. ADR-028에 따라 브라우저는 보내지 않는다(문구 수정 여부는 따로 정한다).
 - 후속 작업
-  - 목록 노출(ROC-76)에서 이벤트가 한꺼번에 많이 생기면 `trackEvent`마다 큐를 훑는 비용이 커진다. 여러 건을 한 번에 넣는 API를 검토한다.
+  - 목록 노출(ROC-76)에서 이벤트가 한꺼번에 많이 생기면 `trackEvent`마다 큐를 훑는 비용이 커진다. 여러 건을 한 번에 넣는 API를 검토한다. → ROC-76에서 `trackEvents(type, items)`로 해결([목록 노출 이벤트 ADR](2026-11-04-impression-event-tracking.md)).
   - 탭 닫힘 전송을 `fetch(…, { keepalive: true })`(Authorization 헤더 가능)로 바꿀지 검토한다.
 
 ## 확인 필요

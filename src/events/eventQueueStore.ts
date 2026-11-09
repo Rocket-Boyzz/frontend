@@ -13,7 +13,7 @@ import type { BehaviorEvent, BehaviorEventType } from '../api/events';
  */
 export const EVENT_QUEUE_KEY_PREFIX = 'rocket.behaviorEventQueue.v1:';
 
-/** 계정당 보관 한도. 넘치면 오래된 것부터 버린다(localStorage 용량과 한 번에 다시 보낼 양을 제한). */
+/** 계정당 보관 한도. 넘치면 오래된 impression부터, 없으면 다른 이벤트를 오래된 순서로 버린다(localStorage 용량과 한 번에 다시 보낼 양을 제한). */
 export const MAX_QUEUED_EVENTS = 500;
 
 /** 발생 후 이만큼 지난 이벤트는 보내지 않고 버린다. 지표 기간과 맞지 않는 오래된 행동이 늦게 들어가지 않게 한다. */
@@ -82,6 +82,19 @@ function parseRecord(raw: string | null, eventId: string): QueuedRecord | null {
 function compareRecords(a: QueuedRecord, b: QueuedRecord): number {
   const byOccurredAt = Date.parse(a.event.occurredAt) - Date.parse(b.event.occurredAt);
   return byOccurredAt || a.order - b.order;
+}
+
+/**
+ * 한도를 넘은 만큼 버릴 이벤트를 고른다(ROC-76). 오래된 impression부터 버리고, impression이 모자랄 때만 다른 이벤트를
+ * 오래된 순서로 버린다. 노출은 한 번에 많이 생기고 다시 모을 수 있지만, product_view·cart_add는 수요 판단의 핵심이라 최대한 남긴다.
+ * sorted는 오래된 것부터 정렬돼 있어야 한다.
+ */
+function pickOverflowToDrop(sorted: readonly QueuedRecord[], count: number): Set<QueuedRecord> {
+  const impressionsFirst = [
+    ...sorted.filter((record) => record.event.eventType === 'impression'),
+    ...sorted.filter((record) => record.event.eventType !== 'impression'),
+  ];
+  return new Set(impressionsFirst.slice(0, count));
 }
 
 /**
@@ -207,7 +220,9 @@ export function createEventQueueStore({
     });
     const overflow = kept.length - MAX_QUEUED_EVENTS;
     if (overflow > 0) {
-      kept.splice(0, overflow).forEach((record) => removeOne(storage, owner, record.event.id));
+      const dropped = pickOverflowToDrop(kept, overflow);
+      dropped.forEach((record) => removeOne(storage, owner, record.event.id));
+      return kept.filter((record) => !dropped.has(record));
     }
     return kept;
   }
