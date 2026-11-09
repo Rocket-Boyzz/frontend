@@ -53,4 +53,34 @@ describe('화면 상태 미리보기 목록', () => {
     expect(panel.getByText(/^리포트 생성을 일시 중단했어요\./)).toBeInTheDocument();
     expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
+
+  it('ROC-232 소분류 줄 상태 3개는 Figma 프레임에 대응하고 중분류·소분류 선택을 그린다', () => {
+    const find = (id: string) => SCREEN_STATES.find((item) => item.id === id);
+    expect(find('shop-subcategory')?.figmaNodes).toEqual(['544:3191', '545:3519']);
+    expect(find('shop-subcategory-expanded')?.figmaNodes).toEqual(['545:3295', '545:3605']);
+    expect(find('shop-subcategory-many')?.figmaNodes).toEqual(['545:3400']);
+
+    const { unmount } = renderInRouter(<>{find('shop-subcategory')?.render()}</>);
+    let group = screen.getByRole('group', { name: '스낵/과자 소분류' });
+    expect(within(group).getByRole('button', { name: '쿠키/비스킷' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      within(screen.getByRole('group', { name: '분류' })).getByRole('button', {
+        name: '스낵/과자',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    unmount();
+
+    const many = renderInRouter(<>{find('shop-subcategory-many')?.render()}</>);
+    group = screen.getByRole('group', { name: '냉동/간편조리식품 소분류' });
+    // '전체' 칩 + 소분류 19개. 소분류를 고르지 않아 '전체'가 선택 상태다.
+    expect(within(group).getAllByRole('button')).toHaveLength(20);
+    expect(within(group).getByRole('button', { name: '전체' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    many.unmount();
+  });
 });
