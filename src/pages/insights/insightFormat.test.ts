@@ -51,6 +51,8 @@ describe('ROC-61 AI 인사이트 표기', () => {
 
   it('생성 시각은 Asia/Seoul "YYYY-MM-DD HH:mm"이다', () => {
     expect(formatGeneratedAt('2026-10-26T00:12:00Z')).toBe('2026-10-26 09:12');
+    // 서버는 생성 시각에 마이크로초(6자리)를 붙여 보낸다.
+    expect(formatGeneratedAt('2026-11-09T07:24:55.114348Z')).toBe('2026-11-09 16:24');
   });
 
   it('통과한 검사 이름을 Figma 푸터 순서로 보인다', () => {

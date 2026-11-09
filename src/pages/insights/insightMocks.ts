@@ -27,7 +27,7 @@ import type { InsightHistoryApi } from './useInsightHistory';
 import type { InsightJobApi } from './useInsightJob';
 
 /*
- * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 때 지운다.
+ * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 뒤에는 화면 기본값이 아니라 테스트·상태 미리보기(pages/dev) 픽스처로만 쓴다.
  * 완료 리포트 문장·숫자는 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간) 그대로다. 가격 숫자는 mockInsightMetrics의 가격 위치와 같다.
  * 문장은 AIR-008을 지킨다: 적정가 확정·구매력 단정·출시 성공 보장 표현이 없고, 소표본 고객군으로 결론 내리지 않는다.
  */
@@ -125,7 +125,7 @@ export function mockInsightMetrics(
 export const MOCK_INSIGHT_NOW = '2026-10-26T03:00:00Z';
 
 /**
- * 첫 상품 전체 기간의 생성 기록 3건(최신순): 오늘 1건, 지난날 2건. 명세 미반영·제안 중인 목록 응답 모양이다.
+ * 첫 상품 전체 기간의 생성 기록 3건(최신순): 오늘 1건, 지난날 2건.
  * 오늘 기록의 결과는 MOCK_INSIGHT_RESULT이고, 지난 기록은 같은 문장에 실행 ID·생성 시각만 다르다.
  */
 export const MOCK_INSIGHT_HISTORY: readonly InsightHistoryItem[] = [
@@ -156,17 +156,21 @@ export function mockHistoryResult(item: InsightHistoryItem): InsightResult {
 }
 
 /**
- * 목 생성 기록 API(ROC-229). API를 부르지 않는다. 연동 때 같은 모양(InsightHistoryApi)의 실제 API 함수로 바꾼다.
+ * 목 생성 기록 API(ROC-229). API를 부르지 않는다. 같은 모양(InsightHistoryApi)의 실제 API는 api/insights.ts다.
  * 첫 상품 전체 기간에만 기록이 있고, 그 밖의 조합은 빈 목록이다.
  */
 export function createMockInsightHistoryApi({
   items = MOCK_INSIGHT_HISTORY,
 }: { items?: readonly InsightHistoryItem[] } = {}): InsightHistoryApi {
   return {
-    list: async ({ productId, period }) =>
-      productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === DEFAULT_PERIOD_ID
-        ? [...items]
-        : [],
+    // canCreateToday는 화면이 아직 쓰지 않는다(ROC-222). 목은 항상 true로 둔다.
+    list: async ({ productId, period }) => ({
+      items:
+        productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === DEFAULT_PERIOD_ID
+          ? [...items]
+          : [],
+      canCreateToday: true,
+    }),
     get: async ({ insightId }) => {
       const item = items.find((record) => record.id === insightId);
       if (!item) {
@@ -382,7 +386,7 @@ type MockMetricsOf = (
 ) => ProductMetrics | undefined;
 
 /**
- * 목 인사이트 API(202 + jobId → 작업 조회). API를 부르지 않는다. 연동(ROC-62) 때 실제 API 함수로 바꾼다.
+ * 목 인사이트 API(202 + jobId → 작업 조회). API를 부르지 않는다. 실제 API는 api/insights.ts다.
  * 접수 직후 조회는 RUNNING을 두 번 돌려주고 세 번째에 COMPLETED·FAILED를 돌려준다.
  * 고른 기간의 core가 모두 0이면(고유 조회자 0명) 소표본이 아니라 데이터 없음이라 접수에서 NO_DATA(422)로 거절한다.
  */
