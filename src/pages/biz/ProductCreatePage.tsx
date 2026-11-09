@@ -82,8 +82,12 @@ const REJECTION_WITHOUT_REASON = '사유가 적혀 있지 않아요.';
 /** 재요청 단계 표시는 1차부터 온 경로의 마지막 단계다(Figma 195:3732 "3/3 · 2차 · 상품 페이지 생성"). */
 const RESUBMIT_STEP_INDEX = 2;
 
-/** 대분류는 '가공식품' 하나로 고정한다(Figma 중분류 보조 설명). */
-const FIXED_TOP_CATEGORY_NAME = '가공식품';
+/** 대분류는 하나로 고정이라 이름은 응답의 depth 1에서 가져온다(Figma 중분류 보조 설명). 응답이 없으면 이름 없이 안내한다. */
+function topCategoryHint(topCategoryName: string | undefined): string {
+  return topCategoryName
+    ? `네이버 쇼핑 분류 · 대분류 ‘${topCategoryName}’ 고정`
+    : '네이버 쇼핑 분류 · 대분류 고정';
+}
 const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
 const SAVE_ERROR_MESSAGE = '상품 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 /** Figma에 없는 상태. 입력한 것이 없을 때 임시 저장을 누르면 저장하지 않고 알린다. */
@@ -361,9 +365,8 @@ export function ProductCreatePage({
   }
 
   const allCategories = categories ?? [];
-  const topCategory =
-    allCategories.find((item) => item.depth === 1 && item.name === FIXED_TOP_CATEGORY_NAME) ??
-    allCategories.find((item) => item.depth === 1);
+  // 운영 대분류는 하나라 이름을 비교하지 않고 응답의 첫 depth 1을 쓴다.
+  const topCategory = sortByOrder(allCategories.filter((item) => item.depth === 1))[0];
   const midCategories = sortByOrder(
     allCategories.filter((item) => item.depth === 2 && item.parentCategoryId === topCategory?.id),
   );
@@ -723,7 +726,7 @@ export function ProductCreatePage({
             imageUrl: imagePreviewUrl(image) ?? '',
             name: values.name.trim(),
             metaText: [
-              ['가공식품', midCategoryName, subCategoryName].filter(Boolean).join(' > '),
+              [topCategory?.name, midCategoryName, subCategoryName].filter(Boolean).join(' > '),
               finalDraft ? formatPrice(finalDraft.price) : '',
               values.unitLabel.trim(),
             ]
@@ -736,7 +739,7 @@ export function ProductCreatePage({
         <ProductFinalReview
           preview={{
             imageUrl: imagePreviewUrl(image) ?? '',
-            categoryPath: ['가공식품', midCategoryName, subCategoryName]
+            categoryPath: [topCategory?.name, midCategoryName, subCategoryName]
               .filter(Boolean)
               .join(' > '),
             name: values.name.trim(),
@@ -820,7 +823,7 @@ export function ProductCreatePage({
                   className="min-w-0 xl:flex-1"
                   label="중분류"
                   required
-                  hint="네이버 쇼핑 분류 · 대분류 ‘가공식품’ 고정"
+                  hint={topCategoryHint(topCategory?.name)}
                   value={values.midCategoryId}
                   onChange={handleMidCategoryChange}
                   disabled={isCategoryUnavailable}
@@ -1029,6 +1032,7 @@ export function ProductCreatePage({
           <div className="flex flex-col gap-4 xl:w-110 xl:shrink-0">
             <ProductDraftPreview
               imageUrl={imagePreviewUrl(image)}
+              topCategoryName={topCategory?.name}
               midCategoryName={midCategoryName}
               subCategoryName={subCategoryName}
               name={values.name}
