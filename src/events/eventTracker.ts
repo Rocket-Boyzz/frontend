@@ -52,7 +52,6 @@ export interface EventTracker {
    * 임시 큐는 건수와 상관없이 한 번만 쓰고 한 번만 읽는다. 바로 끝나고 예외를 던지지 않는다.
    */
   trackMany(eventType: BehaviorEventType, items: readonly TrackedItem[]): void;
-  /** 묶음 대기와 쉬는 시간 없이
   /** 묶음 대기와 쉬는 시간 없이 지금 소비자의 큐를 보낸다. 실패해도 거절되지 않는다. */
   flush(): Promise<void>;
   /** 테스트용. 묶음 타이머·쉬는 시간을 지우고 진행 중인 전송·재시도 대기의 결과를 버린다(큐는 그대로). */

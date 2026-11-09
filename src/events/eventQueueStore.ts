@@ -98,8 +98,6 @@ function pickOverflowToDrop(sorted: readonly QueuedRecord[], count: number): Set
 }
 
 /**
- * localStorage에 쓰지 못하면(용량 초과·접근 불가)
-/**
  * localStorage에 쓰지 못하면(용량 초과·접근 불가) 그 이벤트를 메모리에 두고, 다음에 읽을 때 저장소가 되면 이벤트별 키로 옮긴다.
  * 옮길 때도 키 하나씩 setItem하므로 그사이 다른 탭이 넣은 이벤트를 덮어쓰지 않는다.
  */
