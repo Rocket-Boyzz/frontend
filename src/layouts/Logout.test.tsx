@@ -170,7 +170,8 @@ describe('헤더 로그아웃 (ROC-30)', () => {
     fireEvent.click(button);
 
     await waitForPathname(/^\/$/);
-    expect(calls).toHaveLength(1);
+    // 기업 관리자 페이지가 목록을 부르므로(ROC-48) 로그아웃 요청만 센다.
+    expect(calls.filter((call) => call.url === '/auth/logout')).toHaveLength(1);
   });
 
   it('ROC-30: 랜딩에 들어오면 로그아웃 이유를 지운다(이후 보호 화면은 ROC-27처럼 로그인으로 보낸다)', async () => {

@@ -2,7 +2,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { CLIENT_ERROR_CODES } from './apiError';
 import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
-import { createProductDraft, saveProductRevision, submitProductDraft } from './productDrafts';
+import {
+  createProductDraft,
+  getAllProductDrafts,
+  getProductDraft,
+  getProductDraftsPage,
+  PRODUCT_DRAFT_PAGE_SIZE,
+  saveProductRevision,
+  submitProductDraft,
+} from './productDrafts';
 
 let server: ReturnType<typeof mockApi> | undefined;
 
@@ -248,6 +256,251 @@ describe('진열 요청 API (ROC-49)', () => {
     await expect(submitProductDraft(DRAFT_ID, KEY)).rejects.toMatchObject({
       status: null,
       code: CLIENT_ERROR_CODES.network,
+    });
+  });
+});
+
+const LIST_ITEM = {
+  id: DRAFT_ID,
+  entryPath: 'direct',
+  status: 'rejected',
+  name: '저당 초코 그래놀라바',
+  price: 2500,
+  productId: null,
+  updatedAt: '2026-10-26T05:00:00Z',
+};
+
+function listUrl(call: { url: string }) {
+  return new URL(call.url, 'http://localhost');
+}
+
+describe('상품 등록 건 목록 조회 (ROC-48)', () => {
+  it('ROC-48: GET /product-drafts를 부르고 cursor·size·status가 없으면 쿼리를 붙이지 않는다', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [], nextCursor: null } }));
+
+    const page = await getProductDraftsPage();
+
+    expect(server.calls[0]).toMatchObject({ method: 'GET', url: '/product-drafts' });
+    expect(page).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('ROC-48: cursor·size·status를 쿼리에 넣는다', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [], nextCursor: null } }));
+
+    await getProductDraftsPage({ cursor: 'abc==', size: 100, status: 'rejected' });
+
+    const params = listUrl(server.calls[0]).searchParams;
+    expect(params.get('cursor')).toBe('abc==');
+    expect(params.get('size')).toBe('100');
+    expect(params.get('status')).toBe('rejected');
+  });
+
+  it('ROC-48: 수정본이 없는 건은 name·price가 null이고 승인된 건은 productId가 있다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [
+          { ...LIST_ITEM, id: 'd1', status: 'draft', name: null, price: null },
+          { ...LIST_ITEM, id: 'd2', status: 'approved', productId: 'p2' },
+        ],
+        nextCursor: 'next',
+      },
+    }));
+
+    const page = await getProductDraftsPage();
+
+    expect(page.items[0]).toMatchObject({ id: 'd1', status: 'draft', name: null, price: null });
+    expect(page.items[1]).toMatchObject({ id: 'd2', status: 'approved', productId: 'p2' });
+    expect(page.nextCursor).toBe('next');
+  });
+
+  it('ROC-48: 모양이 다른 항목이 하나라도 있으면 목록 전체를 UNEXPECTED_RESPONSE로 본다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { items: [LIST_ITEM, { ...LIST_ITEM, id: 'd2', status: 'unknown' }], nextCursor: null },
+    }));
+
+    await expect(getProductDraftsPage()).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
+  });
+
+  it('ROC-48: 403 FORBIDDEN을 서버 코드·문구·requestId와 함께 던진다', async () => {
+    server = mockApi(() => ({
+      status: 403,
+      data: errorBody('FORBIDDEN', '기업만 조회할 수 있습니다.'),
+    }));
+
+    await expect(getProductDraftsPage()).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN',
+      requestId: 'req_test',
+    });
+  });
+});
+
+describe('상품 등록 건 전체 받기 (ROC-48)', () => {
+  it('ROC-48: 한 쪽에 서버가 받는 최대 크기(100)로 요청한다', () => {
+    expect(PRODUCT_DRAFT_PAGE_SIZE).toBe(100);
+  });
+
+  it('ROC-48: nextCursor가 null이 될 때까지 받은 cursor를 그대로 보내 이어 받고 순서를 지킨다', async () => {
+    server = mockApi((call) => {
+      const cursor = listUrl(call).searchParams.get('cursor');
+      if (!cursor) {
+        return { status: 200, data: { items: [{ ...LIST_ITEM, id: 'a' }], nextCursor: 'c1' } };
+      }
+      return { status: 200, data: { items: [{ ...LIST_ITEM, id: 'b' }], nextCursor: null } };
+    });
+
+    const drafts = await getAllProductDrafts();
+
+    expect(drafts.map((draft) => draft.id)).toEqual(['a', 'b']);
+    expect(server.calls).toHaveLength(2);
+    expect(listUrl(server.calls[0]).searchParams.get('size')).toBe('100');
+    expect(listUrl(server.calls[1]).searchParams.get('cursor')).toBe('c1');
+  });
+
+  it('ROC-48: 중간 쪽이 실패하면 받아 둔 쪽을 버리고 그 오류로 실패한다', async () => {
+    server = mockApi((call) =>
+      listUrl(call).searchParams.get('cursor')
+        ? { status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') }
+        : { status: 200, data: { items: [LIST_ITEM], nextCursor: 'c1' } },
+    );
+
+    await expect(getAllProductDrafts()).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('ROC-48: 같은 cursor를 되돌려 주면(끝나지 않는 목록) UNEXPECTED_RESPONSE로 멈춘다', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [LIST_ITEM], nextCursor: 'same' } }));
+
+    await expect(getAllProductDrafts()).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
+    expect(server.calls.length).toBeLessThanOrEqual(3);
+  });
+});
+
+const REVISION_RESPONSE = {
+  id: 'd4000000-0000-4000-8000-000000000002',
+  revisionNo: 2,
+  name: '저당 초코 그래놀라바',
+  categoryId: 102,
+  price: 2500,
+  totalAmount: 40,
+  amountUnit: 'g',
+  unitLabel: '40g · 1개',
+  keyFeatures: '당 줄임',
+  keywords: ['그래놀라'],
+  description: '당을 줄인 초코 그래놀라바.',
+  mainProductImageId: '6f1c2a10-0000-4000-8000-000000000002',
+  createdAt: '2026-10-26T00:50:00Z',
+};
+
+const DETAIL_RESPONSE = {
+  id: DRAFT_ID,
+  entryPath: 'analysis',
+  status: 'rejected',
+  productId: null,
+  latestRevision: REVISION_RESPONSE,
+  latestProductCheck: { result: 'pass', hits: [], checkedAt: '2026-10-26T00:50:00Z' },
+  reviews: [
+    {
+      id: 'c3000000-0000-4000-8000-000000000002',
+      status: 'rejected',
+      reason: '소개문에 실제 상표명이 포함돼 있어요.',
+      submittedAt: '2026-10-26T01:00:00Z',
+      reviewedAt: '2026-10-26T05:00:00Z',
+    },
+  ],
+  updatedAt: '2026-10-26T05:00:00Z',
+};
+
+describe('상품 등록 건 상세 조회 (ROC-48)', () => {
+  it('ROC-48: GET /product-drafts/{id}로 최신 수정본과 최신 심사(reviews[0])를 받는다', async () => {
+    server = mockApi(() => ({ status: 200, data: DETAIL_RESPONSE }));
+
+    const detail = await getProductDraft(DRAFT_ID);
+
+    expect(server.calls[0]).toMatchObject({ method: 'GET', url: `/product-drafts/${DRAFT_ID}` });
+    expect(detail.status).toBe('rejected');
+    expect(detail.latestRevision).toMatchObject({
+      categoryId: 102,
+      totalAmount: 40,
+      keywords: ['그래놀라'],
+      mainProductImageId: '6f1c2a10-0000-4000-8000-000000000002',
+    });
+    expect(detail.reviews[0]).toEqual({
+      id: 'c3000000-0000-4000-8000-000000000002',
+      status: 'rejected',
+      reason: '소개문에 실제 상표명이 포함돼 있어요.',
+      submittedAt: '2026-10-26T01:00:00Z',
+      reviewedAt: '2026-10-26T05:00:00Z',
+    });
+  });
+
+  it('ROC-48: 수정본·심사가 없는 건과 전체 중량이 없는 수정본도 받는다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        ...DETAIL_RESPONSE,
+        status: 'draft',
+        latestRevision: { ...REVISION_RESPONSE, totalAmount: null, amountUnit: null },
+        reviews: [],
+      },
+    }));
+
+    const detail = await getProductDraft(DRAFT_ID);
+
+    expect(detail.latestRevision).toMatchObject({ totalAmount: null, amountUnit: null });
+    expect(detail.reviews).toEqual([]);
+
+    server.restore();
+    server = mockApi(() => ({
+      status: 200,
+      data: { ...DETAIL_RESPONSE, status: 'draft', latestRevision: null, reviews: [] },
+    }));
+    expect((await getProductDraft(DRAFT_ID)).latestRevision).toBeNull();
+  });
+
+  it('ROC-48: id는 경로에 맞게 인코딩한다', async () => {
+    server = mockApi(() => ({ status: 200, data: DETAIL_RESPONSE }));
+
+    await getProductDraft('a/b');
+
+    expect(server.calls[0].url).toBe('/product-drafts/a%2Fb');
+  });
+
+  it('ROC-48: 응답 모양이 다르면 UNEXPECTED_RESPONSE로 실패한다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { ...DETAIL_RESPONSE, latestRevision: { ...REVISION_RESPONSE, price: '2500' } },
+    }));
+
+    await expect(getProductDraft(DRAFT_ID)).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+      status: 200,
+    });
+  });
+
+  it('ROC-48: 404 DRAFT_NOT_FOUND·403 FORBIDDEN_COMPANY를 서버 코드·문구와 함께 던진다', async () => {
+    server = mockApi(() => ({
+      status: 404,
+      data: errorBody('DRAFT_NOT_FOUND', '등록 건을 찾을 수 없습니다.'),
+    }));
+    await expect(getProductDraft(DRAFT_ID)).rejects.toMatchObject({
+      status: 404,
+      code: 'DRAFT_NOT_FOUND',
+    });
+
+    server.restore();
+    server = mockApi(() => ({
+      status: 403,
+      data: errorBody('FORBIDDEN_COMPANY', '다른 기업의 등록 건입니다.'),
+    }));
+    await expect(getProductDraft(DRAFT_ID)).rejects.toMatchObject({
+      status: 403,
+      code: 'FORBIDDEN_COMPANY',
     });
   });
 });

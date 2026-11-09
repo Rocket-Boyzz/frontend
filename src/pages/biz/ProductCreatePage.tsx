@@ -150,10 +150,10 @@ function imageIssueOf(image: ProductImageState): ImageIssue | undefined {
   return image.status === 'uploading' ? 'uploading' : 'missing';
 }
 
-/** 미리보기에 쓸 이미지 주소. 업로드 중에도 고른 파일을 바로 보여 준다. */
+/** 미리보기에 쓸 이미지 주소. 업로드 중에도 고른 파일을 바로 보여 준다. 주소를 모르는 이전 이미지(재요청, url이 빈 문자열)는 없는 것으로 본다. */
 function imagePreviewUrl(image: ProductImageState): string | undefined {
   if (image.status === 'uploading') return image.selected.previewUrl;
-  if (image.status === 'uploaded') return image.selected.previewUrl ?? image.image.url;
+  if (image.status === 'uploaded') return image.selected.previewUrl || image.image.url || undefined;
   return undefined;
 }
 
@@ -606,11 +606,22 @@ export function ProductCreatePage({
       setStep('complete');
       return;
     }
-    const { check, error, isResultUnknown } = outcome.failure;
+    const { check, error, isResultUnknown, fieldErrors, imageError } = outcome.failure;
     // 결과를 모르면 저장한 수정본을 기억한다. 업무 오류(4xx)면 키가 버려져 다음 요청은 새 키라 기억하지 않는다.
     unknownSubmitRef.current = isResultUnknown ? lastSavedRef.current : null;
     // 금지어 검사 미통과는 최종 미리보기의 검사 상태(Figma 51:1061)로 보인다. 입력은 그대로 남는다.
     if (check) setSavedCheck(check);
+    // 재요청 화면은 입력칸이 보이므로 필수값·형식 오류(REQUIRED_FIELD_MISSING·INVALID_INPUT)를 해당 칸에 보이고 위 안내는 두지 않는다.
+    const isShownOnFields =
+      resubmit !== undefined &&
+      (Object.keys(fieldErrors ?? {}).length > 0 || imageError !== undefined);
+    if (isShownOnFields) {
+      setServerErrors(fieldErrors ?? {});
+      setServerImageError(imageError);
+      setSubmitError(undefined);
+      focusFirstProblemField(fieldErrors ?? {}, [], imageError !== undefined);
+      return;
+    }
     setSubmitError(check ? undefined : error);
     // 재요청 화면에는 검사 상태 화면이 없어, 감지된 표현을 해당 칸에 보이고 첫 칸으로 포커스를 옮긴다.
     if (resubmit && check) {

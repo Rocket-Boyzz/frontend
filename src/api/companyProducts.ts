@@ -1,5 +1,6 @@
 import type { CompanyProductListItem } from '../pages/biz/companyProductTypes';
 import { unexpectedResponseError } from './apiError';
+import { collectCursorPages } from './cursorPages';
 import { getJson, patchJson } from './client';
 import { isNonEmptyString, isRecord } from './metricsGuards';
 
@@ -9,7 +10,7 @@ import { isNonEmptyString, isRecord } from './metricsGuards';
  *
  * 내리기 오류(앞에서 걸린 하나만 응답): 403 FORBIDDEN(기업 아님) → 404 PRODUCT_NOT_FOUND → 403 FORBIDDEN_COMPANY(다른 기업 상품)
  * → 400 INVALID_STATUS(hidden이 아닌 값) · 400 INVALID_INPUT(형식이 틀린 id·깨진 본문).
- * 화면 연결(내리기 버튼)은 ROC-47·48이다.
+ * 화면 연결은 기업 상품·진열 요청 관리(SCR-016, pages/biz/companyProductsSource.ts)가 한다.
  *
  * 목록 오류(앞에서 걸린 하나만 응답): 401 UNAUTHORIZED(토큰 없음·기업 계정 없음) · 403 FORBIDDEN(기업 아님)
  * → 403 ACCOUNT_SUSPENDED(정지 기업, 이 검사는 목록에만 있다) → 400 INVALID_INPUT(cursor·size 형식, details.fields).
@@ -181,26 +182,11 @@ export function getCompanyProductsPage(
  * 이미 받은 cursor가 되돌아오거나(순환) 쪽 수 한도에 닿고도 다음 쪽이 남아 있으면(끝나지 않는 목록, 잘린 목록)
  * UNEXPECTED_RESPONSE로 실패한다. 일부 목록을 정상처럼 돌려주지 않는다.
  */
-export async function getAllCompanyProducts(
-  signal?: AbortSignal,
-): Promise<CompanyProductListItem[]> {
-  const products: CompanyProductListItem[] = [];
-  const seenCursors = new Set<string>();
-  let cursor: string | undefined;
-  for (let page = 0; page < COMPANY_PRODUCT_PAGE_LIMIT; page += 1) {
-    // 화면을 떠나 취소됐으면 다음 쪽을 부르지 않는다(AbortError로 끝나고 TanStack Query는 이를 오류로 보이지 않는다).
-    signal?.throwIfAborted();
-    const result = await getCompanyProductsPage(
-      { cursor, size: COMPANY_PRODUCT_PAGE_SIZE },
-      signal,
-    );
-    products.push(...result.items);
-    if (result.nextCursor === null) return products;
-    // 이미 받은 cursor가 다시 오면(A→B→A 같은 순환) 같은 쪽을 계속 받게 되므로 형식 오류로 본다.
-    if (seenCursors.has(result.nextCursor)) throw unexpectedResponseError(200);
-    seenCursors.add(result.nextCursor);
-    cursor = result.nextCursor;
-  }
-  // 한도까지 받았는데도 다음 쪽이 남았다. 잘린 목록을 정상처럼 보이면 상품이 선택 칸에서 빠지므로 실패로 본다.
-  throw unexpectedResponseError(200);
+export function getAllCompanyProducts(signal?: AbortSignal): Promise<CompanyProductListItem[]> {
+  return collectCursorPages(
+    (cursor, pageSignal) =>
+      getCompanyProductsPage({ cursor, size: COMPANY_PRODUCT_PAGE_SIZE }, pageSignal),
+    COMPANY_PRODUCT_PAGE_LIMIT,
+    signal,
+  );
 }

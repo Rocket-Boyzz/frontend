@@ -57,6 +57,10 @@ export function ProductImageField({
 }: ProductImageFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const hasFile = state.status === 'uploading' || state.status === 'uploaded';
+  // 주소를 모르는 이전 이미지(재요청 화면, url이 빈 문자열)는 img를 그리지 않고 틀만 둔다(빈 src는 페이지를 다시 받을 수 있다).
+  const previewUrl = hasFile
+    ? state.selected.previewUrl || (state.status === 'uploaded' ? state.image.url : '')
+    : '';
   const isFailed = state.status === 'failed';
   const errorMessage = selectionError
     ? imageSelectionErrorMessage(selectionError)
@@ -112,16 +116,7 @@ export function ProductImageField({
           className="flex items-center gap-1.5 rounded-md border border-line2 bg-surface p-4"
         >
           <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-thumb">
-            {state.selected.previewUrl || state.status === 'uploaded' ? (
-              <img
-                src={
-                  state.selected.previewUrl ??
-                  (state.status === 'uploaded' ? state.image.url : undefined)
-                }
-                alt=""
-                className="size-full object-cover"
-              />
-            ) : null}
+            {previewUrl ? <img src={previewUrl} alt="" className="size-full object-cover" /> : null}
           </div>
           <div
             className="flex min-w-0 flex-1 flex-col gap-0.5"

@@ -1,12 +1,10 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/apiError';
 import {
   CATEGORIES_QUERY_KEY,
   CATEGORIES_STALE_TIME_MS,
-  categoryPriceStatsQueryKey,
   getCategories,
-  getCategoryPriceStats,
 } from '../../api/categories';
 import { ideaAnalysisApi as defaultIdeaAnalysisApi } from '../../api/ideaAnalyses';
 import { createProductDraft, saveProductRevision } from '../../api/productDrafts';
@@ -34,26 +32,19 @@ import {
 } from './ideaAnalysisText';
 import type { IdeaAnalysisResult } from './ideaAnalysisTypes';
 import { IdeaResultPage } from './IdeaResultPage';
-import { toPriceReferenceErrorState, toPriceReferenceState } from './priceReferenceText';
 import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
 import {
   type PreviewSaveOutcome,
   ProductCreatePage,
   type SubmitOutcome,
 } from './ProductCreatePage';
-import type {
-  PriceReferenceState,
-  PriceStatsResponse,
-  ProductDraftInput,
-} from './productCreateTypes';
+import type { ProductDraftInput } from './productCreateTypes';
 import { DRAFT_NOT_FOUND_CODE, toSaveFailure } from './productDraftErrors';
 import { clearProductDraft, loadProductDraft, saveProductDraft } from './productDraftStorage';
 import { toSubmitFailure } from './productSubmitErrors';
 import { type IdeaAnalysisApi, type IdeaAnalysisState, useIdeaAnalysis } from './useIdeaAnalysis';
+import { usePriceReference } from './usePriceReference';
 import { useProductImageUpload } from './useProductImageUpload';
-
-const IDLE: PriceReferenceState = { status: 'idle' };
-const LOADING: PriceReferenceState = { status: 'loading' };
 
 /** 1차 경로 안의 화면. input = SCR-017, result = SCR-018, product = SCR-019~021. */
 type IdeaStage = 'input' | 'result' | 'product';
@@ -82,17 +73,6 @@ function toIdeaInputAnalysis(state: IdeaAnalysisState): IdeaInputAnalysis {
       // 완료되면 곧바로 SCR-018로 넘어가므로 SCR-017에는 처음 상태로 둔다.
       return { status: 'idle' };
   }
-}
-
-/** 가격 참고 조회 상태를 화면 상태로 바꾼다. 소분류를 고르기 전이면 idle이다. */
-function toPriceReferenceOf(
-  subCategoryId: number | null,
-  query: UseQueryResult<PriceStatsResponse>,
-): PriceReferenceState {
-  if (subCategoryId === null) return IDLE;
-  if (query.isError) return toPriceReferenceErrorState(query.error);
-  if (query.isPending) return LOADING;
-  return toPriceReferenceState(query.data);
 }
 
 export interface ProductCreateContainerProps {
@@ -193,12 +173,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   }, [resume, showAnalysisResult]);
 
   // 고른 소분류의 가격 참고. 고른 소분류에서 계산할 수 있어 상태로 따로 두지 않는다.
-  const priceStatsQuery = useQuery({
-    queryKey: categoryPriceStatsQueryKey(subCategoryId ?? 0),
-    queryFn: () => getCategoryPriceStats(subCategoryId as number),
-    enabled: subCategoryId !== null,
-  });
-  const priceReference = toPriceReferenceOf(subCategoryId, priceStatsQuery);
+  const { priceReference, retry: retryPriceReference } = usePriceReference(subCategoryId);
 
   /**
    * SCR-019를 새로 그린다. 대표 이미지는 브라우저에 남길 수 없어 지운다.
@@ -402,7 +377,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
       categoryLoadError={categoriesQuery.isError ? toLoadError(categoriesQuery.error) : undefined}
       onRetryCategories={() => void categoriesQuery.refetch()}
       priceReference={priceReference}
-      onRetryPriceReference={() => void priceStatsQuery.refetch()}
+      onRetryPriceReference={retryPriceReference}
       onSubCategoryChange={setSubCategoryId}
       onRequestPreview={handleRequestPreview}
       onSubmit={handleSubmit}
