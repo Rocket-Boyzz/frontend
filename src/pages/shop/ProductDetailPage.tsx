@@ -58,7 +58,7 @@ export interface ProductDetailPageProps {
    * false면 수량·합계·담기·구매 영역을 숨긴다. 역할 판단 연결은 ROC-32·33.
    */
   canPurchase?: boolean;
-  /** 장바구니 담기. 장바구니 저장과 cart_add 이벤트는 ROC-38. */
+  /** 장바구니 담기. 저장·cart_add 이벤트·모달 열기는 ProductDetailContainer가 CartProvider로 한다(ROC-38). */
   onAddToCart?: (selection: ProductQuantitySelection) => void;
   /**
    * '바로 구매'를 누를 때. 화면은 이와 함께 그 상품·수량으로 가상 주문·결제 모달(SCR-009)을 연다.
@@ -78,7 +78,7 @@ export interface ProductDetailPageProps {
   completedOrder?: CompletedOrder;
   /** 완료 모달의 '쇼핑 계속하기'·닫기. 화면은 결제 모달도 닫고 상세로 돌아간다. 부르는 쪽은 completedOrder를 비운다. */
   onCloseOrderComplete?: () => void;
-  /** 모바일 상단 장바구니 아이콘. canPurchase가 false면 두지 않는다. 장바구니 모달은 ROC-37. */
+  /** 모바일 상단 장바구니 아이콘. canPurchase가 false면 두지 않는다. 누르면 장바구니 모달(CartProvider)을 연다. */
   onOpenCart?: () => void;
 }
 

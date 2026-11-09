@@ -14,9 +14,9 @@ import { isCurrentMenu, useCurrentMenuPath } from './useCurrentMenuPath';
 export interface ConsumerHeaderProps {
   /** 사용자 닉네임. 있으면 "{닉네임} 님"으로 보여 준다. */
   nickname?: string;
-  /** 장바구니에 담긴 상품 수. 1 이상이면 숫자 배지를 보여 준다. 장바구니 저장은 ROC-38. */
+  /** 장바구니에 담긴 상품 수(종류). 1 이상이면 숫자 배지를 보여 준다. RoleLayout이 로컬 장바구니(ROC-38)로 채운다. */
   cartCount?: number;
-  /** 장바구니 버튼. 장바구니 모달은 ROC-37. */
+  /** 장바구니 버튼. 모달(SCR-008)은 CartProvider가 연다(ROC-38). */
   onOpenCart?: () => void;
   /** 로그아웃 버튼. 로그아웃 처리는 ROC-30. */
   onLogout?: () => void;

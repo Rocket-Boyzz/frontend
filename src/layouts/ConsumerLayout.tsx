@@ -7,7 +7,7 @@ import {
 } from '../components/consumer/ConsumerTabBar';
 
 interface ConsumerLayoutProps {
-  /** 헤더에 넘길 사용자·장바구니 정보와 콜백. 연결은 ROC-30(로그아웃)·ROC-35(검색·카테고리 메뉴, RoleLayout)·ROC-37·38(장바구니). */
+  /** 헤더에 넘길 사용자·장바구니 정보와 콜백. 연결은 ROC-30(로그아웃)·ROC-35(검색·카테고리 메뉴)·ROC-38(장바구니 배지·버튼)로 모두 RoleLayout이 한다. */
   header?: ConsumerHeaderProps;
   /**
    * 현재 메뉴 표시 기준 주소. 없으면 라우터의 지금 주소를 쓴다(실제 라우트는 비워 둔다).
