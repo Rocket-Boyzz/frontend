@@ -43,7 +43,7 @@ export interface ProductDetailPageProps {
   product?: ProductDetail;
   /** 상품의 중분류 이름(GET /categories). 경로 표시와 모바일 상단 제목에 쓴다. */
   categoryName?: string;
-  /** '분류' 줄에 보여 줄 분류 경로. 예: ['가공식품', '과자/떡/베이커리', '스낵']. 없으면 categoryName만 쓴다. */
+  /** '분류' 줄에 보여 줄 분류 경로. 예: ['식품', '스낵/과자', '스낵']. 없으면 categoryName만 쓰고, 둘 다 없으면 줄을 숨긴다. */
   categoryPath?: readonly string[];
   /** '장보기'·'이전 목록으로'·모바일 뒤로 가기가 가는 주소. 들어온 목록(검색·분류 포함)을 넘긴다. 기본은 /shop. */
   listPath?: string;
@@ -133,7 +133,10 @@ function ProductFacts({ unitLabel, categoryText, className }: FactsProps) {
     { label: '용량·구성', value: unitLabel, desktopOnly: true },
     { label: '분류', value: categoryText, desktopOnly: false },
     { label: '배송', value: VIRTUAL_DELIVERY_TEXT, desktopOnly: false },
-  ];
+  ].filter(
+    // 분류 이름을 받지 못했거나 찾지 못했으면 빈 칸 대신 분류 줄만 숨긴다(ROC-241). 다른 줄은 값이 비어도 그대로 둔다.
+    (row) => row.label !== '분류' || row.value !== '',
+  );
   return (
     <dl className={cx('flex flex-col gap-2.5', className)}>
       {rows.map((row) => (
