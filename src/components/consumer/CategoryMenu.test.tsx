@@ -1,6 +1,10 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { SHOP_CATEGORY_MOCKS } from '../../pages/shop/categoryMocks';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  MIDDLE_CATEGORY_IDS,
+  SHOP_CATEGORY_MOCKS,
+  SHOP_CATEGORY_MOCKS_WITH_CLOSED,
+} from '../../pages/shop/categoryMocks';
 import { renderInRouter } from '../../test/renderInRouter';
 import { CategoryMenu } from './CategoryMenu';
 
@@ -46,43 +50,50 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     expect(button()).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('ROC-35: 대분류는 운영 중인 가공식품만 고를 수 있고 나머지는 준비 중으로 보여 준다', () => {
-    renderMenu();
+  it('ROC-35: 대분류는 운영 중인 식품만 고를 수 있고 나머지는 준비 중으로 보여 준다(중·소분류의 준비 중은 숨긴다)', () => {
+    renderMenu({ categories: SHOP_CATEGORY_MOCKS_WITH_CLOSED.items });
     fireEvent.mouseEnter(button());
 
     const menu = within(panel());
     expect(menu.getByText('전체 카테고리')).toBeInTheDocument();
     expect(menu.getByText('지금은 가공식품을 운영해요')).toBeInTheDocument();
-    expect(menu.getByRole('button', { name: /가공식품/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(menu.getByRole('button', { name: /식품/ })).toHaveAttribute('aria-pressed', 'true');
     for (const name of ['신선식품', '건강식품']) {
       expect(menu.getByText(name)).toBeInTheDocument();
       expect(menu.queryByRole('button', { name: new RegExp(name) })).not.toBeInTheDocument();
     }
     expect(menu.getAllByText('준비 중')).toHaveLength(2);
+    expect(menu.queryByText('준비 중 중분류')).not.toBeInTheDocument();
+    expect(within(menu.getByRole('list', { name: '중분류' })).getAllByRole('link')).toHaveLength(5);
   });
 
-  it('ROC-35: 중분류 13개를 링크로 보여 주고 처음에는 소분류가 있는 첫 중분류(라면/면류)를 고른 상태다', () => {
+  it('ROC-36: 중분류 5개를 시드 순서의 링크로 보여 주고 처음에는 소분류가 있는 첫 중분류(스낵/과자)를 고른 상태다', () => {
     renderMenu();
     fireEvent.mouseEnter(button());
 
     const middles = within(panel()).getByRole('list', { name: '중분류' });
     const links = within(middles).getAllByRole('link');
-    expect(links).toHaveLength(13);
-    expect(links[0]).toHaveTextContent('생수/탄산수');
-    const ramen = within(middles).getByRole('link', { name: /라면\/면류/ });
-    expect(ramen).toHaveAttribute('href', '/shop?categoryId=1');
-    expect(ramen).toHaveAttribute('aria-current', 'true');
+    expect(links.map((link) => link.textContent?.replace('›', ''))).toEqual([
+      '냉동/간편조리식품',
+      '스낵/과자',
+      '라면/면류',
+      '밀키트',
+      '아이스크림/빙수',
+    ]);
+    const snack = within(middles).getByRole('link', { name: /스낵\/과자/ });
+    expect(snack).toHaveAttribute('href', `/shop?categoryId=${MIDDLE_CATEGORY_IDS.snack}`);
+    expect(snack).toHaveAttribute('aria-current', 'true');
 
     const subs = within(panel()).getByRole('list', { name: '소분류' });
-    expect(within(subs).getAllByRole('link')).toHaveLength(10);
-    expect(within(subs).getByRole('link', { name: '봉지라면' })).toHaveAttribute(
+    expect(within(subs).getAllByRole('link')).toHaveLength(6);
+    expect(within(subs).getByRole('link', { name: '스낵' })).toHaveAttribute(
       'href',
-      '/shop?categoryId=201',
+      '/shop?categoryId=17',
     );
-    expect(within(panel()).getByRole('heading', { name: '라면/면류' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('heading', { name: '스낵/과자' })).toBeInTheDocument();
     expect(within(panel()).getByRole('link', { name: '전체보기 ›' })).toHaveAttribute(
       'href',
-      '/shop?categoryId=1',
+      `/shop?categoryId=${MIDDLE_CATEGORY_IDS.snack}`,
     );
   });
 
@@ -90,16 +101,16 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     renderMenu();
     fireEvent.mouseEnter(button());
 
-    fireEvent.mouseEnter(within(panel()).getByRole('link', { name: /과자\/떡\/베이커리/ }));
+    fireEvent.mouseEnter(within(panel()).getByRole('link', { name: /라면\/면류/ }));
 
-    expect(within(panel()).getByRole('heading', { name: '과자/떡/베이커리' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('heading', { name: '라면/면류' })).toBeInTheDocument();
     const subs = within(panel()).getByRole('list', { name: '소분류' });
-    expect(within(subs).getAllByRole('link')).toHaveLength(8);
-    expect(within(subs).getByRole('link', { name: '스낵' })).toBeInTheDocument();
-    expect(within(subs).queryByRole('link', { name: '봉지라면' })).not.toBeInTheDocument();
+    expect(within(subs).getAllByRole('link')).toHaveLength(10);
+    expect(within(subs).getByRole('link', { name: '봉지라면' })).toBeInTheDocument();
+    expect(within(subs).queryByRole('link', { name: '스낵' })).not.toBeInTheDocument();
     expect(within(panel()).getByRole('link', { name: '전체보기 ›' })).toHaveAttribute(
       'href',
-      '/shop?categoryId=2',
+      `/shop?categoryId=${MIDDLE_CATEGORY_IDS.noodle}`,
     );
   });
 
@@ -107,18 +118,18 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     renderMenu();
     fireEvent.mouseEnter(button());
 
-    fireEvent.focus(within(panel()).getByRole('link', { name: /과자\/떡\/베이커리/ }));
+    fireEvent.focus(within(panel()).getByRole('link', { name: /라면\/면류/ }));
 
-    expect(within(panel()).getByRole('heading', { name: '과자/떡/베이커리' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('heading', { name: '라면/면류' })).toBeInTheDocument();
   });
 
   it('ROC-35: 소분류가 없는 중분류는 소분류 목록 없이 이름과 전체보기만 보여 준다', () => {
     renderMenu();
     fireEvent.mouseEnter(button());
 
-    fireEvent.mouseEnter(within(panel()).getByRole('link', { name: /조미료/ }));
+    fireEvent.mouseEnter(within(panel()).getByRole('link', { name: /밀키트/ }));
 
-    expect(within(panel()).getByRole('heading', { name: '조미료' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('heading', { name: '밀키트' })).toBeInTheDocument();
     expect(within(panel()).queryByRole('list', { name: '소분류' })).not.toBeInTheDocument();
     expect(within(panel()).getByRole('link', { name: '전체보기 ›' })).toBeInTheDocument();
   });
@@ -126,16 +137,14 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
   it('ROC-35: 중분류에서 → 키를 누르면 소분류 첫 링크로 포커스가 가고, ← 키로 중분류로 돌아온다', () => {
     renderMenu();
     fireEvent.mouseEnter(button());
-    const middle = within(panel()).getByRole('link', { name: new RegExp('과자/떡/베이커리') });
+    const middle = within(panel()).getByRole('link', { name: new RegExp('라면/면류') });
     act(() => middle.focus());
 
     fireEvent.keyDown(middle, { key: 'ArrowRight' });
-    expect(within(panel()).getByRole('link', { name: '스낵' })).toHaveFocus();
+    expect(within(panel()).getByRole('link', { name: '봉지라면' })).toHaveFocus();
 
     fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowLeft' });
-    expect(
-      within(panel()).getByRole('link', { name: new RegExp('과자/떡/베이커리') }),
-    ).toHaveFocus();
+    expect(within(panel()).getByRole('link', { name: new RegExp('라면/면류') })).toHaveFocus();
   });
 
   it('ROC-35: 키보드로 고른 중분류의 소분류 링크를 눌러 이동할 수 있다(메뉴는 닫힌다)', () => {
@@ -153,7 +162,7 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
   it('ROC-35: 소분류가 없는 중분류에서 → 키는 포커스를 옮기지 않는다', () => {
     renderMenu();
     fireEvent.mouseEnter(button());
-    const middle = within(panel()).getByRole('link', { name: /조미료/ });
+    const middle = within(panel()).getByRole('link', { name: /밀키트/ });
     act(() => middle.focus());
 
     fireEvent.keyDown(middle, { key: 'ArrowRight' });
@@ -164,7 +173,7 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
   it('ROC-35: Esc를 누르면 닫히고 카테고리 버튼으로 포커스가 돌아간다', () => {
     renderMenu();
     fireEvent.mouseEnter(button());
-    const link = within(panel()).getByRole('link', { name: /음료/ });
+    const link = within(panel()).getByRole('link', { name: /밀키트/ });
     link.focus();
 
     fireEvent.keyDown(link, { key: 'Escape' });
@@ -226,16 +235,16 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     renderMenu();
     fireEvent.mouseEnter(button());
 
-    fireEvent.click(within(panel()).getByRole('link', { name: '봉지라면' }));
+    fireEvent.click(within(panel()).getByRole('link', { name: '스낵' }));
 
     expect(button()).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('ROC-35: 미리보기용으로 열린 채 시작하면서 고를 중분류를 정할 수 있다', () => {
-    renderMenu({ preview: { activeCategoryId: 2 } });
+    renderMenu({ preview: { activeCategoryId: MIDDLE_CATEGORY_IDS.noodle } });
 
     expect(button()).toHaveAttribute('aria-expanded', 'true');
-    expect(within(panel()).getByRole('heading', { name: '과자/떡/베이커리' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('heading', { name: '라면/면류' })).toBeInTheDocument();
   });
 
   it('ROC-35: 분류가 아직 없으면 보여 줄 카테고리가 없다고 알린다', () => {
@@ -243,5 +252,37 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     fireEvent.mouseEnter(button());
 
     expect(within(panel()).getByText('보여 줄 카테고리가 없어요')).toBeInTheDocument();
+  });
+
+  it('ROC-36: 분류를 불러오는 중이면 중분류 칸에 불러오는 중 안내를 보여 준다(빈 목록 안내는 숨긴다)', () => {
+    renderMenu({ categories: [], loadState: { isLoading: true } });
+    fireEvent.mouseEnter(button());
+
+    expect(within(panel()).getByRole('status')).toHaveTextContent('카테고리를 불러오는 중이에요');
+    expect(within(panel()).queryByText('보여 줄 카테고리가 없어요')).not.toBeInTheDocument();
+  });
+
+  it('ROC-36: 분류 조회가 실패하면 오류 안내와 다시 시도 버튼을 보여 주고, 누르면 다시 불러온다', () => {
+    const onRetry = vi.fn();
+    renderMenu({
+      categories: [],
+      loadState: { error: { message: '서버와 연결하지 못했어요.', requestId: 'req_1' }, onRetry },
+    });
+    fireEvent.mouseEnter(button());
+
+    const alert = within(panel()).getByRole('alert');
+    expect(alert).toHaveTextContent('카테고리를 불러오지 못했어요 서버와 연결하지 못했어요.');
+    expect(alert).toHaveTextContent('req_1');
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-36: 분류가 이미 있으면 불러오는 중 상태를 넘겨도 분류를 그대로 보여 준다', () => {
+    renderMenu({ loadState: { isLoading: true } });
+    fireEvent.mouseEnter(button());
+
+    expect(within(panel()).queryByRole('status')).not.toBeInTheDocument();
+    expect(within(panel()).getByRole('list', { name: '중분류' })).toBeInTheDocument();
   });
 });

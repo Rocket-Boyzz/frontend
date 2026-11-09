@@ -80,3 +80,28 @@ export function middleCategoryIdOf(
   if (category?.depth === 3) return category.parentCategoryId;
   return null;
 }
+
+/**
+ * 네이버 분류 코드로 운영 중인 분류를 찾는다. 홈 배너·섹션은 환경마다 다를 수 있는 id 대신 코드로 분류를 정한다.
+ * 그 분류와 위쪽 분류가 모두 isOpen이어야 찾은 것으로 본다(준비 중 분류는 메뉴·칩에서도 빠진다). 없으면 undefined.
+ * depth를 주면 그 단계의 분류만 찾는다(코드는 분류마다 다르지만 대분류·소분류 코드를 잘못 넣은 경우를 걸러 낸다).
+ */
+export function findOpenCategoryByNaverCode(
+  items: readonly CategoryItem[],
+  naverCategoryCode: string,
+  { depth }: { depth?: CategoryItem['depth'] } = {},
+): CategoryItem | undefined {
+  const found = items.find(
+    (item) =>
+      item.naverCategoryCode === naverCategoryCode && (depth === undefined || item.depth === depth),
+  );
+  let current = found;
+  while (current) {
+    if (!current.isOpen) return undefined;
+    if (current.parentCategoryId === null) return found;
+    const parentId: number = current.parentCategoryId;
+    current = items.find((item) => item.id === parentId);
+  }
+  // 코드가 없거나 부모를 찾을 수 없는 분류(메뉴에도 나오지 않는다).
+  return undefined;
+}

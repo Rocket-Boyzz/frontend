@@ -99,8 +99,10 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
     renderWithRouteSource(path, sessionAuthSource);
 
     await waitFor(() => expectPathname('/home'));
-    expect(server?.calls).toHaveLength(1);
-    expect(server?.calls[0]).toMatchObject({
+    // 로그인 뒤 도착한 홈의 소비자 헤더가 분류 목록(GET /categories)을 부르므로(ROC-36) 로그인 콜백 요청만 본다.
+    const callbackCalls = server?.calls.filter((call) => call.url !== '/categories');
+    expect(callbackCalls).toHaveLength(1);
+    expect(callbackCalls?.[0]).toMatchObject({
       method: 'POST',
       url: '/consumers/oauth/naver',
       body: { code: 'code-1', redirectUri: `${ORIGIN}/oauth/callback/naver`, state },
@@ -124,7 +126,8 @@ describe('소셜 로그인 콜백 (ROC-27)', () => {
       screen.getByRole('heading', { level: 1, name: SOCIAL_LOGIN_MESSAGES.signingIn }),
     ).toBeInTheDocument();
     await waitFor(() => expectPathname('/home'));
-    expect(server?.calls).toHaveLength(1);
+    // 로그인 뒤 도착한 홈의 소비자 헤더가 분류 목록(GET /categories)을 부르므로(ROC-36) 로그인 콜백 요청만 센다.
+    expect(server?.calls.filter((call) => call.url !== '/categories')).toHaveLength(1);
     expect(sessionAuthSource.getSnapshot()).toMatchObject({ status: 'authenticated' });
   });
 

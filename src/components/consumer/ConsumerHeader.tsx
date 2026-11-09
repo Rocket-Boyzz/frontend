@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { CategoryItem } from '../../pages/biz/productCreateTypes';
+import type { CategoryLoadState } from '../shop/categoryLoadState';
 import { ROUTES } from '../../routes/paths';
 import { Icon, Logo } from '../ui';
 import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS } from '../ui/classNames';
@@ -25,6 +26,8 @@ export interface ConsumerHeaderProps {
   onSearchSubmit?: (keyword: string) => void;
   /** 데스크톱 '카테고리' 펼침 메뉴의 분류(GET /categories의 items). 없으면 빈 메뉴가 열린다. */
   categories?: readonly CategoryItem[];
+  /** 분류 목록 조회 상태. 불러오는 중·실패일 때 카테고리 메뉴 안에 보여 준다(ROC-36). */
+  categoryLoad?: CategoryLoadState;
   /** 화면 상태 미리보기용: 카테고리 메뉴를 열린 채로 그린다. */
   categoryMenuPreview?: CategoryMenuProps['preview'];
   /** 화면 상태 미리보기용: 모바일 검색 전체 화면을 열린 채로 그린다. */
@@ -96,6 +99,7 @@ function DesktopHeader({
   searchKeyword,
   onSearchSubmit,
   categories = [],
+  categoryLoad,
   categoryMenuPreview,
 }: ConsumerHeaderProps & { currentPath: string }) {
   return (
@@ -121,7 +125,11 @@ function DesktopHeader({
         <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-1" />
       </div>
       <div className="flex items-center gap-7 px-12">
-        <CategoryMenu categories={categories} preview={categoryMenuPreview} />
+        <CategoryMenu
+          categories={categories}
+          loadState={categoryLoad}
+          preview={categoryMenuPreview}
+        />
         <nav aria-label={CONSUMER_MENU_LABEL}>
           <ul className="flex items-center gap-7">
             <li>

@@ -1,13 +1,16 @@
 import type { AmountUnit, CategoriesResponse, CategoryItem } from '../biz/productCreateTypes';
 
 /*
- * 장보기 분류 목 데이터(ROC-35). GET /categories(백엔드 ROC-173) 응답과 같은 모양이다.
- * 연동(ROC-36)에서 useShopCategories가 API 응답으로 바꾼다.
+ * 장보기 분류 목 데이터. GET /categories(백엔드 ROC-173) 응답과 같은 모양이다.
+ * 화면은 useShopCategories가 실제 API를 부르고(ROC-36), 이 파일은 테스트와 화면 상태 미리보기(/__dev/screens)만 쓴다.
  *
- * - 이름·순서는 Figma 카테고리 메뉴(185:107·187:2159)의 예시다. 소분류 이름은 네이버 분류 목록을 확보하면 바뀐다(Figma 설명).
- * - 중분류 id 1~5(라면/면류·과자/떡/베이커리·음료·간편조리식품·소스/드레싱)는 홈 배너·섹션·장보기 개발용 예시(DEV_CATEGORIES)와 같은 값이다.
- *   실제 GET /categories의 id와 맞춰야 한다(홈 상품 섹션 ADR "확인 필요").
- * - 상품 등록 화면 목(productCreateMocks)은 가격 통계 예시와 id가 묶여 있어(가공식품이 id 1) 따로 둔다.
+ * - 대분류·중분류는 백엔드 시드(V12, 새 DB 기준 id)와 같다: 식품(1) → 냉동/간편조리식품·스낵/과자·라면/면류·밀키트·아이스크림/빙수.
+ *   naverCategoryCode는 항상 문자열이다. 홈 배너·섹션(homeBanners·homeSections)이 이 코드로 분류를 찾는다.
+ * - 소분류(세부) 이름·id·코드는 시드의 43개를 옮기지 않고 메뉴·시트가 소분류를 그리는지 볼 수 있는 예시만 둔다.
+ *   그래서 소분류 코드는 'mock-' 값이다. 라면/면류·스낵/과자만 소분류가 있다.
+ * - isOpen=false 행은 시드에 없다. 준비 중 규칙(대분류는 "준비 중", 중·소분류는 숨김)을 확인하는 테스트와
+ *   Figma 메뉴(187:2086) 미리보기는 SHOP_CATEGORY_MOCKS_WITH_CLOSED를 쓴다.
+ * - 상품 등록 화면 목(productCreateMocks)은 가격 통계 예시와 id가 묶여 있어 따로 둔다.
  */
 
 function category(
@@ -16,60 +19,46 @@ function category(
   depth: CategoryItem['depth'],
   name: string,
   sortOrder: number,
+  naverCategoryCode: string,
   { isOpen = true, amountUnit = 'g' }: { isOpen?: boolean; amountUnit?: AmountUnit } = {},
 ): CategoryItem {
-  // 네이버 분류 코드는 아직 값이 없는 행처럼 null로 둔다(backend ADR 2026-11-03-category-list-api).
-  return {
-    id,
-    parentCategoryId,
-    depth,
-    name,
-    isOpen,
-    sortOrder,
-    naverCategoryCode: null,
-    amountUnit,
-  };
+  return { id, parentCategoryId, depth, name, isOpen, sortOrder, naverCategoryCode, amountUnit };
 }
 
-/** 대분류. 지금은 가공식품만 운영하고 나머지는 "준비 중"이다(Figma 187:2086). */
-const PROCESSED_FOOD_ID = 100;
+/** 대분류 식품의 id와 네이버 분류 코드. */
+export const FOOD_CATEGORY_ID = 1;
 
-const MAJORS: CategoryItem[] = [
-  category(PROCESSED_FOOD_ID, null, 1, '가공식품', 1),
-  category(101, null, 1, '신선식품', 2, { isOpen: false }),
-  category(102, null, 1, '건강식품', 3, { isOpen: false }),
-];
+/** 중분류 id(시드 순서). 테스트가 id를 직접 쓰지 않고 이름으로 고르도록 내보낸다. */
+export const MIDDLE_CATEGORY_IDS = {
+  frozenMeal: 2,
+  snack: 3,
+  noodle: 4,
+  mealKit: 5,
+  iceCream: 6,
+} as const;
 
-/** 중분류(네이버 가공식품 기준). 순서는 Figma 메뉴 순서다. */
+const MAJORS: CategoryItem[] = [category(FOOD_CATEGORY_ID, null, 1, '식품', 0, '50000006')];
+
 const MIDDLES: CategoryItem[] = [
-  category(6, PROCESSED_FOOD_ID, 2, '생수/탄산수', 1, { amountUnit: 'ml' }),
-  category(7, PROCESSED_FOOD_ID, 2, '커피/차류', 2, { amountUnit: 'ml' }),
-  category(3, PROCESSED_FOOD_ID, 2, '음료', 3, { amountUnit: 'ml' }),
-  category(8, PROCESSED_FOOD_ID, 2, '우유/두유/요거트', 4, { amountUnit: 'ml' }),
-  category(9, PROCESSED_FOOD_ID, 2, '치즈/유가공품', 5),
-  category(10, PROCESSED_FOOD_ID, 2, '밀키트', 6),
-  category(4, PROCESSED_FOOD_ID, 2, '간편조리식품', 7),
-  category(1, PROCESSED_FOOD_ID, 2, '라면/면류', 8),
-  category(2, PROCESSED_FOOD_ID, 2, '과자/떡/베이커리', 9),
-  category(5, PROCESSED_FOOD_ID, 2, '소스/드레싱', 10),
-  category(11, PROCESSED_FOOD_ID, 2, '잼/시럽', 11),
-  category(12, PROCESSED_FOOD_ID, 2, '장류', 12),
-  category(13, PROCESSED_FOOD_ID, 2, '조미료', 13),
+  category(MIDDLE_CATEGORY_IDS.frozenMeal, FOOD_CATEGORY_ID, 2, '냉동/간편조리식품', 0, '50000026'),
+  category(MIDDLE_CATEGORY_IDS.snack, FOOD_CATEGORY_ID, 2, '스낵/과자', 1, '50022619'),
+  category(MIDDLE_CATEGORY_IDS.noodle, FOOD_CATEGORY_ID, 2, '라면/면류', 2, '50013960'),
+  category(MIDDLE_CATEGORY_IDS.mealKit, FOOD_CATEGORY_ID, 2, '밀키트', 3, '50014240'),
+  category(MIDDLE_CATEGORY_IDS.iceCream, FOOD_CATEGORY_ID, 2, '아이스크림/빙수', 4, '50023159'),
 ];
 
-/** 소분류. Figma에 소분류가 있는 중분류(라면/면류, 과자/떡/베이커리)만 둔다. */
 function subCategories(
   parentCategoryId: number,
   firstId: number,
   names: readonly string[],
 ): CategoryItem[] {
   return names.map((name, index) =>
-    category(firstId + index, parentCategoryId, 3, name, index + 1),
+    category(firstId + index, parentCategoryId, 3, name, index, `mock-${firstId + index}`),
   );
 }
 
 const SUBS: CategoryItem[] = [
-  ...subCategories(1, 201, [
+  ...subCategories(MIDDLE_CATEGORY_IDS.noodle, 7, [
     '봉지라면',
     '컵라면',
     '비빔면',
@@ -81,19 +70,47 @@ const SUBS: CategoryItem[] = [
     '두부면',
     '소면·국수',
   ]),
-  ...subCategories(2, 211, [
+  ...subCategories(MIDDLE_CATEGORY_IDS.snack, 17, [
     '스낵',
     '쿠키·비스킷',
     '초콜릿',
     '젤리·사탕',
-    '떡',
-    '빵·베이커리',
     '견과·시리얼바',
     '전통과자',
   ]),
 ];
 
-/** GET /categories 200 응답 예시. depth → sortOrder 순서의 평평한 목록이다. */
+/** GET /categories 200 응답 예시(시드 모양). depth → sortOrder 순서의 평평한 목록이다. */
 export const SHOP_CATEGORY_MOCKS: CategoriesResponse = {
   items: [...MAJORS, ...MIDDLES, ...SUBS],
+};
+
+/** 준비 중(isOpen=false) 사례. 실제 시드에는 없고 표시 규칙을 확인하는 데만 쓴다. */
+export const CLOSED_MAJOR_IDS = [101, 102] as const;
+export const CLOSED_MIDDLE_ID = 90;
+export const CLOSED_SUB_ID = 91;
+
+/** SHOP_CATEGORY_MOCKS에 준비 중인 대분류 둘(신선식품·건강식품)과 식품 아래 준비 중 중분류·소분류 하나씩을 더한 응답. */
+export const SHOP_CATEGORY_MOCKS_WITH_CLOSED: CategoriesResponse = {
+  items: [
+    ...MAJORS,
+    category(CLOSED_MAJOR_IDS[0], null, 1, '신선식품', 1, 'mock-closed-fresh', { isOpen: false }),
+    category(CLOSED_MAJOR_IDS[1], null, 1, '건강식품', 2, 'mock-closed-health', { isOpen: false }),
+    ...MIDDLES,
+    category(CLOSED_MIDDLE_ID, FOOD_CATEGORY_ID, 2, '준비 중 중분류', 5, 'mock-closed-middle', {
+      isOpen: false,
+    }),
+    ...SUBS,
+    category(
+      CLOSED_SUB_ID,
+      MIDDLE_CATEGORY_IDS.noodle,
+      3,
+      '준비 중 소분류',
+      99,
+      'mock-closed-sub',
+      {
+        isOpen: false,
+      },
+    ),
+  ],
 };

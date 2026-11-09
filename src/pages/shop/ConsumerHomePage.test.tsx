@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { ProductSummary } from '../../components/shop/productTypes';
 import { renderInRouter } from '../../test/renderInRouter';
 import { ConsumerHomePage, type HomeBanner } from './ConsumerHomePage';
-import { HOME_BANNERS } from './homeBanners';
 import { HOME_SECTION_SIZE, type HomeSection } from './homeSections';
 
 function makeProducts(prefix: string, count: number): ProductSummary[] {
@@ -18,7 +17,13 @@ function makeProducts(prefix: string, count: number): ProductSummary[] {
 }
 
 function makeSection(categoryId: number, title: string, count: number): HomeSection {
-  return { categoryId, title, subtitle: `${title} 부제`, products: makeProducts(title, count) };
+  return {
+    categoryId,
+    naverCategoryCode: `code-${categoryId}`,
+    title,
+    subtitle: `${title} 부제`,
+    products: makeProducts(title, count),
+  };
 }
 
 const BANNERS: HomeBanner[] = ['첫째', '둘째'].map((title, index) => ({
@@ -74,14 +79,6 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(screen.getByText('첫째')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '이전 배너' }));
     expect(screen.getByText('둘째')).toBeInTheDocument();
-  });
-
-  it('ROC-191: 배너 5장은 모두 장보기의 서로 다른 분류로 이동한다', () => {
-    expect(HOME_BANNERS).toHaveLength(5);
-    const targets = HOME_BANNERS.map((banner) => banner.to);
-
-    expect(new Set(targets).size).toBe(5);
-    expect(targets.every((to) => /^\/shop\?categoryId=\d+$/.test(to))).toBe(true);
   });
 
   it('월드컵 화면이 없으면 참여 버튼을 누를 수 없음으로 알린다', () => {

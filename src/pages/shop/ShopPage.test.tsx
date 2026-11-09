@@ -252,3 +252,70 @@ describe('ShopPage 모바일 카테고리 전체 화면 (ROC-35, Figma 187:2159)
     expect(handleClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ShopPage 분류 목록 로딩·오류 (ROC-36)', () => {
+  it('ROC-36: 분류를 불러오는 중이면 분류 칩 자리에 자리표시를 보이고, 전체 칩과 상품 목록은 그대로 쓴다', () => {
+    renderInRouter(<ShopPage products={PRODUCTS} categoryLoad={{ isLoading: true }} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('분류를 불러오는 중');
+    const group = screen.getByRole('group', { name: '분류' });
+    expect(within(group).getByRole('button', { name: '전체' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /불향 마라 비빔면/ })).toBeInTheDocument();
+  });
+
+  it('ROC-36: 분류 칩이 이미 있으면 불러오는 중 상태가 아니어서 자리표시를 그리지 않는다', () => {
+    renderInRouter(
+      <ShopPage categories={CATEGORIES} products={PRODUCTS} categoryLoad={{ isLoading: false }} />,
+    );
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('ROC-36: 분류 조회가 실패하면 칩 줄 아래에 오류 안내를 보이고 다시 시도하면 다시 불러온다. 상품 목록은 그대로다', () => {
+    const handleRetry = vi.fn();
+    renderInRouter(
+      <ShopPage
+        products={PRODUCTS}
+        categoryLoad={{
+          error: { message: '서버와 연결하지 못했어요.', requestId: 'req_9' },
+          onRetry: handleRetry,
+        }}
+      />,
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('카테고리를 불러오지 못했어요 서버와 연결하지 못했어요.');
+    expect(alert).toHaveTextContent('req_9');
+    expect(screen.getByRole('link', { name: /불향 마라 비빔면/ })).toBeInTheDocument();
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
+    expect(handleRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-36: 모바일 카테고리 전체 화면도 분류를 불러오는 중이면 불러오는 중 안내를 보인다', () => {
+    renderInRouter(
+      <ShopPage
+        products={PRODUCTS}
+        categoryItems={[]}
+        categoryLoad={{ isLoading: true }}
+        isCategoryMenuOpen
+      />,
+    );
+
+    const dialog = within(screen.getByRole('dialog', { name: '카테고리' }));
+    expect(dialog.getByRole('status')).toHaveTextContent('카테고리를 불러오는 중이에요');
+  });
+
+  it('ROC-36: 모바일 카테고리 전체 화면도 분류 조회가 실패하면 오류 안내를 보인다', () => {
+    renderInRouter(
+      <ShopPage
+        products={PRODUCTS}
+        categoryItems={[]}
+        categoryLoad={{ error: { message: '실패' } }}
+        isCategoryMenuOpen
+      />,
+    );
+
+    const dialog = within(screen.getByRole('dialog', { name: '카테고리' }));
+    expect(dialog.getByRole('alert')).toHaveTextContent('카테고리를 불러오지 못했어요 실패');
+  });
+});

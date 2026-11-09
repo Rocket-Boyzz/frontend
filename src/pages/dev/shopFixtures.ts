@@ -15,23 +15,24 @@ import type {
   ProductDetail,
   ProductSummary,
 } from '../../components/shop/productTypes';
-import { SHOP_CATEGORY_MOCKS } from '../shop/categoryMocks';
-import { HOME_PRODUCT_MOCKS } from '../shop/homeProductMocks';
 import {
-  HOME_SECTION_DEFINITIONS,
-  HOME_SECTION_SIZE,
-  type HomeSection,
-} from '../shop/homeSections';
+  MIDDLE_CATEGORY_IDS,
+  SHOP_CATEGORY_MOCKS,
+  SHOP_CATEGORY_MOCKS_WITH_CLOSED,
+} from '../shop/categoryMocks';
+import { toHomeBanners } from '../shop/homeBanners';
+import { homeSectionMockProducts } from '../shop/homeProducts';
+import { resolveHomeSectionTargets, type HomeSection } from '../shop/homeSections';
 // Figma Image/Product Default(47:22) 원본(1186×1326 PNG, 2.1MB)을 가로 1040px JPEG로 줄인 파일. 개발 미리보기에만 쓴다.
 import productDefaultImage from './assets/product-default.jpg';
 
-/** Figma 장보기 프레임(97:116·97:251)의 분류 칩 5개와 같은 순서. 분류 목 데이터(categoryMocks)의 중분류 id다. */
-const FIGMA_CHIP_CATEGORY_IDS = [1, 2, 3, 4, 5];
-
-const MIDDLE_CHIPS = middleCategoryChips(SHOP_CATEGORY_MOCKS.items);
-export const DEV_CATEGORIES: readonly ProductCategory[] = FIGMA_CHIP_CATEGORY_IDS.flatMap((id) =>
-  MIDDLE_CHIPS.filter((chip) => chip.id === id),
+/** 분류 칩: 분류 목 데이터(categoryMocks, 백엔드 시드 모양)의 중분류 5개. Figma 장보기 프레임(97:116·97:251)의 칩 이름은 예시라 시드 이름을 쓴다. */
+export const DEV_CATEGORIES: readonly ProductCategory[] = middleCategoryChips(
+  SHOP_CATEGORY_MOCKS.items,
 );
+
+/** 홈 배너(실제 분류 코드를 분류 목 데이터에서 찾은 것). */
+export const DEV_HOME_BANNERS = toHomeBanners(SHOP_CATEGORY_MOCKS.items);
 
 function product(
   id: string,
@@ -49,28 +50,58 @@ const SQUID = product(
   '버터풍미 오징어채',
   '200g',
   4900,
-  2,
+  MIDDLE_CATEGORY_IDS.snack,
   productDefaultImage,
 );
-const MALA = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a02', '불향 마라 비빔면', '130g×4', 4900, 1);
+const MALA = product(
+  '0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a02',
+  '불향 마라 비빔면',
+  '130g×4',
+  4900,
+  MIDDLE_CATEGORY_IDS.noodle,
+);
 const SPICY_RAMEN = product(
   '0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a03',
   '얼큰라면 멀티팩',
   '120g×5',
   4480,
-  1,
+  MIDDLE_CATEGORY_IDS.noodle,
 );
 const COLA = product(
   '0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a04',
   '콜라향 제로 탄산수',
   '500ml',
   1500,
-  3,
+  MIDDLE_CATEGORY_IDS.iceCream,
 );
-const CHIPS = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a05', '버터꿀 감자칩', '60g', 1700, 2);
-const GIMBAP = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a06', '떡갈비 냉동 김밥', '230g', 3900, 4);
-const JJAJANG = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a07', '짜장 비빔면', '140g×4', 5280, 1);
-const TRUFFLE = product('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a08', '트러플 향 간장', '250ml', 9800, 5);
+const CHIPS = product(
+  '0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a05',
+  '버터꿀 감자칩',
+  '60g',
+  1700,
+  MIDDLE_CATEGORY_IDS.snack,
+);
+const GIMBAP = product(
+  '0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a06',
+  '떡갈비 냉동 김밥',
+  '230g',
+  3900,
+  MIDDLE_CATEGORY_IDS.frozenMeal,
+);
+const JJAJANG = product(
+  '0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a07',
+  '짜장 비빔면',
+  '140g×4',
+  5280,
+  MIDDLE_CATEGORY_IDS.noodle,
+);
+const TRUFFLE = product(
+  '0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a08',
+  '트러플 향 간장',
+  '250ml',
+  9800,
+  MIDDLE_CATEGORY_IDS.mealKit,
+);
 
 /** SCR-006 장보기 기본(97:116) 순서. */
 export const DEV_SHOP_PRODUCTS: readonly ProductSummary[] = [
@@ -85,14 +116,9 @@ export const DEV_SHOP_PRODUCTS: readonly ProductSummary[] = [
 ];
 
 /** SCR-005 홈 분류별 섹션(목 데이터와 같은 값). 불러오는 중·오류는 화면 상태 미리보기가 따로 그린다. */
-export const DEV_HOME_SECTIONS: readonly HomeSection[] = HOME_SECTION_DEFINITIONS.map(
-  (definition) => ({
-    ...definition,
-    products: HOME_PRODUCT_MOCKS.filter(
-      (product) => product.categoryId === definition.categoryId,
-    ).slice(0, HOME_SECTION_SIZE),
-  }),
-);
+export const DEV_HOME_SECTIONS: readonly HomeSection[] = resolveHomeSectionTargets(
+  SHOP_CATEGORY_MOCKS.items,
+).map((target) => ({ ...target, products: homeSectionMockProducts(target) }));
 
 /** SCR-007 상품 상세(98:268). */
 export const DEV_PRODUCT_DETAIL: ProductDetail = {
@@ -147,5 +173,6 @@ export const DEV_CONSUMER_HEADER = {
   nickname: '장보는곰',
   cartCount: 3,
   // 헤더 카테고리 메뉴(마우스를 올리면 펼쳐짐)가 미리보기에서도 동작하도록 분류 목 데이터를 넘긴다.
-  categories: SHOP_CATEGORY_MOCKS.items,
+  // Figma 메뉴(187:1756)처럼 준비 중 대분류가 보이게 준비 중 사례가 든 목 데이터를 쓴다.
+  categories: SHOP_CATEGORY_MOCKS_WITH_CLOSED.items,
 } as const;

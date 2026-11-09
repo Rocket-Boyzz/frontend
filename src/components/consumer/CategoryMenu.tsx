@@ -1,6 +1,8 @@
 import { type KeyboardEvent, type FocusEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { CategoryItem } from '../../pages/biz/productCreateTypes';
+import type { CategoryLoadState } from '../shop/categoryLoadState';
+import { CategoryLoadStatus } from '../shop/CategoryLoadStatus';
 import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categoryTree';
 import { shopCategoryPath } from '../shop/productPaths';
 import { Icon } from '../ui';
@@ -9,6 +11,8 @@ import { cx, FOCUS_RING } from '../ui/classNames';
 export interface CategoryMenuProps {
   /** GET /categories 응답의 items(평평한 목록). */
   categories: readonly CategoryItem[];
+  /** 분류 목록을 불러오는 중이거나 실패했을 때 중분류 칸에 그 상태를 보여 준다(ROC-36). */
+  loadState?: CategoryLoadState;
   /**
    * 화면 상태 미리보기용. 있으면 메뉴를 열린 채로 시작하고, 값이 있으면 그 중분류의 소분류를 보여 준다.
    * 실제 화면에서는 쓰지 않는다(마우스를 올려야 열린다).
@@ -45,7 +49,7 @@ const MIDDLE_ITEM_CLASS = cx(
  * Figma의 '신상품 N개 · 보러 가기' 바로가기는 만들지 않았다. 테스트 상품을 기존 상품과 구분해 보여 주지 않는다는
  * 결정(FR-023·D21, 홈 상품 섹션 ADR)과 맞지 않고, 목록 API에도 신상품 수가 없다.
  */
-export function CategoryMenu({ categories, preview }: CategoryMenuProps) {
+export function CategoryMenu({ categories, loadState, preview }: CategoryMenuProps) {
   const [isOpen, setIsOpen] = useState(preview !== undefined);
   const [activeMiddleId, setActiveMiddleId] = useState(preview?.activeCategoryId);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -193,7 +197,11 @@ export function CategoryMenu({ categories, preview }: CategoryMenuProps) {
             </div>
             <div className="w-65 shrink-0 border-r border-line3 px-3 py-4">
               {middles.length === 0 ? (
-                <p className="px-3 py-2.25 text-body-sm text-cap">보여 줄 카테고리가 없어요</p>
+                loadState?.isLoading || loadState?.error ? (
+                  <CategoryLoadStatus {...loadState} />
+                ) : (
+                  <p className="px-3 py-2.25 text-body-sm text-cap">보여 줄 카테고리가 없어요</p>
+                )
               ) : (
                 <ul ref={middleListRef} aria-label="중분류" className="flex flex-col gap-0.5">
                   {middles.map(({ category }) => {

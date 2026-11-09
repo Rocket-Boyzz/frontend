@@ -2,6 +2,10 @@ import { Link } from 'react-router';
 import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
+import {
+  type CategoryLoadState,
+  withCategoryErrorTitle,
+} from '../../components/shop/categoryLoadState';
 import { EmptyState } from '../../components/shop/EmptyState';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import {
@@ -44,6 +48,11 @@ export interface ShopPageProps {
   onOpenCategoryMenu?: () => void;
   /** 모바일 카테고리 전체 화면(Figma 187:2159)에 보여 줄 분류 전체(GET /categories의 items). */
   categoryItems?: readonly CategoryItem[];
+  /**
+   * 분류 목록(GET /categories) 조회 상태. 불러오는 중이면 분류 칩 자리에 자리표시를, 실패하면 칩 줄 아래에 오류 안내를 보인다.
+   * 분류가 없어도 '전체'와 상품 목록은 그대로 쓴다. Figma에 이 상태의 프레임이 없어 기존 로딩·오류 모양으로 만들었다.
+   */
+  categoryLoad?: CategoryLoadState;
   /** 카테고리 전체 화면이 열려 있으면 true. */
   isCategoryMenuOpen?: boolean;
   /** 카테고리 전체 화면 닫기(X·Esc·분류 링크). */
@@ -69,7 +78,12 @@ interface CategoryChipsProps {
   selectedCategoryId: number | null;
   onSelectCategory?: (categoryId: number | null) => void;
   onOpenCategoryMenu?: () => void;
+  /** 분류를 불러오는 중이면 칩 자리표시를 그린다. */
+  isCategoriesLoading?: boolean;
 }
+
+/** 분류 칩 자리표시 너비(Tab Chip 높이 36·pill). 이름 길이가 제각각인 칩처럼 보이게 다르게 둔다. */
+const CHIP_SKELETON_WIDTH_CLASSES = ['w-24', 'w-20', 'w-28', 'w-20'];
 
 /**
  * 분류 칩 줄(97:160, 모바일 102:1075). 모바일은 가로 스크롤이고 맨 앞에 '카테고리' 칩과 구분선을 둔다.
@@ -83,6 +97,7 @@ function CategoryChips({
   selectedCategoryId,
   onSelectCategory,
   onOpenCategoryMenu,
+  isCategoriesLoading = false,
 }: CategoryChipsProps) {
   return (
     <div className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0">
@@ -105,6 +120,17 @@ function CategoryChips({
           </TabChip>
         ))}
       </div>
+      {isCategoriesLoading && (
+        <SkeletonGroup label="분류를 불러오는 중" className="contents">
+          {CHIP_SKELETON_WIDTH_CLASSES.map((widthClass, index) => (
+            <div
+              key={index}
+              aria-hidden="true"
+              className={cx('h-9 shrink-0 rounded-pill bg-sunk2', widthClass)}
+            />
+          ))}
+        </SkeletonGroup>
+      )}
     </div>
   );
 }
@@ -131,6 +157,7 @@ export function ShopPage({
   keyword = '',
   onOpenCategoryMenu,
   categoryItems,
+  categoryLoad,
   isCategoryMenuOpen = false,
   onCloseCategoryMenu,
   products = [],
@@ -260,14 +287,25 @@ export function ShopPage({
           selectedCategoryId={selectedCategoryId}
           onSelectCategory={onSelectCategory}
           onOpenCategoryMenu={onOpenCategoryMenu}
+          isCategoriesLoading={categoryLoad?.isLoading}
         />
         {showCount && !isSearching && (
           <p className="shrink-0 text-caption text-sub xl:text-body-sm">상품 {totalCount}개</p>
         )}
       </div>
+      {categoryLoad?.error && (
+        <LoadErrorNotice
+          error={withCategoryErrorTitle(categoryLoad.error) ?? categoryLoad.error}
+          onRetry={categoryLoad.onRetry}
+        />
+      )}
       {renderList()}
       {isCategoryMenuOpen && categoryItems && (
-        <CategorySheet categories={categoryItems} onClose={() => onCloseCategoryMenu?.()} />
+        <CategorySheet
+          categories={categoryItems}
+          loadState={categoryLoad}
+          onClose={() => onCloseCategoryMenu?.()}
+        />
       )}
     </main>
   );

@@ -71,9 +71,9 @@ describe('ConsumerHeader 카테고리 메뉴 (ROC-35)', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: '카테고리' }));
 
     const menu = within(screen.getByRole('navigation', { name: '전체 카테고리' }));
-    expect(menu.getByRole('link', { name: /과자\/떡\/베이커리/ })).toHaveAttribute(
+    expect(menu.getByRole('link', { name: /스낵\/과자/ })).toHaveAttribute(
       'href',
-      '/shop?categoryId=2',
+      '/shop?categoryId=3',
     );
   });
 });
