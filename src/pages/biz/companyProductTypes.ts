@@ -53,7 +53,7 @@ export interface CompanyProductListItem {
   listedAt: string;
   /** 내린 시각. 진열 중이면 null이다. ISO 8601 UTC */
   hiddenAt: string | null;
-  /** "가공식품 > 라면/면류 > 비빔면" */
+  /** "식품 > 라면/면류 > 비빔면" */
   categoryPath: string | null;
   mainImageUrl: string | null;
   /** backend가 등록 건을 left join으로 잇기 때문에, 등록 건과 이어지지 않은 상품이면 null이다(내리기 응답과 같다). */
@@ -70,7 +70,7 @@ export interface CompanyProductRow {
   name: string;
   /** 원 단위 정수. 수정본이 없으면 null이다. */
   price: number | null;
-  /** "가공식품 > 과자/떡/베이커리 > 스낵". 목록 응답에 없으면 null이다(ADR-040 categoryPath 회신 전에는 진열 상품만 있다). */
+  /** "식품 > 과자/떡/베이커리 > 스낵". 목록 응답에 없으면 null이다(ADR-040 categoryPath 회신 전에는 진열 상품만 있다). */
   categoryPath: string | null;
   status: ProductDraftStatus;
   /** 요청일(가장 최근 심사의 submittedAt). 요청 전이면 null이다. ISO 8601 UTC */

@@ -5,7 +5,7 @@ import { ProductFinalReview, type ProductFinalReviewProps } from './ProductFinal
 const PROPS: ProductFinalReviewProps = {
   preview: {
     imageUrl: 'blob:butter-squid',
-    categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
+    categoryPath: '식품 > 과자/떡/베이커리 > 스낵',
     name: '버터풍미 오징어채',
     priceText: '4,900원',
     unitLabel: '200g · 1개',

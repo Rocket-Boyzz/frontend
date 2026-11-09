@@ -16,7 +16,7 @@ const RESULT_NOTICE = ' 결과는 관리자 페이지에서 확인할 수 있어
 export interface SubmittedProductSummary {
   imageUrl: string;
   name: string;
-  /** "가공식품 > 중분류 > 소분류 · 4,900원 · 200g · 1개" */
+  /** "식품 > 중분류 > 소분류 · 4,900원 · 200g · 1개" */
   metaText: string;
 }
 

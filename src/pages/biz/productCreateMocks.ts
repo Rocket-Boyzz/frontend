@@ -7,7 +7,7 @@ import type { CategoriesResponse, PriceStatsResponse } from './productCreateType
  * 가격 숫자는 Figma 예시 값을 그대로 둔 것이라 실제 100g(ml)당 값이 아니다.
  *
  * 실제 분류 목록은 아직 정하지 않았다(ADR-023·032 제안: 네이버 쇼핑 카테고리를 그대로 씀).
- * 아래 분류 이름은 Figma 예시(가공식품 > 과자/떡/베이커리 > 스낵)와 명세 예시(봉지라면)를 중심으로 몇 개만 둔 임시 값이고,
+ * 아래 분류 이름은 Figma 예시(과자/떡/베이커리 > 스낵, 대분류 이름은 실제 트리에 맞춰 '식품')와 명세 예시(봉지라면)를 중심으로 몇 개만 둔 임시 값이고,
  * naverCategoryCode는 명세 예시의 자리표시 값을 그대로 넣었다.
  */
 const NAVER_CODE_PLACEHOLDER = '50000xxx';
@@ -18,7 +18,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       id: 1,
       parentCategoryId: null,
       depth: 1,
-      name: '가공식품',
+      name: '식품',
       isOpen: true,
       sortOrder: 1,
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
@@ -94,7 +94,7 @@ export const MOCK_CATEGORIES: CategoriesResponse = {
       naverCategoryCode: NAVER_CODE_PLACEHOLDER,
       amountUnit: 'g',
     },
-    // 1차 분석 목 결과(ROC-41, Figma SCR-018 172:3147 예시 '가공식품 > 간편조리식품 > 컵밥')를 SCR-019에 채울 때 쓴다.
+    // 1차 분석 목 결과(ROC-41, Figma SCR-018 172:3147 예시의 간편조리식품 > 컵밥, 대분류 이름은 실제 트리에 맞춰 '식품')를 SCR-019에 채울 때 쓴다.
     {
       id: 12,
       parentCategoryId: 1,

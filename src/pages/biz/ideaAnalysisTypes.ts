@@ -22,7 +22,7 @@ export const IDEA_ANALYSIS_ERROR_CODES = {
   jobNotFound: 'JOB_NOT_FOUND',
   /** 403 · 작업 조회. 다른 기업이 만든 작업이다. */
   forbiddenCompany: 'FORBIDDEN_COMPANY',
-  /** 작업 FAILED. 가공식품 안에서 맞는 소분류·외부 분류 코드를 찾지 못했다. */
+  /** 작업 FAILED. 식품 안에서 맞는 소분류·외부 분류 코드를 찾지 못했다. */
   categoryUnmapped: 'CATEGORY_UNMAPPED',
   /** 작업 FAILED. LLM 호출 설정·오류로 분류나 요소 분해를 끝내지 못했다. details.traceId가 있을 수 있다. */
   aiUnavailable: 'AI_UNAVAILABLE',
