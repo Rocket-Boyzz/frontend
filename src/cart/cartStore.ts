@@ -26,9 +26,14 @@ type Listener = () => void;
 interface CartCache {
   owner: string | null;
   items: readonly CartItem[];
+  /**
+   * 마지막 저장이 실패해 이 사본이 저장 값보다 새로운 상태. 이때는 저장 값을 다시 읽으면(읽기는 되고 쓰기만 안 될 수 있다)
+   * 메모리에만 있던 담기가 옛 저장 값으로 되돌아가므로 사본을 기준으로 삼는다.
+   */
+  isUnsaved: boolean;
 }
 
-let cache: CartCache = { owner: null, items: EMPTY_ITEMS };
+let cache: CartCache = { owner: null, items: EMPTY_ITEMS, isUnsaved: false };
 const listeners = new Set<Listener>();
 let hasWarned = false;
 
@@ -112,12 +117,14 @@ function readStored(owner: string): readonly CartItem[] | null {
   }
 }
 
-function writeStored(owner: string, items: readonly CartItem[]) {
+/** 저장했으면 true. 용량 초과·접근 불가면 false(이번 방문 동안은 메모리 사본으로 계속 쓴다). */
+function writeStored(owner: string, items: readonly CartItem[]): boolean {
   try {
     window.localStorage.setItem(cartKey(owner), JSON.stringify(items));
+    return true;
   } catch (error) {
-    // 용량 초과·접근 불가. 이번 방문 동안은 메모리 사본으로 계속 쓴다.
     warnOnce('[cart] 장바구니를 저장하지 못했습니다. 새로고침하면 사라질 수 있습니다.', error);
+    return false;
   }
 }
 
@@ -129,7 +136,11 @@ function notify() {
 function syncOwner(): CartCache {
   const owner = getOwner();
   if (cache.owner !== owner) {
-    cache = { owner, items: owner === null ? EMPTY_ITEMS : (readStored(owner) ?? EMPTY_ITEMS) };
+    cache = {
+      owner,
+      items: owner === null ? EMPTY_ITEMS : (readStored(owner) ?? EMPTY_ITEMS),
+      isUnsaved: false,
+    };
   }
   return cache;
 }
@@ -141,17 +152,17 @@ export function getCartItems(): readonly CartItem[] {
 
 /**
  * 저장 값 위에서 고쳐 저장한다. 다른 탭이 방금 바꾼 내용을 덮어쓰지 않도록 쓰기 직전에 다시 읽는다.
+ * 단, 앞선 저장이 실패한 상태(isUnsaved)면 메모리 사본이 더 새로우므로 다시 읽지 않고 사본 위에서 고친다.
  * 소비자 로그인이 아니면 아무것도 하지 않는다.
  */
 function mutate<T>(
   change: (items: readonly CartItem[]) => { items: readonly CartItem[]; result: T },
   fallback: T,
 ): T {
-  const { owner, items: cached } = syncOwner();
+  const { owner, items: cached, isUnsaved } = syncOwner();
   if (owner === null) return fallback;
-  const { items, result } = change(readStored(owner) ?? cached);
-  cache = { owner, items };
-  writeStored(owner, items);
+  const { items, result } = change((isUnsaved ? null : readStored(owner)) ?? cached);
+  cache = { owner, items, isUnsaved: !writeStored(owner, items) };
   notify();
   return result;
 }
@@ -189,11 +200,12 @@ export function subscribeCart(listener: Listener): () => void {
   const unsubscribeSession = sessionAuthSource.subscribe(listener);
 
   const handleStorage = (event: StorageEvent) => {
-    const { owner } = cache;
-    if (owner === null) return;
+    const { owner, isUnsaved } = cache;
+    // 저장하지 못한 변경이 있으면 저장 값으로 되돌리지 않는다.
+    if (owner === null || isUnsaved) return;
     // key가 null이면 저장소 전체 비우기(clear)다. 지금 계정의 키가 아니면 무시한다.
     if (event.key !== null && event.key !== cartKey(owner)) return;
-    cache = { owner, items: readStored(owner) ?? cache.items };
+    cache = { owner, items: readStored(owner) ?? cache.items, isUnsaved: false };
     notify();
   };
   window.addEventListener('storage', handleStorage);
@@ -207,6 +219,6 @@ export function subscribeCart(listener: Listener): () => void {
 
 /** 테스트용. 메모리 사본만 비운다(저장소는 그대로라 새로고침 직후와 같다). */
 export function resetCartStoreForTest(): void {
-  cache = { owner: null, items: EMPTY_ITEMS };
+  cache = { owner: null, items: EMPTY_ITEMS, isUnsaved: false };
   hasWarned = false;
 }

@@ -182,6 +182,39 @@ describe('cartStore (ROC-38 로컬 장바구니)', () => {
     expect(getCartItems()[0].quantity).toBe(3);
   });
 
+  it('ROC-38: 읽기는 되고 저장만 실패해도(용량 초과) 앞서 담은 상품이 사라지지 않는다', () => {
+    signInConsumer('c-1');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    addProductToCart(COLA, 2);
+    addProductToCart(GIMBAP, 1);
+    setCartItemQuantity('p-cola', 4);
+
+    expect(getCartItems().map((item) => [item.productId, item.quantity])).toEqual([
+      ['p-cola', 4],
+      ['p-gimbap', 1],
+    ]);
+  });
+
+  it('ROC-38: 저장이 실패한 뒤 저장소가 다시 되면 메모리 장바구니를 저장하고 이어 간다', () => {
+    signInConsumer('c-1');
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    addProductToCart(COLA, 2);
+    addProductToCart(GIMBAP, 1);
+
+    expect(setItem).toHaveBeenCalledTimes(2);
+    expect(
+      (JSON.parse(window.localStorage.getItem('rocket.cart.v1:c-1') ?? '[]') as unknown[]).length,
+    ).toBe(2);
+  });
+
   it('ROC-38: 구독자에게 담기·수량 변경·계정 전환을 알린다', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeCart(listener);
