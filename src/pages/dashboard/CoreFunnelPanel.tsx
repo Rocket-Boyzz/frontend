@@ -10,12 +10,12 @@ import type { ProductMetrics } from './dashboardTypes';
  * 단계별 고유 사용자 수를 막대로 그리고, 단계 사이마다 서버 전환율과 이탈 사람 수를 적는다. 값은 응답 값이다.
  *
  * - 노출은 목록에 그려진 상품 기준이다(공통 ADR-044 제안). 조회율이 화면에 실제로 보인 기준보다 낮게 나오므로 데스크톱 설명에 밝힌다.
- *   Figma 설명 셋째 문장("조회 없이 구매한 4명은 따로 셉니다")은 그 사람 수가 응답에 없어 이 문장으로 바꿨다. 모바일 프레임에는 설명이 없어
- *   노출 레이블 보충 설명(title)으로만 밝힌다(기존 "노출 대비 조회율" 카드와 같은 방식).
+ *   Figma 설명 셋째 문장("조회 없이 구매한 4명은 따로 셉니다")은 그 사람 수가 응답에 없어 이 문장으로 바꿨다. Figma 모바일 프레임에는
+ *   설명이 없지만 같은 기준을 제목 아래 한 줄로 더했다(사용자 결정 2026-11-10). 노출 레이블 보충 설명(title)도 그대로 둔다.
  * - 고유 노출자 0명이면 서버가 impression을 주지 않는다. 그때는 노출 값 "-"와 빈 막대, 노출 → 조회 이탈 자리에 안내를 둔다.
  *   Figma에 이 상태 프레임이 없어 기존 토큰으로 만들었다.
  * - 구매자가 조회자보다 많아도(ADR-050) 이탈은 0명으로 둔다(dashboardFunnel.funnelLost).
- * - Figma의 가상 구매 줄 보조 글 "노출 대비 9.1%"는 서버 값이 없고, 구매자 ÷ 노출자는 조회 없는 구매 때문에 1을 넘을 수 있어 그리지 않는다.
+ * - Figma의 가상 구매 줄 보조 글 "노출 대비 9.1%"는 표시하지 않기로 했다(docs/adr/2026-11-10-dashboard-funnel-price-position-display.md). 서버 값이 없고, 구매자 ÷ 노출자는 조회 없는 구매 때문에 1을 넘을 수 있어 그리지 않는다.
  */
 
 /**
@@ -55,7 +55,9 @@ export function CoreFunnelPanel({ metrics }: { metrics: ProductMetrics }) {
         단계별 고유 사용자 수. 빨간 글씨가 가장 많이 빠지는 구간입니다. 노출은 목록에 그려진 상품
         기준입니다.
       </p>
-      <ol className="contents">
+      {/* Figma 모바일(123:2472)에는 설명 줄이 없지만, 노출 기준(공통 ADR-044)을 화면에 밝히려고 한 줄을 더했다(사용자 결정 2026-11-10). */}
+      <p className="text-caption text-sub xl:hidden">노출은 목록에 그려진 상품 기준입니다.</p>
+      <ol role="list" className="contents">
         <StageRow
           label="노출"
           hint={IMPRESSION_BASIS_HINT}

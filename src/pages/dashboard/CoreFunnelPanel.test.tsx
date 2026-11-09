@@ -92,6 +92,19 @@ describe('ROC-200 핵심 퍼널 패널: 정상', () => {
     ).toBeInTheDocument();
   });
 
+  it('모바일에도 노출 기준을 한 줄로 밝힌다(Figma 모바일에는 없는 추가, 사용자 결정 2026-11-10)', () => {
+    render(<CoreFunnelPanel metrics={baseMetrics()} />);
+    const mobileLine = panel().getByText('노출은 목록에 그려진 상품 기준입니다.');
+    expect(mobileLine).toHaveClass('xl:hidden');
+    expect(mobileLine).toHaveClass('text-caption');
+  });
+
+  it('단계 목록은 role="list"로 두어 목록 의미를 유지한다', () => {
+    render(<CoreFunnelPanel metrics={baseMetrics()} />);
+    expect(panel().getByRole('list')).toBeInTheDocument();
+    expect(panel().getAllByRole('listitem').length).toBe(5);
+  });
+
   it('노출 레이블 보충 설명(title)에도 노출 기준을 밝힌다', () => {
     render(<CoreFunnelPanel metrics={baseMetrics()} />);
     expect(panel().getByText('노출')).toHaveAttribute('title', IMPRESSION_BASIS_HINT);
