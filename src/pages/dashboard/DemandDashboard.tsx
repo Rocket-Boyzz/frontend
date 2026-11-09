@@ -3,6 +3,7 @@ import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadError
 import { formatPrice } from '../../components/shop/formatPrice';
 import { Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
+import { CoreFunnelPanel, IMPRESSION_BASIS_HINT } from './CoreFunnelPanel';
 import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
 import { hasCollectedData, isSmallSample } from './dashboardGroups';
 import { DEFAULT_PERIOD_ID, formatCollectionSpan } from './dashboardPeriods';
@@ -13,6 +14,7 @@ import {
   PERIOD_SELECT_ID,
 } from './DashboardProductBar';
 import { JudgementPill } from './DashboardSummary';
+import { PricePositionPanel } from './PricePositionPanel';
 import { ProductComparisonPanel } from './ProductComparisonPanel';
 import { RateText } from './RateText';
 import { Responsive } from './Responsive';
@@ -115,8 +117,14 @@ export function DemandDashboard(props: DemandDashboardProps) {
             )}
             <MetricCards metrics={metrics} unit={props.unit} />
             <TrendPanel metrics={metrics} unit={props.unit} />
-            <ProductComparisonPanel metrics={metrics} />
+            <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:gap-4">
+              <CoreFunnelPanel metrics={metrics} />
+              <ProductComparisonPanel metrics={metrics} />
+            </div>
             <SegmentPanels metrics={metrics} />
+            <div className="xl:grid xl:grid-cols-2 xl:gap-4">
+              <PricePositionPanel metrics={metrics} />
+            </div>
           </>
         ) : (
           <NoCollectedData
@@ -172,13 +180,6 @@ function compareLine(unit: TrendUnit, delta: string | null): ReactNode {
     </>
   );
 }
-
-/**
- * 노출은 목록에 그려진 상품 기준이라 화면에 실제로 보인 기준보다 조회율이 낮게 나온다(공통 ADR-044).
- * Figma 문구에는 이 기준이 없어 레이블 보충 설명(title)으로만 밝힌다.
- */
-export const IMPRESSION_BASIS_HINT =
-  '노출은 목록에 그려진 상품을 기준으로 세요. 화면에 실제로 보였는지는 따지지 않아요.';
 
 /**
  * 응답에 있는 값으로 카드 목록을 만든다. proposed의 해당 블록이 없으면 그 카드는 빠진다.

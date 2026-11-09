@@ -324,9 +324,8 @@ function priceSentence(
   categoryName: string | undefined,
 ): string {
   const direction = price.diffRate > 0 ? '높고' : price.diffRate < 0 ? '낮고' : '같고';
-  // 중앙값·25~75% 값은 100g(ml)당이라 구간 안팎은 같은 단위인 테스트 상품 단위 가격으로 본다(없으면 테스트 가격).
-  const comparable = price.unitPrice ?? testPrice;
-  const isInRange = comparable >= price.p25Price && comparable <= price.p75Price;
+  // 중앙값·25~75% 값은 100g(ml)당이라 구간 안팎은 같은 단위인 테스트 상품 단위 가격으로 본다.
+  const isInRange = price.unitPrice >= price.p25Price && price.unitPrice <= price.p75Price;
   const median = `${categoryName ? `${categoryName} ` : ''}중앙값 ${formatPrice(price.medianPrice)}`;
   return `테스트 가격 ${formatPrice(testPrice)}은 ${median}보다 ${formatSignedPercent(price.diffRate)} ${direction} 25~75% 구간 ${isInRange ? '안' : '밖'}에 있습니다.`;
 }

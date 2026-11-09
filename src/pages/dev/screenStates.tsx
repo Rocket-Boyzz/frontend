@@ -405,6 +405,26 @@ const devComparisonMetrics = (
   };
 };
 
+/**
+ * 핵심 퍼널·테스트 가격 위치(ROC-200) 상태 미리보기용 지표. 첫 상품 지표의 proposed 블록과 core를 바꿔
+ * 서버가 주는 상태(노출 없음·구매자가 조회자보다 많음·가격 위치 없음·띠 밖 테스트 가격)를 만든다.
+ */
+const devFunnelMetrics = (change: {
+  core?: Partial<NonNullable<ReturnType<typeof mockProductMetrics>>['core']>;
+  conversionRate?: number | null;
+  proposed?: (proposed: ProposedDashboardMetrics) => ProposedDashboardMetrics;
+}) => {
+  const metrics = mockProductMetrics(DEV_DASHBOARD_PRODUCT.id, DEV_DASHBOARD_PERIOD, 'week');
+  if (!metrics) return undefined;
+  return {
+    ...metrics,
+    core: { ...metrics.core, ...change.core },
+    conversionRate:
+      change.conversionRate === undefined ? metrics.conversionRate : change.conversionRate,
+    proposed: change.proposed ? change.proposed({ ...metrics.proposed }) : metrics.proposed,
+  };
+};
+
 /** 고른 상품의 운영 기간 전체·주별로 그린다(ROC-57 표본·수집 상태). */
 const bizDashboardProductScreen = (product: CompanyProduct) => {
   const periods = periodOptions(product.listedAt, MOCK_TODAY);
@@ -1664,13 +1684,16 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     id: 'biz-dashboard',
     screenId: 'SCR-023',
     title:
-      '수요 검증 대시보드 · 주별(추이·상품 간 비교·고객군 포함, 모바일은 123:2363. 퍼널·가격 패널은 범위 밖)',
+      '수요 검증 대시보드 · 주별(추이·핵심 퍼널·상품 간 비교·고객군·테스트 가격 위치 포함, 모바일은 123:2363. 모바일 가격 위치 패널은 Figma에 없음)',
     figmaNodes: [
       '116:1935',
       '116:2061',
+      '117:2024',
       '117:2049',
       '117:2075',
       '117:2123',
+      '117:2189',
+      '123:2472',
       '123:2363',
       '123:2494',
     ],
@@ -1817,6 +1840,79 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       '수요 검증 대시보드 · 상품 간 비교: categoryBaseline 없음(카테고리 없음·세부 카테고리 아님, 비교 패널·기존 평균 대비 카드 빠짐, Figma에 없음)',
     figmaNodes: [],
     render: () => bizDashboardScreen({ metrics: devComparisonMetrics(null) }),
+  },
+  {
+    id: 'biz-dashboard-funnel-no-impression',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 핵심 퍼널: 고유 노출자 0명이라 impression 없음(노출 값 "-"·안내, 노출 대비 조회율 카드 빠짐, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          proposed: (proposed) => {
+            delete proposed.impression;
+            return proposed;
+          },
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-funnel-buyers-over-viewers',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 핵심 퍼널: 조회 없이 구매해 구매자가 조회자보다 많음(이탈 0명, 막대는 가장 큰 단계 기준, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          core: { uniqueViewers: 60, uniqueBuyers: 71 },
+          conversionRate: 1.183,
+          proposed: (proposed) => ({
+            ...proposed,
+            impression: { uniqueImpressed: 780, viewRate: 0.077 },
+          }),
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-price-position-none',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 테스트 가격 위치: pricePosition 없음(중량 정보 없음·표본 부족 등, 이유 안내·가격 위치 카드 빠짐, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          proposed: (proposed) => {
+            delete proposed.pricePosition;
+            return proposed;
+          },
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-price-position-out-of-range',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 테스트 가격 위치: 테스트 가격이 75% 값을 넘음(점은 그림 안에, 글에 "75% 값 초과", Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          proposed: (proposed) => ({
+            ...proposed,
+            pricePosition: {
+              diffRate: 0.9,
+              medianPrice: 4480,
+              p25Price: 3900,
+              p75Price: 5200,
+              unitPrice: 8512,
+              amountUnit: 'g',
+            },
+          }),
+        }),
+      }),
   },
   {
     id: 'biz-dashboard-small-sample',

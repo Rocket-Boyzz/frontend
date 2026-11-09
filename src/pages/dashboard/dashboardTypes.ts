@@ -132,8 +132,11 @@ export interface ProposedDashboardMetrics {
     medianPrice: number;
     p25Price: number;
     p75Price: number;
-    /** 테스트 상품 100g(ml)당 가격(원). 서버가 주지만 Figma에 자리가 없어 아직 보이지 않는다. */
-    unitPrice?: number;
+    /**
+     * 테스트 상품 100g(ml)당 가격(원). 서버(backend PricePosition.unitPrice)가 늘 주며, 테스트 가격의 카테고리 안 위치 패널(ROC-200)이
+     * 점 위치와 "테스트 100g당 …원"에 쓴다. 없거나 틀리면 파서(api/productMetricsProposed.ts)가 pricePosition 블록 전체를 비운다.
+     */
+    unitPrice: number;
     /** 가격의 단위. 없으면 "100g당" 표기를 붙이지 않는다. */
     amountUnit?: 'g' | 'ml';
   };

@@ -100,7 +100,8 @@ function readPricePosition(value: unknown): ProposedDashboardMetrics['pricePosit
     !isCount(value.medianPrice) ||
     !isCount(value.p25Price) ||
     !isCount(value.p75Price) ||
-    !(value.unitPrice === undefined || isCount(value.unitPrice)) ||
+    // 테스트 가격(100g당 원)은 서버가 늘 준다. 없으면 점을 놓을 수 없어 이 블록을 비운다(화면은 "가격 위치를 계산하지 못했어요" 안내).
+    !isCount(value.unitPrice) ||
     !(value.amountUnit === undefined || value.amountUnit === 'g' || value.amountUnit === 'ml')
   ) {
     return undefined;
@@ -110,7 +111,7 @@ function readPricePosition(value: unknown): ProposedDashboardMetrics['pricePosit
     medianPrice: value.medianPrice,
     p25Price: value.p25Price,
     p75Price: value.p75Price,
-    ...(value.unitPrice !== undefined && { unitPrice: value.unitPrice }),
+    unitPrice: value.unitPrice,
     ...(value.amountUnit !== undefined && { amountUnit: value.amountUnit }),
   };
 }
