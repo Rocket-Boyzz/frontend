@@ -90,7 +90,7 @@ export interface InsightChecks {
   bannedPhrases: InsightCheckResult;
   smallSample: InsightCheckResult;
   /** Figma 푸터의 "판정 일치" */
-  judgement?: InsightCheckResult;
+  judgement: InsightCheckResult;
 }
 
 /**

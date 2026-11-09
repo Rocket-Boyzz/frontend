@@ -58,23 +58,20 @@ export function passedCheckLabels(checks: InsightChecks): string[] {
   return CHECK_LABELS.filter(([key]) => checks[key] === 'pass').map(([, label]) => label);
 }
 
-/** 명세(§11)의 필수 검사. 하나라도 없거나 pass가 아니면 미통과다. */
+/** ai가 내는 검사 5개. 하나라도 없거나 pass가 아니면 미통과다(ADR-017). */
 const REQUIRED_CHECKS: readonly (keyof InsightChecks)[] = [
   'schema',
   'numbers',
   'bannedPhrases',
   'smallSample',
+  'judgement',
 ];
 
-/**
- * 인사이트를 그려도 되는지(AIR-006). 필수 검사 4개가 모두 pass여야 하고, checks가 없으면 미통과다.
- * 판정 일치(judgement)는 명세에 없는 선택 검사라, 있을 때만 pass인지 본다.
- */
+/** 인사이트를 그려도 되는지(AIR-006). 검사 5개가 모두 pass여야 하고, checks가 없으면 미통과다. */
 export function isInsightVerified(result: InsightResult): boolean {
   const checks: Partial<InsightChecks> | undefined = result.checks;
   if (!checks) return false;
-  const requiredPass = REQUIRED_CHECKS.every((key) => checks[key] === 'pass');
-  return requiredPass && (checks.judgement === undefined || checks.judgement === 'pass');
+  return REQUIRED_CHECKS.every((key) => checks[key] === 'pass');
 }
 
 export type InsightFailureKind = 'failed' | 'paused' | 'noData';
