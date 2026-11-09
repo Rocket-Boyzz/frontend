@@ -778,9 +778,9 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => shopScreen(<ShopPage {...SHOP_DEFAULT} />),
   },
   {
-    id: 'shop-subcategory',
+    id: 'shop-subcategory-closed',
     screenId: 'SCR-006',
-    title: '장보기 · 소분류 선택(스낵/과자 › 쿠키/비스킷), 1줄 접힘(초안 ROC-232)',
+    title: '장보기 · 소분류 선택(스낵/과자 › 쿠키/비스킷), 패널 닫힘(초안 ROC-232)',
     figmaNodes: ['544:3191', '545:3519'],
     render: () =>
       shopScreen(
@@ -793,9 +793,9 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       ),
   },
   {
-    id: 'shop-subcategory-expanded',
+    id: 'shop-subcategory-open',
     screenId: 'SCR-006',
-    title: '장보기 · 소분류 더보기 펼침(초안 ROC-232)',
+    title: '장보기 · 소분류 패널 열림(데스크톱 hover·모바일 탭, 초안 ROC-232)',
     figmaNodes: ['545:3295', '545:3605'],
     render: () =>
       shopScreen(
@@ -804,14 +804,14 @@ export const SCREEN_STATES: readonly ScreenState[] = [
           selectedCategoryId={MIDDLE_CATEGORY_IDS.snack}
           subcategories={DEV_SNACK_SUBCATEGORIES}
           selectedSubcategoryId={DEV_SNACK_SUBCATEGORY_SELECTED_ID}
-          isSubcategoriesDefaultExpanded
+          isSubcategoryPanelDefaultOpen
         />,
       ),
   },
   {
     id: 'shop-subcategory-many',
     screenId: 'SCR-006',
-    title: '장보기 · 소분류 19개(냉동/간편조리식품, 소분류 미선택), 1줄 접힘(초안 ROC-232)',
+    title: '장보기 · 소분류 19개 패널 열림(냉동/간편조리식품, 소분류 미선택, 초안 ROC-232)',
     figmaNodes: ['545:3400'],
     render: () =>
       shopScreen(
@@ -819,6 +819,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
           {...SHOP_DEFAULT}
           selectedCategoryId={MIDDLE_CATEGORY_IDS.frozenMeal}
           subcategories={DEV_FROZEN_SUBCATEGORIES}
+          isSubcategoryPanelDefaultOpen
         />,
       ),
   },

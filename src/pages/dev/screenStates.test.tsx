@@ -54,33 +54,33 @@ describe('화면 상태 미리보기 목록', () => {
     expect(panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
-  it('ROC-232 소분류 줄 상태 3개는 Figma 프레임에 대응하고 중분류·소분류 선택을 그린다', () => {
+  it('ROC-232 소분류 패널 상태 3개는 Figma 프레임에 대응하고 칩 글자·패널 열림을 그린다', () => {
     const find = (id: string) => SCREEN_STATES.find((item) => item.id === id);
-    expect(find('shop-subcategory')?.figmaNodes).toEqual(['544:3191', '545:3519']);
-    expect(find('shop-subcategory-expanded')?.figmaNodes).toEqual(['545:3295', '545:3605']);
+    expect(find('shop-subcategory-closed')?.figmaNodes).toEqual(['544:3191', '545:3519']);
+    expect(find('shop-subcategory-open')?.figmaNodes).toEqual(['545:3295', '545:3605']);
     expect(find('shop-subcategory-many')?.figmaNodes).toEqual(['545:3400']);
 
-    const { unmount } = renderInRouter(<>{find('shop-subcategory')?.render()}</>);
-    let group = screen.getByRole('group', { name: '스낵/과자 소분류' });
-    expect(within(group).getByRole('button', { name: '쿠키/비스킷' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(
-      within(screen.getByRole('group', { name: '분류' })).getByRole('button', {
-        name: '스낵/과자',
-      }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    unmount();
+    const closed = renderInRouter(<>{find('shop-subcategory-closed')?.render()}</>);
+    const chip = within(screen.getByRole('group', { name: '분류' })).getByRole('button', {
+      name: '스낵/과자 소분류 쿠키/비스킷',
+    });
+    expect(chip).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('group', { name: '스낵/과자 소분류' })).not.toBeInTheDocument();
+    closed.unmount();
 
-    const many = renderInRouter(<>{find('shop-subcategory-many')?.render()}</>);
-    group = screen.getByRole('group', { name: '냉동/간편조리식품 소분류' });
-    // '전체' 칩 + 소분류 19개. 소분류를 고르지 않아 '전체'가 선택 상태다.
-    expect(within(group).getAllByRole('button')).toHaveLength(20);
-    expect(within(group).getByRole('button', { name: '전체' })).toHaveAttribute(
+    const open = renderInRouter(<>{find('shop-subcategory-open')?.render()}</>);
+    const panel = within(screen.getByRole('group', { name: '스낵/과자 소분류' }));
+    expect(panel.getAllByRole('button')).toHaveLength(12);
+    expect(panel.getByRole('button', { name: '쿠키/비스킷' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    many.unmount();
+    open.unmount();
+
+    renderInRouter(<>{find('shop-subcategory-many')?.render()}</>);
+    const many = within(screen.getByRole('group', { name: '냉동/간편조리식품 소분류' }));
+    // 소분류 19개를 모두 보이고 소분류를 고르지 않아 선택 표시가 없다.
+    expect(many.getAllByRole('button')).toHaveLength(19);
+    expect(many.queryAllByRole('button', { pressed: true })).toHaveLength(0);
   });
 });

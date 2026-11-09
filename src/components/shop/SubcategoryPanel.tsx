@@ -1,0 +1,65 @@
+import type { PointerEventHandler, Ref } from 'react';
+import { TabChip } from '../ui';
+import type { ProductCategory } from './productTypes';
+
+export interface SubcategoryPanelProps {
+  /** 패널 칩(선택한 중분류 칩)의 aria-controls가 가리키는 id. */
+  id: string;
+  /** 소분류가 속한 중분류 이름. 묶음 이름("스낵/과자 소분류")으로 쓴다. */
+  middleName: string;
+  /** 보여 줄 소분류(운영 중인 것만, sortOrder 순서). 개수 제한 없이 모두 줄바꿈해 보여 준다. */
+  subcategories: readonly ProductCategory[];
+  /** 고른 소분류 id. 목록에 없으면(준비 중 소분류) 아무 칩도 선택 표시하지 않는다. */
+  selectedSubcategoryId: number | null;
+  /** 소분류 칩 선택. */
+  onSelectSubcategory: (subcategoryId: number) => void;
+  onPointerEnter?: PointerEventHandler<HTMLDivElement>;
+  onPointerLeave?: PointerEventHandler<HTMLDivElement>;
+  ref?: Ref<HTMLDivElement>;
+}
+
+/**
+ * 장보기 소분류 패널(Figma 544:3191 계열 초안 545:3364·545:3656). 선택한 중분류 칩에서만 열리고 상품 목록 위에 겹쳐 뜬다.
+ * 분류 칩 줄 바로 아래 8 간격(칩 36 + 8 = top-11), 폭은 콘텐츠 폭과 같고(분류 칩 줄을 감싼 relative 칸 기준),
+ * bg/surface 바탕·border/subtle 테두리·radius/md·padding 16, 칩 간격·줄 간격 8, 그림자는 카테고리 메가 메뉴(185:107)와 같은 shadow-modal이다.
+ * 소분류는 Tab Chip 모양 그대로이고 고른 소분류는 맨 앞에서 tint 톤으로 선택 표시한다.
+ * 칩 줄과 패널 사이 8px 틈을 마우스로 지나가도 패널이 닫히지 않게 틈을 덮는 투명 영역(before)을 둔다.
+ */
+export function SubcategoryPanel({
+  id,
+  middleName,
+  subcategories,
+  selectedSubcategoryId,
+  onSelectSubcategory,
+  onPointerEnter,
+  onPointerLeave,
+  ref,
+}: SubcategoryPanelProps) {
+  const selected = subcategories.find((subcategory) => subcategory.id === selectedSubcategoryId);
+  const ordered = selected
+    ? [selected, ...subcategories.filter((subcategory) => subcategory !== selected)]
+    : subcategories;
+
+  return (
+    <div
+      ref={ref}
+      id={id}
+      role="group"
+      aria-label={`${middleName} 소분류`}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      className="absolute inset-x-0 top-11 z-20 flex flex-wrap items-center gap-2 rounded-md border border-line3 bg-surface p-4 shadow-modal before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-['']"
+    >
+      {ordered.map((subcategory) => (
+        <TabChip
+          key={subcategory.id}
+          tone="tint"
+          selected={subcategory === selected}
+          onClick={() => onSelectSubcategory(subcategory.id)}
+        >
+          {subcategory.name}
+        </TabChip>
+      ))}
+    </div>
+  );
+}

@@ -122,11 +122,11 @@ describe('장보기 분류 칩과 주소 (ROC-35)', () => {
     expect(chips().getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('ROC-35: 소분류 id로 들어오면 그 소분류의 중분류 칩이 선택된 상태로 보인다', async () => {
+  it('ROC-35: 소분류 id로 들어오면 그 소분류의 중분류 칩이 선택된 상태로 보이고 칩 이름에 소분류가 함께 읽힌다(ROC-232)', async () => {
     renderAt('/shop?categoryId=7');
 
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
-    expect(chips().getByRole('button', { name: '라면/면류' })).toHaveAttribute(
+    expect(chips().getByRole('button', { name: '라면/면류 소분류 봉지라면' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type MouseEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
@@ -16,7 +16,7 @@ import {
 } from '../../components/shop/ProductCard';
 import { shopCategoryPath } from '../../components/shop/productPaths';
 import type { ProductCategory, ProductSummary } from '../../components/shop/productTypes';
-import { SubcategoryChips } from '../../components/shop/SubcategoryChips';
+import { SubcategoryPanel } from '../../components/shop/SubcategoryPanel';
 import {
   Button,
   buttonClassName,
@@ -45,16 +45,20 @@ export interface ShopPageProps {
   /** 분류 칩 선택. null은 '전체'. */
   onSelectCategory?: (categoryId: number | null) => void;
   /**
-   * 고른 중분류(selectedCategoryId)의 소분류 칩(운영 중인 것만, ROC-232). 있으면 분류 칩 줄 아래에 소분류 칩 줄을 보인다.
-   * 비어 있으면(소분류 없음·모두 준비 중·중분류를 고르지 않음) 줄을 그리지 않는다. 시안(Figma 544:3191)에 없는 경우다.
+   * 고른 중분류(selectedCategoryId)의 소분류(운영 중인 것만, ROC-232). 있으면 선택한 중분류 칩 글자 끝에 ▾를 두고,
+   * 그 칩을 누르거나 마우스를 올리면 소분류 패널이 열린다(Figma 545:3364). 비어 있으면(소분류 없음·모두 준비 중·
+   * 중분류를 고르지 않음) 화살표도 패널도 없다. 분류를 불러오는 중이거나 실패했을 때도 없다.
    */
   subcategories?: readonly ProductCategory[];
-  /** 고른 소분류 id. null이면 소분류 줄의 '전체'(중분류 전체)가 선택 상태다. */
+  /**
+   * 고른 소분류 id. subcategories에 있으면 선택한 중분류 칩에 "중분류 › 소분류"로 함께 쓰고 패널 맨 앞에서 선택 표시한다.
+   * null이거나 목록에 없는 id(준비 중 소분류)면 중분류 이름만 쓰고 패널에서도 선택 표시하지 않는다.
+   */
   selectedSubcategoryId?: number | null;
-  /** 소분류 칩 선택. null은 '전체'(중분류 전체로 돌아가기). */
-  onSelectSubcategory?: (subcategoryId: number | null) => void;
-  /** 소분류 줄을 처음부터 펼쳐 그린다. 펼침 상태 미리보기(Figma 545:3295)용이고 기본은 접힘이다. */
-  isSubcategoriesDefaultExpanded?: boolean;
+  /** 패널에서 소분류 칩 선택. 패널은 닫힌다. */
+  onSelectSubcategory?: (subcategoryId: number) => void;
+  /** 패널을 처음부터 열어 그린다. 열림 상태 미리보기(Figma 545:3295)용이고 기본은 닫힘이다. */
+  isSubcategoryPanelDefaultOpen?: boolean;
   /** 지금 검색 중인 검색어(앞뒤 공백 없음). 있으면 제목이 “검색어” 검색 결과로 바뀐다(Figma 97:251). */
   keyword?: string;
   /** 모바일 '카테고리' 칩을 눌렀을 때. 열림 상태는 부모가 정한다(isCategoryMenuOpen). */
@@ -93,9 +97,17 @@ interface CategoryChipsProps {
   onOpenCategoryMenu?: () => void;
   /** 분류를 불러오는 중이면 칩 자리표시를 그린다. */
   isCategoriesLoading?: boolean;
-  /** 바깥 배치용 클래스. */
-  className?: string;
+  /** 고른 중분류의 소분류. 비어 있으면 선택한 칩에 화살표와 패널이 없다. */
+  subcategories: readonly ProductCategory[];
+  selectedSubcategoryId: number | null;
+  onSelectSubcategory?: (subcategoryId: number) => void;
+  isPanelDefaultOpen?: boolean;
 }
+
+/** 마우스가 선택한 칩에서 패널로 옮겨 가는 동안(또는 잠깐 벗어났다 돌아오는 동안) 패널이 닫히지 않게 두는 지연(ms). */
+const PANEL_CLOSE_DELAY_MS = 150;
+/** 선택한 칩을 스크롤해 보일 때 줄 가장자리와 두는 여유(px). 모바일 화면 가장자리 여백(16)과 같다. */
+const SCROLL_MARGIN_PX = 16;
 
 /** 분류 칩 자리표시 너비(Tab Chip 높이 36·pill). 이름 길이가 제각각인 칩처럼 보이게 다르게 둔다. */
 const CHIP_SKELETON_WIDTH_CLASSES = ['w-24', 'w-20', 'w-28', 'w-20'];
@@ -107,7 +119,12 @@ const CHIP_SKELETON_WIDTH_CLASSES = ['w-24', 'w-20', 'w-28', 'w-20'];
  * 스크롤 줄은 위아래·왼쪽도 잘라내므로, 포커스 외곽선(2px + 간격 2px)이 보이게 4px 안쪽 여백을 두고
  * 같은 크기의 바깥 음수 여백으로 배치를 그대로 둔다.
  * 고른 중분류 칩이 오른쪽 끝에서 잘려 있으면(소분류로 들어오거나 새로 열었을 때) 보이게 스크롤한다(ROC-232).
- * 이미 보이면 움직이지 않고, 가장자리로 붙지 않게 scroll-px-4(16px)를 둔다.
+ * 이미 보이면 움직이지 않고, 가장자리와 16px 여유를 둔다. 페이지가 세로로 움직이지 않게 줄의 scrollLeft만 바꾼다.
+ *
+ * 소분류가 있는 선택한 중분류 칩(ROC-232): 글자가 "중분류 › 소분류 ▾"이고 패널을 여닫는 버튼이다(aria-expanded·aria-controls).
+ * 마우스를 올리면 열리고(칩·패널 밖으로 나가면 닫힘), 누르면(Enter·Space 포함) 열고 다시 누르면 닫는다.
+ * 바깥을 누르거나 Esc로도 닫는다(Esc는 포커스를 칩으로 돌린다). 키보드로 열면 패널의 첫 칩으로 포커스를 옮긴다.
+ * 선택하지 않은 다른 중분류 칩은 누르면 바로 그 중분류로 이동하고 패널은 없다. 패널 위치는 이 줄을 감싼 relative 칸 기준이다.
  */
 function CategoryChips({
   categories,
@@ -115,60 +132,184 @@ function CategoryChips({
   onSelectCategory,
   onOpenCategoryMenu,
   isCategoriesLoading = false,
-  className,
+  subcategories,
+  selectedSubcategoryId,
+  onSelectSubcategory,
+  isPanelDefaultOpen = false,
 }: CategoryChipsProps) {
+  const panelId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeTimerRef = useRef<number | undefined>(undefined);
+  const isFocusPanelOnOpenRef = useRef(false);
+  // 패널이 열려 있는 중분류 id. 선택한 중분류가 바뀌면 자동으로 닫힌 것이 된다.
+  const [openCategoryId, setOpenCategoryId] = useState<number | null>(
+    isPanelDefaultOpen ? selectedCategoryId : null,
+  );
+
+  const selectedMiddle = categories.find((category) => category.id === selectedCategoryId);
+  // 분류 칩이 있고 열린 소분류가 있어야 화살표와 패널이 있다.
+  const hasPanel = selectedMiddle !== undefined && subcategories.length > 0;
+  const isOpen = hasPanel && openCategoryId === selectedCategoryId;
+  const selectedSubcategory = subcategories.find(
+    (subcategory) => subcategory.id === selectedSubcategoryId,
+  );
   // 분류가 늦게 도착해 고른 칩이 나중에 생겨도 그때 스크롤하도록, 칩이 있는지도 의존성에 둔다.
-  const hasSelectedChip =
-    selectedCategoryId !== null &&
-    categories.some((category) => category.id === selectedCategoryId);
+  const hasSelectedChip = selectedMiddle !== undefined;
 
   useEffect(() => {
     if (!hasSelectedChip) return;
-    rowRef.current
-      ?.querySelector('[aria-pressed="true"]')
-      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    const row = rowRef.current;
+    const chip = row?.querySelector('[aria-pressed="true"]');
+    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
+    const rowRect = row.getBoundingClientRect();
+    const chipRect = chip.getBoundingClientRect();
+    const hiddenRight = chipRect.right - (rowRect.right - SCROLL_MARGIN_PX);
+    const hiddenLeft = rowRect.left + SCROLL_MARGIN_PX - chipRect.left;
+    if (hiddenRight > 0) row.scrollTo?.({ left: row.scrollLeft + hiddenRight });
+    else if (hiddenLeft > 0) row.scrollTo?.({ left: Math.max(0, row.scrollLeft - hiddenLeft) });
   }, [selectedCategoryId, hasSelectedChip]);
 
+  // 패널이 열려 있는 동안 바깥 누름·Esc로 닫는다. 키보드로 열었으면 패널의 첫 칩으로 포커스를 옮긴다.
+  useEffect(() => {
+    if (!isOpen) return;
+    if (isFocusPanelOnOpenRef.current) {
+      isFocusPanelOnOpenRef.current = false;
+      panelRef.current?.querySelector('button')?.focus();
+    }
+    function handlePointerDown(event: globalThis.PointerEvent) {
+      const target = event.target as Node;
+      if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpenCategoryId(null);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setOpenCategoryId(null);
+      triggerRef.current?.focus();
+    }
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
+
+  function cancelScheduledClose() {
+    window.clearTimeout(closeTimerRef.current);
+  }
+
+  // 마우스만 hover로 열고 닫는다. 터치는 누름(click)으로만 연다(모바일 390은 탭으로만).
+  function handlePointerEnter(event: PointerEvent) {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
+    cancelScheduledClose();
+    setOpenCategoryId(selectedCategoryId);
+  }
+
+  function handlePointerLeave(event: PointerEvent) {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
+    cancelScheduledClose();
+    closeTimerRef.current = window.setTimeout(() => setOpenCategoryId(null), PANEL_CLOSE_DELAY_MS);
+  }
+
+  function handleSelectedChipClick(event: MouseEvent) {
+    cancelScheduledClose();
+    if (isOpen) {
+      setOpenCategoryId(null);
+      return;
+    }
+    // detail 0은 Enter·Space 같은 키보드 누름이다. 이때만 패널 안으로 포커스를 보낸다.
+    isFocusPanelOnOpenRef.current = event.detail === 0;
+    setOpenCategoryId(selectedCategoryId);
+  }
+
+  function handleSelectSubcategory(subcategoryId: number) {
+    cancelScheduledClose();
+    setOpenCategoryId(null);
+    triggerRef.current?.focus();
+    onSelectSubcategory?.(subcategoryId);
+  }
+
   return (
-    <div
-      ref={rowRef}
-      className={cx(
-        'scrollbar-none -my-1 -mr-4 -ml-1 flex scroll-px-4 items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0',
-        className,
-      )}
-    >
-      <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
-        <img src={menuIcon16} alt="" width={16} height={16} />
-        카테고리
-      </TabChip>
-      <div aria-hidden="true" className="h-5 w-px shrink-0 bg-line xl:hidden" />
-      <div role="group" aria-label="분류" className="contents">
-        <TabChip selected={selectedCategoryId === null} onClick={() => onSelectCategory?.(null)}>
-          전체
+    <>
+      <div
+        ref={rowRef}
+        className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0"
+      >
+        <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
+          <img src={menuIcon16} alt="" width={16} height={16} />
+          카테고리
         </TabChip>
-        {categories.map((category) => (
-          <TabChip
-            key={category.id}
-            selected={selectedCategoryId === category.id}
-            onClick={() => onSelectCategory?.(category.id)}
-          >
-            {category.name}
+        <div aria-hidden="true" className="h-5 w-px shrink-0 bg-line xl:hidden" />
+        <div role="group" aria-label="분류" className="contents">
+          <TabChip selected={selectedCategoryId === null} onClick={() => onSelectCategory?.(null)}>
+            전체
           </TabChip>
-        ))}
+          {categories.map((category) =>
+            hasPanel && category.id === selectedCategoryId ? (
+              <TabChip
+                key={category.id}
+                ref={triggerRef}
+                selected
+                // 소분류가 있으면 화면 글자("중분류 › 소분류")의 › 대신 "소분류"라고 읽히게 이름을 따로 준다.
+                aria-label={
+                  selectedSubcategory
+                    ? `${category.name} 소분류 ${selectedSubcategory.name}`
+                    : undefined
+                }
+                aria-haspopup="true"
+                aria-expanded={isOpen}
+                aria-controls={isOpen ? panelId : undefined}
+                onClick={handleSelectedChipClick}
+                onPointerEnter={handlePointerEnter}
+                onPointerLeave={handlePointerLeave}
+              >
+                {/* 한 덩어리 글자(Figma "스낵/과자 › 쿠키/비스킷 ▴")로 놓는다. 화살표는 장식이라 스크린리더에서 뺀다. */}
+                <span>
+                  {category.name}
+                  {selectedSubcategory && ` › ${selectedSubcategory.name}`}{' '}
+                  <span aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+                </span>
+              </TabChip>
+            ) : (
+              <TabChip
+                key={category.id}
+                selected={selectedCategoryId === category.id}
+                onClick={() => onSelectCategory?.(category.id)}
+              >
+                {category.name}
+              </TabChip>
+            ),
+          )}
+        </div>
+        {isCategoriesLoading && (
+          <SkeletonGroup label="분류를 불러오는 중" className="contents">
+            {CHIP_SKELETON_WIDTH_CLASSES.map((widthClass, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                className={cx('h-9 shrink-0 rounded-pill bg-sunk2', widthClass)}
+              />
+            ))}
+          </SkeletonGroup>
+        )}
       </div>
-      {isCategoriesLoading && (
-        <SkeletonGroup label="분류를 불러오는 중" className="contents">
-          {CHIP_SKELETON_WIDTH_CLASSES.map((widthClass, index) => (
-            <div
-              key={index}
-              aria-hidden="true"
-              className={cx('h-9 shrink-0 rounded-pill bg-sunk2', widthClass)}
-            />
-          ))}
-        </SkeletonGroup>
+      {isOpen && selectedMiddle && (
+        <SubcategoryPanel
+          ref={panelRef}
+          id={panelId}
+          middleName={selectedMiddle.name}
+          subcategories={subcategories}
+          selectedSubcategoryId={selectedSubcategory?.id ?? null}
+          onSelectSubcategory={handleSelectSubcategory}
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
+        />
       )}
-    </div>
+    </>
   );
 }
 
@@ -194,7 +335,7 @@ export function ShopPage({
   subcategories = [],
   selectedSubcategoryId = null,
   onSelectSubcategory,
-  isSubcategoriesDefaultExpanded = false,
+  isSubcategoryPanelDefaultOpen = false,
   keyword = '',
   onOpenCategoryMenu,
   categoryItems,
@@ -212,13 +353,8 @@ export function ShopPage({
 }: ShopPageProps) {
   const isSearching = keyword !== '';
   const hasCondition = isSearching || selectedCategoryId !== null;
-  // 분류를 불러오는 중이거나 실패했으면 소분류 줄을 그리지 않는다(분류 칩도 자리표시·오류 안내다).
-  const selectedMiddle = categories.find((category) => category.id === selectedCategoryId);
-  const showSubcategories =
-    selectedMiddle !== undefined &&
-    subcategories.length > 0 &&
-    !categoryLoad?.isLoading &&
-    !categoryLoad?.error;
+  // 분류를 불러오는 중이거나 실패했으면 소분류 화살표와 패널을 두지 않는다(분류 칩도 자리표시·오류 안내다).
+  const panelSubcategories = categoryLoad?.isLoading || categoryLoad?.error ? [] : subcategories;
 
   function renderList() {
     if (isLoading) {
@@ -330,34 +466,22 @@ export function ShopPage({
         )}
       </div>
       {/*
-        분류 칩 줄(Figma category-filter 544:3259). 데스크톱: 1행에 중분류 칩(왼쪽)과 상품 수(오른쪽), 2행에 소분류 줄을 전체 너비로 12 간격 아래에 둔다.
-        모바일: 칩 줄 → 소분류 줄(12 간격) → 상품 수(20 간격, 545:3535) 순서다. 소분류 줄이 없을 때 칩 줄과 상품 수 간격은 기존 20 그대로다.
+        분류 칩 줄 칸. relative라 소분류 패널(absolute)이 칩 줄 아래 8 간격, 이 칸의 폭(= 콘텐츠 폭)으로 상품 목록 위에 겹쳐 뜬다.
       */}
-      <div className="grid grid-cols-1 gap-y-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4">
+      <div className="relative flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between xl:gap-4">
         <CategoryChips
           categories={categories}
           selectedCategoryId={selectedCategoryId}
           onSelectCategory={onSelectCategory}
           onOpenCategoryMenu={onOpenCategoryMenu}
           isCategoriesLoading={categoryLoad?.isLoading}
-          className="xl:col-start-1 xl:row-start-1"
+          subcategories={panelSubcategories}
+          selectedSubcategoryId={selectedSubcategoryId}
+          onSelectSubcategory={onSelectSubcategory}
+          isPanelDefaultOpen={isSubcategoryPanelDefaultOpen}
         />
-        {showSubcategories && (
-          <SubcategoryChips
-            // 중분류가 바뀌면 접힌 채로 새로 시작한다.
-            key={selectedCategoryId}
-            middleName={selectedMiddle.name}
-            subcategories={subcategories}
-            selectedSubcategoryId={selectedSubcategoryId}
-            onSelectSubcategory={onSelectSubcategory}
-            defaultExpanded={isSubcategoriesDefaultExpanded}
-            className="xl:col-span-2 xl:row-start-2"
-          />
-        )}
         {showCount && !isSearching && (
-          <p className="shrink-0 text-caption text-sub max-xl:mt-2 xl:col-start-2 xl:row-start-1 xl:text-body-sm">
-            상품 {totalCount}개
-          </p>
+          <p className="shrink-0 text-caption text-sub xl:text-body-sm">상품 {totalCount}개</p>
         )}
       </div>
       {categoryLoad?.error && (

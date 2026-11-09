@@ -182,9 +182,9 @@ function subcategories(firstId: number, names: readonly string[]): ProductCatego
 }
 
 /**
- * SCR-006 소분류 칩 줄 예시(ROC-232 Figma 544:3191·545:3295·545:3519·545:3605): 스낵/과자의 소분류 12개.
+ * SCR-006 소분류 패널 예시(ROC-232 Figma 544:3191·545:3295·545:3519·545:3605): 스낵/과자의 소분류 12개.
  * 이름·순서는 Figma 프레임 그대로이고 id는 미리보기용이다(분류 목 데이터의 소분류와 따로 둔다).
- * 첫 칩(쿠키/비스킷)을 고른 상태로 그린다. 고른 칩을 "전체" 다음 맨 앞으로 옮기는 일은 소분류 줄이 한다.
+ * 쿠키/비스킷을 고른 상태로 그린다. 고른 소분류를 패널 맨 앞으로 옮기는 일은 패널이 한다.
  */
 export const DEV_SNACK_SUBCATEGORIES: readonly ProductCategory[] = subcategories(1001, [
   '일반스낵',
@@ -202,10 +202,7 @@ export const DEV_SNACK_SUBCATEGORIES: readonly ProductCategory[] = subcategories
 ]);
 export const DEV_SNACK_SUBCATEGORY_SELECTED_ID = 1002;
 
-/**
- * 소분류가 많은 중분류 예시(Figma 545:3400): 냉동/간편조리식품의 소분류 19개. 앞의 12개는 Figma 프레임의 이름이고
- * 나머지 7개는 프레임에 보이지 않아(더보기에 가려짐) 예시로 채웠다.
- */
+/** 소분류가 많은 중분류 예시(Figma 545:3400·545:3469): 냉동/간편조리식품의 소분류 19개. 이름·순서는 Figma 프레임 그대로다. */
 export const DEV_FROZEN_SUBCATEGORIES: readonly ProductCategory[] = subcategories(2001, [
   '피자',
   '핫도그',
@@ -219,11 +216,11 @@ export const DEV_FROZEN_SUBCATEGORIES: readonly ProductCategory[] = subcategorie
   '카레/짜장',
   '함박/미트볼',
   '맛살/게살',
-  '냉동밥/볶음밥',
-  '돈가스/커틀릿',
-  '닭강정/치킨',
-  '죽/스프',
-  '냉동면류',
-  '김밥/주먹밥',
-  '기타냉동식품',
+  '누룽지',
+  '스프',
+  '죽',
+  '라이스페이퍼',
+  '묵',
+  '동그랑땡/완자',
+  '기타냉동/간편조리식품',
 ]);
