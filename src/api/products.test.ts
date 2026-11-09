@@ -13,9 +13,10 @@ const ITEM = {
   imageUrl: 'https://cdn.test/media/c2d9e4f1.jpg',
 };
 
-/** 화면이 받는 모양. productType은 화면에서 구분하지 않아 옮기지 않는다. */
+/** 화면이 받는 모양. productType은 읽어 두기만 하고 화면은 쓰지 않는다. */
 const SUMMARY = {
   id: ITEM.id,
+  productType: 'upcoming',
   categoryId: 101,
   name: '불맛 마라 비빔면',
   price: 4500,
@@ -55,6 +56,35 @@ describe('장보기 상품 목록 API (ROC-32)', () => {
     await getProducts({ categoryId: 101, keyword: '마라' });
 
     expect(server.calls[0].url).toBe('/products?categoryId=101&keyword=%EB%A7%88%EB%9D%BC');
+  });
+
+  it('ROC-192: size를 주면 쿼리에 넣고, 분류와 함께 보낸다(홈 섹션은 categoryId와 size=4)', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [], nextCursor: null } }));
+
+    await getProducts({ categoryId: 2, size: 4 });
+    await getProducts({ size: 100 });
+
+    expect(server.calls[0].url).toBe('/products?categoryId=2&size=4');
+    expect(server.calls[1].url).toBe('/products?size=100');
+  });
+
+  it('ROC-192: 응답의 productType(upcoming·existing)을 읽고, 없거나 모르는 값이면 비운 채로 받는다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [
+          { ...ITEM, id: 'a', productType: 'existing' },
+          { ...ITEM, id: 'b', productType: 'something-new' },
+          { ...ITEM, id: 'c', productType: undefined },
+        ],
+        nextCursor: null,
+      },
+    }));
+
+    const page = await getProducts();
+
+    expect(page.items.map((item) => item.productType)).toEqual(['existing', undefined, undefined]);
+    expect(page.items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
   });
 
   it('ROC-32: 목록 항목에 필수 필드가 없으면 UNEXPECTED_RESPONSE로 실패한다', async () => {

@@ -2,9 +2,12 @@
  * 장보기 화면이 받는 상품·분류 데이터. 필드 이름은 백엔드 API 명세 초안(GET /products, GET /products/{id},
  * GET /categories)의 응답 필드를 따른다. 응답을 이 모양으로 바꾸는 일은 연동 Task(ROC-32)가 한다.
  *
- * 상품 유형(출시 예정·기존)은 화면에서 구분하지 않으므로(Figma Guide D21) 여기에 두지 않는다.
- * 브랜드명·회사명도 표시하지 않는다(D2·BR-003).
+ * 상품 유형(출시 예정·기존)은 응답에서 읽어 두기만 하고 화면은 구분하지 않는다(Figma Guide D21). 배지·정렬·거르기에 쓰지 않는다.
+ * 브랜드명·회사명은 응답에 없고 표시하지도 않는다(D2·BR-003).
  */
+
+/** 상품 유형. upcoming = 테스트(출시 예정) 상품, existing = 기존 상품. */
+export type ProductType = 'upcoming' | 'existing';
 
 /** 목록·카드에 쓰는 상품 요약. */
 export interface ProductSummary {
@@ -18,6 +21,8 @@ export interface ProductSummary {
   imageUrl: string;
   /** 분류 id(정수). 이름은 GET /categories에서 따로 받는다. */
   categoryId: number;
+  /** 응답의 productType. 읽어 두기만 하고 화면에 쓰지 않는다. 없거나 모르는 값이면 비운다. */
+  productType?: ProductType;
 }
 
 /** 상품 상세. */
