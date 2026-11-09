@@ -274,9 +274,10 @@ describe('ShopContainer 분류 목록 연동 (ROC-36)', () => {
 
     const chips = await screen.findByRole('group', { name: '분류' });
     await waitFor(() =>
-      expect(
-        within(chips).getByRole('button', { name: '라면/면류 소분류 봉지라면' }),
-      ).toHaveAttribute('aria-pressed', 'true'),
+      expect(within(chips).getByRole('button', { name: '라면/면류 봉지라면' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
     );
     expect(describeCalls(server?.calls ?? [])).toContain('GET /products?categoryId=73');
   });

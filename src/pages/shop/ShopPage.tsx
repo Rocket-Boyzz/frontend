@@ -1,4 +1,13 @@
-import { type MouseEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
@@ -123,7 +132,11 @@ const CHIP_SKELETON_WIDTH_CLASSES = ['w-24', 'w-20', 'w-28', 'w-20'];
  *
  * 소분류가 있는 선택한 중분류 칩(ROC-232): 글자가 "중분류 › 소분류 ▾"이고 패널을 여닫는 버튼이다(aria-expanded·aria-controls).
  * 마우스를 올리면 열리고(칩·패널 밖으로 나가면 닫힘), 누르면(Enter·Space 포함) 열고 다시 누르면 닫는다.
- * 바깥을 누르거나 Esc로도 닫는다(Esc는 포커스를 칩으로 돌린다). 키보드로 열면 패널의 첫 칩으로 포커스를 옮긴다.
+ * hover로 열린 칩을 처음 클릭하면 닫지 않고 열린 채로 고정한다. 고정되면 마우스가 나가도 닫히지 않고,
+ * 칩을 다시 누르거나 바깥 누름·Esc·포커스 이탈로 닫는다.
+ * 바깥을 누르거나 Esc로도 닫고, 포커스가 칩·패널 밖으로 나가도 닫는다(Esc는 포커스를 칩으로 돌린다).
+ * 키보드로 열면 패널의 첫 칩(중분류 칩)으로 포커스를 옮긴다. 패널은 DOM에서 칩 줄 뒤에 있어, 패널 첫 칩의 Shift+Tab은
+ * 선택한 칩으로, 마지막 칩의 Tab은 선택한 칩 다음 칩으로 보낸다(칩 줄 끝으로 건너뛰지 않게).
  * 선택하지 않은 다른 중분류 칩은 누르면 바로 그 중분류로 이동하고 패널은 없다. 패널 위치는 이 줄을 감싼 relative 칸 기준이다.
  */
 function CategoryChips({
@@ -143,10 +156,18 @@ function CategoryChips({
   const panelRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | undefined>(undefined);
   const isFocusPanelOnOpenRef = useRef(false);
-  // 패널이 열려 있는 중분류 id. 선택한 중분류가 바뀌면 자동으로 닫힌 것이 된다.
+  // 고정(pin): 클릭·탭·키보드로 열었거나, hover로 열린 칩을 클릭하면 true. 고정된 패널은 마우스가 나가도 닫히지 않는다.
+  const isPinnedRef = useRef(false);
+  // 패널이 열려 있는 중분류 id.
   const [openCategoryId, setOpenCategoryId] = useState<number | null>(
     isPanelDefaultOpen ? selectedCategoryId : null,
   );
+  // 선택한 중분류가 바뀌면 열림 상태를 비운다(다른 중분류로 갔다 돌아왔을 때 저절로 열려 있지 않게).
+  const [previousSelectedCategoryId, setPreviousSelectedCategoryId] = useState(selectedCategoryId);
+  if (previousSelectedCategoryId !== selectedCategoryId) {
+    setPreviousSelectedCategoryId(selectedCategoryId);
+    setOpenCategoryId(null);
+  }
 
   const selectedMiddle = categories.find((category) => category.id === selectedCategoryId);
   // 분류 칩이 있고 열린 소분류가 있어야 화살표와 패널이 있다.
@@ -169,7 +190,8 @@ function CategoryChips({
     const hiddenLeft = rowRect.left + SCROLL_MARGIN_PX - chipRect.left;
     if (hiddenRight > 0) row.scrollTo?.({ left: row.scrollLeft + hiddenRight });
     else if (hiddenLeft > 0) row.scrollTo?.({ left: Math.max(0, row.scrollLeft - hiddenLeft) });
-  }, [selectedCategoryId, hasSelectedChip]);
+    // 소분류를 고르면 칩 글자가 길어지므로 소분류가 바뀔 때도 다시 보이게 한다.
+  }, [selectedCategoryId, hasSelectedChip, selectedSubcategory?.id, selectedSubcategory?.name]);
 
   // 패널이 열려 있는 동안 바깥 누름·Esc로 닫는다. 키보드로 열었으면 패널의 첫 칩으로 포커스를 옮긴다.
   useEffect(() => {
@@ -206,24 +228,59 @@ function CategoryChips({
   function handlePointerEnter(event: PointerEvent) {
     if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
     cancelScheduledClose();
+    if (isOpen) return;
+    isPinnedRef.current = false;
     setOpenCategoryId(selectedCategoryId);
   }
 
   function handlePointerLeave(event: PointerEvent) {
     if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
     cancelScheduledClose();
+    if (isPinnedRef.current) return;
     closeTimerRef.current = window.setTimeout(() => setOpenCategoryId(null), PANEL_CLOSE_DELAY_MS);
   }
 
   function handleSelectedChipClick(event: MouseEvent) {
     cancelScheduledClose();
     if (isOpen) {
+      // hover로 열린 상태의 첫 클릭은 닫지 않고 열린 채로 고정한다. 고정된(클릭·탭·키보드로 연) 패널은 다시 누르면 닫는다.
+      if (!isPinnedRef.current) {
+        isPinnedRef.current = true;
+        return;
+      }
       setOpenCategoryId(null);
       return;
     }
+    isPinnedRef.current = true;
     // detail 0은 Enter·Space 같은 키보드 누름이다. 이때만 패널 안으로 포커스를 보낸다.
     isFocusPanelOnOpenRef.current = event.detail === 0;
     setOpenCategoryId(selectedCategoryId);
+  }
+
+  // 포커스가 칩·패널 밖으로 나가면(relatedTarget이 있고 둘 다 아닐 때) 닫는다. 빈 곳을 누른 경우(relatedTarget 없음)는 바깥 누름이 처리한다.
+  function handleFocusOut(event: FocusEvent) {
+    const next = event.relatedTarget as Node | null;
+    if (!next) return;
+    if (triggerRef.current?.contains(next) || panelRef.current?.contains(next)) return;
+    cancelScheduledClose();
+    setOpenCategoryId(null);
+  }
+
+  function handlePanelKeyDown(event: ReactKeyboardEvent) {
+    if (event.key !== 'Tab') return;
+    const buttons = Array.from(panelRef.current?.querySelectorAll('button') ?? []);
+    const active = document.activeElement;
+    if (event.shiftKey && active === buttons[0]) {
+      event.preventDefault();
+      triggerRef.current?.focus();
+      return;
+    }
+    const nextChip = triggerRef.current?.nextElementSibling;
+    if (!event.shiftKey && active === buttons.at(-1) && nextChip instanceof HTMLElement) {
+      event.preventDefault();
+      setOpenCategoryId(null);
+      nextChip.focus();
+    }
   }
 
   // 패널 첫 칩(중분류 전체). 소분류를 고른 상태에서 중분류 단계로 돌아가는 방법이다.
@@ -242,7 +299,8 @@ function CategoryChips({
   }
 
   return (
-    <>
+    // 데스크톱은 static이라 패널이 분류 칩 줄·상품 수를 감싼 칸(콘텐츠 폭) 기준이고, 모바일은 이 칸(= 콘텐츠 폭) 기준이다.
+    <div className="relative xl:static xl:min-w-0">
       <div
         ref={rowRef}
         className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0"
@@ -262,23 +320,21 @@ function CategoryChips({
                 key={category.id}
                 ref={triggerRef}
                 selected
-                // 소분류가 있으면 화면 글자("중분류 › 소분류")의 › 대신 "소분류"라고 읽히게 이름을 따로 준다.
-                aria-label={
-                  selectedSubcategory
-                    ? `${category.name} 소분류 ${selectedSubcategory.name}`
-                    : undefined
-                }
-                aria-haspopup="true"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? panelId : undefined}
                 onClick={handleSelectedChipClick}
                 onPointerEnter={handlePointerEnter}
                 onPointerLeave={handlePointerLeave}
+                onBlur={handleFocusOut}
               >
-                {/* 한 덩어리 글자(Figma "스낵/과자 › 쿠키/비스킷 ▴")로 놓는다. 화살표는 장식이라 스크린리더에서 뺀다. */}
+                {/* 한 덩어리 글자(Figma "스낵/과자 › 쿠키/비스킷 ▴")로 놓는다. ›와 화살표는 장식이라 스크린리더에서 빼고, 이름은 보이는 글자 "스낵/과자 쿠키/비스킷"이 된다. */}
                 <span>
                   {category.name}
-                  {selectedSubcategory && ` › ${selectedSubcategory.name}`}{' '}
+                  {selectedSubcategory && (
+                    <>
+                      <span aria-hidden="true"> › </span> {selectedSubcategory.name}
+                    </>
+                  )}{' '}
                   <span aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
                 </span>
               </TabChip>
@@ -316,9 +372,11 @@ function CategoryChips({
           onSelectMiddle={handleSelectMiddle}
           onPointerEnter={handlePointerEnter}
           onPointerLeave={handlePointerLeave}
+          onBlur={handleFocusOut}
+          onKeyDown={handlePanelKeyDown}
         />
       )}
-    </>
+    </div>
   );
 }
 

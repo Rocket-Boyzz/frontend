@@ -110,7 +110,7 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
   it('ROC-232: 소분류로 들어오면 선택한 중분류 칩에 "중분류 › 소분류"가 쓰이고, 패널 맨 앞에서 그 소분류가 선택 표시된다', async () => {
     await renderShop(`/shop?categoryId=${CUP_NOODLE}`);
 
-    const chip = chips().getByRole('button', { name: '라면/면류 소분류 컵라면' });
+    const chip = chips().getByRole('button', { name: '라면/면류 컵라면' });
     expect(labelOf(chip)).toBe('라면/면류 › 컵라면 ▾');
     expect(chip).toHaveAttribute('aria-pressed', 'true');
 
@@ -144,7 +144,7 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
       `?categoryId=${CUP_NOODLE}&keyword=${ENCODED_KEYWORD}`,
     );
     expect(panel('라면/면류')).not.toBeInTheDocument();
-    const chip = chips().getByRole('button', { name: '라면/면류 소분류 컵라면' });
+    const chip = chips().getByRole('button', { name: '라면/면류 컵라면' });
     expect(labelOf(chip)).toBe('라면/면류 › 컵라면 ▾');
     expect(chip).toHaveFocus();
   });
@@ -257,8 +257,6 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
     await screen.findByText('분류를 불러오는 중');
     expect(screen.queryByText('▾')).not.toBeInTheDocument();
 
-    expect(
-      await chips().findByRole('button', { name: '라면/면류 소분류 컵라면' }),
-    ).toBeInTheDocument();
+    expect(await chips().findByRole('button', { name: '라면/면류 컵라면' })).toBeInTheDocument();
   });
 });

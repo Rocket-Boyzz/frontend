@@ -366,13 +366,14 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
   }
 
   describe('선택한 중분류 칩 글자', () => {
-    it('ROC-232: 소분류를 골랐으면 "중분류 › 소분류 ▾"로 쓰고, 스크린리더에는 "중분류 소분류 이름"으로 읽힌다', () => {
+    it('ROC-232: 소분류를 골랐으면 "중분류 › 소분류 ▾"로 쓰고, 접근성 이름은 보이는 글자(› ▾ 제외) "중분류 소분류"다(aria-label로 덮지 않는다)', () => {
       renderPanelPage({ selectedSubcategoryId: 11 });
 
-      const chip = trigger('라면/면류 소분류 쿠키/비스킷');
+      const chip = trigger('라면/면류 쿠키/비스킷');
       expect(chip).toHaveAttribute('aria-pressed', 'true');
       expect(chip).toHaveAttribute('aria-expanded', 'false');
-      expect(chip).toHaveAttribute('aria-haspopup', 'true');
+      expect(chip).not.toHaveAttribute('aria-haspopup');
+      expect(chip).not.toHaveAttribute('aria-label');
       expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 › 쿠키/비스킷 ▾');
       expect(chip.querySelector('[aria-hidden="true"]')).not.toBeNull();
     });
@@ -508,6 +509,84 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(trigger(/라면\/면류/)).toHaveAttribute('aria-expanded', 'false');
     });
 
+    it('ROC-232: 포커스가 칩·패널 밖으로 나가면 닫히고, 칩과 패널 사이를 오가는 포커스·포커스 없는 빈 곳 누름(relatedTarget 없음)은 닫지 않는다', () => {
+      renderPanelPage({ selectedSubcategoryId: 12 });
+      fireEvent.click(trigger(/라면\/면류/), { detail: 0 });
+      const first = within(panel() as HTMLElement).getByRole('button', { name: '라면/면류 전체' });
+      const outside = screen.getByRole('link', { name: /불향 마라 비빔면/ });
+
+      fireEvent.focusOut(first, { relatedTarget: trigger(/라면\/면류/) });
+      fireEvent.focusOut(trigger(/라면\/면류/), { relatedTarget: first });
+      fireEvent.focusOut(first, { relatedTarget: null });
+      expect(panel()).toBeInTheDocument();
+
+      fireEvent.focusOut(first, { relatedTarget: outside });
+      expect(panel()).not.toBeInTheDocument();
+    });
+
+    it('ROC-232: 선택한 칩에서 포커스가 다른 칩으로 나가도 닫힌다(마우스로 열어 둔 경우 포함)', () => {
+      renderPanelPage();
+      fireEvent.click(trigger(), { detail: 1 });
+
+      fireEvent.focusOut(trigger(), {
+        relatedTarget: within(screen.getByRole('group', { name: '분류' })).getByRole('button', {
+          name: '음료',
+        }),
+      });
+
+      expect(panel()).not.toBeInTheDocument();
+    });
+
+    it('ROC-232: 패널 첫 칩에서 Shift+Tab은 선택한 칩으로 돌아가고(패널은 열린 채), 마지막 칩에서 Tab은 선택한 칩 다음 칩으로 가며 패널을 닫는다', () => {
+      renderPanelPage();
+      fireEvent.click(trigger(), { detail: 0 });
+      const buttons = within(panel() as HTMLElement).getAllByRole('button');
+
+      buttons[0].focus();
+      fireEvent.keyDown(buttons[0], { key: 'Tab', shiftKey: true });
+      expect(trigger()).toHaveFocus();
+      expect(panel()).toBeInTheDocument();
+
+      buttons.at(-1)?.focus();
+      fireEvent.keyDown(buttons.at(-1) as Element, { key: 'Tab' });
+      expect(
+        within(screen.getByRole('group', { name: '분류' })).getByRole('button', { name: '음료' }),
+      ).toHaveFocus();
+      expect(panel()).not.toBeInTheDocument();
+
+      // 중간 칩의 Tab·첫 칩의 일반 Tab은 브라우저 기본 이동에 맡긴다.
+      fireEvent.click(trigger(), { detail: 0 });
+      const again = within(panel() as HTMLElement).getAllByRole('button');
+      fireEvent.keyDown(again[0], { key: 'Tab' });
+      expect(panel()).toBeInTheDocument();
+    });
+
+    it('ROC-232: 열어 둔 채 다른 중분류로 갔다 돌아와도 패널이 저절로 열려 있지 않다', () => {
+      const { rerender } = renderPanelPage();
+      fireEvent.click(trigger(), { detail: 1 });
+      expect(panel()).toBeInTheDocument();
+
+      rerender(
+        inRouter({
+          categories: CATEGORIES,
+          selectedCategoryId: 3,
+          subcategories: SUBCATEGORIES,
+          products: PRODUCTS,
+        }),
+      );
+      rerender(
+        inRouter({
+          categories: CATEGORIES,
+          selectedCategoryId: 1,
+          subcategories: SUBCATEGORIES,
+          products: PRODUCTS,
+        }),
+      );
+
+      expect(panel()).not.toBeInTheDocument();
+      expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+    });
+
     it('ROC-232: 패널 바깥을 누르면 닫히고, 패널 안이나 선택한 칩을 누를 때는 이 규칙으로 닫히지 않는다', () => {
       renderPanelPage();
       fireEvent.click(trigger(), { detail: 1 });
@@ -580,6 +659,55 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       advance(50);
       expect(panel()).toBeInTheDocument();
       advance(300);
+      expect(panel()).not.toBeInTheDocument();
+    });
+
+    it('ROC-232: hover로 열린 칩을 처음 클릭하면 닫지 않고 고정한다. 고정되면 마우스가 나가도 열려 있고, 칩을 다시 클릭하면 닫힌다', () => {
+      renderPanelPage();
+
+      fireEvent.pointerEnter(trigger(), { pointerType: 'mouse' });
+      expect(panel()).toBeInTheDocument();
+
+      fireEvent.click(trigger(), { detail: 1 });
+      expect(panel()).toBeInTheDocument();
+      expect(trigger()).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.pointerLeave(trigger(), { pointerType: 'mouse' });
+      advance(500);
+      expect(panel()).toBeInTheDocument();
+      fireEvent.pointerEnter(panel() as HTMLElement, { pointerType: 'mouse' });
+      fireEvent.pointerLeave(panel() as HTMLElement, { pointerType: 'mouse' });
+      advance(500);
+      expect(panel()).toBeInTheDocument();
+
+      fireEvent.click(trigger(), { detail: 1 });
+      expect(panel()).not.toBeInTheDocument();
+    });
+
+    it('ROC-232: 고정된 패널도 바깥 누름과 Esc, 포커스 이탈로 닫히고, 닫은 뒤 다시 hover하면 고정 없이 hover 규칙으로 열린다', () => {
+      renderPanelPage();
+      fireEvent.pointerEnter(trigger(), { pointerType: 'mouse' });
+      fireEvent.click(trigger(), { detail: 1 });
+
+      fireEvent.pointerDown(screen.getByRole('heading', { level: 1, name: '장보기' }));
+      expect(panel()).not.toBeInTheDocument();
+
+      // 다시 hover하면 고정되지 않은 hover 상태라 마우스가 나가면 닫힌다.
+      fireEvent.pointerEnter(trigger(), { pointerType: 'mouse' });
+      fireEvent.pointerLeave(trigger(), { pointerType: 'mouse' });
+      advance(300);
+      expect(panel()).not.toBeInTheDocument();
+
+      fireEvent.pointerEnter(trigger(), { pointerType: 'mouse' });
+      fireEvent.click(trigger(), { detail: 1 });
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(panel()).not.toBeInTheDocument();
+
+      fireEvent.pointerEnter(trigger(), { pointerType: 'mouse' });
+      fireEvent.click(trigger(), { detail: 1 });
+      fireEvent.focusOut(trigger(), {
+        relatedTarget: screen.getByRole('link', { name: /불향 마라 비빔면/ }),
+      });
       expect(panel()).not.toBeInTheDocument();
     });
 
@@ -697,7 +825,8 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(group).toHaveClass(
         'absolute',
         'inset-x-0',
-        'top-11',
+        'top-full',
+        'mt-2',
         'z-20',
         'shadow-modal',
         'bg-surface',
@@ -794,6 +923,30 @@ describe('ShopPage 선택한 분류 칩 보이기 (ROC-232, 모바일 가로 스
     renderInRouter(<ShopPage categories={CATEGORIES} selectedCategoryId={3} products={PRODUCTS} />);
 
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('ROC-232: 소분류를 골라 칩 글자가 길어지면 다시 스크롤한다', () => {
+    const subcategories = [{ id: 11, name: '쿠키/비스킷' }];
+    const { rerender } = render(
+      inRouter({
+        categories: CATEGORIES,
+        selectedCategoryId: 3,
+        subcategories,
+        products: PRODUCTS,
+      }),
+    );
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+
+    rerender(
+      inRouter({
+        categories: CATEGORIES,
+        selectedCategoryId: 3,
+        subcategories,
+        selectedSubcategoryId: 11,
+        products: PRODUCTS,
+      }),
+    );
+    expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
   it('ROC-232: "전체"가 선택된 상태에서는 스크롤하지 않고, 선택이 바뀌면 새 선택 칩으로 스크롤한다', () => {

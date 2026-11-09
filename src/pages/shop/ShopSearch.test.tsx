@@ -126,7 +126,7 @@ describe('장보기 분류 칩과 주소 (ROC-35)', () => {
     renderAt('/shop?categoryId=7');
 
     await screen.findByRole('link', { name: /불맛 마라 비빔면/ });
-    expect(chips().getByRole('button', { name: '라면/면류 소분류 봉지라면' })).toHaveAttribute(
+    expect(chips().getByRole('button', { name: '라면/면류 봉지라면' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

@@ -62,7 +62,7 @@ describe('화면 상태 미리보기 목록', () => {
 
     const closed = renderInRouter(<>{find('shop-subcategory-closed')?.render()}</>);
     const chip = within(screen.getByRole('group', { name: '분류' })).getByRole('button', {
-      name: '스낵/과자 소분류 쿠키/비스킷',
+      name: '스낵/과자 쿠키/비스킷',
     });
     expect(chip).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('group', { name: '스낵/과자 소분류' })).not.toBeInTheDocument();
