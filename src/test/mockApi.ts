@@ -33,7 +33,7 @@ export interface MockApiCall {
   signal?: GenericAbortSignal;
 }
 
-type MockApiHandler = (call: MockApiCall) => MockApiReply;
+type MockApiHandler = (call: MockApiCall) => MockApiReply | Promise<MockApiReply>;
 
 function parseBody(data: unknown): unknown {
   if (typeof data !== 'string') return data;
@@ -65,7 +65,7 @@ export function mockApi(handler: MockApiHandler) {
       signal: config.signal,
     };
     calls.push(call);
-    const reply = handler(call);
+    const reply = await handler(call);
 
     if (reply === 'network-error') {
       throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
