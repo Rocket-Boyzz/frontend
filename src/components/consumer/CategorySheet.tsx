@@ -30,7 +30,7 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
   const titleId = useId();
 
   const majors = buildCategoryTree(categories);
-  // 지금은 가공식품 하나만 운영하므로 첫 운영 대분류를 보여 준다(데스크톱 메뉴와 같다).
+  // 지금은 식품 하나만 운영하므로 첫 운영 대분류를 보여 준다(데스크톱 메뉴와 같다).
   const activeMajor = majors.find((major) => major.category.isOpen);
   const middles = activeMajor ? openChildren(activeMajor) : [];
   const activeMiddle = pickActiveMiddle(middles, activeMiddleId);

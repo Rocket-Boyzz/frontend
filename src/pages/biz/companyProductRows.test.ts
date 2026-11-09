@@ -33,7 +33,7 @@ function product(overrides: Partial<CompanyProductListItem> = {}): CompanyProduc
     status: 'listed',
     listedAt: '2026-10-24T01:00:00Z',
     hiddenAt: null,
-    categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
+    categoryPath: '식품 > 과자/떡/베이커리 > 스낵',
     mainImageUrl: null,
     productDraftId: 'draft-3',
     ...overrides,
@@ -82,7 +82,7 @@ describe('ROC-47 등록 건과 진열 상품을 한 줄로 잇는다', () => {
       display: 'listed',
       listedAt: '2026-10-24T01:00:00Z',
       hiddenAt: null,
-      categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
+      categoryPath: '식품 > 과자/떡/베이커리 > 스낵',
     });
   });
 

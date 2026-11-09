@@ -7,7 +7,7 @@ const PROPS: ProductSubmitCompleteProps = {
   summary: {
     imageUrl: 'blob:butter-squid',
     name: '버터풍미 오징어채',
-    metaText: '가공식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개',
+    metaText: '식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개',
   },
   onNewProduct: () => {},
 };
@@ -31,7 +31,7 @@ describe('ROC-174 SCR-021 진열 요청 완료', () => {
     renderComplete();
     expect(screen.getByText('버터풍미 오징어채')).toBeInTheDocument();
     expect(
-      screen.getByText('가공식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개'),
+      screen.getByText('식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개'),
     ).toBeInTheDocument();
     expect(screen.getByText('승인 대기')).toBeInTheDocument();
   });

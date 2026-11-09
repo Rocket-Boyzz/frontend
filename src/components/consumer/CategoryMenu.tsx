@@ -7,6 +7,7 @@ import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categ
 import { shopCategoryPath } from '../shop/productPaths';
 import { Icon } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import { withParticle } from '../../utils/koreanParticle';
 
 export interface CategoryMenuProps {
   /** GET /categories 응답의 items(평평한 목록). */
@@ -72,7 +73,7 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
 
   // 대분류는 운영 여부와 관계없이 모두 그린다(준비 중 표시).
   const majors = buildCategoryTree(categories);
-  // 지금은 가공식품 하나만 운영하므로 대분류 선택은 첫 운영 대분류로 정한다. 운영 대분류가 늘면 고르는 상태가 필요하다.
+  // 지금은 식품 하나만 운영하므로 대분류 선택은 첫 운영 대분류로 정한다. 운영 대분류가 늘면 고르는 상태가 필요하다.
   const activeMajor = majors.find((major) => major.category.isOpen);
   const middles = activeMajor ? openChildren(activeMajor) : [];
   const activeMiddle = pickActiveMiddle(middles, activeMiddleId);
@@ -166,7 +167,11 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
             <div className="flex w-55 shrink-0 flex-col gap-1 self-stretch bg-sunk px-3 py-5">
               <div className="flex flex-col gap-0.5 px-2 pb-3">
                 <p className="text-body-strong text-fg">전체 카테고리</p>
-                <p className="text-caption text-cap">지금은 가공식품을 운영해요</p>
+                {activeMajor && (
+                  <p className="text-caption text-cap">
+                    지금은 {withParticle(activeMajor.category.name, '을', '를')} 운영해요
+                  </p>
+                )}
               </div>
               {majors.map(({ category }) =>
                 category.isOpen ? (

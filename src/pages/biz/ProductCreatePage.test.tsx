@@ -47,7 +47,7 @@ const CATEGORIES: CategoryItem[] = [
     id: 1,
     parentCategoryId: null,
     depth: 1,
-    name: '가공식품',
+    name: '식품',
     isOpen: true,
     sortOrder: 1,
     naverCategoryCode: '50000xxx',
@@ -191,6 +191,32 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       '아이스크림',
     ]);
     expect(within(sub).getByRole('option', { name: '떡 (준비 중)' })).toBeDisabled();
+  });
+
+  it('ROC-242: 대분류는 이름이 아니라 GET /categories 응답의 depth 1로 찾아 보조 설명·미리보기 경로에 쓴다', () => {
+    const renamedTop = CATEGORIES.map((item) =>
+      item.depth === 1 ? { ...item, name: '신선식품' } : item,
+    );
+    renderPage({ categories: renamedTop });
+
+    expect(screen.getByText('네이버 쇼핑 분류 · 대분류 ‘신선식품’ 고정')).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText(/중분류/))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['중분류 선택', '과자/떡/베이커리', '면류']);
+
+    fill(/중분류/, '10');
+    fill(/소분류/, '101');
+    const preview = within(screen.getByRole('region', { name: /미리보기/ }));
+    expect(preview.getByText('신선식품 > 과자/떡/베이커리 > 스낵')).toBeInTheDocument();
+  });
+
+  it('ROC-242: 분류 목록이 없으면 보조 설명에 대분류 이름 없이 고정 안내만 보인다', () => {
+    renderPage({ categories: [] });
+
+    expect(screen.getByText('네이버 쇼핑 분류 · 대분류 고정')).toBeInTheDocument();
+    expect(screen.queryByText(/‘.*’ 고정/)).not.toBeInTheDocument();
   });
 
   it('소분류를 고르거나 중분류를 바꾸면 고른 소분류 id를 알린다', () => {
@@ -641,7 +667,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
       expect(screen.getByRole('heading', { name: '진열 요청을 보냈어요' })).toHaveFocus();
       expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('완료');
       expect(
-        screen.getByText('가공식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개'),
+        screen.getByText('식품 > 과자/떡/베이커리 > 스낵 · 4,900원 · 200g · 1개'),
       ).toBeInTheDocument();
     });
 
@@ -706,7 +732,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
 
     it('비어 있으면 자리표시를 보인다(Figma 193:3440)', () => {
       renderPage();
-      expect(preview().getByText('가공식품 > 중분류 > 소분류')).toBeInTheDocument();
+      expect(preview().getByText('식품 > 중분류 > 소분류')).toBeInTheDocument();
       expect(preview().getByText('상품명을 입력해 주세요')).toBeInTheDocument();
       expect(preview().getByText('테스트 가격')).toBeInTheDocument();
       expect(preview().getByText('상품 설명을 입력하면 여기에 보여요.')).toBeInTheDocument();
@@ -727,7 +753,7 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
         target: { value: '고소한 오징어채.' },
       });
 
-      expect(preview().getByText('가공식품 > 과자/떡/베이커리 > 스낵')).toBeInTheDocument();
+      expect(preview().getByText('식품 > 과자/떡/베이커리 > 스낵')).toBeInTheDocument();
       expect(preview().getByText('버터풍미 오징어채')).toBeInTheDocument();
       expect(preview().getByText('4,900원')).toBeInTheDocument();
       expect(preview().getByText('200g · 1개')).toBeInTheDocument();
