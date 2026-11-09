@@ -4,6 +4,9 @@ import { logOut } from '../auth/logout';
 import { getSession } from '../auth/session';
 import type { Role } from '../auth/types';
 import { useAuth } from '../auth/useAuth';
+import { CartProvider } from '../cart/CartProvider';
+import { useCart } from '../cart/useCart';
+import type { ConsumerHeaderProps } from '../components/consumer/ConsumerHeader';
 import { parseShopSearch, shopSearchPath } from '../components/shop/productPaths';
 import { useShopCategories } from '../pages/shop/useShopCategories';
 import { BusinessLayout } from './BusinessLayout';
@@ -28,6 +31,22 @@ function useConsumerNickname(): string | undefined {
   return session?.role === 'consumer' ? session.consumer.nickname : undefined;
 }
 
+/** 헤더의 장바구니 배지·버튼을 소비자 장바구니(CartProvider)에 연결한다(ROC-38). */
+function ConsumerLayoutWithCart({
+  header,
+  children,
+}: {
+  header: ConsumerHeaderProps;
+  children?: ReactNode;
+}) {
+  const cart = useCart();
+  return (
+    <ConsumerLayout header={{ ...header, cartCount: cart.count, onOpenCart: cart.open }}>
+      {children}
+    </ConsumerLayout>
+  );
+}
+
 /**
  * 보는 사람의 역할에 맞는 레이아웃을 고른다.
  * 화면 주인이 아니라 보는 사람 기준이라, 운영자가 장보기를 보거나 다른 역할 화면에서 접근 불가 안내를 볼 때도 자기 헤더가 유지된다.
@@ -45,20 +64,22 @@ export function RoleLayout({ role, children }: RoleLayoutProps) {
   switch (role) {
     case 'consumer':
       return (
-        <ConsumerLayout
-          header={{
-            nickname,
-            onLogout: handleLogout,
-            categories,
-            categoryLoad: { isLoading, error, onRetry: retry },
-            // 검색어는 주소(/shop?keyword=…)가 원본이라 장보기 검색 결과에서는 검색창에 채워진다.
-            searchKeyword: parseShopSearch(searchParams).keyword,
-            // 검색은 분류를 풀고 검색어만 건다(Figma 97:251은 전체 분류에서의 검색 결과).
-            onSearchSubmit: (keyword) => void navigate(shopSearchPath({ keyword })),
-          }}
-        >
-          {children}
-        </ConsumerLayout>
+        <CartProvider>
+          <ConsumerLayoutWithCart
+            header={{
+              nickname,
+              onLogout: handleLogout,
+              categories,
+              categoryLoad: { isLoading, error, onRetry: retry },
+              // 검색어는 주소(/shop?keyword=…)가 원본이라 장보기 검색 결과에서는 검색창에 채워진다.
+              searchKeyword: parseShopSearch(searchParams).keyword,
+              // 검색은 분류를 풀고 검색어만 건다(Figma 97:251은 전체 분류에서의 검색 결과).
+              onSearchSubmit: (keyword) => void navigate(shopSearchPath({ keyword })),
+            }}
+          >
+            {children}
+          </ConsumerLayoutWithCart>
+        </CartProvider>
       );
     case 'company':
       return <BusinessLayout onLogout={handleLogout}>{children}</BusinessLayout>;

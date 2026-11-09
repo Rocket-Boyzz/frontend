@@ -5,6 +5,7 @@ import type { ApiError } from '../../api/apiError';
 import { getProduct, isProductId, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
 import { createVirtualOrder, type VirtualOrder } from '../../api/virtualOrders';
 import { useAuth } from '../../auth/useAuth';
+import { useCart } from '../../cart/useCart';
 import type { CheckoutSubmission } from '../../components/checkout/checkoutTypes';
 import { toLoadError } from '../../components/shop/loadError';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
@@ -161,6 +162,14 @@ function ProductDetailView({ productId }: { productId: string }) {
 
   useProductViewEvent(query.data, isConsumer);
   const buyNow = useBuyNowOrder();
+  const cart = useCart();
+
+  // 담는 값은 지금 화면에 보인 상품(이름·가격·이미지)이다. 선택한 수량만 화면이 넘긴다.
+  function handleAddToCart({ quantity }: ProductQuantitySelection) {
+    if (!query.data) return;
+    const { id, name, price, imageUrl } = query.data;
+    cart.addProduct({ id, name, price, imageUrl }, quantity);
+  }
 
   // 다시 조회 중 상품이 내려갔으면(404) 보던 상품 대신 판매 종료 안내를 보인다.
   const isUnavailable = !isValidId || query.error?.code === PRODUCT_NOT_FOUND_CODE;
@@ -176,6 +185,8 @@ function ProductDetailView({ productId }: { productId: string }) {
       onRetry={() => void query.refetch()}
       isUnavailable={isUnavailable}
       canPurchase={isConsumer}
+      onAddToCart={handleAddToCart}
+      onOpenCart={cart.open}
       onBuyNow={buyNow.startNewAttempt}
       onSubmitBuyNow={buyNow.submit}
       isSubmittingBuyNow={buyNow.isSubmitting}
@@ -190,7 +201,8 @@ function ProductDetailView({ productId }: { productId: string }) {
  * SCR-007 상품 상세 조회 연동(ROC-32). GET /products/{productId}를 불러 ProductDetailPage에 넘긴다.
  * 404 PRODUCT_NOT_FOUND와 형식이 틀린 상품 id는 판매가 끝난 상품 안내, 그 밖의 실패는 다시 시도할 수 있는 오류 상태다.
  * 분류 이름(categoryName·categoryPath)은 GET /categories가 백엔드에 없어 넘기지 않는다.
- * 바로 구매 주문(ROC-34)은 이 컨테이너가 요청·상태를 갖고 화면에 넘긴다. 담기는 ROC-38이 콜백으로 연결한다.
+ * 바로 구매 주문(ROC-34)은 이 컨테이너가 요청·상태를 갖고 화면에 넘긴다.
+ * 담기와 모바일 장바구니 아이콘은 소비자 레이아웃의 장바구니(CartProvider, ROC-38)에 연결한다. 담으면 cart_add를 보내고 장바구니 모달을 연다.
  *
  * 같은 라우트 안에서 다른 상품으로 옮겨 가도(A → B → A) 진입마다 조회 이벤트를 보내도록 상품 id를 key로 둔다.
  */
