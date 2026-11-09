@@ -32,6 +32,7 @@
 - 바뀌는 것: `src/cart/`(저장소·규칙·Provider), `src/layouts/RoleLayout.tsx`(소비자 레이아웃의 장바구니·헤더 배지), `src/pages/shop/ProductDetailContainer.tsx`(담기 연결).
 - 수정해야 할 문서: 백엔드 API 명세서 §9 화면 표의 `cart_add` 문구(공통 ADR-059에 적음).
 - 후속 작업: ROC-40에서 결제 연결, `PRODUCT_NOT_LISTED` 처리, 구매 후 비우기를 한다.
+  - 처리함(ROC-40): [장바구니 가상 결제](2026-11-09-cart-virtual-checkout.md). 주문한 상품만 즉시 비우고, 판매 종료 상품은 자동으로 빼며, 가격 변경은 따로 알리지 않는다.
 
 ## 확인 필요
 
