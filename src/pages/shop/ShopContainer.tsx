@@ -3,7 +3,12 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toApiError } from '../../api/apiError';
 import { getProducts } from '../../api/products';
-import { middleCategoryChips, middleCategoryIdOf } from '../../components/shop/categoryTree';
+import {
+  middleCategoryChips,
+  middleCategoryIdOf,
+  subcategoryChips,
+  subcategoryIdOf,
+} from '../../components/shop/categoryTree';
 import { toLoadError } from '../../components/shop/loadError';
 import { parseShopSearch, shopSearchPath } from '../../components/shop/productPaths';
 import { productListQueryKey } from './productQueryKeys';
@@ -18,6 +23,8 @@ import { useShopCategories } from './useShopCategories';
  * 이 화면은 쿼리를 읽어 분류 칩·제목에 반영하고, 칩을 누르면 쿼리를 바꾼다. 같은 조건을 GET /products에 넘긴다.
  * 중분류 id를 그대로 넘기면 하위 분류 상품까지 서버가 찾는다(backend ROC-125). 조건이 바뀌면 조회 키가 달라 새로 조회한다.
  * 분류 목록은 GET /categories(useShopCategories, ROC-36)다. 분류를 불러오는 중이거나 실패해도 상품 목록은 따로 조회한다.
+ * 소분류 패널(ROC-232)은 고른 중분류의 소분류를 GET /categories에서 묶어 보여 준다. 소분류도 같은 주소 쿼리를 쓴다:
+ * 패널에서 소분류를 고르면 categoryId가 그 소분류 id가 된다. 검색어는 유지한다.
  * 노출(impression) 이벤트는 ROC-76.
  */
 export function ShopContainer() {
@@ -51,6 +58,10 @@ export function ShopContainer() {
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 
+  // 칩에 표시할 중분류(소분류로 들어오면 부모). 패널은 이 중분류의 소분류를 보여 주고, 주소가 소분류면 그것을 고른 소분류로 표시한다.
+  const middleCategoryId =
+    categoryId === null ? null : (middleCategoryIdOf(categories, categoryId) ?? null);
+
   const products = query.data?.pages.flatMap((page) => page.items) ?? [];
   // 화면 전체 오류는 받은 목록이 없을 때만 보인다. 더 보기·다시 조회(창 포커스 등)가 실패해도 받은 목록은 그대로 둔다.
   const error = query.data ? undefined : toLoadError(query.error);
@@ -58,6 +69,10 @@ export function ShopContainer() {
   // 분류 칩을 눌러도 검색어는 유지한다. 칩이 아닌 소분류로 들어온 경우 부모 중분류 칩을 고른 것으로 보여 준다.
   function handleSelectCategory(nextCategoryId: number | null) {
     void navigate(shopSearchPath({ categoryId: nextCategoryId, keyword }));
+  }
+
+  function handleSelectSubcategory(subcategoryId: number) {
+    void navigate(shopSearchPath({ categoryId: subcategoryId, keyword }));
   }
 
   function handleLoadMore() {
@@ -73,10 +88,11 @@ export function ShopContainer() {
   return (
     <ShopPage
       categories={middleCategoryChips(categories)}
-      selectedCategoryId={
-        categoryId === null ? null : (middleCategoryIdOf(categories, categoryId) ?? categoryId)
-      }
+      selectedCategoryId={middleCategoryId ?? categoryId}
       onSelectCategory={handleSelectCategory}
+      subcategories={subcategoryChips(categories, middleCategoryId)}
+      selectedSubcategoryId={subcategoryIdOf(categories, categoryId)}
+      onSelectSubcategory={handleSelectSubcategory}
       keyword={keyword}
       categoryItems={categories}
       categoryLoad={categoryLoad}

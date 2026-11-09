@@ -30,7 +30,7 @@ export {
 export { Skeleton, SkeletonGroup, type SkeletonGroupProps, type SkeletonProps } from './Skeleton';
 export { StepList, type StepListProps } from './StepList';
 export { TabChip, type TabChipProps } from './TabChip';
-export { tabChipClassName, type TabChipClassNameOptions } from './tabChipStyles';
+export { tabChipClassName, type TabChipClassNameOptions, type TabChipTone } from './tabChipStyles';
 export {
   Toast,
   TOAST_DEFAULT_DURATION_MS,

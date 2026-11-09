@@ -281,6 +281,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | props       | 설명                                                                                           |
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `selected`  | 고른 칩이면 true(`aria-pressed`). 다른 화면을 여는 칩(장보기 모바일 '카테고리')은 비워 둡니다 |
+| `tone`      | 고른 칩의 색. 기본 `ink`, 장보기 소분류 패널은 `tint`(`bg/tint` 바탕 + `action/primary` 굵은 글자) |
 | `children`  | 칩 글자. 아이콘을 함께 넣으면 6px 간격으로 놓입니다                                            |
 | `className` | 배치용 클래스                                                                                  |
 
@@ -289,13 +290,13 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | 상태        | hover                     | 규칙 |
 | ----------- | ------------------------- | ---- |
 | 고르지 않음 | `bg-surface` → `bg-sunk`  | 2    |
-| 고름        | `bg-ink` + `state-dim`    | 3    |
+| 고름        | `bg-ink` 또는 `bg-tint`(tone=tint) + `state-dim` | 3 |
 
 ```tsx
 <TabChip selected={categoryId === null} onClick={() => onSelect(null)}>전체</TabChip>
 ```
 
-페이지 이동은 `<button>`이 아니라 링크로 만듭니다. 칩 모양이 필요하면 `tabChipClassName`으로 같은 클래스를 붙입니다(`selected`·`className`).
+페이지 이동은 `<button>`이 아니라 링크로 만듭니다. 칩 모양이 필요하면 `tabChipClassName`으로 같은 클래스를 붙입니다(`selected`·`tone`·`className`).
 
 ```tsx
 <Link to={shopCategoryPath(2)} className={tabChipClassName()}>과자/떡/베이커리</Link>

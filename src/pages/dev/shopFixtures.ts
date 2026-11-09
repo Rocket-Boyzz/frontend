@@ -176,3 +176,51 @@ export const DEV_CONSUMER_HEADER = {
   // Figma 메뉴(187:1756)처럼 준비 중 대분류가 보이게 준비 중 사례가 든 목 데이터를 쓴다.
   categories: SHOP_CATEGORY_MOCKS_WITH_CLOSED.items,
 } as const;
+
+function subcategories(firstId: number, names: readonly string[]): ProductCategory[] {
+  return names.map((name, index) => ({ id: firstId + index, name }));
+}
+
+/**
+ * SCR-006 소분류 패널 예시(ROC-232 Figma 544:3191·545:3295·545:3519·545:3605): 스낵/과자의 소분류 12개.
+ * 이름·순서는 Figma 프레임 그대로이고 id는 미리보기용이다(분류 목 데이터의 소분류와 따로 둔다).
+ * 쿠키/비스킷을 고른 상태로 그린다. 고른 소분류를 패널 맨 앞으로 옮기는 일은 패널이 한다.
+ */
+export const DEV_SNACK_SUBCATEGORIES: readonly ProductCategory[] = subcategories(1001, [
+  '일반스낵',
+  '쿠키/비스킷',
+  '파이/케익',
+  '과자/쿠키세트',
+  '팝콘/강냉이류',
+  '기타과자',
+  '가공안주류',
+  '그래놀라',
+  '시리얼바',
+  '단백질바',
+  '후레이크',
+  '기타시리얼',
+]);
+export const DEV_SNACK_SUBCATEGORY_SELECTED_ID = 1002;
+
+/** 소분류가 많은 중분류 예시(Figma 545:3400·545:3469): 냉동/간편조리식품의 소분류 19개. 이름·순서는 Figma 프레임 그대로다. */
+export const DEV_FROZEN_SUBCATEGORIES: readonly ProductCategory[] = subcategories(2001, [
+  '피자',
+  '핫도그',
+  '햄버거',
+  '만두/딤섬',
+  '샐러드',
+  '어묵',
+  '튀김류',
+  '도시락',
+  '떡볶이',
+  '카레/짜장',
+  '함박/미트볼',
+  '맛살/게살',
+  '누룽지',
+  '스프',
+  '죽',
+  '라이스페이퍼',
+  '묵',
+  '동그랑땡/완자',
+  '기타냉동/간편조리식품',
+]);
