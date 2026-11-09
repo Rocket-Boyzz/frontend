@@ -9,8 +9,12 @@ import {
 
 const NOW = Date.parse('2026-10-30T03:00:00.000Z');
 
-function makeEvent(id: string, occurredAt = new Date(NOW).toISOString()): BehaviorEvent {
-  return { id, eventType: 'product_view', productId: 'p-1', presentedPrice: 4500, occurredAt };
+function makeEvent(
+  id: string,
+  occurredAt = new Date(NOW).toISOString(),
+  eventType: BehaviorEvent['eventType'] = 'product_view',
+): BehaviorEvent {
+  return { id, eventType, productId: 'p-1', presentedPrice: 4500, occurredAt };
 }
 
 function createStore(getStorage: () => Storage = () => window.localStorage) {
@@ -164,6 +168,57 @@ describe('행동 이벤트 임시 큐 (ROC-52)', () => {
     expect(queued.at(-1)?.id).toBe(`e-${MAX_QUEUED_EVENTS + 2}`);
     expect(queueKeys()).toHaveLength(MAX_QUEUED_EVENTS);
     expect(window.localStorage.getItem(`${EVENT_QUEUE_KEY_PREFIX}consumer-a:e-0`)).toBeNull();
+  });
+
+  it('ROC-76: 한도를 넘으면 오래된 impression부터 지우고 product_view·cart_add는 남긴다', () => {
+    const store = createStore();
+    const at = (index: number) => new Date(NOW + index).toISOString();
+    // 가장 오래된 것이 product_view·cart_add여도 impression이 있으면 impression부터 지운다.
+    const events = [
+      makeEvent('view-old', at(0), 'product_view'),
+      makeEvent('cart-old', at(1), 'cart_add'),
+      ...Array.from({ length: MAX_QUEUED_EVENTS - 1 }, (_, index) =>
+        makeEvent(`imp-${index}`, at(2 + index), 'impression'),
+      ),
+      makeEvent('view-new', at(1000), 'product_view'),
+      makeEvent('cart-new', at(1001), 'cart_add'),
+    ];
+
+    store.append('consumer-a', events);
+
+    const ids = store.read('consumer-a').map((event) => event.id);
+    expect(ids).toHaveLength(MAX_QUEUED_EVENTS);
+    expect(ids).toEqual(
+      expect.arrayContaining(['view-old', 'cart-old', 'view-new', 'cart-new', 'imp-3']),
+    );
+    // 넘친 3건은 impression 중 가장 오래된 셋이다.
+    expect(ids).not.toContain('imp-0');
+    expect(ids).not.toContain('imp-1');
+    expect(ids).not.toContain('imp-2');
+    expect(window.localStorage.getItem(`${EVENT_QUEUE_KEY_PREFIX}consumer-a:imp-0`)).toBeNull();
+  });
+
+  it('ROC-76: 넘친 건수가 impression 수보다 많을 때만 다른 이벤트를 오래된 순서로 지운다', () => {
+    const store = createStore();
+    const at = (index: number) => new Date(NOW + index).toISOString();
+    const events = [
+      makeEvent('view-0', at(0), 'product_view'),
+      makeEvent('imp-0', at(1), 'impression'),
+      makeEvent('cart-0', at(2), 'cart_add'),
+      ...Array.from({ length: MAX_QUEUED_EVENTS }, (_, index) =>
+        makeEvent(`view-${index + 1}`, at(3 + index), 'product_view'),
+      ),
+    ];
+
+    store.append('consumer-a', events);
+
+    const ids = store.read('consumer-a').map((event) => event.id);
+    expect(ids).toHaveLength(MAX_QUEUED_EVENTS);
+    // 3건이 넘쳤다. impression 1건을 먼저 지우고, 남은 2건은 오래된 product_view·cart_add 순이다.
+    expect(ids).not.toContain('imp-0');
+    expect(ids).not.toContain('view-0');
+    expect(ids).not.toContain('cart-0');
+    expect(ids).toContain('view-1');
   });
 
   it('ROC-52: 발생한 지 7일이 지난 이벤트는 버리고 저장소에서도 지운다', () => {
