@@ -34,3 +34,33 @@ describe('TabChip', () => {
     expect(tabChipClassName({ className: 'mt-2' })).toContain('mt-2');
   });
 });
+
+describe('TabChip tone (ROC-232)', () => {
+  it('ROC-232: tint 톤에서 고른 칩은 tint 바탕에 primary 굵은 글자이고, 고르지 않은 칩은 기본과 같다', () => {
+    render(
+      <>
+        <TabChip selected tone="tint">
+          쿠키/비스킷
+        </TabChip>
+        <TabChip selected={false} tone="tint">
+          일반스낵
+        </TabChip>
+      </>,
+    );
+
+    const selected = screen.getByRole('button', { name: '쿠키/비스킷' });
+    expect(selected).toHaveAttribute('aria-pressed', 'true');
+    expect(selected).toHaveClass('bg-tint', 'text-primary', 'text-body-sm-strong');
+    expect(selected).not.toHaveClass('bg-ink');
+    expect(screen.getByRole('button', { name: '일반스낵' })).toHaveClass(
+      'bg-surface',
+      'border-line2',
+    );
+  });
+
+  it('ROC-232: 톤을 주지 않으면 고른 칩은 지금처럼 ink 바탕이다', () => {
+    expect(tabChipClassName({ selected: true })).toContain('bg-ink');
+    expect(tabChipClassName({ selected: true })).not.toContain('bg-tint');
+    expect(tabChipClassName({ selected: true, tone: 'tint' })).toContain('bg-tint');
+  });
+});
