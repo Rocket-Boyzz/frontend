@@ -650,4 +650,31 @@ describe('바로 구매 주문 연동 (ROC-34)', () => {
       );
     await waitFor(() => expect(eventTypes()).toEqual(['product_view']));
   });
+
+  it('ROC-40: 주문이 성공하면 마이페이지 주문 목록 조회를 무효화한다(바로 구매도 내 주문 내역에 보이도록)', async () => {
+    serveOrder(() => CREATED);
+    const queryClient = createTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { queryClient });
+    await submitBuyNow();
+    await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['virtual-orders'] });
+  });
+
+  it('ROC-40: 주문이 실패하면 주문 목록 조회를 무효화하지 않는다', async () => {
+    serveOrder(() => ({
+      status: 400,
+      data: errorBody('PRODUCT_NOT_LISTED', '진열 중이 아닙니다.'),
+    }));
+    const queryClient = createTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    renderDetail(TEST_AUTH_STATES.consumerComplete, { queryClient });
+    await submitBuyNow();
+    await screen.findByText('진열 중이 아닙니다.');
+
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['virtual-orders'] });
+  });
 });

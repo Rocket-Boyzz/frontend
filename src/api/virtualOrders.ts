@@ -153,5 +153,8 @@ export function getVirtualOrder(orderId: string): Promise<VirtualOrder> {
   return getJson(`${VIRTUAL_ORDERS_PATH}/${encodeURIComponent(orderId)}`, parseVirtualOrder);
 }
 
+/** 400. 요청한 상품 중 진열 중이 아닌(내려간·없는) 상품이 있다. details.productIds에 그 상품 id가 요청 순서대로 온다(소문자 uuid). */
+export const PRODUCT_NOT_LISTED_CODE = 'PRODUCT_NOT_LISTED';
+
 /** 주문 목록 조회 쿼리 키의 뿌리. 주문이 만들어지면 이 뿌리로 모든 쪽을 무효화한다. 로그아웃하면 캐시와 함께 비운다. */
 export const VIRTUAL_ORDERS_QUERY_KEY = ['virtual-orders'] as const;

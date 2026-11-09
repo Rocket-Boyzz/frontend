@@ -1,9 +1,13 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import type { ApiError } from '../../api/apiError';
 import { getProduct, isProductId, PRODUCT_NOT_FOUND_CODE } from '../../api/products';
-import { createVirtualOrder, type VirtualOrder } from '../../api/virtualOrders';
+import {
+  createVirtualOrder,
+  VIRTUAL_ORDERS_QUERY_KEY,
+  type VirtualOrder,
+} from '../../api/virtualOrders';
 import { useAuth } from '../../auth/useAuth';
 import { useCart } from '../../cart/useCart';
 import { ORDER_RESULT_UNKNOWN_MESSAGE } from '../../components/checkout/checkoutMessages';
@@ -82,6 +86,7 @@ interface BuyNowOrderVariables {
  * - 구매 이벤트(virtual_purchase)는 보내지 않는다. 서버가 주문 저장과 같은 트랜잭션에서 기록한다(공통 ADR-028, 백엔드 ROC-117).
  */
 function useBuyNowOrder() {
+  const queryClient = useQueryClient();
   // 지금 주문 시도의 키. 결제 모달을 열 때만 만든다(마운트 때 만들지 않아 키를 만들 수 없는 환경에서도 상세는 열린다).
   const [attemptKey, setAttemptKey] = useState<string | null>(null);
   // 요청을 보낸 뒤 응답이 오기 전인지. isSubmitting prop은 다음 렌더에야 바뀌므로, 같은 렌더 안의 연속 입력은 여기서 막는다.
@@ -97,6 +102,10 @@ function useBuyNowOrder() {
         idempotencyKey,
       ),
     retry: false,
+    // 마이페이지 주문 내역(GET /virtual-orders)에 방금 한 주문이 보이도록 이미 받아 둔 목록을 무효화한다(ROC-40).
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: VIRTUAL_ORDERS_QUERY_KEY });
+    },
   });
   // TanStack Query는 결과 알림을 다음 틱에 묶어 보내 reset()이 바로 화면에 반영되지 않는다.
   // 지난 시도의 오류·완료 주문이 새 모달에 잠깐이라도 보이지 않도록, 지금 시도의 키로 보낸 결과만 쓴다.
