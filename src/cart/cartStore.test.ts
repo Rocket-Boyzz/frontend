@@ -6,6 +6,7 @@ import {
   CART_KEY_PREFIX,
   getCartItems,
   removeProductFromCart,
+  removeProductsFromCart,
   resetCartStoreForTest,
   setCartItemQuantity,
   subscribeCart,
@@ -246,5 +247,52 @@ describe('cartStore (ROC-38 로컬 장바구니)', () => {
     expect(listener).toHaveBeenCalled();
     expect(getCartItems()).toEqual(written);
     unsubscribe();
+  });
+});
+
+describe('removeProductsFromCart (ROC-40 주문한 상품만 빼기)', () => {
+  it('ROC-40: 주문한 상품만 빼고 남은 상품은 그대로 저장한다', () => {
+    signInConsumer('c-1');
+    addProductToCart(COLA, 2);
+    addProductToCart(GIMBAP, 1);
+
+    removeProductsFromCart(['p-cola']);
+
+    expect(getCartItems().map((item) => item.productId)).toEqual(['p-gimbap']);
+    expect(JSON.parse(window.localStorage.getItem('rocket.cart.v1:c-1') ?? 'null')).toHaveLength(1);
+  });
+
+  it('ROC-40: 다른 탭이 방금 담은 상품은 지우지 않는다(쓰기 직전에 저장 값을 다시 읽는다)', () => {
+    signInConsumer('c-1');
+    addProductToCart(COLA, 2);
+    window.localStorage.setItem(
+      'rocket.cart.v1:c-1',
+      JSON.stringify([
+        { productId: 'p-cola', productName: '제로 콜라', price: 1800, quantity: 2, imageUrl: '' },
+        { productId: 'p-gimbap', productName: '참치김밥', price: 3200, quantity: 1, imageUrl: '' },
+      ]),
+    );
+
+    removeProductsFromCart(['p-cola']);
+
+    expect(getCartItems().map((item) => item.productId)).toEqual(['p-gimbap']);
+  });
+
+  it('ROC-40: 저장에 실패해도 메모리 장바구니에서는 빠지고 화면은 멈추지 않는다', () => {
+    signInConsumer('c-1');
+    addProductToCart(COLA, 2);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+
+    removeProductsFromCart(['p-cola']);
+
+    expect(getCartItems()).toEqual([]);
+  });
+
+  it('ROC-40: 로그인하지 않았으면 아무것도 하지 않는다', () => {
+    expect(() => removeProductsFromCart(['p-cola'])).not.toThrow();
+    expect(window.localStorage.length).toBe(0);
   });
 });

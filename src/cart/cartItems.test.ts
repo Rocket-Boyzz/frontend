@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CartItem } from '../components/cart/cartTypes';
-import { addCartItem, changeCartQuantity, MAX_CART_QUANTITY, removeCartItem } from './cartItems';
+import {
+  addCartItem,
+  changeCartQuantity,
+  MAX_CART_QUANTITY,
+  removeCartItem,
+  removeCartItems,
+} from './cartItems';
 
 const COLA = {
   id: 'p-cola',
@@ -102,5 +108,22 @@ describe('changeCartQuantity·removeCartItem (ROC-38 수량 변경·삭제)', ()
 
   it('ROC-38: removeCartItem은 그 상품 행을 지운다', () => {
     expect(removeCartItem([item(COLA, 2), item(GIMBAP, 1)], GIMBAP.id)).toEqual([item(COLA, 2)]);
+  });
+});
+
+describe('removeCartItems (ROC-40 주문한 상품 빼기)', () => {
+  it('ROC-40: 주어진 상품 id의 행만 빼고 나머지 순서는 그대로 둔다', () => {
+    const items = [item(COLA, 2), item(GIMBAP, 1), item({ ...COLA, id: 'p-ramen' }, 3)];
+
+    expect(removeCartItems(items, ['p-ramen', 'p-cola']).map((row) => row.productId)).toEqual([
+      'p-gimbap',
+    ]);
+  });
+
+  it('ROC-40: 장바구니에 없는 id뿐이면 같은 목록 객체를 돌려준다', () => {
+    const items = [item(COLA, 2)];
+
+    expect(removeCartItems(items, ['p-none'])).toBe(items);
+    expect(removeCartItems(items, [])).toBe(items);
   });
 });

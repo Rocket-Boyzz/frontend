@@ -6,6 +6,7 @@ import {
   type CartProduct,
   MAX_CART_QUANTITY,
   removeCartItem,
+  removeCartItems,
 } from './cartItems';
 
 /*
@@ -188,6 +189,14 @@ export function setCartItemQuantity(productId: string, quantity: number): void {
 
 export function removeProductFromCart(productId: string): void {
   mutate((items) => ({ items: removeCartItem(items, productId), result: undefined }), undefined);
+}
+
+/**
+ * 여러 상품을 한 번에 뺀다(ROC-40: 주문한 상품, 판매가 끝나 주문할 수 없는 상품). 한 번에 저장하고 한 번만 알린다.
+ * 저장하지 못해도 메모리 사본에서는 빠지고 화면은 멈추지 않는다(위 mutate와 같은 규칙, ADR 2026-11-09-local-cart-storage).
+ */
+export function removeProductsFromCart(productIds: readonly string[]): void {
+  mutate((items) => ({ items: removeCartItems(items, productIds), result: undefined }), undefined);
 }
 
 /**
