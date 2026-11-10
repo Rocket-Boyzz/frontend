@@ -221,12 +221,16 @@ function HomeSectionPlaceholder() {
   );
 }
 
-/** 불러오는 중(199:2817 데스크톱, 199:3103 모바일). 배너·섹션 머리·카드·월드컵 자리를 자리표시로 그린다. */
+/**
+ * 불러오는 중(199:2817 데스크톱, 199:3103 모바일). 배너·섹션 머리·카드·월드컵 자리를 자리표시로 그린다.
+ * 배너 자리표시는 실제 배너처럼 데스크톱에서 화면 전체 너비라 본문 너비 상자 밖에 두고, 나머지만 상자 안에 둔다.
+ */
 function HomeSkeleton() {
   return (
-    <SkeletonGroup label="홈 상품을 불러오는 중" className="flex flex-col gap-5 xl:gap-10">
+    <SkeletonGroup label="홈 상품을 불러오는 중">
       {/* 배너: 바탕이 자리표시 색(sunk2)이라 안의 막대는 보이지 않고 높이만 맞춘다. */}
-      <div className="flex flex-col gap-2 rounded-md bg-sunk2 p-5 xl:flex-row xl:items-center xl:gap-6 xl:px-12 xl:py-10">
+      <div className="mx-4 mb-5 flex flex-col gap-2 rounded-md bg-sunk2 p-5 xl:relative xl:mx-0 xl:mb-10 xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10">
+        <div className="size-10 shrink-0 rounded-full border border-line bg-surface max-xl:hidden" />
         <div className="flex flex-col gap-2 xl:hidden">
           <Skeleton className="h-3 w-36.25" />
           <Skeleton className="h-4 w-32.5" />
@@ -237,7 +241,7 @@ function HomeSkeleton() {
             <Skeleton className="h-3.5 w-10.25" />
           </div>
         </div>
-        <div className="hidden min-w-0 flex-1 flex-col items-start gap-3 xl:flex">
+        <div className="hidden min-w-0 flex-col items-start gap-3 xl:mx-auto xl:flex xl:w-288">
           <div className="px-2 py-0.5">
             <Skeleton className="h-2.5 w-33.25" />
           </div>
@@ -247,24 +251,21 @@ function HomeSkeleton() {
             <Skeleton className="h-4 w-35" />
           </div>
         </div>
-        <div className="hidden shrink-0 flex-col items-end gap-3 xl:flex">
-          <div className="flex gap-2">
-            <div className="size-10 rounded-full border border-line bg-surface" />
-            <div className="size-10 rounded-full border border-line bg-surface" />
-          </div>
-          <Skeleton className="h-3.5 w-10.25" />
-        </div>
+        <div className="size-10 shrink-0 rounded-full border border-line bg-surface max-xl:hidden" />
+        <Skeleton className="h-3.5 w-10.25 max-xl:hidden xl:absolute xl:bottom-6 xl:left-1/2 xl:-translate-x-1/2" />
       </div>
-      {[0, 1].map((section) => (
-        <HomeSectionPlaceholder key={section} />
-      ))}
-      <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-4 xl:px-7 xl:py-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
-          <Skeleton className="h-3.5 w-16.75 xl:h-4 xl:w-47" />
-          <Skeleton className="h-3 w-41.75 xl:h-3.5 xl:w-74.25" />
-        </div>
-        <div className="flex h-9 items-center rounded-sm border border-line2 bg-surface px-3.5 xl:h-12 xl:px-5">
-          <Skeleton className="h-3.5 w-6 xl:h-4 xl:w-13.75" />
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex flex-col gap-5 xl:gap-10')}>
+        {[0, 1].map((section) => (
+          <HomeSectionPlaceholder key={section} />
+        ))}
+        <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-4 xl:px-7 xl:py-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
+            <Skeleton className="h-3.5 w-16.75 xl:h-4 xl:w-47" />
+            <Skeleton className="h-3 w-41.75 xl:h-3.5 xl:w-74.25" />
+          </div>
+          <div className="flex h-9 items-center rounded-sm border border-line2 bg-surface px-3.5 xl:h-12 xl:px-5">
+            <Skeleton className="h-3.5 w-6 xl:h-4 xl:w-13.75" />
+          </div>
         </div>
       </div>
     </SkeletonGroup>
@@ -291,7 +292,6 @@ export function ConsumerHomePage({
   const isEmpty = sections.every((section) => !section.isLoading && section.products.length === 0);
 
   function renderContent() {
-    if (isLoading) return <HomeSkeleton />;
     if (error) {
       return <LoadErrorNotice error={error} onRetry={onRetry} />;
     }
@@ -322,22 +322,26 @@ export function ConsumerHomePage({
     );
   }
 
-  // 배너는 데스크톱에서 화면 전체 너비라 본문 너비 상자(CONSUMER_CONTAINER_CLASS) 밖, main의 직계 자식으로 둔다.
+  // 배너(자리표시 포함)는 데스크톱에서 화면 전체 너비라 본문 너비 상자(CONSUMER_CONTAINER_CLASS) 밖, main의 직계 자식으로 둔다.
   // main은 너비를 제한하지 않는 블록이고, 나머지 내용만 상자 안에서 1152 열에 맞춘다.
   const showBanner = !isLoading && !error && banners.length > 0;
 
   return (
     <main
       data-screen-id={SCREEN_ID}
-      // 데스크톱은 배너가 헤더 바로 아래에 붙는다(96:51 main 위 여백 0). 배너가 없는 상태는 기존 위 여백을 둔다.
-      className={cx('pt-4 pb-6 xl:pb-16', showBanner ? 'xl:pt-0' : 'xl:pt-8')}
+      // 데스크톱은 어느 상태든 위 여백이 0이다(96:51·199:2819). 배너(자리표시)가 헤더 바로 아래에 붙는다.
+      className="pt-4 pb-6 xl:pt-0 xl:pb-16"
     >
       {/* Figma 홈에는 화면 제목 글자가 없어 화면 읽기 프로그램에만 알린다. */}
       <h1 className="sr-only">홈</h1>
       {showBanner && <HomeBannerCarousel banners={banners} />}
-      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex flex-col gap-5 xl:gap-10')}>
-        {renderContent()}
-      </div>
+      {isLoading ? (
+        <HomeSkeleton />
+      ) : (
+        <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex flex-col gap-5 xl:gap-10')}>
+          {renderContent()}
+        </div>
+      )}
     </main>
   );
 }

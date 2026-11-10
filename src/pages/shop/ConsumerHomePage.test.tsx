@@ -111,18 +111,34 @@ describe('ConsumerHomePage(SCR-005)', () => {
     ).not.toBeNull();
   });
 
-  it('ROC-263: 데스크톱에서 배너는 헤더 바로 아래에 붙고(본문 위 여백 0), 배너가 없는 상태는 위 여백을 유지한다', () => {
-    const withBanner = renderInRouter(
-      <ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />,
-    );
-    expect(withBanner.container.querySelector('main')).toHaveClass('xl:pt-0');
-    expect(withBanner.container.querySelector('main')).not.toHaveClass('xl:pt-8');
-    withBanner.unmount();
+  it('ROC-263: 데스크톱에서는 어느 상태든 본문 위 여백이 0이라 배너(자리표시)가 헤더 바로 아래에 붙는다', () => {
+    const states = [
+      <ConsumerHomePage key="banner" banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />,
+      <ConsumerHomePage key="no-banner" sections={[makeSection(4, '가분류', 1)]} />,
+      <ConsumerHomePage key="loading" isLoading />,
+      <ConsumerHomePage key="error" error={{}} />,
+      <ConsumerHomePage key="empty" banners={BANNERS} sections={[makeSection(4, '가분류', 0)]} />,
+    ];
+    for (const state of states) {
+      const view = renderInRouter(state);
+      const main = view.container.querySelector('main');
+      expect(main, state.key ?? '').toHaveClass('xl:pt-0', 'pt-4');
+      expect(main, state.key ?? '').not.toHaveClass('xl:pt-8');
+      view.unmount();
+    }
+  });
 
-    const withoutBanner = renderInRouter(
-      <ConsumerHomePage sections={[makeSection(4, '가분류', 1)]} />,
-    );
-    expect(withoutBanner.container.querySelector('main')).toHaveClass('xl:pt-8');
+  it('ROC-263: 불러오는 중 배너 자리표시도 본문 너비 상자 밖에서 데스크톱 전체 너비·높이 360 고정으로 그린다', () => {
+    renderInRouter(<ConsumerHomePage isLoading />);
+
+    const group = screen.getByRole('status');
+    const banner = group.children[1] as HTMLElement;
+    expect(banner).toHaveClass('xl:h-90', 'xl:rounded-none');
+    expect(banner.closest('[class*="max-w-288"]')).toBeNull();
+    // 섹션 자리표시와 월드컵 자리는 본문 너비 상자 안에 있다.
+    const content = group.querySelector('[class*="max-w-288"]');
+    expect(content).not.toBeNull();
+    expect(content).not.toContainElement(banner);
   });
 
   it('ROC-263: 배너가 한 장이면 화살표를 그리지 않고, 모바일 줄(버튼·순서)은 문구 블록 안에 그대로 있다', () => {
