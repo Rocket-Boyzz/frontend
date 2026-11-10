@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Button, buttonClassName, Notice } from '../../components/ui';
-import { bizAdminTabPath } from '../biz/bizAdminTabs';
+import { bizAdminSelectionOf, bizAdminTabPath } from '../biz/bizAdminTabs';
 import type { InsightFailureView } from './insightView';
 
 /*
@@ -112,10 +112,18 @@ function KeepWords({ children }: { children: ReactNode }) {
   return <span className="break-keep">{children}</span>;
 }
 
-/** 대시보드 직접 확인 경로(AC-12). 탭 이동이라 링크다. */
+/**
+ * 대시보드 직접 확인 경로(AC-12). 탭 이동이라 링크다.
+ * 보던 상품·기간은 주소(?product=&period=)에 있으므로(ROC-64, useProductMetrics) 그대로 실어 대시보드가 같은 선택으로 열린다.
+ * 추이 단위는 인사이트가 주 단위로 고정이라 싣지 않는다(대시보드 기본값).
+ */
 function DashboardLink() {
+  const [searchParams] = useSearchParams();
   return (
-    <Link to={bizAdminTabPath('dashboard')} className={buttonClassName({ size: 'sm' })}>
+    <Link
+      to={bizAdminTabPath('dashboard', bizAdminSelectionOf(searchParams))}
+      className={buttonClassName({ size: 'sm' })}
+    >
       대시보드에서 지표 보기
     </Link>
   );
