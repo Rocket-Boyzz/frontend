@@ -122,6 +122,24 @@ function cartDialog() {
   return screen.getByRole('dialog', { name: '장바구니' });
 }
 
+/** 담기는 장바구니 모달을 열지 않는다(ROC-258). 모달은 헤더(모바일은 상단 바)의 장바구니 버튼으로만 연다. */
+function openCartFromHeader() {
+  fireEvent.click(screen.getAllByRole('button', { name: /^장바구니(, [0-9]+개 담김)?$/ })[0]);
+  return cartDialog();
+}
+
+const ADDED_TOAST_MESSAGE = '장바구니에 담았어요';
+
+/** 담은 뒤 알림 영역(role="status")에 보이는 문구. */
+function addedToast() {
+  return screen.getByText(ADDED_TOAST_MESSAGE).closest('[role="status"]');
+}
+
+function expectNoCartOrCheckout() {
+  expect(screen.queryByRole('dialog', { name: '장바구니' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '가상 결제하기' })).not.toBeInTheDocument();
+}
+
 function storedCart(): unknown {
   return JSON.parse(window.localStorage.getItem(CART_KEY) ?? 'null');
 }
@@ -131,17 +149,21 @@ function cartRow(quantity: number) {
 }
 
 describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
-  it('ROC-38: 장바구니 담기를 누르면 상품이 저장되고 장바구니 모달이 열리며 cart_add 를 1건 보낸다', async () => {
+  it('ROC-38·ROC-258: 장바구니 담기를 누르면 상품이 저장되고 cart_add 를 1건 보내며, 장바구니 모달 없이 담았다는 알림만 보인다', async () => {
     const { calls } = serve();
     signInSessionAs('consumer-1');
     renderDetail();
 
     clickAddToCart();
 
-    const dialog = cartDialog();
+    expectNoCartOrCheckout();
+    expect(addedToast()).toBeInTheDocument();
+    expect(storedCart()).toEqual([cartRow(1)]);
+    // 헤더 배지가 담은 상품 종류 수를 보인다.
+    expect(screen.getAllByRole('button', { name: '장바구니, 1개 담김' }).length).toBeGreaterThan(0);
+    const dialog = openCartFromHeader();
     expect(within(dialog).getByText(PRODUCT_NAME)).toBeInTheDocument();
     expect(within(dialog).getByRole('group', { name: QUANTITY_GROUP })).toHaveTextContent('1');
-    expect(storedCart()).toEqual([cartRow(1)]);
     await waitFor(() => expect(cartAddEvents(calls)).toHaveLength(1));
     const [event] = cartAddEvents(calls);
     // quantity를 넣으면 서버가 400으로 거부한다. presentedPrice는 상세에 보인 가격이다.
@@ -164,9 +186,9 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     clickIncrease();
     clickAddToCart();
 
-    expect(within(cartDialog()).getByRole('group', { name: QUANTITY_GROUP })).toHaveTextContent(
-      '3',
-    );
+    expect(
+      within(openCartFromHeader()).getByRole('group', { name: QUANTITY_GROUP }),
+    ).toHaveTextContent('3');
     await waitFor(() => expect(cartAddEvents(calls)).toHaveLength(1));
   });
 
@@ -176,17 +198,16 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     renderDetail();
 
     clickAddToCart();
-    fireEvent.click(within(cartDialog()).getByRole('button', { name: '닫기' }));
     clickIncrease();
     clickAddToCart();
 
-    const dialog = cartDialog();
+    const dialog = openCartFromHeader();
     expect(within(dialog).getAllByRole('group', { name: QUANTITY_GROUP })).toHaveLength(1);
     expect(within(dialog).getByRole('group', { name: QUANTITY_GROUP })).toHaveTextContent('3');
     await waitFor(() => expect(cartAddEvents(calls)).toHaveLength(2));
   });
 
-  it('ROC-38: 이미 99개라 수량이 늘지 않으면 cart_add 를 보내지 않는다', async () => {
+  it('ROC-38·ROC-258: 이미 99개라 수량이 늘지 않아도 같은 알림만 보이고 모달·cart_add 는 없다', async () => {
     const { calls } = serve();
     signInSessionAs('consumer-1');
     window.localStorage.setItem(CART_KEY, JSON.stringify([cartRow(99)]));
@@ -194,9 +215,9 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
 
     clickAddToCart();
 
-    expect(within(cartDialog()).getByRole('group', { name: QUANTITY_GROUP })).toHaveTextContent(
-      '99',
-    );
+    expectNoCartOrCheckout();
+    expect(addedToast()).toBeInTheDocument();
+    expect(storedCart()).toEqual([cartRow(99)]);
     // 같은 묶음에 실렸다면 product_view 와 함께 나간다. 그것이 나간 뒤에도 cart_add 는 없어야 한다.
     await waitFor(() => expect(sentEvents(calls).length).toBeGreaterThan(0));
     expect(cartAddEvents(calls)).toHaveLength(0);
@@ -217,11 +238,9 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     signInSessionAs('consumer-1');
     renderDetail();
 
-    const badges = screen.getAllByRole('button', { name: '장바구니, 1개 담김' });
-    fireEvent.click(badges[0]);
-    expect(within(cartDialog()).getByRole('group', { name: QUANTITY_GROUP })).toHaveTextContent(
-      '2',
-    );
+    expect(
+      within(openCartFromHeader()).getByRole('group', { name: QUANTITY_GROUP }),
+    ).toHaveTextContent('2');
     expect(cartAddEvents(calls)).toHaveLength(1);
   });
 
@@ -232,7 +251,7 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     clickAddToCart();
     await waitFor(() => expect(cartAddEvents(calls)).toHaveLength(1));
 
-    const dialog = cartDialog();
+    const dialog = openCartFromHeader();
     fireEvent.click(within(dialog).getByRole('button', { name: `${QUANTITY_GROUP} 늘리기` }));
     expect(storedCart()).toEqual([cartRow(2)]);
     fireEvent.click(within(dialog).getByRole('button', { name: `${PRODUCT_NAME} 수량 줄이기` }));
@@ -287,10 +306,11 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     clickIncrease();
     clickAddToCart();
 
-    expect(within(cartDialog()).getByRole('group', { name: QUANTITY_GROUP })).toHaveTextContent(
-      '99',
-    );
+    expectNoCartOrCheckout();
     expect(storedCart()).toEqual([cartRow(99)]);
+    expect(
+      within(openCartFromHeader()).getByRole('group', { name: QUANTITY_GROUP }),
+    ).toHaveTextContent('99');
     fireEvent.click(within(cartDialog()).getByRole('button', { name: '닫기' }));
     clickAddToCart();
 
@@ -304,6 +324,7 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     signInSessionAs('consumer-1');
     renderNavigableDetail('/shop');
     clickAddToCart();
+    openCartFromHeader();
     expect(cartDialog()).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '이동 /shop' }));

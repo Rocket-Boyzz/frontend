@@ -1,7 +1,8 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProductDetail } from '../../components/shop/productTypes';
 import { renderInRouter } from '../../test/renderInRouter';
 import { ProductDetailPage, VIRTUAL_DELIVERY_TEXT } from './ProductDetailPage';
@@ -34,6 +35,17 @@ function inRouter(props: ComponentProps<typeof ProductDetailPage>) {
       <ProductDetailPage {...props} />
     </MemoryRouter>
   );
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** 담은 뒤 알림 영역(role="status"). 화면에는 다른 status(불러오는 중 등)도 있을 수 있어 문구로 찾는다. */
+function addedToast(): HTMLElement {
+  const status = screen.getByText('장바구니에 담았어요').closest<HTMLElement>('[role="status"]');
+  if (!status) throw new Error('알림 영역을 찾지 못했다');
+  return status;
 }
 
 describe('ProductDetailPage(SCR-007)', () => {
@@ -104,6 +116,56 @@ describe('ProductDetailPage(SCR-007)', () => {
     fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
     expect(handleBuyNow).toHaveBeenCalledTimes(2);
     expect(handleBuyNow).toHaveBeenLastCalledWith({ productId: 'p-squid', quantity: 2 });
+  });
+
+  it('ROC-258: 담기를 누르면 "장바구니에 담았어요" 알림을 보이고 4초 뒤 닫는다. 담는 일은 콜백에 맡긴다', () => {
+    vi.useFakeTimers();
+    const handleAddToCart = vi.fn();
+    renderDetail({ onAddToCart: handleAddToCart });
+    expect(screen.queryByText('장바구니에 담았어요')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '담기' }));
+
+    expect(handleAddToCart).toHaveBeenCalledTimes(1);
+    expect(addedToast()).toHaveTextContent('장바구니에 담았어요');
+    act(() => {
+      vi.advanceTimersByTime(3999);
+    });
+    expect(addedToast()).toHaveTextContent('장바구니에 담았어요');
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.queryByText('장바구니에 담았어요')).not.toBeInTheDocument();
+  });
+
+  it('ROC-258: 알림이 떠 있는 동안 다시 담으면 표시 시간을 처음부터 다시 센다', () => {
+    vi.useFakeTimers();
+    renderDetail({ onAddToCart: vi.fn() });
+
+    fireEvent.click(screen.getByRole('button', { name: '담기' }));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: '담기' }));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    // 첫 담기만 기준이면 이미 닫혔을 시점이다.
+    expect(addedToast()).toHaveTextContent('장바구니에 담았어요');
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.queryByText('장바구니에 담았어요')).not.toBeInTheDocument();
+  });
+
+  it('ROC-258: 알림은 모바일에서 하단 행동 바(73px) 위에 뜨고, 데스크톱은 기본 위치(아래 48px)다', () => {
+    renderDetail({ onAddToCart: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: '담기' }));
+
+    const status = addedToast();
+    // 행동 바: 위 테두리 1 + 위아래 12 + 버튼 48 = 73px(18.25). 그 위로 16px 띄운다(22.25 = 89px).
+    expect(status).toHaveClass('bottom-22.25', 'xl:bottom-12');
+    expect(status).not.toHaveClass('bottom-12');
   });
 
   it('ROC-33: 바로 구매를 누르면 그 상품·수량으로 가상 주문·결제 모달이 열리고, 결제하기는 콜백으로 넘긴다', () => {
