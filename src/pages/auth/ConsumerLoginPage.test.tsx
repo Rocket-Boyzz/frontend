@@ -23,6 +23,23 @@ describe('ConsumerLoginPage', () => {
       }
     });
 
+    it('ROC-254: 동의 문구의 이용약관·개인정보 처리방침은 /terms·/privacy 링크다', () => {
+      renderInRouter(<ConsumerLoginPage />);
+
+      const consent = screen.getByText(/계속하면/);
+      expect(consent).toHaveTextContent('계속하면 이용약관과 개인정보 처리방침에 동의하게 돼요.');
+      expect(within(consent).getByRole('link', { name: '이용약관' })).toHaveAttribute(
+        'href',
+        '/terms',
+      );
+      expect(within(consent).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
+        'href',
+        '/privacy',
+      );
+      // 한글은 단어 단위로 줄을 바꾼다.
+      expect(consent).toHaveClass('break-keep');
+    });
+
     it('소셜 버튼을 누르면 제공자를 넘긴다', () => {
       const handleSelect = vi.fn();
       renderInRouter(<ConsumerLoginPage onSelectProvider={handleSelect} />);

@@ -20,6 +20,30 @@ describe('LandingPage(SCR-001)', () => {
     expect(screen.queryByText(/이미 회원이에요/)).not.toBeInTheDocument();
   });
 
+  it('ROC-254: 바닥글의 이용약관·개인정보 처리방침은 /terms·/privacy로 가고, 모바일에서도 바닥글이 보인다', () => {
+    renderInRouter(<LandingPage />);
+
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByRole('link', { name: '이용약관' })).toHaveAttribute(
+      'href',
+      '/terms',
+    );
+    expect(within(footer).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute(
+      'href',
+      '/privacy',
+    );
+    expect(within(footer).getByText('운영 문의')).toBeInTheDocument();
+    // 데스크톱 전용(hidden xl:block)이던 바닥글을 모든 너비에서 보인다(Figma 모바일 620:3663).
+    expect(footer).not.toHaveClass('hidden');
+    expect(footer.className).not.toMatch(/hidden|xl:block/);
+  });
+
+  it('ROC-254: 헤더의 시작하기 버튼은 모바일에서 숨긴다(Figma 모바일 헤더는 로고와 로그인만)', () => {
+    renderInRouter(<LandingPage />);
+
+    expect(screen.getByRole('link', { name: '시작하기' })).toHaveClass('max-xl:hidden');
+  });
+
   it('운영자 진입 경로를 두지 않는다', () => {
     renderInRouter(<LandingPage />);
 
