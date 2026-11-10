@@ -1,8 +1,8 @@
 /** 소비자 메뉴(데스크톱 헤더 nav·모바일 하단 탭)의 읽어 줄 이름. 한 화면 너비에서는 둘 중 하나만 보인다. */
 export const CONSUMER_MENU_LABEL = '소비자 메뉴';
 
-/** 신상 월드컵 메뉴 이름. 데스크톱 헤더(Nav Item)와 모바일 하단 탭(Tab Bar) 문구가 다르다. */
-export const WORLD_CUP_LABEL = { desktop: '신상 월드컵', mobile: '월드컵' } as const;
+/** 상품 월드컵 메뉴 이름. 데스크톱 헤더(Nav Item)와 모바일 하단 탭(Tab Bar) 문구가 다르다. */
+export const WORLD_CUP_LABEL = { desktop: '상품 월드컵', mobile: '월드컵' } as const;
 
 /**
  * 소비자 화면 본문 너비. 1440 기준 좌우 144px(내용 너비 1152), 모바일은 좌우 16px(랜딩과 같은 방식).

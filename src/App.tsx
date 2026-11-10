@@ -22,6 +22,8 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ConsumerHomeContainer } from './pages/shop/ConsumerHomeContainer';
 import { ProductDetailContainer } from './pages/shop/ProductDetailContainer';
 import { ShopContainer } from './pages/shop/ShopContainer';
+import { WorldCupListContainer } from './pages/worldcup/WorldCupListContainer';
+import { WorldCupPlayContainer } from './pages/worldcup/WorldCupPlayContainer';
 import { GuestOnlyGuard } from './routes/GuestOnlyGuard';
 import { JoinGuard } from './routes/JoinGuard';
 import { ROUTES } from './routes/paths';
@@ -95,6 +97,12 @@ export default function App({ devRoutes }: AppProps) {
       <Route element={<RoleGuard group="consumerShop" allowedRoles={SHOP_VIEWERS} />}>
         <Route path={ROUTES.shop.path} element={<ShopContainer />} />
         <Route path={ROUTES.shopProduct.path} element={<ProductDetailContainer />} />
+      </Route>
+
+      {/* 상품 월드컵(FR-043, ROC-271): 소비자 전용. 데이터는 목업 API로 받는다(ADR 2026-11-10-worldcup-mock-first). */}
+      <Route element={<RoleGuard group="consumerWorldCup" allowedRoles={CONSUMER_ONLY} />}>
+        <Route path={ROUTES.worldCup.path} element={<WorldCupListContainer />} />
+        <Route path={ROUTES.worldCupPlay.path} element={<WorldCupPlayContainer />} />
       </Route>
 
       <Route element={<RoleGuard group="business" allowedRoles={COMPANY_ONLY} />}>

@@ -139,10 +139,11 @@ function DesktopHeader({
               <NavItem to={ROUTES.shop.path} currentPath={currentPath} label="장보기" />
             </li>
             <li>
-              {/* 신상 월드컵은 이동할 화면이 아직 없어(화면 흐름도에 없음) 랜딩처럼 글자만 둔다. */}
-              <span className="block py-2 text-nav whitespace-nowrap text-sub">
-                {WORLD_CUP_LABEL.desktop}
-              </span>
+              <NavItem
+                to={ROUTES.worldCup.path}
+                currentPath={currentPath}
+                label={WORLD_CUP_LABEL.desktop}
+              />
             </li>
           </ul>
         </nav>

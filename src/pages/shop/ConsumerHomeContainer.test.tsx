@@ -14,7 +14,6 @@ import {
 } from '../../test/renderWithRoute';
 import type { CategoryItem } from '../biz/productCreateTypes';
 import { MIDDLE_CATEGORY_IDS, SHOP_CATEGORY_MOCKS } from './categoryMocks';
-import { WORLD_CUP_COMING_SOON_MESSAGE } from './homeMessages';
 import { homeProductsResponse } from './homeProductMocks';
 import { HOME_SECTION_DEFINITIONS, resolveHomeSectionTargets } from './homeSections';
 import { HOME_SECTION_MAX_AUTO_REFETCHES } from './homeSectionPlan';
@@ -155,31 +154,23 @@ describe('ConsumerHomeContainer(SCR-005) (ROC-191)', () => {
     expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/shop');
   });
 
-  it('ROC-191: 월드컵 참여하기를 누르면 준비 중 안내만 띄우고 이동하지 않는다', async () => {
+  it('ROC-271: 월드컵 참여하기를 누르면 상품 월드컵 목록으로 간다(상품 조회를 더 부르지 않는다)', async () => {
     renderHome();
 
     await screen.findByRole('region', { name: FIRST_TITLE });
     const callCount = server?.calls.length;
-    expect(screen.queryByText(WORLD_CUP_COMING_SOON_MESSAGE)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
+    const links = [
+      screen.getByRole('link', { name: '참여하기' }),
+      screen.getByRole('link', { name: '참여' }),
+    ];
+    for (const link of links) expect(link).toHaveAttribute('href', '/worldcup');
+    fireEvent.click(links[0]);
 
-    expect(screen.getByText(WORLD_CUP_COMING_SOON_MESSAGE)).toBeInTheDocument();
-    expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/home');
+    expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/worldcup');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '상품 월드컵' }),
+    ).toBeInTheDocument();
     expect(server?.calls).toHaveLength(callCount ?? -1);
-  });
-
-  it('ROC-191: 월드컵 안내는 잠시 뒤 사라진다', async () => {
-    renderHome();
-    await screen.findByRole('region', { name: FIRST_TITLE });
-    vi.useFakeTimers();
-
-    fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
-    expect(screen.getByText(WORLD_CUP_COMING_SOON_MESSAGE)).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-
-    expect(screen.queryByText(WORLD_CUP_COMING_SOON_MESSAGE)).not.toBeInTheDocument();
   });
 });
 
@@ -220,8 +211,7 @@ describe('홈 섹션의 무작위 분류 (ROC-192)', () => {
       HOME_CODES.frozenMeal,
     ]);
 
-    // 월드컵 안내를 열어 컨테이너를 다시 그리고, 상품 조회를 다시 받는다.
-    fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
+    // 상품 조회를 다시 받는다.
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ['products'] });
     });

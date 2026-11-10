@@ -1,12 +1,16 @@
 import { type ReactNode, useId } from 'react';
 import { cx } from '../ui/classNames';
 
-/** 안쪽 여백·간격 변형. default는 검색 결과 없음(97:307), compact는 마이페이지 주문 없음(108:1340). */
-type EmptyStateSpacing = 'default' | 'compact';
+/**
+ * 안쪽 여백·간격 변형. default는 검색 결과 없음(97:307), compact는 마이페이지 주문 없음(108:1340),
+ * snug는 상품 월드컵 참여할 월드컵 없음(173:1722).
+ */
+type EmptyStateSpacing = 'default' | 'compact' | 'snug';
 
 const SPACING_CLASS: Record<EmptyStateSpacing, string> = {
   default: 'gap-3 px-6 py-14',
   compact: 'gap-2.5 px-6 py-12',
+  snug: 'gap-2.5 px-6 py-14',
 };
 
 interface EmptyStateProps {
@@ -14,7 +18,7 @@ interface EmptyStateProps {
   description?: string;
   /** 제목 수준. 기본 2. 화면 제목(h1) 아래 구역 제목(h2) 밑에 놓일 때는 3을 넘긴다. */
   headingLevel?: 2 | 3;
-  /** 안쪽 여백·간격. 기본은 Figma 97:307 값(안쪽 24·56, 간격 12), compact는 안쪽 24·48, 간격 10(Figma 108:1340). */
+  /** 안쪽 여백·간격. 기본은 Figma 97:307 값(안쪽 24·56, 간격 12), compact는 안쪽 24·48, 간격 10(Figma 108:1340), snug는 안쪽 24·56, 간격 10(Figma 173:1722). */
   spacing?: EmptyStateSpacing;
   /** 설명 아래 바로가기·버튼. */
   children?: ReactNode;

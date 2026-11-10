@@ -13,16 +13,16 @@ const NAV_LINK = cx(
 
 /**
  * 비회원 공개 화면의 상단(랜딩 SCR-001, 개인정보 처리방침·이용약관 SCR-035·036).
- * 데스크톱은 신상 월드컵·기업용 서비스·로그인·시작하기, 모바일은 로고와 로그인만 둔다.
+ * 데스크톱은 상품 월드컵·기업용 서비스·로그인·시작하기, 모바일은 로고와 로그인만 둔다.
  */
 export function PublicHeader() {
   return (
     <header className={cx(PUBLIC_CONTAINER, 'flex items-center justify-between py-3.5 xl:py-4.5')}>
       <Logo variant="horizontal" className="h-7.5 w-27.5 xl:h-9 xl:w-33" />
       <nav aria-label="처음 화면 메뉴" className="flex items-center gap-6">
-        {/* 신상 월드컵은 이동할 화면이 정해지지 않아(화면 흐름도에 없음) 글자만 둔다. */}
+        {/* 상품 월드컵은 소비자 로그인 전용 화면이라 비회원 공개 화면에서는 링크로 두지 않고 글자만 둔다. */}
         <span className="hidden text-body-sm-strong whitespace-nowrap text-fg2 xl:inline">
-          신상 월드컵
+          상품 월드컵
         </span>
         <Link to={ROUTES.bizLogin.path} className={cx(NAV_LINK, 'hidden xl:inline')}>
           기업용 서비스

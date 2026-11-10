@@ -1,0 +1,68 @@
+import type { WorldCupCandidate, WorldCupSummary } from './worldCups';
+
+/*
+ * 상품 월드컵 목업 데이터(ADR 2026-11-10-worldcup-mock-first). worldCupMock.ts만 쓴다.
+ * 후보 상품 id는 목 값이라 실제 백엔드 상품 id와 다를 수 있다. 실제 API로 바꿀 때 서버가 주는 상품 id를 쓴다.
+ * 이미지는 Figma에서 이미지 자리라 비워 둔다.
+ */
+
+/** 목 월드컵의 후보 수. */
+export const MOCK_WORLD_CUP_SIZE = 8;
+
+function candidate(id: string, name: string, unitLabel: string, price: number): WorldCupCandidate {
+  return { id, name, price, unitLabel, imageUrl: '' };
+}
+
+/** 후보로 쓰는 상품 11개. 월드컵마다 이 중 다른 8개를 고른다. */
+export const MOCK_CANDIDATES: readonly WorldCupCandidate[] = [
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a06', '떡갈비 냉동 김밥', '230g', 3900),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a11', '참치마요 컵밥', '250g', 3300),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a12', '치즈 불닭 볶음밥', '210g×2', 5900),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a13', '새우 야채죽', '280g', 3500),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a02', '불향 마라 비빔면', '130g×4', 4900),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a03', '얼큰라면 멀티팩', '120g×5', 4480),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a07', '짜장 비빔면', '140g×4', 5280),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a09', '진한 사골곰탕면', '110g×4', 4980),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a01', '버터풍미 오징어채', '200g', 4900),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a05', '버터꿀 감자칩', '60g', 1700),
+  candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a04', '콜라향 제로 탄산수', '500ml', 1500),
+];
+
+export interface MockWorldCup {
+  summary: WorldCupSummary;
+  /** MOCK_CANDIDATES에서 고른 후보의 위치. */
+  candidateIndexes: readonly number[];
+}
+
+export const MOCK_WORLD_CUPS: readonly MockWorldCup[] = [
+  {
+    summary: {
+      id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a01',
+      title: '상품 월드컵 8강',
+      description: '여러 상품이 둘씩 맞붙어요.',
+      organizer: 'operator',
+      roundSize: MOCK_WORLD_CUP_SIZE,
+    },
+    candidateIndexes: [0, 4, 8, 10, 1, 5, 9, 6],
+  },
+  {
+    summary: {
+      id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a02',
+      title: '겨울 간식 8강',
+      description: '따끈한 간식 상품이 둘씩 맞붙어요.',
+      organizer: 'operator',
+      roundSize: MOCK_WORLD_CUP_SIZE,
+    },
+    candidateIndexes: [3, 7, 2, 9, 5, 1, 0, 8],
+  },
+  {
+    summary: {
+      id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a03',
+      title: '면 요리 8강',
+      description: '기업이 등록한 면 요리 상품이 둘씩 맞붙어요.',
+      organizer: 'company',
+      roundSize: MOCK_WORLD_CUP_SIZE,
+    },
+    candidateIndexes: [4, 5, 6, 7, 2, 1, 3, 0],
+  },
+];

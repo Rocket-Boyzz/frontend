@@ -169,11 +169,11 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(mobileLink.parentElement?.querySelector('p')).toHaveTextContent('01 / 01');
   });
 
-  it('월드컵 화면이 없으면 참여 버튼을 누를 수 없음으로 알린다', () => {
+  it('ROC-271: 월드컵 참여 버튼은 상품 월드컵 목록으로 가는 링크다', () => {
     renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 1)]} />);
 
     for (const name of ['참여', '참여하기']) {
-      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/worldcup');
     }
   });
 

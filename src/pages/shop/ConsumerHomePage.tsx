@@ -9,7 +9,8 @@ import {
   ProductCardSkeleton,
 } from '../../components/shop/ProductCard';
 import { shopCategoryPath } from '../../components/shop/productPaths';
-import { Button, buttonClassName, Icon, Skeleton, SkeletonGroup } from '../../components/ui';
+import { buttonClassName, Icon, Skeleton, SkeletonGroup } from '../../components/ui';
+import { ROUTES } from '../../routes/paths';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { HOME_SECTION_SIZE, type HomeSection } from './homeSections';
 
@@ -46,8 +47,6 @@ export interface ConsumerHomePageProps {
   /** 조회 실패. 있으면 오류 상태다(message가 없으면 기본 문구). 서버 오류의 message·requestId를 넘긴다. */
   error?: LoadError;
   onRetry?: () => void;
-  /** 신상 월드컵 참여. 월드컵 화면이 아직 없어 없으면 버튼을 aria-disabled(포커스는 남고 비활성 모양)로 둔다. */
-  onJoinWorldCup?: () => void;
 }
 
 function formatBannerIndex(value: number): string {
@@ -182,28 +181,30 @@ function ProductSection({ categoryId, title, subtitle, products }: HomeSection) 
   );
 }
 
-function WorldCupPromo({ onJoin }: { onJoin?: () => void }) {
-  // 월드컵 화면이 생기기 전에는 버튼 모양만 두고, 누를 수 없음을 화면 읽기 프로그램에 알린다.
-  const buttonProps = onJoin ? { onClick: onJoin } : { 'aria-disabled': true };
+/** 상품 월드컵 홍보 카드. 참여 버튼은 월드컵 목록(/worldcup, ROC-271)으로 이동하는 링크다. */
+function WorldCupPromo() {
   return (
     <section
-      aria-label="신상 월드컵"
+      aria-label="상품 월드컵"
       className="flex items-center gap-3 rounded-md bg-tint p-4 xl:gap-4 xl:px-7 xl:py-6"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
-        <p className="text-body-strong text-fg xl:hidden">신상 월드컵</p>
-        <p className="hidden text-h3 text-fg xl:block">나왔으면 좋겠는 신상 월드컵</p>
+        <p className="text-body-strong text-fg xl:hidden">상품 월드컵</p>
+        <p className="hidden text-h3 text-fg xl:block">상품 월드컵</p>
         <p className="text-caption text-sub xl:hidden">둘 중 더 나왔으면 하는 상품 고르기</p>
         <p className="hidden text-body-sm text-fg2 xl:block">
-          상품이 둘씩 맞붙어요. 고르는 순간이 선호 데이터가 돼요.
+          상품이 둘씩 맞붙어요. 내 취향 1등을 골라 보세요.
         </p>
       </div>
-      <Button size="sm" className="xl:hidden" {...buttonProps}>
+      <Link
+        to={ROUTES.worldCup.path}
+        className={buttonClassName({ size: 'sm', className: 'xl:hidden' })}
+      >
         참여
-      </Button>
-      <Button className="max-xl:hidden" {...buttonProps}>
+      </Link>
+      <Link to={ROUTES.worldCup.path} className={buttonClassName({ className: 'max-xl:hidden' })}>
         참여하기
-      </Button>
+      </Link>
     </section>
   );
 }
@@ -300,7 +301,6 @@ export function ConsumerHomePage({
   isLoading = false,
   error,
   onRetry,
-  onJoinWorldCup,
 }: ConsumerHomePageProps) {
   // 아직 받지 못한 섹션이 있으면 비었다고 단정하지 않는다(그 섹션은 자리표시로 남는다).
   const isEmpty = sections.every((section) => !section.isLoading && section.products.length === 0);
@@ -331,7 +331,7 @@ export function ConsumerHomePage({
             <ProductSection key={section.categoryId} {...section} />
           ) : null;
         })}
-        <WorldCupPromo onJoin={onJoinWorldCup} />
+        <WorldCupPromo />
       </>
     );
   }
