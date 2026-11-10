@@ -6,6 +6,7 @@ import { ApiError } from '../../api/apiError';
 import { serveDashboardMetrics } from '../../test/dashboardMetricsApi';
 import { createTestQueryClient } from '../../test/renderWithRoute';
 import { MOCK_COMPANY_PRODUCTS, MOCK_HELD_PRODUCT } from '../dashboard/dashboardMocks';
+import { createMockInsightHistoryApi, createMockInsightRecords } from './insightMocks';
 import { InsightsContainer } from './InsightsContainer';
 import {
   AI_JOB_POLL_INTERVAL_MS,
@@ -58,11 +59,15 @@ function failingApi(): InsightJobApi & { submit: ReturnType<typeof vi.fn> } {
   };
 }
 
-function renderAt(productId: string, insightApi: InsightJobApi) {
+function renderAt(
+  productId: string,
+  insightApi: InsightJobApi,
+  insightHistoryApi?: Parameters<typeof InsightsContainer>[0]['insightHistoryApi'],
+) {
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
       <MemoryRouter initialEntries={[`/biz/admin?tab=insights&product=${productId}`]}>
-        <InsightsContainer insightApi={insightApi} />
+        <InsightsContainer insightApi={insightApi} insightHistoryApi={insightHistoryApi} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -206,5 +211,28 @@ describe('ROC-64 실패하면 같은 상품·기간의 다시 시도를 30초 �
     await waitFor(() =>
       expect(currentPanel().getByRole('button', { name: '다시 만들기' })).toBeEnabled(),
     );
+  });
+
+  it('지난 리포트가 있는 상품에서 실패하면 머리의 새로 만들기도 30초 막히고, 풀리면 같이 켜진다', async () => {
+    const api = failingApi();
+    // 서버 시계가 하루 뒤라 오늘 만든 기록이 없어 새로 만들기가 켜져 있다.
+    const records = createMockInsightRecords({ now: () => new Date('2026-10-27T03:00:00Z') });
+    renderAt(MOCK_COMPANY_PRODUCTS[0].id, api, createMockInsightHistoryApi({ records }));
+    const create = async () => (await panel()).findByRole('button', { name: '새로 만들기' });
+    const button = await create();
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await advance(AI_JOB_POLL_INTERVAL_MS);
+    await findFailureAlert();
+
+    const newReport = currentPanel().getByRole('button', { name: '새로 만들기' });
+    expect(newReport).toBeDisabled();
+    expect(newReport).toHaveAccessibleDescription(/잠시 후 다시 시도해 주세요\.$/);
+    expect(retryButtons()[0]).toBeDisabled();
+    expect(currentPanel().getAllByText(new RegExp(WAIT_SENTENCE))).toHaveLength(1);
+
+    await advance(INSIGHT_RETRY_WAIT_MS);
+    expect(currentPanel().getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+    expect(retryButtons()[0]).toBeEnabled();
   });
 });

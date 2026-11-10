@@ -14,6 +14,7 @@ import {
   ReportHead,
 } from './InsightReport';
 import type { InsightPanelState } from './insightTypes';
+import { useRetryWaitLink } from './useRetryWaitLink';
 import { type InsightView, insightViewOf } from './insightView';
 
 /*
@@ -62,8 +63,8 @@ export interface InsightReportPanelProps {
   /** 기록 고르기의 "· 오늘" 표시 기준 시각(테스트·상태 미리보기). 버튼 잠금에는 쓰지 않는다. */
   now?: Date;
   /**
-   * 실패한 지 30초가 안 돼 실패 안내의 다시 시도를 막는 중인지(ROC-64). 하루 한 번 제한이 먼저다.
-   * 표본 부족의 다시 만들기·머리의 새로 만들기·예산 상한 안내는 대상이 아니다.
+   * 실패한 지 30초가 안 돼 그 상품·기간의 생성 버튼(실패 안내의 다시 시도, 지난 리포트 머리의 새로 만들기)을 막는 중인지(ROC-64).
+   * 하루 한 번 제한이 먼저다. 표본 부족의 다시 만들기·예산 상한 안내는 대상이 아니다.
    */
   isRetryWaiting?: boolean;
 }
@@ -257,6 +258,7 @@ function DetailErrorPanel({
   failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'lead'>;
 }) {
   const titleId = useId();
+  const retryWait = useRetryWaitLink(failure, history?.canCreateToday ?? true);
   const selected = history?.items.find((item) => item.id === history.selectedId);
   return (
     <section
@@ -269,10 +271,11 @@ function DetailErrorPanel({
         now={now}
         onCreate={onCreate}
         traceId={selected?.traceId}
+        {...retryWait.head}
       />
-      {failure && (
+      {retryWait.failure && (
         // 고른 기록의 결과를 못 불러와 아래에 지난 리포트가 없다.
-        <FailureBlock lead="newReport" failure={failure} history={history} />
+        <FailureBlock lead="newReport" failure={retryWait.failure} history={history} />
       )}
       <div className="px-4 pt-1 pb-4 xl:px-6">
         <Notice
