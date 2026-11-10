@@ -7,6 +7,7 @@ import {
   getCategories,
 } from '../../api/categories';
 import { ideaAnalysisApi as defaultIdeaAnalysisApi } from '../../api/ideaAnalyses';
+import { introDraftApi as defaultIntroDraftApi } from '../../api/introDrafts';
 import { createProductDraft, saveProductRevision } from '../../api/productDrafts';
 import { createSubmitAttempts } from '../../api/productSubmitAttempts';
 import { uploadProductImage } from '../../api/productImages';
@@ -43,6 +44,7 @@ import { DRAFT_NOT_FOUND_CODE, toSaveFailure } from './productDraftErrors';
 import { clearProductDraft, loadProductDraft, saveProductDraft } from './productDraftStorage';
 import { toSubmitFailure } from './productSubmitErrors';
 import { type IdeaAnalysisApi, type IdeaAnalysisState, useIdeaAnalysis } from './useIdeaAnalysis';
+import type { IntroDraftApi } from './useIntroDraft';
 import { usePriceReference } from './usePriceReference';
 import { useProductImageUpload } from './useProductImageUpload';
 
@@ -78,6 +80,8 @@ function toIdeaInputAnalysis(state: IdeaAnalysisState): IdeaInputAnalysis {
 export interface ProductCreateContainerProps {
   /** 1차 분석 접수·작업 조회. 기본은 실제 API(src/api/ideaAnalyses.ts)다. 테스트·미리보기만 바꿔 넣는다. */
   ideaAnalysisApi?: IdeaAnalysisApi;
+  /** 설명 초안 접수·작업 조회. 기본은 실제 API(api/introDrafts.ts). 테스트만 바꿔 넣는다. */
+  introDraftApi?: IntroDraftApi;
 }
 
 /**
@@ -95,7 +99,10 @@ export interface ProductCreateContainerProps {
  *   Idempotency-Key는 시도마다 새로 만들고 서버 처리 여부를 모를 때(연결 실패·5xx 등)만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
  * - 임시 저장은 브라우저(naeil.biz.productDraft)에만 두고, 바로 만들기를 열 때 채운다(탭 전환 자동 보관이 있으면 그것이 먼저).
  */
-export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContainerProps) {
+export function ProductCreateContainer({
+  ideaAnalysisApi,
+  introDraftApi,
+}: ProductCreateContainerProps) {
   const analysis = useIdeaAnalysis(ideaAnalysisApi ?? defaultIdeaAnalysisApi);
   const [route, setRoute] = useState<CreateRoute>('idea');
   const [ideaStage, setIdeaStage] = useState<IdeaStage>('input');
@@ -382,6 +389,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
       onRequestPreview={handleRequestPreview}
       onSubmit={handleSubmit}
       onSaveDraft={(values) => saveProductDraft(values)}
+      introDraftApi={introDraftApi ?? defaultIntroDraftApi}
       onNewProduct={handleNewProduct}
       image={image.state}
       onSelectImage={(file) => void image.select(file)}
