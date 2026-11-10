@@ -3,9 +3,10 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { renderInRouter } from '../test/renderInRouter';
 import { PRODUCT_CREATE_MESSAGES } from '../pages/biz/productCreateForm';
-import type { ProductCreateFieldName } from '../pages/biz/productCreateForm';
 import { ProductCreatePage } from '../pages/biz/ProductCreatePage';
 import type { CategoryItem, ProductImageState } from '../pages/biz/productCreateTypes';
+
+type ProductCreateFieldName = keyof typeof PRODUCT_CREATE_MESSAGES;
 
 const feature = await loadFeature('./product-register.feature');
 
