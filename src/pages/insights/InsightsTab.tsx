@@ -43,11 +43,13 @@ export interface InsightsTabProps {
    * 없으면(연결 전) 작업 상태만 그린다.
    */
   history?: HistoryForPanel & {
+    /** 서버가 정한 오늘 생성 가능 여부(ROC-222). 아직 모르거나 목록을 못 불러왔으면 true */
+    canCreateToday: boolean;
     select: (insightId: string) => void;
     reload: () => void;
     retrySelected: () => void;
   };
-  /** 오늘 판단 기준 시각(하루 한 번 만들기). 테스트·상태 미리보기가 넘기고, 없으면 지금 시각이다. */
+  /** 기록 고르기의 "· 오늘" 표시 기준 시각. 테스트·상태 미리보기가 넘기고, 없으면 지금 시각이다. 하루 한 번 만들기 잠금에는 쓰지 않는다(서버 응답, ROC-222). */
   now?: Date;
 }
 
@@ -139,6 +141,7 @@ function InsightsBody({
             items: history.items,
             selectedId: history.selectedId,
             onSelect: history.select,
+            canCreateToday: history.canCreateToday,
           }
         }
         onReloadHistory={history?.reload}

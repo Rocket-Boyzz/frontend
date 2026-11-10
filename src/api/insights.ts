@@ -156,7 +156,7 @@ function parseHistoryList(data: unknown, status: number): InsightHistoryList {
   const list: InsightHistoryList = {
     // 읽을 수 없는 기록은 고를 수도 불러올 수도 없어 건너뛴다.
     items: data.items.flatMap((item) => parseHistoryItem(item) ?? []),
-    // 버튼 상태는 ROC-222가 서버 값으로 바꾼다. 값이 없으면 막지 않는 쪽으로 읽는다.
+    // 새로 만들기 버튼 상태는 이 값만 따른다(ROC-222). 값이 없으면 막지 않는 쪽으로 읽는다(서버가 같은 날 결과를 다시 써서 중복 생성되지 않는다).
     canCreateToday: data.canCreateToday !== false,
   };
   const regenerableAt = optionalString(data.regenerableAt);

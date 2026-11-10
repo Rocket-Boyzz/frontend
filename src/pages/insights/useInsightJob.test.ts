@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
-import type { InsightJob } from './insightTypes';
+import type { AiJobAccepted, InsightJob } from './insightTypes';
 import { insightViewOf } from './insightView';
 import {
   AI_JOB_POLL_INTERVAL_MS,
@@ -406,5 +406,69 @@ describe('ROC-62 리뷰 반영: 늦게 온 응답은 onCompleted를 부르지 �
     await act(async () => resolveJob({ jobId: 'job-1', status: 'COMPLETED', result }));
 
     expect(onCompleted).not.toHaveBeenCalled();
+  });
+});
+
+describe('ROC-222 접수 응답을 받자마자 알린다(같은 날 재요청의 202 COMPLETED를 바로 잠그려고)', () => {
+  it('접수 응답을 받으면 작업 조회 결과를 기다리지 않고 onAccepted로 알린다', async () => {
+    const api = fakeApi([
+      { status: 'COMPLETED', traceId: 'run-1', result: {} as InsightJob['result'] },
+    ]);
+    const accepted = {
+      jobId: 'job-1',
+      type: 'insight' as const,
+      status: 'COMPLETED' as const,
+      statusUrl: '',
+      regenerableAt: '2026-10-26T15:00:00Z',
+    };
+    api.submit = vi.fn(async () => accepted);
+    // 알리는 시점에 작업 조회는 아직 시작되지 않았다.
+    const calledGetJobs: number[] = [];
+    const onAccepted = vi.fn(() => calledGetJobs.push(api.getJob.mock.calls.length));
+    const { result } = renderHook(() => useInsightJob(api, 'p1', ALL, undefined, onAccepted));
+
+    await startJob(result.current);
+
+    expect(onAccepted).toHaveBeenCalledOnce();
+    expect(onAccepted).toHaveBeenCalledWith({ productId: 'p1', period: ALL }, accepted);
+    expect(calledGetJobs).toEqual([0]);
+  });
+
+  it('새로 만드는 접수(CREATED)도 알리고, 접수가 거절되면 알리지 않는다', async () => {
+    const api = fakeApi([RUNNING]);
+    const onAccepted = vi.fn();
+    const { result } = renderHook(() => useInsightJob(api, 'p1', ALL, undefined, onAccepted));
+    await startJob(result.current);
+    expect(onAccepted).toHaveBeenCalledWith(
+      { productId: 'p1', period: ALL },
+      expect.objectContaining({ jobId: 'job-1', status: 'CREATED' }),
+    );
+
+    const rejected = fakeApi([RUNNING]);
+    rejected.submit = vi.fn(async () => {
+      throw new ApiError({ status: 503, code: 'AI_BUDGET_EXCEEDED', message: '한도' });
+    });
+    const onRejectedAccepted = vi.fn();
+    const { result: second } = renderHook(() =>
+      useInsightJob(rejected, 'p1', ALL, undefined, onRejectedAccepted),
+    );
+    await startJob(second.current);
+    expect(onRejectedAccepted).not.toHaveBeenCalled();
+  });
+
+  it('화면을 떠난 뒤에 온 접수 응답은 알리지 않는다', async () => {
+    let resolveSubmit: (value: Awaited<ReturnType<InsightJobApi['submit']>>) => void = () => {};
+    const api = fakeApi([RUNNING]);
+    api.submit = vi.fn(() => new Promise<AiJobAccepted>((resolve) => (resolveSubmit = resolve)));
+    const onAccepted = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useInsightJob(api, 'p1', ALL, undefined, onAccepted),
+    );
+    await startJob(result.current);
+    unmount();
+    await act(async () => {
+      resolveSubmit({ jobId: 'job-1', type: 'insight', status: 'COMPLETED', statusUrl: '' });
+    });
+    expect(onAccepted).not.toHaveBeenCalled();
   });
 });

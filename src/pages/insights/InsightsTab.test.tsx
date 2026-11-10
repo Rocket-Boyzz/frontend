@@ -211,6 +211,7 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
     const history = {
       items: MOCK_INSIGHT_HISTORY,
       selectedId: MOCK_INSIGHT_HISTORY[0].id,
+      canCreateToday: true,
       select: vi.fn(),
       reload: vi.fn(),
       retrySelected: vi.fn(),
@@ -223,6 +224,8 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
         history: {
           ...history,
           select,
+          // 서버가 오늘은 더 만들 수 없다고 한 경우(ROC-222)
+          canCreateToday: false,
           status: 'ready',
           selected: { status: 'ready', result: MOCK_INSIGHT_RESULT },
         },

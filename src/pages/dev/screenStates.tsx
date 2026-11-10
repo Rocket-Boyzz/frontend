@@ -2012,6 +2012,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         history: {
           status: 'loading',
           items: [],
+          canCreateToday: true,
           select: noop,
           reload: noop,
           retrySelected: noop,

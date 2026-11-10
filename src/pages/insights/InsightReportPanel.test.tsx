@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
@@ -395,7 +395,12 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       const onSelect = vi.fn();
       const { panel } = renderPanel(COMPLETED, {
         now: NOW,
-        history: { items: MOCK_INSIGHT_HISTORY, selectedId: MOCK_INSIGHT_HISTORY[0].id, onSelect },
+        history: {
+          items: MOCK_INSIGHT_HISTORY,
+          selectedId: MOCK_INSIGHT_HISTORY[0].id,
+          onSelect,
+          canCreateToday: true,
+        },
       });
       const select = panel.getByLabelText<HTMLSelectElement>('생성 기록');
       expect(select.value).toBe(MOCK_INSIGHT_HISTORY[0].id);
@@ -408,13 +413,14 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(onSelect).toHaveBeenCalledWith(MOCK_INSIGHT_HISTORY[2].id);
     });
 
-    it('오늘(한국 시간) 만든 기록이 있으면 어느 기록을 보든 새로 만들기를 막고 자정 안내를 보인다', () => {
+    it('ROC-222 서버가 오늘은 더 만들 수 없다(canCreateToday false)고 하면 어느 기록을 보든 새로 만들기를 막고 자정 안내를 보인다', () => {
       const { onCreate, panel } = renderPanel(COMPLETED, {
         now: NOW,
         history: {
           items: MOCK_INSIGHT_HISTORY,
           selectedId: MOCK_INSIGHT_HISTORY[2].id,
           onSelect: () => {},
+          canCreateToday: false,
         },
       });
       const button = panel.getByRole('button', { name: '새로 만들기' });
@@ -426,13 +432,14 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(onCreate).not.toHaveBeenCalled();
     });
 
-    it('지난 기록만 있으면 새로 만들기를 누를 수 있고 하루 한 번 안내를 보인다(Figma 517:5036)', () => {
+    it('서버가 만들 수 있다(canCreateToday true)고 하면 새로 만들기를 누를 수 있고 하루 한 번 안내를 보인다(Figma 517:5036)', () => {
       const { onCreate, panel } = renderPanel(COMPLETED, {
         now: NOW,
         history: {
           items: MOCK_INSIGHT_PAST_HISTORY,
           selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
           onSelect: () => {},
+          canCreateToday: true,
         },
       });
       const button = panel.getByRole('button', { name: '새로 만들기' });
@@ -449,18 +456,61 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       ).toEqual(['2026-10-25 10:40 생성', '2026-10-24 14:05 생성']);
     });
 
-    it('한국 시간 자정이 지나면 전날 만든 기록은 오늘이 아니다', () => {
-      // 2026-10-26 15:00Z = 10-27 00:00 KST
+    it('ROC-222 기록 날짜가 브라우저 시각의 오늘이어도 서버가 만들 수 있다고 하면 버튼은 켜져 있다("· 오늘"은 표시일 뿐)', () => {
       const { panel } = renderPanel(COMPLETED, {
-        now: new Date('2026-10-26T15:00:00Z'),
+        now: NOW,
         history: {
           items: MOCK_INSIGHT_HISTORY,
           selectedId: MOCK_INSIGHT_HISTORY[0].id,
           onSelect: () => {},
+          canCreateToday: true,
         },
       });
       expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
-      expect(panel.getByRole('option', { name: '2026-10-26 09:12 생성' })).toBeInTheDocument();
+      expect(
+        panel.getByRole('option', { name: '2026-10-26 09:12 생성 · 오늘' }),
+      ).toBeInTheDocument();
+    });
+
+    it('ROC-222 지난 기록뿐이어도 서버가 오늘은 더 만들 수 없다고 하면 버튼은 꺼져 있다', () => {
+      const { panel } = renderPanel(COMPLETED, {
+        now: NOW,
+        history: {
+          items: MOCK_INSIGHT_PAST_HISTORY,
+          selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
+          onSelect: () => {},
+          canCreateToday: false,
+        },
+      });
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+    });
+
+    it('ROC-222 기록 없이 요청 전인데 서버가 오늘은 더 만들 수 없다고 하면 리포트 만들기를 막고 자정 안내를 보인다', () => {
+      const { onCreate, panel } = renderPanel(
+        { kind: 'idle' },
+        { history: { items: [], onSelect: () => {}, canCreateToday: false } },
+      );
+      const button = panel.getByRole('button', { name: '리포트 만들기' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(
+        '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.',
+      );
+      fireEvent.click(button);
+      expect(onCreate).not.toHaveBeenCalled();
+    });
+
+    it('ROC-222 기록 없는 실패 화면의 다시 시도도 서버가 막으면 함께 막는다', () => {
+      const { onRetry, panel } = renderPanel(
+        { kind: 'job', job: { jobId: 'job-1', status: 'FAILED', error: MOCK_VALIDATION_FAILED } },
+        { history: { items: [], onSelect: () => {}, canCreateToday: false } },
+      );
+      const retries = panel.getAllByRole('button', { name: '다시 시도' });
+      expect(retries).toHaveLength(2);
+      for (const retry of retries) {
+        expect(retry).toBeDisabled();
+        fireEvent.click(retry);
+      }
+      expect(onRetry).not.toHaveBeenCalled();
     });
 
     it('고른 기록의 결과만 못 불러오면 기록 고르기·새로 만들기는 두고 리포트 자리에 오류와 다시 시도를 보인다', () => {
@@ -478,6 +528,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
             items: MOCK_INSIGHT_PAST_HISTORY,
             selectedId: MOCK_INSIGHT_PAST_HISTORY[1].id,
             onSelect,
+            canCreateToday: true,
           },
         },
       );
@@ -494,24 +545,35 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(onSelect).toHaveBeenCalledWith(MOCK_INSIGHT_PAST_HISTORY[0].id);
     });
 
-    it('한국 시간 자정이 지나면 다시 그리지 않아도 새로 만들기가 풀린다', () => {
+    it('ROC-222 PC 시계가 하루 앞서거나 뒤처져도, 시간이 흘러 자정을 지나도 버튼은 서버 값(canCreateToday)만 따른다', () => {
       vi.useFakeTimers();
       try {
-        // 2026-10-26 23:59:30 KST
-        vi.setSystemTime(new Date('2026-10-26T14:59:30Z'));
-        const { panel } = renderPanel(COMPLETED, {
-          history: {
-            items: MOCK_INSIGHT_HISTORY,
-            selectedId: MOCK_INSIGHT_HISTORY[0].id,
-            onSelect: () => {},
-          },
+        const history = (canCreateToday: boolean) => ({
+          items: MOCK_INSIGHT_HISTORY,
+          selectedId: MOCK_INSIGHT_HISTORY[0].id,
+          onSelect: () => {},
+          canCreateToday,
         });
-        expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
-        act(() => {
-          vi.advanceTimersByTime(31_000);
-        });
-        expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
-        expect(panel.getByRole('option', { name: '2026-10-26 09:12 생성' })).toBeInTheDocument();
+        // 오늘 기록(2026-10-26 09:12 KST)이 있는 날의 하루 뒤·하루 앞·자정 직전의 PC 시계
+        for (const clock of [
+          '2026-10-27T03:00:00Z',
+          '2026-10-25T03:00:00Z',
+          '2026-10-26T14:59:30Z',
+        ]) {
+          vi.setSystemTime(new Date(clock));
+          const locked = renderPanel(COMPLETED, { history: history(false) });
+          expect(locked.panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+          // 자정을 지나도 서버가 풀어 주기 전에는 풀리지 않는다.
+          act(() => {
+            vi.advanceTimersByTime(31_000);
+          });
+          expect(locked.panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+          cleanup();
+
+          const open = renderPanel(COMPLETED, { history: history(true) });
+          expect(open.panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+          cleanup();
+        }
       } finally {
         vi.useRealTimers();
       }
@@ -551,6 +613,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       items: MOCK_INSIGHT_PAST_HISTORY,
       selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
       onSelect: () => {},
+      canCreateToday: true,
     };
     const failure = {
       kind: 'job' as const,
@@ -621,13 +684,14 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
     });
 
-    it('오늘 만든 기록이 이미 있으면 새로 만들기와 같이 다시 시도도 막는다(하루 한 번 규칙 그대로)', () => {
+    it('서버가 오늘은 더 만들 수 없다고 하면 새로 만들기와 같이 다시 시도도 막는다(하루 한 번 규칙 그대로, ROC-222)', () => {
       const { onRetry, panel } = renderPanel(withFailure(failure), {
         now: NOW,
         history: {
           items: MOCK_INSIGHT_HISTORY,
           selectedId: MOCK_INSIGHT_HISTORY[0].id,
           onSelect: () => {},
+          canCreateToday: false,
         },
       });
       expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();

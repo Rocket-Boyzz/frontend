@@ -131,7 +131,7 @@ export interface InsightJob {
   error?: AiError;
   /** 완료한 인사이트에만. backend가 완료를 처음 본 시각(ISO UTC). 기록의 generatedAt과 같다. */
   generatedAt?: string;
-  /** 완료한 인사이트에만. 새로 만들 수 있는 시각(접수일 다음 KST 자정, ISO UTC). 버튼 상태는 ROC-222가 서버 기준으로 바꾼다. */
+  /** 완료한 인사이트에만. 새로 만들 수 있는 시각(접수일 다음 KST 자정, ISO UTC). 새로 만들기 잠금은 이 값이 아니라 생성 기록 목록의 canCreateToday를 따른다(ROC-222). */
   regenerableAt?: string;
   /** 완료한 인사이트가 DB에 저장됐을 때만. 생성 기록 목록·상세의 id와 같다. */
   insightId?: string;
@@ -187,13 +187,13 @@ export interface InsightHistoryItem {
 }
 
 /**
- * 생성 기록 목록 응답. 오늘 생성 가능 여부는 서버가 정한다.
- * 버튼 상태를 이 값으로 바꾸는 일은 ROC-222다. 이번에는 받아 두기만 한다.
+ * 생성 기록 목록 응답. 오늘 생성 가능 여부는 서버가 정한다. 새로 만들기 버튼은 canCreateToday만 따르고(ROC-222),
+ * 브라우저 시각으로 오늘 만든 기록이 있는지 따지지 않는다.
  */
 export interface InsightHistoryList {
   items: InsightHistoryItem[];
   /** 오늘(KST) 이 기간으로 만든 리포트가 없으면 true */
   canCreateToday: boolean;
-  /** canCreateToday가 false일 때만. 새로 만들 수 있는 시각(다음 KST 자정, ISO UTC) */
+  /** canCreateToday가 false일 때만. 새로 만들 수 있는 시각(다음 KST 자정, ISO UTC). 화면은 이 시각이 되면 목록을 다시 불러와 서버가 판단하게 한다. */
   regenerableAt?: string;
 }
