@@ -19,6 +19,20 @@ describe('화면 상태 미리보기 목록', () => {
     },
   );
 
+  it('ROC-247 admin-review-detail 상태는 테스트 가격 줄에 판매 가격만 보인다(Figma 143:221)', () => {
+    const state = SCREEN_STATES.find((item) => item.id === 'admin-review-detail');
+    expect(state?.figmaNodes).toEqual(['143:166']);
+    renderInRouter(<>{state?.render()}</>);
+    const row = screen.getByText('테스트 가격').closest('div') as HTMLElement;
+    expect(within(row).getByRole('definition').textContent).toBe('3,900원');
+    expect(row).not.toHaveTextContent(/중앙값|25~75|%|가격 참고/);
+  });
+
+  it('ROC-247 운영자 심사 상세에는 가격 참고 상태 미리보기가 없다', () => {
+    const ids = SCREEN_STATES.filter((item) => item.screenId === 'SCR-026').map((item) => item.id);
+    expect(ids.filter((id) => id.includes('price'))).toEqual([]);
+  });
+
   it('ROC-181 biz-dashboard-no-data-in-period 상태는 고른 기간 반응 없음 안내를 그린다', () => {
     const state = SCREEN_STATES.find((item) => item.id === 'biz-dashboard-no-data-in-period');
     expect(state?.figmaNodes).toEqual(['399:4055']);
