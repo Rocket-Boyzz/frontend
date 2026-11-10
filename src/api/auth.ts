@@ -74,6 +74,20 @@ export interface CompanySignupRequest {
   passwordConfirm: string;
 }
 
+/** 번호 확인 요청. 가입 요청과 같은 규칙으로 회사명·사업자등록번호를 본다. */
+export interface CompanyBizNoCheckRequest {
+  name: string;
+  /** 숫자 10자리. 하이픈은 서버가 지우지만 화면에서 지워 보낸다. */
+  bizRegNo: string;
+}
+
+/** 가입할 수 있는 번호일 때의 응답. 가입 불가는 오류로 거부하므로 available은 언제나 true다. */
+export interface CompanyBizNoCheckResponse {
+  available: true;
+  /** 가린 사업자등록번호(예: 123-45-*****). */
+  bizRegNo: string;
+}
+
 export interface CompanyAuthResponse {
   accessToken: string;
   tokenType: TokenType;
@@ -146,6 +160,23 @@ export function signupCompany(body: CompanySignupRequest): Promise<CompanyAuthRe
   return postJson('/companies', body, (data, status) =>
     readTokenResponse<'company', CompanySummary>(data, status, 'company'),
   );
+}
+
+function parseBizNoCheckResponse(data: unknown, status: number): CompanyBizNoCheckResponse {
+  if (!isRecord(data) || data.available !== true || !isNonEmptyString(data.bizRegNo)) {
+    throw unexpectedResponseError(status);
+  }
+  return { available: true, bizRegNo: data.bizRegNo };
+}
+
+/**
+ * 기업 가입 1단계 번호 확인(POST /companies/bizno-check). 가입할 수 있는 번호면 200, 아니면 가입 API와 같은 오류 코드로 거부한다.
+ * 이미 가입된 번호는 409 BIZ_REG_NO_TAKEN이다.
+ */
+export function checkCompanyBizNo(
+  body: CompanyBizNoCheckRequest,
+): Promise<CompanyBizNoCheckResponse> {
+  return postJson('/companies/bizno-check', body, parseBizNoCheckResponse);
 }
 
 export function loginCompany(body: LoginRequest): Promise<CompanyAuthResponse> {

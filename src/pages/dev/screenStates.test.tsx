@@ -19,6 +19,20 @@ describe('화면 상태 미리보기 목록', () => {
     },
   );
 
+  it('ROC-247 admin-review-detail 상태는 테스트 가격 줄에 판매 가격만 보인다(Figma 143:221)', () => {
+    const state = SCREEN_STATES.find((item) => item.id === 'admin-review-detail');
+    expect(state?.figmaNodes).toEqual(['143:166']);
+    renderInRouter(<>{state?.render()}</>);
+    const row = screen.getByText('테스트 가격').closest('div') as HTMLElement;
+    expect(within(row).getByRole('definition').textContent).toBe('3,900원');
+    expect(row).not.toHaveTextContent(/중앙값|25~75|%|가격 참고/);
+  });
+
+  it('ROC-247 운영자 심사 상세에는 가격 참고 상태 미리보기가 없다', () => {
+    const ids = SCREEN_STATES.filter((item) => item.screenId === 'SCR-026').map((item) => item.id);
+    expect(ids.filter((id) => id.includes('price'))).toEqual([]);
+  });
+
   it('ROC-181 biz-dashboard-no-data-in-period 상태는 고른 기간 반응 없음 안내를 그린다', () => {
     const state = SCREEN_STATES.find((item) => item.id === 'biz-dashboard-no-data-in-period');
     expect(state?.figmaNodes).toEqual(['399:4055']);
@@ -45,6 +59,16 @@ describe('화면 상태 미리보기 목록', () => {
     expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다시 만들기' })).toBeEnabled();
+  });
+
+  it('ROC-64 biz-insights-failed-retry-wait 상태는 다시 시도를 막고 "잠시 후 다시 시도해 주세요."를 한 번만 보인다', () => {
+    const state = SCREEN_STATES.find((item) => item.id === 'biz-insights-failed-retry-wait');
+    renderInRouter(<>{state?.render()}</>);
+    const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+    expect(panel.getAllByText(/잠시 후 다시 시도해 주세요\./)).toHaveLength(1);
+    for (const retry of panel.getAllByRole('button', { name: '다시 시도' })) {
+      expect(retry).toBeDisabled();
+    }
   });
 
   it('ROC-63 biz-insights-history-failed 상태는 지난 리포트·기록 고르기를 두고 머리 아래에 실패 안내를 그린다', () => {

@@ -14,6 +14,7 @@ import type {
   ServerJudgement,
 } from '../dashboard/dashboardTypes';
 import { InsightHero } from './InsightHero';
+import { conclusionOf } from './insightContent';
 import { InsightReportPanel } from './InsightReportPanel';
 import type { InsightPanelState } from './insightTypes';
 import { type HistoryForPanel, insightViewOf, resolveInsightPanelState } from './insightView';
@@ -38,6 +39,8 @@ export interface InsightsTabProps {
   insight: InsightPanelState;
   onCreateInsight: () => void;
   onRetryInsight: () => void;
+  /** 실패한 지 30초가 안 돼 생성 버튼(다시 시도·지난 리포트 머리의 새로 만들기)을 막는 중(ROC-64) */
+  isRetryWaiting?: boolean;
   /**
    * 고른 상품·기간의 생성 기록(ROC-229, useInsightHistory). 요청 전이면 최신 기록의 결과를 보인다.
    * 없으면(연결 전) 작업 상태만 그린다.
@@ -117,9 +120,13 @@ function InsightsBody({
   insight,
   onCreateInsight,
   onRetryInsight,
+  isRetryWaiting,
   history,
   now,
-}: Pick<InsightsTabProps, 'insight' | 'onCreateInsight' | 'onRetryInsight' | 'history' | 'now'> & {
+}: Pick<
+  InsightsTabProps,
+  'insight' | 'onCreateInsight' | 'onRetryInsight' | 'isRetryWaiting' | 'history' | 'now'
+> & {
   metrics: ProductMetrics;
   judgements: readonly ServerJudgement[];
   testPrice: number;
@@ -131,7 +138,7 @@ function InsightsBody({
   return (
     <>
       {view.kind === 'report' && (
-        <InsightHero conclusion={view.result.insight.conclusion} metrics={metrics} />
+        <InsightHero conclusion={conclusionOf(view.result)} metrics={metrics} />
       )}
       {showsJudgements && <JudgementCards judgements={judgements} />}
       <InsightReportPanel
@@ -151,6 +158,7 @@ function InsightsBody({
         metrics={metrics}
         onCreate={onCreateInsight}
         onRetry={onRetryInsight}
+        isRetryWaiting={isRetryWaiting}
         hasJudgements={showsJudgements}
         hasCollectedData={hasData}
         // 고유 조회자 0명은 소표본이 아니라 데이터 없음이다(hasCollectedData가 먼저).

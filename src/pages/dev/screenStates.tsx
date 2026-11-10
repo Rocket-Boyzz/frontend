@@ -23,7 +23,6 @@ import {
   MOCK_REVIEW_DETAILS,
   MOCK_REVIEW_LIST,
   mockReviewCategoryPath,
-  mockReviewPriceStats,
 } from '../admin/reviewMocks';
 import { BizAdminPage } from '../biz/BizAdminPage';
 import { bizAdminTabPath } from '../biz/bizAdminTabs';
@@ -67,7 +66,13 @@ import {
   MOCK_INSIGHT_PAST_HISTORY,
   mockSmallSampleInsightResult,
 } from '../insights/insightMocks';
-import type { InsightHistoryItem, InsightJob, InsightPanelState } from '../insights/insightTypes';
+import type {
+  InsightHistoryItem,
+  InsightJob,
+  InsightPanelState,
+  InsightResult,
+} from '../insights/insightTypes';
+import { ADR_061_NORMAL_RESULT, ADR_061_SMALL_SAMPLE_RESULT } from '../insights/insightExamples';
 import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
 import { MyPage, type MyPageProps } from '../my/MyPage';
@@ -134,8 +139,7 @@ export interface ScreenState {
  */
 const FIGMA_LOGIN_FAILED = '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.';
 const FIGMA_ADMIN_LOGIN_FAILED = '운영자 ID 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.';
-const FIGMA_BIZ_REG_NO_TAKEN =
-  '이미 가입된 사업자등록번호예요. 기업 로그인을 이용하거나 운영자에게 문의해 주세요.';
+const FIGMA_BIZ_REG_NO_TAKEN = '이미 가입된 사업자등록번호입니다.';
 const VERIFIED_COMPANY = { name: '가온식품', maskedBizRegNo: '123-45-*****' };
 
 /**
@@ -528,8 +532,6 @@ const adminDetailScreen = (props: Partial<ReviewDetailPageProps> = {}) => {
       <ReviewDetailPage
         detail={detail}
         categoryPath={mockReviewCategoryPath(detail.revision.categoryId)}
-        priceReference={toPriceReferenceState(mockReviewPriceStats(detail.revision.categoryId))}
-        onRetryPriceReference={noop}
         onApprove={noop}
         onReject={noop}
         {...props}
@@ -1161,6 +1163,32 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         step="company"
         companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
         fieldErrors={{ bizRegNo: FIGMA_BIZ_REG_NO_TAKEN }}
+      />
+    ),
+  },
+  {
+    id: 'biz-signup-checking',
+    screenId: 'SCR-015',
+    title: '기업 회원가입 · 1단계 번호 확인 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <BizSignupPage
+        step="company"
+        companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
+        isSubmitting
+      />
+    ),
+  },
+  {
+    id: 'biz-signup-check-failed',
+    screenId: 'SCR-015',
+    title: '기업 회원가입 · 1단계 번호 확인 통신 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <BizSignupPage
+        step="company"
+        companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
+        errorMessage="잠시 후 다시 시도해 주세요."
       />
     ),
   },
@@ -2039,6 +2067,22 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     ),
   },
   {
+    id: 'biz-insights-failed-retry-wait',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 실패 직후 30초 동안 다시 시도 막힘(ROC-64, 하루 한 번 제한으로 막힐 때와 같은 비활성 모양, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsScreen({
+        isRetryWaiting: true,
+        insight: insightJob({
+          status: 'FAILED',
+          traceId: MOCK_RUNNING_TRACE_ID,
+          error: MOCK_VALIDATION_FAILED,
+        }),
+      }),
+  },
+  {
     id: 'biz-insights-history-loading',
     screenId: 'SCR-023',
     title: 'AI 인사이트 · 생성 기록 불러오는 중(Figma에 없음)',
@@ -2209,6 +2253,64 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     },
   },
   {
+    id: 'biz-insights-completed-adr061',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 공통 ADR-061 예시 응답(정상): 강조 굵게·근거 지표 단위·차트 5개(ROC-219, 문장 숫자는 목 지표와 다름)',
+    figmaNodes: ['507:4691'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'COMPLETED',
+          traceId: 'run-adr061-normal',
+          generatedAt: '2026-11-10T00:12:00Z',
+          result: ADR_061_NORMAL_RESULT,
+        }),
+      }),
+  },
+  {
+    id: 'biz-insights-small-sample-completed-adr061',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 공통 ADR-061 예시 응답(소표본 24명): 핵심 타깃·가격·위험 요인은 차트 없이 문장만(ROC-219, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsSmallSampleScreen(
+        insightJob({
+          status: 'COMPLETED',
+          traceId: 'run-adr061-small',
+          generatedAt: '2026-11-10T00:12:00Z',
+          result: ADR_061_SMALL_SAMPLE_RESULT,
+        }),
+      ),
+  },
+  {
+    id: 'biz-insights-completed-item-fallback',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 결과 항목 일부가 빠짐(결론·핵심 타깃·추가 검증·근거 지표 대체 문구, ROC-219, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'COMPLETED',
+          traceId: 'run-adr061-partial',
+          generatedAt: '2026-11-10T00:12:00Z',
+          // 서버 응답은 항목이 빠지거나 타입이 다를 수 있어 일부러 어긋난 값을 넣는다.
+          result: {
+            ...ADR_061_NORMAL_RESULT,
+            insight: {
+              ...ADR_061_NORMAL_RESULT.insight,
+              conclusion: undefined,
+              target: 42,
+              next: [null],
+              evidence: 'x',
+            },
+          } as unknown as InsightResult,
+        }),
+      }),
+  },
+  {
     id: 'biz-insights-loading',
     screenId: 'SCR-023',
     title: 'AI 인사이트 · 처음 불러오는 중(Figma에 없음)',
@@ -2291,37 +2393,9 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'admin-review-detail',
     screenId: 'SCR-026',
-    title: '진열 요청 상세 · 신규 요청(테스트 가격 가격 참고 정상 143:221)',
+    title: '진열 요청 상세 · 신규 요청(테스트 가격은 판매 가격만, 143:221)',
     figmaNodes: ['143:166'],
     render: () => adminDetailScreen(),
-  },
-  {
-    id: 'admin-review-detail-price-insufficient',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 표본 부족(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'insufficient', sampleCount: 2 } }),
-  },
-  {
-    id: 'admin-review-detail-price-not-found',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 통계 없음(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'not-found' } }),
-  },
-  {
-    id: 'admin-review-detail-price-loading',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 불러오는 중(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'loading' } }),
-  },
-  {
-    id: 'admin-review-detail-price-error',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 조회 오류(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'error', error: DEV_LOAD_ERROR } }),
   },
   {
     id: 'admin-review-detail-reason-missing',

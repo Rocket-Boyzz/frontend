@@ -1,6 +1,6 @@
 # AI 인사이트 API 연동: 결과 타입 기준·기록 연동 범위·폴링 상한
 
-- 상태: 확정
+- 상태: 확정(일부 대체됨: 완료 result의 모양이 다를 때의 처리 → [2026-11-10-insight-result-item-fallback.md](2026-11-10-insight-result-item-fallback.md))
 - 날짜: 2026-11-09
 - 범위: frontend
 - 결정한 사람: 강태훈
@@ -13,7 +13,7 @@ ROC-61·229는 인사이트 화면을 목(`createMockInsightApi`·`createMockIns
 1. **결과 타입은 ADR-061(제안)과 실제 backend·ai 구현을 기준으로 맞춘다.**
    - `evidence`는 `{ metric, value }`이고 `unit`이 없다. 단위는 지표 이름 끝에 있다(`(%)`·`(원)`·`(배)`·`(%p)`, 없으면 개수). 비율은 퍼센트 값이다(17.7 = 17.7%).
    - `checks`는 5개(`schema`·`numbers`·`bannedPhrases`·`smallSample`·`judgement`)이고, 모두 `pass`인 결과만 보여 준다(ADR-017). `judgement`가 없거나 `pass`가 아니어도 표시하지 않는다.
-   - `charts`(`{ summary, target, improve, risk, limit }: boolean`)는 선택 필드로 받아 둔다. ai는 아직 내보내지 않는다(ROC-210). 렌더링은 ROC-219 범위다.
+   - `charts`(`{ summary, target, improve, risk, limit }: boolean`)는 선택 필드로 받아 둔다. ai는 아직 내보내지 않는다(ROC-210). 렌더링은 ROC-219 범위다. (위치는 `result.insight.charts`다. 2026-11-10-insight-result-item-fallback.md)
    - `generatedAt`·`traceId`·`insightId`·`regenerableAt`은 결과 안이 아니라 작업 응답 최상위에 있다.
    - 이전 모양(`unit`, `result.generatedAt`, `result.traceId`)이 와도 깨지지 않게 관대하게 읽는다.
 2. **생성 기록 목록·상세 API(ROC-230) 연동도 ROC-62에서 한다.**
@@ -28,7 +28,7 @@ ROC-61·229는 인사이트 화면을 목(`createMockInsightApi`·`createMockIns
   - 5xx(503 `AI_UNAVAILABLE`·504 `AI_TIMEOUT`·500)와 연결 실패는 작업이 그대로라 다음 조회가 다시 시도한다. 5분 상한은 그대로 적용된다.
   - 404 `JOB_NOT_FOUND`·403·예상과 다른 응답 등은 다시 해도 같아 멈추고, 접수 거절과 같은 `rejected` 상태로 코드를 넘긴다. 사용자는 다시 요청할 수 있다.
 - 상한에 걸린 작업은 마지막으로 받은 실행 ID를 남기고 `FAILED`(client 코드 `INSIGHT_POLL_TIMEOUT`)로 보인다. 화면은 일반 실패(`failed`)로 그린다.
-- 모르는 작업 상태는 `FAILED`로 읽는다. 완료인데 `result` 모양이 다르면 문장·숫자를 지어내지 않고 예상과 다른 응답 오류로 처리한다.
+- 모르는 작업 상태는 `FAILED`로 읽는다. 완료인데 `result`가 없거나 `result.insight`가 객체가 아니거나 `checks`가 객체가 아니면 문장·숫자를 지어내지 않고 예상과 다른 응답 오류로 처리한다. (`insight` 안의 항목이 빠지거나 타입이 다른 경우는 2026-11-10-insight-result-item-fallback.md가 항목 단위 대체 문구로 바꿨다.)
 - 생성 기록 목록에서 `id`·`generatedAt`을 읽을 수 없는 항목은 건너뛰고, `canCreateToday`가 `false`가 아니면 `true`로 읽는다.
 - 새로 만든 결과를 기록에 넣을 때 기록 id는 작업 응답의 `insightId`를 쓴다. 없으면(저장 전·저장 실패) `jobId`로 대신한다.
 - 화면이 읽는 `result.traceId`·`result.generatedAt`은 작업 응답 최상위(새 결과) 또는 목록 기록(상세 결과)의 값을 결과에 채워서 쓴다(`withResultMeta`). 결과 안에 값이 있으면 그것을 우선한다.
@@ -53,4 +53,4 @@ ROC-61·229는 인사이트 화면을 목(`createMockInsightApi`·`createMockIns
 - 조회 오류 중 "다시 시도할 것"의 기준을 5xx·연결 실패로 잡았다. 429 등 그 밖의 오류를 다시 시도할지는 정하지 않았다.
 - `insightId`가 없는 완료 응답(저장 실패)의 기록은 `jobId`를 id로 임시로 둔다. 서버에 없는 기록이라 세션 동안(목록을 다시 불러와도) 화면에 남고 새로고침하면 사라진다. 그 id로 상세를 부르면 backend가 400 `INVALID_INPUT`을 줄 수 있어 결과를 화면 안에 두고 부르지 않는다. 생성 시각이 응답에 없으면(서버는 늘 주므로 거의 없다) 이 브라우저의 현재 시각으로 임시로 채운다. 저장 실패를 사용자에게 알릴지는 정하지 않았다.
 - 검사 5개 중 `judgement`가 빠진 결과(이전 ai 버전 저장분)는 "검사를 통과하지 못한 리포트"로 보인다. 이전 저장분을 보여 줄지는 정하지 않았다.
-- 근거 지표 값은 지금 `unit`이 없으면 숫자 그대로 보인다(예: 17.7). 지표 이름 끝 단위(`(%)` 등)를 읽어 표기하는 일은 ROC-219에서 한다.
+- 근거 지표 값은 지금 `unit`이 없으면 숫자 그대로 보인다(예: 17.7). 지표 이름 끝 단위(`(%)` 등)를 읽어 표기하는 일은 ROC-219에서 한다. (ROC-219에서 구현: 2026-11-10-insight-result-item-fallback.md)

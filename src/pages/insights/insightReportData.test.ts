@@ -47,6 +47,25 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
       expect(splitConclusion('  마침표 없는 결론  ')).toEqual({ title: '마침표 없는 결론' });
     });
 
+    it('ROC-219 강조(**…**) 안의 문장 끝에서는 나누지 않는다(제목·설명에 짝 없는 별표가 갈라지지 않게)', () => {
+      expect(splitConclusion('**표본 부족. 보류**입니다. 다음 문장입니다.')).toEqual({
+        title: '**표본 부족. 보류**입니다.',
+        description: '다음 문장입니다.',
+      });
+      expect(splitConclusion('**표본 부족. 보류**')).toEqual({ title: '**표본 부족. 보류**' });
+      expect(splitConclusion('앞 문장입니다. **둘째. 강조** 끝.')).toEqual({
+        title: '앞 문장입니다.',
+        description: '**둘째. 강조** 끝.',
+      });
+    });
+
+    it('ROC-219 짝이 맞지 않는 별표 뒤의 문장 끝에서는 지금처럼 나눈다', () => {
+      expect(splitConclusion('열린 **별표입니다. 다음입니다.')).toEqual({
+        title: '열린 **별표입니다.',
+        description: '다음입니다.',
+      });
+    });
+
     it('세 문장 이상이 와도 첫 문장 뒤는 모두 설명으로 둔다(문장을 버리지 않는다)', () => {
       expect(splitConclusion('하나. 둘. 셋.')).toEqual({ title: '하나.', description: '둘. 셋.' });
     });

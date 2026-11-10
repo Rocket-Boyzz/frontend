@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   failureKind,
-  formatEvidenceValue,
+  formatEvidence,
   formatGeneratedAt,
   formatReportSpan,
   isInsightVerified,
@@ -19,29 +19,91 @@ const ALL_PASS: InsightChecks = {
 };
 
 describe('ROC-61 AI 인사이트 표기', () => {
-  it('근거 지표 값은 unit으로 표기한다: count는 단위 없는 숫자, rate는 %, times는 소수 둘째 자리 "배"(ROC-229 Figma 509:4787 "1.51배")', () => {
-    expect(formatEvidenceValue({ value: 214, unit: 'count' })).toBe('214');
-    expect(formatEvidenceValue({ value: 1234, unit: 'count' })).toBe('1,234');
-    expect(formatEvidenceValue({ value: 0.332, unit: 'rate' })).toBe('33.2%');
-    expect(formatEvidenceValue({ value: 1.51, unit: 'times' })).toBe('1.51배');
+  it('(이전 모양) unit이 있으면 기존대로 표기한다: count는 단위 없는 숫자, rate는 %, times는 소수 둘째 자리 "배"(ROC-229 Figma 509:4787 "1.51배")', () => {
+    const row = (value: number, unit: InsightEvidence['unit']): InsightEvidence => ({
+      metric: '지표',
+      value,
+      unit,
+    });
+    expect(formatEvidence(row(214, 'count'))).toEqual({ label: '지표', value: '214' });
+    expect(formatEvidence(row(1234, 'count')).value).toBe('1,234');
+    expect(formatEvidence(row(0.332, 'rate')).value).toBe('33.2%');
+    expect(formatEvidence(row(1.51, 'times')).value).toBe('1.51배');
+    // 비율 0·1도 %로 보인다(값 모양으로 추정하지 않는다).
+    expect(formatEvidence(row(0, 'rate')).value).toBe('0.0%');
+    expect(formatEvidence(row(1, 'rate')).value).toBe('100.0%');
+    expect(formatEvidence(row(0.85, 'times')).value).toBe('0.85배');
+    expect(formatEvidence(row(2, 'times')).value).toBe('2.00배');
   });
 
-  it('비율 0·1도 %로 보인다(값 모양으로 추정하지 않는다)', () => {
-    expect(formatEvidenceValue({ value: 0, unit: 'rate' })).toBe('0.0%');
-    expect(formatEvidenceValue({ value: 1, unit: 'rate' })).toBe('100.0%');
+  it('(이전 모양) unit이 있으면 지표 이름은 그대로 두고 이름 끝 단위를 읽지 않는다', () => {
+    expect(formatEvidence({ metric: '전환율(%)', value: 0.332, unit: 'rate' })).toEqual({
+      label: '전환율(%)',
+      value: '33.2%',
+    });
   });
 
-  it('1보다 작은 배수·정수 배수도 소수 둘째 자리로 보인다', () => {
-    expect(formatEvidenceValue({ value: 0.85, unit: 'times' })).toBe('0.85배');
-    expect(formatEvidenceValue({ value: 2, unit: 'times' })).toBe('2.00배');
-  });
-
-  it('단위가 없거나 모르는 값이면 추측하지 않고 숫자를 그대로 보인다', () => {
-    expect(formatEvidenceValue({ value: 0.332 })).toBe('0.332');
-    expect(formatEvidenceValue({ value: 214 })).toBe('214');
+  it('ROC-219 지표 이름 끝 (%)는 퍼센트 값으로 표기하고 이름에서 뗀다(Figma Insight/Evidence Row 507:133)', () => {
+    expect(formatEvidence({ metric: '가상 구매 전환율(%)', value: 17.7 })).toEqual({
+      label: '가상 구매 전환율',
+      value: '17.7%',
+    });
+    // 소수 자릿수는 대시보드 규칙(소수 첫째 자리)을 따른다.
+    expect(formatEvidence({ metric: '가상 구매 전환율(%)', value: 18 }).value).toBe('18.0%');
+    expect(formatEvidence({ metric: '가상 구매 전환율(%)', value: 25 }).value).toBe('25.0%');
+    expect(formatEvidence({ metric: '가상 구매 전환율(%)', value: 0 }).value).toBe('0.0%');
+    expect(formatEvidence({ metric: '가상 구매 전환율(%)', value: 100 }).value).toBe('100.0%');
     expect(
-      formatEvidenceValue({ value: 1.51, unit: 'percent' } as unknown as InsightEvidence),
-    ).toBe('1.51');
+      formatEvidence({ metric: '같은 카테고리 기존 상품 평균 가상 구매 전환율(%)', value: 18 })
+        .label,
+    ).toBe('같은 카테고리 기존 상품 평균 가상 구매 전환율');
+    // 음수 비율도 부호를 잃지 않는다.
+    expect(formatEvidence({ metric: '변화율(%)', value: -5 }).value).toBe('−5.0%');
+  });
+
+  it('ROC-219 (원)은 천 단위 쉼표와 "원", (배)는 소수 둘째 자리와 "배", (%p)는 부호 있는 %p로 표기한다', () => {
+    expect(formatEvidence({ metric: '100g당 가격(원)', value: 2100 })).toEqual({
+      label: '100g당 가격',
+      value: '2,100원',
+    });
+    // 원은 정수라 소수는 반올림해 표기한다.
+    expect(formatEvidence({ metric: '100g당 가격(원)', value: 2100.5 }).value).toBe('2,101원');
+    expect(formatEvidence({ metric: '100g당 가격(원)', value: 2100.4 }).value).toBe('2,100원');
+    expect(formatEvidence({ metric: '기존 상품 대비 상대 반응(배)', value: 1.51 })).toEqual({
+      label: '기존 상품 대비 상대 반응',
+      value: '1.51배',
+    });
+    expect(formatEvidence({ metric: '상대 반응(배)', value: 2 }).value).toBe('2.00배');
+    expect(formatEvidence({ metric: '카테고리 대비 차이(%p)', value: 2.3 })).toEqual({
+      label: '카테고리 대비 차이',
+      value: '+2.3%p',
+    });
+    expect(formatEvidence({ metric: '차이(%p)', value: -1.5 }).value).toBe('−1.5%p');
+    expect(formatEvidence({ metric: '차이(%p)', value: 0 }).value).toBe('±0.0%p');
+  });
+
+  it('ROC-219 단위가 없는 지표는 개수로 보고 천 단위 쉼표를 찍는다', () => {
+    expect(formatEvidence({ metric: '고유 조회자 수', value: 300 })).toEqual({
+      label: '고유 조회자 수',
+      value: '300',
+    });
+    expect(formatEvidence({ metric: '조회 수', value: 12345 }).value).toBe('12,345');
+  });
+
+  it('ROC-219 끝이 아닌 곳의 괄호나 모르는 단위는 단위로 읽지 않는다', () => {
+    expect(formatEvidence({ metric: '(%) 비교 수', value: 3 })).toEqual({
+      label: '(%) 비교 수',
+      value: '3',
+    });
+    expect(formatEvidence({ metric: '무게(kg)', value: 3 })).toEqual({
+      label: '무게(kg)',
+      value: '3',
+    });
+    // 이름이 단위뿐이면 이름을 비우지 않는다.
+    expect(formatEvidence({ metric: '(%)', value: 3 }).label).toBe('(%)');
+    expect(
+      formatEvidence({ metric: '지표', value: 1.5, unit: 'percent' } as unknown as InsightEvidence),
+    ).toEqual({ label: '지표', value: '1.5' });
   });
 
   it('리포트 기간 길이: 7일 단위면 주, 아니면 일로 센다(Figma 245:3894 "3주")', () => {

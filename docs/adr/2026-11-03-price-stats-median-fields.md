@@ -22,7 +22,7 @@
   - 범위 물결 앞뒤 띄어쓰기는 화면마다 Figma 표기를 따른다(SCR-019는 붙임, SCR-018·023은 띄움).
 - 이전 평균 필드로 브라우저(`naeil.biz.ideaAnalysis`)에 남은 1차 결과는 숫자를 그릴 수 없어 읽지 않고 버린다.
 - `methodVersion`은 서버가 정하고 화면에 보이지 않는다. 실제 값 예: `v1-per100-median-iqr`. 목데이터도 같은 값을 쓴다.
-- 같은 변환 함수 `toPriceReferenceState(response)`(`priceReferenceText.ts`)를 기업 상품 등록(SCR-019)과 운영자 심사 화면(SCR-026, ROC-51)이 함께 쓴다. 응답이 없으면(`undefined`) 통계 없음(`not-found`)이다. 조회 실패는 `toPriceReferenceErrorState(error)`가 error 상태로 바꾼다.
+- 같은 변환 함수 `toPriceReferenceState(response)`(`priceReferenceText.ts`)를 기업 상품 등록(SCR-019)이 쓴다(운영자 심사 화면 SCR-026은 가격 참고를 두지 않기로 함 → [운영자 심사 상세 가격만 표시](2026-11-10-operator-review-price-only.md)). 응답이 없으면(`undefined`) 통계 없음(`not-found`)이다. 조회 실패는 `toPriceReferenceErrorState(error)`가 error 상태로 바꾼다.
 - 오류: 400 `NOT_LEAF_CATEGORY`·`INVALID_INPUT`, 404 `NOT_FOUND`, 연결 실패는 error 상태(서버 message·요청 ID, 다시 시도). 백엔드는 더 이상 404 `PRICE_STATS_NOT_FOUND`를 내지 않는다(표본이 없으면 200 `insufficient`). 응답 표에 남은 이 코드만 통계 없음으로 안내하고, 상태 자체는 운영자 화면 목(통계 응답이 없는 소분류)을 위해 둔다.
 
 ## 고려한 대안
@@ -31,7 +31,7 @@
 ## 영향
 - 바뀌는 것: SCR-017·018·019 가격 문구, SCR-023 가격 위치 카드, AI 인사이트 목 문장의 가격 위치, 가격 관련 타입·목데이터
 - 수정해야 할 문서: [상품 정보 입력 목데이터](2026-11-02-product-form-mock-before-api.md) ADR의 상태를 대체됨으로 표시
-- 후속 작업: ROC-58에서 대시보드 지표를 부를 때 `pricePosition`을 이 필드로 받는다. SCR-023 가격 위치 카드의 숫자도 100g(ml)당 값이라 해당 작업(ROC-58)에서 단위 표기를 맞춘다. SCR-018은 ROC-197에서 "100g(ml)당 중앙값"으로 맞췄다. ROC-51에서 운영자 화면의 "테스트 가격 vs 중앙값" 차이 비율(`priceReferenceSummary`)은 단위가 달라 그대로 쓸 수 없으니 표기를 다시 정한다.
+- 후속 작업: ROC-58에서 대시보드 지표를 부를 때 `pricePosition`을 이 필드로 받는다. SCR-023 가격 위치 카드의 숫자도 100g(ml)당 값이라 해당 작업(ROC-58)에서 단위 표기를 맞춘다. SCR-018은 ROC-197에서 "100g(ml)당 중앙값"으로 맞췄다. ~~ROC-51에서 운영자 화면의 "테스트 가격 vs 중앙값" 차이 비율(`priceReferenceSummary`)은 단위가 달라 그대로 쓸 수 없으니 표기를 다시 정한다.~~ → 2026-11-10 결정으로 해결: 운영자 화면은 판매 가격만 보이고 차이 비율 코드를 지웠다([운영자 심사 상세 가격만 표시](2026-11-10-operator-review-price-only.md), ROC-247).
 - 해결됨: ROC-44에서 price-stats를 실제로 불러 이 필드로 받는다.
 
 ## 확인 필요

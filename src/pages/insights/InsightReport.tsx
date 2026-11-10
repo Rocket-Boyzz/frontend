@@ -8,7 +8,15 @@ import { formatRate } from '../dashboard/dashboardFormat';
 import { toSeoulDate } from '../dashboard/dashboardPeriods';
 import type { ProductMetrics, Ratio } from '../dashboard/dashboardTypes';
 import { InsightFailureNotice, type InsightFailureNoticeProps } from './InsightFailureNotice';
-import { formatEvidenceValue, formatGeneratedAt, passedCheckLabels } from './insightFormat';
+import { EmphasizedText, ITEM_FALLBACK_MESSAGE } from './EmphasizedText';
+import {
+  type ChartKey,
+  type ContentField,
+  type InsightContent,
+  isChartAllowed,
+  readInsightContent,
+} from './insightContent';
+import { formatEvidence, formatGeneratedAt, passedCheckLabels } from './insightFormat';
 import {
   compareBars,
   type InsightStat,
@@ -21,12 +29,14 @@ import {
   type WeeklyTrendPoint,
 } from './insightReportData';
 import type { InsightHistoryItem, InsightResult } from './insightTypes';
+import { useRetryWaitLink } from './useRetryWaitLink';
 
 /*
  * SCR-023 AI 인사이트 리포트 완료(ROC-229, Figma v2 507:4691 · 모바일 512:4787).
  * 왼쪽 리포트 카드(머리 · 안내 · 6개 항목)와 오른쪽 근거 지표 칸(340px, xl에서 따라 내려옴). 모바일은 근거 지표 칸이 리포트 아래로 간다.
- * 항목 문장은 응답 그대로 쓰고 화면이 고치지 않는다(강조 표시 **…** 해석은 ROC-219).
+ * 항목 문장은 응답 그대로 쓰고 화면이 고치지 않는다. 강조 표기 **…**만 별표를 지우고 굵게 보인다(ROC-219).
  * 차트·카드 수치는 지표 응답(proposed 포함)에서 가져오고, 값이 없으면 그 차트·카드만 뺀다.
+ * 차트는 insight.charts[항목]이 false가 아닐 때만 그린다(없는 이전 결과는 모두 그림). 못 읽은 항목은 그 자리만 대체 문구로 보인다.
  */
 
 const REPORT_NOTICE =
@@ -89,7 +99,9 @@ export function InsightReport({
   now: fixedNow,
 }: InsightReportProps) {
   const titleId = useId();
-  const { insight } = result;
+  const retryWait = useRetryWaitLink(failure, history?.canCreateToday ?? true);
+  const content = readInsightContent(result);
+  const hasChart = (key: ChartKey) => metrics !== undefined && isChartAllowed(content.charts, key);
   const generatedAt = result.generatedAt && formatGeneratedAt(result.generatedAt);
   const trendLabel = metrics?.proposed?.judgements?.find((item) => item.key === 'trend')?.judgement
     .label;
@@ -106,52 +118,42 @@ export function InsightReport({
           now={fixedNow}
           onCreate={onCreate}
           traceId={result.traceId}
+          {...retryWait.head}
         />
-        {failure && <FailureBlock failure={failure} history={history} />}
+        {retryWait.failure && <FailureBlock failure={retryWait.failure} history={history} />}
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
           <Notice>{REPORT_NOTICE}</Notice>
           {smallSampleNotice}
         </div>
         <ReportSection number={1} title="관심도·가상 구매 반응" isFirst>
-          <ReportText>{insight.summary}</ReportText>
-          {metrics && <CompareChart bars={compareBars(metrics)} />}
+          <ReportText field={content.summary} />
+          {metrics && hasChart('summary') && <CompareChart bars={compareBars(metrics)} />}
         </ReportSection>
         <ReportSection number={2} title="핵심 타깃">
-          <ReportText>{insight.target}</ReportText>
-          {metrics && <TargetChart bars={targetBars(metrics)} />}
+          <ReportText field={content.target} />
+          {metrics && hasChart('target') && <TargetChart bars={targetBars(metrics)} />}
         </ReportSection>
         <ReportSection number={3} title="가격 개선 방향">
-          <ReportText>{insight.improve}</ReportText>
-          {metrics && <PriceCards cards={priceCards(metrics.proposed?.pricePosition, testPrice)} />}
+          <ReportText field={content.improve} />
+          {metrics && hasChart('improve') && (
+            <PriceCards cards={priceCards(metrics.proposed?.pricePosition, testPrice)} />
+          )}
         </ReportSection>
         <ReportSection number={4} title="위험 요인">
-          <ReportText>{insight.risk}</ReportText>
-          {metrics && <TrendChart metrics={metrics} judgementLabel={trendLabel} />}
+          <ReportText field={content.risk} />
+          {metrics && hasChart('risk') && (
+            <TrendChart metrics={metrics} judgementLabel={trendLabel} />
+          )}
         </ReportSection>
         <ReportSection number={5} title="표본 한계">
-          <ReportText>{insight.limit}</ReportText>
-          {metrics && <SampleMeter meter={sampleMeter(metrics)} />}
+          <ReportText field={content.limit} />
+          {metrics && hasChart('limit') && <SampleMeter meter={sampleMeter(metrics)} />}
         </ReportSection>
         <ReportSection number={6} title="추가 검증 사항">
-          <ul aria-label="추가 검증 사항" className="flex flex-col gap-2">
-            {insight.next.map((item, index) => (
-              // 응답 문구가 겹칠 수 있어 순서와 함께 쓴다.
-              <li
-                key={`${index}-${item}`}
-                className="flex items-start gap-2.5 rounded-md bg-sunk px-3 py-2.5"
-              >
-                {/* Figma 509:4763 빈 체크 상자. 확인 표시용 그림이라 조작하지 않는다. */}
-                <span
-                  aria-hidden="true"
-                  className="size-4 shrink-0 rounded-bar border-emphasis border-cap"
-                />
-                <span className="min-w-0 flex-1 text-body break-keep text-fg2">{item}</span>
-              </li>
-            ))}
-          </ul>
+          <NextList field={content.next} />
         </ReportSection>
       </section>
-      <EvidenceAside result={result} generatedAt={generatedAt} />
+      <EvidenceAside result={result} evidence={content.evidence} generatedAt={generatedAt} />
     </div>
   );
 }
@@ -188,6 +190,8 @@ export function ReportHead({
   now: fixedNow,
   onCreate,
   traceId,
+  isRetryWaiting = false,
+  sharedHintId,
 }: {
   titleId: string;
   history?: InsightReportHistory;
@@ -196,12 +200,25 @@ export function ReportHead({
   onCreate: () => void;
   /** 고른 기록의 실행 ID. 결과를 못 불러왔으면 기록 목록의 값을 쓴다. */
   traceId?: string;
+  /**
+   * 새로 만들기가 실패한 지 30초가 안 돼 막는 중(ROC-64, useRetryWaitLink). 하루 한 번 제한은 이미 걸러진 값이다.
+   * 막는 동안 자기 안내 자리는 비우고, 실패 안내의 "잠시 후 다시 시도해 주세요." 문장(sharedHintId)을 설명으로 쓴다.
+   */
+  isRetryWaiting?: boolean;
+  /**
+   * 머리와 실패 안내(안내 아래 다시 시도)가 같이 쓰는 안내 문장의 id(useRetryWaitLink). 한 번에 한 문장만 있다:
+   * 대기 중이면 실패 안내의 대기 문장이, 하루 한 번 제한이면 이 머리의 제한 안내가 이 id를 가진다.
+   */
+  sharedHintId?: string;
 }) {
-  const hintId = useId();
+  const ownHintId = useId();
+  const hintId = sharedHintId ?? ownHintId;
   const now = fixedNow ?? new Date();
   // 서버가 오늘 더 만들 수 없다고 한 경우만 막는다. 기록이 오늘 것인지는 브라우저 시각으로 따지지 않는다(표시용 "· 오늘"만 쓴다).
   const isLocked = history ? !history.canCreateToday : false;
-  const hint = history && (isLocked ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
+  const hint = isRetryWaiting
+    ? undefined
+    : history && (isLocked ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
   return (
     <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
       <h3 id={titleId} className="text-h3 text-fg">
@@ -229,8 +246,8 @@ export function ReportHead({
             variant="primary"
             size="sm"
             className="shrink-0"
-            disabled={isLocked}
-            aria-describedby={hint ? hintId : undefined}
+            disabled={isLocked || isRetryWaiting}
+            aria-describedby={isRetryWaiting || hint ? hintId : undefined}
             onClick={onCreate}
           >
             새로 만들기
@@ -282,8 +299,43 @@ function ReportSection({
   );
 }
 
-function ReportText({ children }: { children: string }) {
-  return <p className="text-body break-keep text-fg2">{children}</p>;
+/** 항목 문장. 못 읽은 항목은 대체 문구(Figma에 없어 본문 크기·보조 색)로 보인다. */
+function ReportText({ field }: { field: ContentField<string> }) {
+  if (!field.ok) return <ItemFallback />;
+  return (
+    <p className="text-body break-keep text-fg2">
+      <EmphasizedText text={field.value} />
+    </p>
+  );
+}
+
+function ItemFallback() {
+  return <p className="text-body break-keep text-sub">{ITEM_FALLBACK_MESSAGE}</p>;
+}
+
+/** 6. 추가 검증 사항 목록(Figma 509:4761). 문장 안 강조 표기를 굵게 보인다. */
+function NextList({ field }: { field: InsightContent['next'] }) {
+  if (!field.ok) return <ItemFallback />;
+  return (
+    <ul aria-label="추가 검증 사항" className="flex flex-col gap-2">
+      {field.value.map((item, index) => (
+        // 응답 문구가 겹칠 수 있어 순서와 함께 쓴다.
+        <li
+          key={`${index}-${item}`}
+          className="flex items-start gap-2.5 rounded-md bg-sunk px-3 py-2.5"
+        >
+          {/* Figma 509:4763 빈 체크 상자. 확인 표시용 그림이라 조작하지 않는다. */}
+          <span
+            aria-hidden="true"
+            className="size-4 shrink-0 rounded-bar border-emphasis border-cap"
+          />
+          <span className="min-w-0 flex-1 text-body break-keep text-fg2">
+            <EmphasizedText text={item} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** 차트 상자(Figma 508:4665): 테두리 border/default, 안쪽 16·14, 간격 10 */
@@ -614,9 +666,11 @@ function TrendPoint({ point, left, top }: { point: WeeklyTrendPoint; left: strin
 /** 근거 지표 칸(Figma 508:4646, Insight/Evidence Row 507:133). 데스크톱은 340px로 오른쪽에 두고 스크롤을 따라 내려온다. */
 function EvidenceAside({
   result,
+  evidence,
   generatedAt,
 }: {
   result: InsightResult;
+  evidence: InsightContent['evidence'];
   generatedAt: string | undefined;
 }) {
   const titleId = useId();
@@ -636,22 +690,27 @@ function EvidenceAside({
           </p>
         )}
       </div>
-      <ul aria-label="근거 지표 목록" className="flex flex-col">
-        {result.insight.evidence.map((item, index) => (
-          <li
-            key={`${index}-${item.metric}`}
-            className="flex min-h-10 items-center gap-2 border-b border-dashed border-line py-2 last:border-b-0"
-          >
-            <span aria-hidden="true" className="text-body-sm-strong text-ok">
-              ✓
-            </span>
-            <span className="min-w-0 flex-1 text-body break-keep text-fg">{item.metric}</span>
-            <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">
-              {formatEvidenceValue(item)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {evidence.ok ? (
+        <ul aria-label="근거 지표 목록" className="flex flex-col">
+          {evidence.value.map((item, index) => {
+            const { label, value } = formatEvidence(item);
+            return (
+              <li
+                key={`${index}-${item.metric}`}
+                className="flex min-h-10 items-center gap-2 border-b border-dashed border-line py-2 last:border-b-0"
+              >
+                <span aria-hidden="true" className="text-body-sm-strong text-ok">
+                  ✓
+                </span>
+                <span className="min-w-0 flex-1 text-body break-keep text-fg">{label}</span>
+                <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">{value}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <ItemFallback />
+      )}
       {checks.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-caption text-sub">통과한 검사</p>

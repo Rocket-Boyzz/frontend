@@ -7,7 +7,7 @@ import type { CompanyProduct, DashboardPeriod, Ratio, TrendUnit } from './dashbo
  * 화면에서 다시 반올림하지 않도록 천분율 정수로 바꿔 글자로 만든다(0.145 → 145 → "14.5").
  * 감소 부호는 Figma처럼 유니코드 빼기(−, U+2212)다.
  */
-const MINUS = '−';
+export const MINUS = '−';
 const NUMBER = new Intl.NumberFormat('ko-KR');
 /** 분모(고유 조회자)가 0이라 전환율이 없을 때(지표 정의 2.2). 0.0%와 구분한다. */
 export const EMPTY_VALUE = '-';

@@ -1,9 +1,11 @@
 import { insightHistoryApi, insightJobApi } from '../../api/insights';
 import { useProductMetrics } from '../dashboard/useProductMetrics';
 import { isInsightVerified } from './insightFormat';
+import { insightViewOf } from './insightView';
 import { InsightsTab } from './InsightsTab';
 import { type InsightHistoryApi, useInsightHistory } from './useInsightHistory';
-import { type InsightJobApi, useInsightJob } from './useInsightJob';
+import { type InsightJobApi, jobKey, useInsightJob } from './useInsightJob';
+import { useRetryCooldown } from './useRetryCooldown';
 
 export interface InsightsContainerProps {
   /** 인사이트 접수·작업 조회. 없으면 실제 API(api/insights.ts)를 쓴다. 테스트·미리보기가 목(createMockInsightApi)을 넘긴다. */
@@ -17,7 +19,9 @@ export interface InsightsContainerProps {
  * 리포트는 고른 상품·기간의 생성 기록(useInsightHistory)에서 최신 결과를 보이며, 새로 만들기는 접수(202 + jobId) → 2초 간격 작업 조회
  * 흐름(useInsightJob)을 실제 API로 돌린다. 검사를 통과해 완료된 결과는 생성 기록 맨 앞에 넣고 고른다.
  * 새로 만들기 버튼 상태는 서버 응답(생성 기록 목록의 canCreateToday)만 따르고(ROC-222), 같은 날 다시 요청해 서버가 결과를 다시 쓰면
- * (접수 202 COMPLETED) 바로 잠근다. 재시도 연동은 ROC-63·64. 이 탭에는 추이 단위 선택이 없어 지표는 주별로 조회한다.
+ * (접수 202 COMPLETED) 바로 잠근다. 이 탭에는 추이 단위 선택이 없어 지표는 주별로 조회한다.
+ * 실패(표본 부족·예산 상한이 아닌 일반 실패: 작업 실패·검사 미통과·요청 단계 실패·폴링 상한)하면 같은 상품·기간의
+ * 생성 버튼(다시 시도·지난 리포트 머리의 새로 만들기)을 30초 동안 막는다(ROC-64, useRetryCooldown). 하루 한 번 제한(canCreateToday)과는 둘 중 하나라도 막으면 막는다.
  */
 export function InsightsContainer({
   insightApi = insightJobApi,
@@ -26,6 +30,7 @@ export function InsightsContainer({
   const selection = useProductMetrics('week');
   const period = selection.periods.find((item) => item.id === selection.periodId);
   const history = useInsightHistory(historyApi, selection.productId, period);
+  const retryCooldown = useRetryCooldown();
   const insight = useInsightJob(
     insightApi,
     selection.productId,
@@ -53,7 +58,17 @@ export function InsightsContainer({
       // 작업 조회 결과를 기다리지 않고 바로 잠근다.
       if (accepted.status === 'COMPLETED') history.markCreatedToday(target, accepted.regenerableAt);
     },
+    (target, state) => {
+      // 일반 실패만 기다리게 한다. 표본 부족(NO_DATA)·예산 상한·완료는 다시 시도 대상이 아니다. 수집된 반응 여부는 실패 분류에 쓰이지 않는다.
+      if (insightViewOf(state, true).kind === 'failed') {
+        retryCooldown.start(jobKey(target.productId, target.period));
+      }
+    },
   );
+  const isRetryWaiting =
+    selection.productId !== undefined &&
+    period !== undefined &&
+    retryCooldown.isWaiting(jobKey(selection.productId, period));
 
   return (
     <InsightsTab
@@ -71,6 +86,7 @@ export function InsightsContainer({
       insight={insight.state}
       onCreateInsight={() => void insight.start()}
       onRetryInsight={() => void insight.start()}
+      isRetryWaiting={isRetryWaiting}
       history={history}
     />
   );

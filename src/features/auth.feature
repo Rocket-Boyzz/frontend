@@ -55,7 +55,7 @@ Feature: 권한 분리
     Then 회사명·사업자등록번호 입력칸이 보이고
     And "사업자등록번호는 형식과 중복 가입 여부만 확인해요."가 보인다
 
-  # 메모: 화면은 하이픈·공백을 뺀 값이 숫자 10자리인지만 먼저 본다(frontend bizSignupForm). 검증 숫자는 서버가 본다
+  # 메모: 화면은 하이픈·공백을 뺀 값이 숫자 10자리인지만 먼저 본다(frontend bizSignupForm)
   @TC-AUTH-004 @P1 @FR-002 @FE @todo
   Scenario Outline: 기업 가입 화면은 사업자등록번호가 숫자 10자리가 아니면 다음 단계로 넘어가지 않는다
     Given 로그인하지 않은 사용자이고
@@ -71,7 +71,8 @@ Feature: 권한 분리
       | 12345678ab     |
 
   # 메모: 번호 중복 안내는 서버 문구를 그대로 보인다(frontend mapSignupError, Figma 188:3493)
-  @TC-AUTH-005 @P1 @FR-002 @FE @todo
+  # 메모: 1단계 확인 버튼이 번호 확인 API(POST /companies/bizno-check)를 불러 바로 안내하기로 했다(2026-11-10 결정, frontend #139). frontend #145(ROC-245)에서 구현했다
+  @TC-AUTH-005 @P1 @FR-002 @FE
   Scenario: 이미 가입된 사업자등록번호면 기업 가입 화면의 사업자등록번호 칸에 중복 안내가 보인다
     Given 로그인하지 않은 사용자이고
     And 기업 가입 화면에서 회사명과 이미 가입된 사업자등록번호를 넣었고

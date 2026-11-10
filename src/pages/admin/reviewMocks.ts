@@ -1,4 +1,3 @@
-import type { PriceStatsResponse } from '../biz/productCreateTypes';
 import type { ReviewCounts, ReviewDetail, ReviewListItem } from './reviewTypes';
 
 /*
@@ -16,44 +15,9 @@ const MOCK_REVIEW_CATEGORY_PATHS: Readonly<Record<number, string>> = {
   102: '가공식품 > 과자/떡/베이커리 > 쿠키',
 };
 
-/**
- * 소분류 id → price-stats 응답(ROC-183, 상품 등록 가격 참고와 같은 PriceStatsResponse). 목록에 없는 소분류는 404 PRICE_STATS_NOT_FOUND로 본다.
- * 컵밥은 Figma 143:221 예시 값(중앙값 4,200원 · 25~75% 2,500~6,900원), 쿠키는 상품 등록 목과 같은 표본 부족(2개)이다.
- * 두유·두부면은 Figma 예시 값이 없어 통계 없음으로 둔다(수치를 지어내지 않음).
- */
-const MOCK_REVIEW_PRICE_STATS: Readonly<Record<number, PriceStatsResponse>> = {
-  201: {
-    categoryId: 201,
-    status: 'ok',
-    sampleCount: 12,
-    medianPrice: 4200,
-    p25Price: 2500,
-    p75Price: 6900,
-    methodVersion: 'v1-per100-median-iqr',
-    amountUnit: 'g',
-    computedAt: '2026-10-27T00:00:00Z',
-  },
-  102: {
-    categoryId: 102,
-    status: 'insufficient',
-    sampleCount: 2,
-    medianPrice: null,
-    p25Price: null,
-    p75Price: null,
-    methodVersion: 'v1-per100-median-iqr',
-    amountUnit: 'g',
-    computedAt: '2026-10-20T00:00:00Z',
-  },
-};
-
 /** 목 분류 경로. 분류가 없거나 목에 없는 소분류는 빈 문자열이다. */
 export function mockReviewCategoryPath(categoryId: number | null): string {
   return categoryId === null ? '' : (MOCK_REVIEW_CATEGORY_PATHS[categoryId] ?? '');
-}
-
-/** 목 price-stats 응답. 없으면 통계 없음(undefined)이다. */
-export function mockReviewPriceStats(categoryId: number | null): PriceStatsResponse | undefined {
-  return categoryId === null ? undefined : MOCK_REVIEW_PRICE_STATS[categoryId];
 }
 
 const GAON = { id: '1f0e8c52-0000-4000-8000-000000000001', name: '가온식품' };

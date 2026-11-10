@@ -58,7 +58,7 @@ Feature: 가상 구매와 주문 내역
     Then 상품 B와 C만 보인다
 
   # 메모: 안내 문구는 API 명세 §8 "조건에 맞는 상품이 없습니다."와 카테고리 바로가기(backend ADR 2026-11-02-shopping-search 영향). 화면 문구는 Figma SCR-006 97:251 기준으로 확인 필요
-  @TC-SHOP-004 @P2 @FR-024 @FE @todo
+  @TC-SHOP-004 @P2 @FR-024 @FE
   Scenario: 검색 결과가 없으면 결과 없음 안내가 보인다
     Given 키워드 "수박"의 검색 결과가 없고
     And 소비자 C1이 로그인해 있고
@@ -136,7 +136,7 @@ Feature: 가상 구매와 주문 내역
     Then 다시 보낸 주문 요청의 Idempotency-Key는 처음 요청과 같다
 
   # 메모: 360px에서 가로 스크롤·잘림 같은 배치 확인은 .feature가 아니라 탐색 테스트 기록으로 남긴다(test-cases/README "BDD 형식이 맞지 않는 테스트")
-  @TC-SHOP-013 @P2 @NFR-011 @FE @E2E @todo
+  @TC-SHOP-013 @P2 @NFR-011 @FE @E2E
   Scenario: 360px 화면에서 장보기부터 가상 결제까지 끝낼 수 있다
     Given 소비자 C1이 로그인해 있고
     And 화면 너비가 360px이고
@@ -145,7 +145,7 @@ Feature: 가상 구매와 주문 내역
 
   # 설계 기법: 동등 분할 (장보기 흐름의 화면마다)
   # 메모: 화면 이름은 화면 흐름도 SCR-006 장보기, SCR-007 상품 상세, SCR-008 장바구니, SCR-009 가상 주문·결제
-  @TC-SHOP-014 @P2 @NFR-012 @FE @todo
+  @TC-SHOP-014 @P2 @NFR-012 @FE
   Scenario Outline: 장보기 흐름 화면의 입력과 버튼에는 모두 접근 가능한 이름이 있다
     Given 소비자 C1이 로그인해 있고
     When C1이 <화면>을 보면
@@ -158,7 +158,7 @@ Feature: 가상 구매와 주문 내역
       | 장바구니 화면       |
       | 가상 주문·결제 화면 |
 
-  @TC-SHOP-014 @P2 @NFR-012 @FE @E2E @todo
+  @TC-SHOP-014 @P2 @NFR-012 @FE @E2E
   Scenario: 키보드만으로 장보기부터 가상 결제까지 끝낼 수 있다
     Given 소비자 C1이 로그인해 있고
     When C1이 키보드만으로 상품 A를 1개 바로 구매하면

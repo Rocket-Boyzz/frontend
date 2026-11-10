@@ -862,3 +862,200 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     });
   });
 });
+
+describe('ROC-64 실패 후 30초 동안 다시 시도를 막는다(isRetryWaiting)', () => {
+  // TC 시나리오 없음: ROC-64 — 실패한 뒤 같은 상품·기간의 다시 시도는 30초 동안 막히고 "잠시 후 다시 시도해 주세요."를 보인다(qa 시나리오 추가 요청).
+  const WAIT_SENTENCE = '잠시 후 다시 시도해 주세요.';
+  const LOCK_HINT = '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.';
+  const GENERATION_FAILED: InsightPanelState = {
+    kind: 'job',
+    job: { jobId: 'job-1', status: 'FAILED', error: MOCK_INSIGHT_FAILED },
+  };
+  /** 요청 단계 실패. 서버 문구에 "잠시 후 다시 시도해 주세요."가 없다(429 등). */
+  const REQUEST_REJECTED_ERROR = { code: 'RATE_LIMITED', message: '요청이 너무 많아요.' };
+  const REQUEST_REJECTED = { kind: 'rejected' as const, error: REQUEST_REJECTED_ERROR };
+  const NO_HISTORY = (canCreateToday: boolean) => ({
+    items: [],
+    onSelect: () => {},
+    canCreateToday,
+  });
+
+  it('실패 문구가 이미 그 문장을 담고 있으면 같은 문장을 한 번만 보이고, 두 다시 시도 버튼이 그 문구를 설명으로 쓴다', () => {
+    const { onRetry, panel } = renderPanel(GENERATION_FAILED, { isRetryWaiting: true });
+    expect(panel.getAllByText(new RegExp(WAIT_SENTENCE))).toHaveLength(1);
+    const retries = panel.getAllByRole('button', { name: '다시 시도' });
+    expect(retries).toHaveLength(2);
+    for (const retry of retries) {
+      expect(retry).toBeDisabled();
+      expect(retry).toHaveAccessibleDescription(
+        '리포트를 만들지 못했어요. 생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
+      );
+      fireEvent.click(retry);
+    }
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('실패 문구에 그 문장이 없으면(요청 단계 실패) 문장을 한 번 덧붙이고 버튼이 설명으로 쓴다', () => {
+    const { panel } = renderPanel(REQUEST_REJECTED, { isRetryWaiting: true });
+    expect(panel.getAllByText(WAIT_SENTENCE)).toHaveLength(1);
+    for (const retry of panel.getAllByRole('button', { name: '다시 시도' })) {
+      expect(retry).toBeDisabled();
+      expect(retry).toHaveAccessibleDescription(WAIT_SENTENCE);
+    }
+  });
+
+  it('남은 초는 보이지 않는다', () => {
+    const { panel } = renderPanel(REQUEST_REJECTED, { isRetryWaiting: true });
+    expect(panel.queryByText(/\d+\s*초/)).not.toBeInTheDocument();
+  });
+
+  it('기다리지 않을 때는 켜져 있고 덧붙인 문장도 설명도 없다', () => {
+    const { onRetry, panel } = renderPanel(REQUEST_REJECTED, { isRetryWaiting: false });
+    expect(panel.queryByText(WAIT_SENTENCE)).not.toBeInTheDocument();
+    for (const retry of panel.getAllByRole('button', { name: '다시 시도' })) {
+      expect(retry).toBeEnabled();
+      expect(retry).not.toHaveAttribute('aria-describedby');
+    }
+    fireEvent.click(panel.getAllByRole('button', { name: '다시 시도' })[0]);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it('하루 한 번 제한과 같이 걸리면 하루 한 번 제한 안내만 보인다(덧붙인 문장 없음)', () => {
+    const { panel } = renderPanel(REQUEST_REJECTED, {
+      isRetryWaiting: true,
+      history: NO_HISTORY(false),
+    });
+    expect(panel.getAllByText(LOCK_HINT)).toHaveLength(1);
+    expect(panel.queryByText(WAIT_SENTENCE)).not.toBeInTheDocument();
+    for (const retry of panel.getAllByRole('button', { name: '다시 시도' })) {
+      expect(retry).toBeDisabled();
+      expect(retry).toHaveAccessibleDescription(LOCK_HINT);
+    }
+  });
+
+  describe('지난 리포트가 보이는 중의 실패(머리의 새로 만들기도 같이 막는다)', () => {
+    const NOW = new Date(MOCK_INSIGHT_NOW);
+    const PAST = (canCreateToday: boolean) => ({
+      items: MOCK_INSIGHT_PAST_HISTORY,
+      selectedId: MOCK_INSIGHT_PAST_HISTORY[0].id,
+      onSelect: () => {},
+      canCreateToday,
+    });
+    const withFailure = (failure: InsightPanelState): InsightPanelState => ({
+      kind: 'reportWithFailure',
+      job: COMPLETED.job,
+      failure: failure as Extract<InsightPanelState, { kind: 'job' | 'rejected' }>,
+    });
+
+    it('안내 아래 다시 시도와 머리의 새로 만들기를 막고, 둘 다 같은 한 문장을 설명으로 쓴다', () => {
+      const { onCreate, onRetry, panel } = renderPanel(withFailure(REQUEST_REJECTED), {
+        isRetryWaiting: true,
+        now: NOW,
+        history: PAST(true),
+      });
+      const create = panel.getByRole('button', { name: '새로 만들기' });
+      const retry = panel.getByRole('button', { name: '다시 시도' });
+      for (const button of [create, retry]) {
+        expect(button).toBeDisabled();
+        expect(button).toHaveAccessibleDescription(WAIT_SENTENCE);
+        fireEvent.click(button);
+      }
+      expect(onCreate).not.toHaveBeenCalled();
+      expect(onRetry).not.toHaveBeenCalled();
+      // 같은 문장은 한 번만 보이고, 머리의 "만들 수 있어요" 안내는 대기 동안 빠진다.
+      expect(panel.getAllByText(WAIT_SENTENCE)).toHaveLength(1);
+      expect(panel.queryByText(/최신 데이터로 새 리포트를 만들 수 있어요/)).not.toBeInTheDocument();
+    });
+
+    it('실패 문구가 그 문장을 이미 담고 있으면 두 버튼이 그 문구를 설명으로 쓰고 문장을 더 만들지 않는다', () => {
+      const { panel } = renderPanel(withFailure(GENERATION_FAILED), {
+        isRetryWaiting: true,
+        now: NOW,
+        history: PAST(true),
+      });
+      expect(panel.getAllByText(new RegExp(WAIT_SENTENCE))).toHaveLength(1);
+      for (const name of ['새로 만들기', '다시 시도']) {
+        const button = panel.getByRole('button', { name });
+        expect(button).toBeDisabled();
+        expect(button).toHaveAccessibleDescription(
+          /^새 리포트를 만들지 못했어요\. 아래는 지난 리포트예요\. 생성 중 오류가 발생했어요\. 잠시 후 다시 시도해 주세요\.$/,
+        );
+      }
+    });
+
+    it('기다리지 않으면 새로 만들기는 켜져 있고 기존 안내를 보인다', () => {
+      const { panel } = renderPanel(withFailure(REQUEST_REJECTED), {
+        isRetryWaiting: false,
+        now: NOW,
+        history: PAST(true),
+      });
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeEnabled();
+      expect(panel.getByText(/최신 데이터로 새 리포트를 만들 수 있어요/)).toBeInTheDocument();
+    });
+
+    it('하루 한 번 제한이 먼저다. 제한 안내만 보이고 대기 문장은 없다', () => {
+      const { panel } = renderPanel(withFailure(REQUEST_REJECTED), {
+        isRetryWaiting: true,
+        now: NOW,
+        history: PAST(false),
+      });
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toHaveAccessibleDescription(
+        LOCK_HINT,
+      );
+      expect(panel.getByRole('button', { name: '다시 시도' })).toBeDisabled();
+      expect(panel.queryByText(WAIT_SENTENCE)).not.toBeInTheDocument();
+    });
+
+    it('하루 한 번 제한으로 막힌 안내 아래 다시 시도는 머리의 제한 안내를 설명으로 쓰고, 없는 id를 가리키지 않는다', () => {
+      const { panel } = renderPanel(withFailure(GENERATION_FAILED), {
+        now: NOW,
+        history: PAST(false),
+      });
+      const retry = panel.getByRole('button', { name: '다시 시도' });
+      expect(retry).toBeDisabled();
+      expect(retry).toHaveAccessibleDescription(LOCK_HINT);
+      // 이 화면의 모든 aria-describedby는 실제로 있는 요소를 가리킨다.
+      for (const element of document.querySelectorAll('[aria-describedby]')) {
+        for (const id of element.getAttribute('aria-describedby')!.split(' ')) {
+          expect(document.getElementById(id)).not.toBeNull();
+        }
+      }
+    });
+
+    it('고른 기록의 결과를 못 불러온 화면(detailError)의 머리 새로 만들기도 막는다', () => {
+      const { panel } = renderPanel(
+        {
+          kind: 'reportWithFailure',
+          job: COMPLETED.job,
+          failure: { kind: 'rejected', error: REQUEST_REJECTED_ERROR },
+        },
+        {
+          isRetryWaiting: true,
+          now: NOW,
+          history: {
+            ...PAST(true),
+            selected: { status: 'error', error: { code: 'INTERNAL_ERROR', message: '서버 오류' } },
+          } as InsightReportPanelProps['history'],
+        },
+      );
+      expect(panel.getByRole('button', { name: '새로 만들기' })).toBeDisabled();
+      expect(panel.getAllByText(WAIT_SENTENCE)).toHaveLength(1);
+    });
+  });
+
+  it('표본 부족(NO_DATA)의 다시 만들기와 예산 상한 안내는 대기 대상이 아니다', () => {
+    const noData = renderPanel(
+      { kind: 'rejected', error: MOCK_NO_DATA },
+      { isRetryWaiting: true, hasCollectedData: true },
+    );
+    expect(noData.panel.getByRole('button', { name: '다시 만들기' })).toBeEnabled();
+    cleanup();
+
+    const paused = renderPanel(
+      { kind: 'rejected', error: MOCK_BUDGET_EXCEEDED },
+      { isRetryWaiting: true },
+    );
+    expect(paused.panel.queryByText(WAIT_SENTENCE)).not.toBeInTheDocument();
+    expect(paused.panel.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+});

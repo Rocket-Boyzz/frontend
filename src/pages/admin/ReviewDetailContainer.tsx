@@ -163,9 +163,9 @@ function ReviewDetailView({ productReviewId }: { productReviewId: string }) {
  * 분류 경로는 GET /categories 목록에서 만든다. 성공하면 바로 목록으로 돌아가 알림을 띄우고, 목록·건수는 뒤에서 다시 받는다.
  * 404 NOT_FOUND와 uuid가 아닌 id는 찾을 수 없음 화면이다.
  *
- * 테스트 가격의 가격 참고(price-stats, ROC-183)는 보류했다. backend price-stats는 기업만 부를 수 있어(운영자 403)
- * 운영자 화면에서 조회할 수 없고, 값이 100g(ml)당 가격이라 테스트 가격(낱개)과 그대로 비교할 수 없다.
- * 운영자 허용과 100g(ml)당 비교 문구가 정해지면 붙인다. 그 전까지 테스트 가격만 보인다.
+ * 테스트 가격 줄은 판매 가격(revision.price)만 보인다. 가격 참고(price-stats)·차이(%)·중량은 두지 않는다.
+ * price-stats는 기업만 부를 수 있고(운영자 403) 값이 100g(ml)당이라 화면에서 환산해 비교하지 않는다(ROC-247,
+ * docs/adr/2026-11-10-operator-review-price-only.md).
  */
 export function ReviewDetailContainer() {
   const { requestId = '' } = useParams();
