@@ -169,7 +169,10 @@ function wireProposed(metrics: ProductMetrics): unknown {
       lower: groupInterval(cell.group)?.lower ?? null,
       upper: groupInterval(cell.group)?.upper ?? null,
     })),
+    // 서버는 17칸 배수를 늘 주고, 후보가 2개 미만이면 keyTargetGap은 null이다(backend ROC-212).
+    segmentRatios: proposed.segmentRatios ?? [],
     keyTargetGroups: proposed.keyTargetGroups ?? [],
+    keyTargetGap: proposed.keyTargetGap ?? null,
     judgements: wireJudgements(metrics, proposed),
   };
 }

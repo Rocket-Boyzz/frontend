@@ -13,8 +13,8 @@ import {
   sampleMeter,
   segmentLabel,
   splitConclusion,
+  representativeKeyTarget,
   targetBars,
-  topKeyTarget,
   weeklyTrend,
 } from './insightReportData';
 
@@ -61,7 +61,7 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
 
   describe('결론 옆 핵심 수치(Figma 507:4868)', () => {
     it('전환율·기존 카테고리 대비 배수·핵심 타깃 고객군(전환율이 가장 높은 후보)을 보인다', () => {
-      // 목 지표의 keyTargetGroups는 ['20대', '20대·여'] 순서다. 순서가 아니라 전환율로 고른다.
+      // 목 지표의 keyTargetGroups는 서버처럼 전환율 높은 순(['20대·여', '20대'])이고 keyTargetGap.first가 20대 여성이다.
       expect(heroStats(METRICS)).toEqual([
         {
           key: 'conversion',
@@ -89,7 +89,7 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
     });
   });
 
-  describe('핵심 타깃 고르기(결론 카드·고객군 막대가 같은 고객군을 가리킨다)', () => {
+  describe('대표 핵심 타깃 고르기(ROC-244: 서버가 정한 순서·1위를 그대로 쓴다)', () => {
     const base: ProductMetrics = {
       ...METRICS,
       segments: {
@@ -98,26 +98,53 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
         ageGroupGender: [segment('20대·여', 48, 0.542), segment('40대·남', 0, null)],
       },
     };
-    const withTargets = (groups: string[]): ProductMetrics => ({
+    const gap = (first: string, second: string) => ({
+      first,
+      second,
+      diff: 0,
+      code: 'close' as const,
+    });
+    const withTargets = (
+      groups: string[],
+      keyTargetGap?: ReturnType<typeof gap>,
+    ): ProductMetrics => ({
       ...base,
-      proposed: { keyTargetGroups: groups },
+      proposed: { keyTargetGroups: groups, ...(keyTargetGap && { keyTargetGap }) },
     });
 
-    it('후보 중 전환율이 가장 높은 고객군이고, 고객군 막대의 첫 막대(전체 제외)와 같다', () => {
-      const metrics = withTargets(['20대', '20대·여']);
-      expect(topKeyTarget(metrics)?.group).toBe('20대·여');
-      expect(targetBars(metrics).find((bar) => bar.key !== 'overall')?.key).toBe('20대·여');
+    it('keyTargetGap.first가 있으면 그 고객군이고, 화면이 전환율을 비교해 다시 고르지 않는다', () => {
+      // 서버는 전환율이 낮은 20대를 1위로 줬다(서버 순위는 서버 값 기준). 화면이 최대값을 다시 고르면 20대·여가 된다.
+      expect(
+        representativeKeyTarget(withTargets(['20대', '20대·여'], gap('20대', '20대·여')))?.group,
+      ).toBe('20대');
     });
 
-    it('전환율이 같으면 서버가 준 후보 순서에서 앞선 고객군이다', () => {
-      expect(topKeyTarget(withTargets(['30대', '20대']))?.group).toBe('30대');
-      expect(topKeyTarget(withTargets(['20대', '30대']))?.group).toBe('20대');
+    it('반올림 전 값은 B가 크지만 보이는 값이 같아 서버가 A를 1위로 준 경우, A가 대표 핵심 타깃이고 막대도 A가 먼저다', () => {
+      // 서버 rate는 소수 셋째 자리라 실제 응답에서는 이 둘이 같은 값(동률)이다. 동률 순서는 backend가 정한다(연령대 → 성별 → 교차).
+      // 여기서 rate를 0.4506·0.4514로 다르게 둔 것은 "화면이 전환율을 다시 비교하지 않고 서버 순서·1위를 그대로 쓴다"를 고정하려는 것이다.
+      // 옛 화면 계산(최대값 고르기·재정렬)이면 30대가 앞서 이 테스트가 실패한다.
+      const metrics: ProductMetrics = {
+        ...base,
+        conversionRate: 0.332,
+        segments: {
+          ...base.segments,
+          ageGroup: [segment('20대', 102, 0.4506), segment('30대', 80, 0.4514)],
+        },
+        proposed: { keyTargetGroups: ['20대', '30대'], keyTargetGap: gap('20대', '30대') },
+      };
+      expect(representativeKeyTarget(metrics)?.group).toBe('20대');
+      expect(targetBars(metrics).map((bar) => bar.key)).toEqual(['20대', '30대', 'overall']);
     });
 
-    it('전환율이 없거나 고객군에 없는 후보는 건너뛰고, 남는 후보가 없으면 없다', () => {
-      expect(topKeyTarget(withTargets(['40대·남', '20대']))?.group).toBe('20대');
-      expect(topKeyTarget(withTargets(['40대·남', '없는 고객군']))).toBeUndefined();
-      expect(topKeyTarget({ ...base, proposed: {} })).toBeUndefined();
+    it('keyTargetGap이 없으면(후보 1개·블록이 틀려 비움) keyTargetGroups의 첫 고객군이다', () => {
+      expect(representativeKeyTarget(withTargets(['30대']))?.group).toBe('30대');
+      expect(representativeKeyTarget(withTargets(['30대', '20대']))?.group).toBe('30대');
+    });
+
+    it('대표 고객군이 응답 고객군에 없거나 전환율이 없으면 다른 후보로 넘어가지 않고 없다', () => {
+      expect(representativeKeyTarget(withTargets(['40대·남', '20대']))).toBeUndefined();
+      expect(representativeKeyTarget(withTargets(['없는 고객군']))).toBeUndefined();
+      expect(representativeKeyTarget({ ...base, proposed: {} })).toBeUndefined();
     });
   });
 
@@ -149,10 +176,10 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
         gender: [],
         ageGroupGender: [segment('20대·여', 48, 0.542), segment('20대·남', 54, 0.324)],
       },
-      proposed: { keyTargetGroups: ['20대', '20대·여'] },
+      proposed: { keyTargetGroups: ['20대·여', '20대'] },
     };
 
-    it('핵심 타깃 고객군과 전체를 전환율 높은 순서로 보인다', () => {
+    it('서버 후보 순서 그대로, 전체는 전환율 위치에 끼워 보인다', () => {
       expect(targetBars(metrics)).toEqual([
         { key: '20대·여', label: '20대 여성', rate: 0.542 },
         { key: '20대', label: '20대 전체', rate: 0.451 },
@@ -168,7 +195,7 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
           ageGroup: [segment('20대', 102, 0.451), segment('30대', 80, 0.4)],
           gender: [segment('여', 120, 0.41)],
         },
-        proposed: { keyTargetGroups: ['20대', '20대·여', '30대', '여'] },
+        proposed: { keyTargetGroups: ['20대·여', '20대', '여', '30대'] },
       };
       expect(targetBars(many).map((bar) => bar.label)).toEqual([
         '20대 여성',
@@ -176,6 +203,22 @@ describe('ROC-229 AI 인사이트 v2 화면 값', () => {
         '여성 전체',
         '30대 전체',
       ]);
+    });
+
+    it('후보끼리는 다시 정렬하지 않는다: 서버 순서가 전환율 순서와 달라도 서버 순서를 따른다(ROC-244)', () => {
+      // 서버 순위는 보이는 값 기준이다. 응답 rate의 소수점 아래 차이로 화면이 순서를 바꾸지 않는다.
+      const reordered: ProductMetrics = {
+        ...metrics,
+        proposed: { keyTargetGroups: ['20대', '20대·여'] },
+      };
+      expect(targetBars(reordered).map((bar) => bar.key)).toEqual(['20대', '20대·여', 'overall']);
+    });
+
+    it('전체는 전환율이 낮은 첫 후보 앞에 들어가고, 값이 같으면 후보 뒤에 온다', () => {
+      const low: ProductMetrics = { ...metrics, conversionRate: 0.5 };
+      expect(targetBars(low).map((bar) => bar.key)).toEqual(['20대·여', 'overall', '20대']);
+      const tie: ProductMetrics = { ...metrics, conversionRate: 0.451 };
+      expect(targetBars(tie).map((bar) => bar.key)).toEqual(['20대·여', '20대', 'overall']);
     });
 
     it('핵심 타깃이 없으면 막대를 그리지 않는다', () => {
