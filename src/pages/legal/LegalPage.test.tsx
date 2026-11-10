@@ -140,6 +140,19 @@ describe('LegalPage 개인정보 처리방침(SCR-035)', () => {
     expect(clickedItem).not.toHaveAttribute('aria-current');
   });
 
+  it('ROC-254: 모바일에서 숨기는 표 머리글 행도 스크린리더에는 읽히도록 display:none이 아닌 sr-only로 가린다', () => {
+    renderInRouter(<LegalPage content={PRIVACY_DOCUMENT} />);
+
+    const [headerRow] = screen.getAllByRole('row');
+    expect(
+      within(headerRow)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['구분', '항목', '수집 방법']);
+    expect(headerRow).toHaveClass('sr-only', 'xl:not-sr-only', 'xl:flex');
+    expect(headerRow).not.toHaveClass('hidden');
+  });
+
   it('ROC-254: 문서 상자만 세로로 스크롤되고 한 줄 바닥글에 링크가 있다', () => {
     renderInRouter(<LegalPage content={PRIVACY_DOCUMENT} />);
 

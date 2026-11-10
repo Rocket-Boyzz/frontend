@@ -44,9 +44,10 @@ function LegalTable({
   return (
     <div
       role="table"
-      className="flex flex-col gap-2 xl:gap-0 xl:overflow-hidden xl:rounded-md xl:border xl:border-line xl:bg-surface"
+      className="relative flex flex-col gap-2 xl:gap-0 xl:overflow-hidden xl:rounded-md xl:border xl:border-line xl:bg-surface"
     >
-      <div role="row" className="hidden bg-sunk xl:flex">
+      {/* 모바일은 카드라 머리글이 보이지 않지만, display:none이면 스크린리더도 열 이름을 못 읽어 sr-only로만 가린다. */}
+      <div role="row" className="sr-only bg-sunk xl:not-sr-only xl:flex">
         {columns.map((column) => (
           <div
             key={column.label}
