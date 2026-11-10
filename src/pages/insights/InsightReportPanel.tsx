@@ -1,6 +1,5 @@
 import { type ReactNode, useId } from 'react';
-import { Button, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
-import spinnerIcon from '../../components/ui/icons/spinner.svg';
+import { Button, Notice, Skeleton, SkeletonGroup, Spinner } from '../../components/ui';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatCount } from '../dashboard/dashboardFormat';
@@ -180,14 +179,8 @@ export function InsightReportPanel({
           notice={smallSampleNotice}
         >
           <JudgementPill judgement={{ tone: 'neutral', label: '생성 중' }} />
-          {/* 회전 표시(Figma 511:4964). 움직임 줄이기 설정이면 멈춘다. */}
-          <img
-            src={spinnerIcon}
-            alt=""
-            width={28}
-            height={28}
-            className="animate-spin motion-reduce:animate-none"
-          />
+          {/* 회전 표시(Figma Spinner 642:5723). 움직임 줄이기 설정이면 멈춘다. */}
+          <Spinner />
           {/* 화면 읽기 프로그램이 생성 시작을 알리도록 정중한 알림 영역에 둔다. */}
           <div role="status" className="flex flex-col items-center gap-3">
             <StateText
