@@ -47,18 +47,18 @@ describe('ROC-200 가격 위치 패널: 정상', () => {
         /띠는 비빔면 100g당 가격의 가운데 50% 구간입니다\. 왼쪽 끝은 25% 값, 오른쪽 끝은 75% 값, 세로선은 중앙값\. 적정가가 아니라 위치만 보여 줍니다\./,
       ),
     ).toBeInTheDocument();
-    expect(plot().getByText('테스트 100g당 4,900원 (+9.4%)')).toBeInTheDocument();
-    expect(plot().getByText('중앙값 4,480원')).toBeInTheDocument();
-    expect(plot().getByText('25% 3,900원')).toBeInTheDocument();
-    expect(plot().getByText('75% 5,200원')).toBeInTheDocument();
+    expect(plot().getByText('테스트 100g당 942원 (+8.3%)')).toBeInTheDocument();
+    expect(plot().getByText('중앙값 870원')).toBeInTheDocument();
+    expect(plot().getByText('25% 760원')).toBeInTheDocument();
+    expect(plot().getByText('75% 1,010원')).toBeInTheDocument();
     expect(screen.getByText('테스트 가격은 25~75% 구간 안이에요.')).toBeInTheDocument();
   });
 
-  it('점·세로선은 Figma 위치(점 가운데 373.85px, 세로선 242.03px, 띠 60px부터 408px)에 놓인다', () => {
+  it('점·세로선은 Figma 위치(점 가운데 357.02px, 세로선 239.52px, 띠 60px부터 408px)에 놓인다', () => {
     render(<PricePositionPanel metrics={withPosition({})} />);
 
-    expect(leftPx('price-dot')).toBeCloseTo(373.85, 1);
-    expect(leftPx('price-median')).toBeCloseTo(242.03, 1);
+    expect(leftPx('price-dot')).toBeCloseTo(357.02, 1);
+    expect(leftPx('price-median')).toBeCloseTo(239.52, 1);
     expect(leftPx('price-range')).toBeCloseTo(60, 1);
     expect(
       (Number.parseFloat(screen.getByTestId('price-range').style.width) / 100) * 526,
@@ -86,7 +86,7 @@ describe('ROC-200 가격 위치 패널: 정상', () => {
     const metrics = withPosition({});
     delete metrics.proposed!.pricePosition!.amountUnit;
     render(<PricePositionPanel metrics={metrics} />);
-    expect(plot().getByText('테스트 4,900원 (+9.4%)')).toBeInTheDocument();
+    expect(plot().getByText('테스트 942원 (+8.3%)')).toBeInTheDocument();
     expect(screen.getByText(/띠는 비빔면 가격의 가운데 50% 구간/)).toBeInTheDocument();
   });
 
@@ -102,11 +102,11 @@ describe('ROC-200 가격 위치 패널: 띠 밖 테스트 가격', () => {
   it('25% 값 미만이면 점이 그림 안에 머물고 글에 "25% 값 미만"이 붙는다', () => {
     render(
       <PricePositionPanel
-        metrics={withPosition({ diffRate: -0.46, unitPrice: 2400, medianPrice: 4480 })}
+        metrics={withPosition({ diffRate: -0.46, unitPrice: 470, medianPrice: 870 })}
       />,
     );
 
-    expect(plot().getByText('테스트 100g당 2,400원 (−46.0%) · 25% 값 미만')).toBeInTheDocument();
+    expect(plot().getByText('테스트 100g당 470원 (−46.0%) · 25% 값 미만')).toBeInTheDocument();
     expect(leftPx('price-dot')).toBeGreaterThanOrEqual(0);
     expect(leftPx('price-dot')).toBeLessThan(60);
     expect(screen.getByText('테스트 가격은 25% 값보다 낮아요.')).toBeInTheDocument();
@@ -115,11 +115,11 @@ describe('ROC-200 가격 위치 패널: 띠 밖 테스트 가격', () => {
   it('75% 값 초과면 점이 그림 안에 머물고 글에 "75% 값 초과"가 붙는다', () => {
     render(
       <PricePositionPanel
-        metrics={withPosition({ diffRate: 2, unitPrice: 13440, medianPrice: 4480 })}
+        metrics={withPosition({ diffRate: 2, unitPrice: 2610, medianPrice: 870 })}
       />,
     );
 
-    expect(plot().getByText('테스트 100g당 13,440원 (+200.0%) · 75% 값 초과')).toBeInTheDocument();
+    expect(plot().getByText('테스트 100g당 2,610원 (+200.0%) · 75% 값 초과')).toBeInTheDocument();
     expect(leftPx('price-dot')).toBeLessThanOrEqual(526);
     expect(leftPx('price-dot')).toBeGreaterThan(468);
     expect(screen.getByText('테스트 가격은 75% 값보다 높아요.')).toBeInTheDocument();
@@ -129,15 +129,15 @@ describe('ROC-200 가격 위치 패널: 띠 밖 테스트 가격', () => {
     render(
       <PricePositionPanel
         metrics={withPosition({
-          p25Price: 4480,
-          p75Price: 4480,
-          medianPrice: 4480,
-          unitPrice: 4480,
+          p25Price: 870,
+          p75Price: 870,
+          medianPrice: 870,
+          unitPrice: 870,
           diffRate: 0,
         })}
       />,
     );
-    expect(plot().getByText('테스트 100g당 4,480원 (±0.0%)')).toBeInTheDocument();
+    expect(plot().getByText('테스트 100g당 870원 (±0.0%)')).toBeInTheDocument();
     expect(Number.isFinite(leftPx('price-dot'))).toBe(true);
   });
 });

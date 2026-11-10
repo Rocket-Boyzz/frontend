@@ -65,7 +65,6 @@ import {
   MOCK_INSIGHT_HISTORY,
   MOCK_INSIGHT_NOW,
   MOCK_INSIGHT_PAST_HISTORY,
-  mockInsightMetrics,
   mockSmallSampleInsightResult,
 } from '../insights/insightMocks';
 import type { InsightHistoryItem, InsightJob, InsightPanelState } from '../insights/insightTypes';
@@ -450,7 +449,7 @@ const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
         selectedPeriodId={DEV_DASHBOARD_PERIOD.id}
         onPeriodChange={noop}
         // 인사이트 v2 가격 카드 숫자(Figma 507:4729)는 인사이트 목 지표에서만 덮어쓴다(대시보드 목은 그대로).
-        metrics={mockInsightMetrics(DEV_DASHBOARD_PRODUCT.id, DEV_DASHBOARD_PERIOD, 'week')}
+        metrics={mockProductMetrics(DEV_DASHBOARD_PRODUCT.id, DEV_DASHBOARD_PERIOD, 'week')}
         insight={{ kind: 'idle' }}
         onCreateInsight={noop}
         onRetryInsight={noop}
@@ -1904,10 +1903,10 @@ export const SCREEN_STATES: readonly ScreenState[] = [
             ...proposed,
             pricePosition: {
               diffRate: 0.9,
-              medianPrice: 4480,
-              p25Price: 3900,
-              p75Price: 5200,
-              unitPrice: 8512,
+              medianPrice: 870,
+              p25Price: 760,
+              p75Price: 1010,
+              unitPrice: 1653,
               amountUnit: 'g',
             },
           }),

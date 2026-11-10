@@ -308,11 +308,11 @@ describe('getProductMetrics proposed (ROC-54)', () => {
     });
     expect(proposed?.impression).toEqual({ uniqueImpressed: 780, viewRate: 0.274 });
     expect(proposed?.pricePosition).toEqual({
-      diffRate: 0.094,
-      medianPrice: 4480,
-      p25Price: 3900,
-      p75Price: 5200,
-      unitPrice: 4900,
+      diffRate: 0.083,
+      medianPrice: 870,
+      p25Price: 760,
+      p75Price: 1010,
+      unitPrice: 942,
       amountUnit: 'g',
     });
     expect(proposed?.sample).toEqual({

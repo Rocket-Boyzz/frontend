@@ -1,4 +1,4 @@
-import { formatRate, formatSignedPercent } from './dashboardFormat';
+import { formatRate } from './dashboardFormat';
 import { collectionDays, periodOptions, toSeoulDate } from './dashboardPeriods';
 import {
   AGE_GROUPS,
@@ -144,13 +144,17 @@ interface MockBase {
   cross?: readonly (readonly (readonly [number, number])[])[];
 }
 
-/** 가격은 100g당 원이다(공통 ADR-041 제안, backend ADR dashboard-judgements). 서버는 테스트 상품의 100g당 가격 unitPrice와 단위 amountUnit도 준다. */
+/**
+ * 가격은 100g당 원이다(공통 ADR-041 제안, backend ADR dashboard-judgements). 서버는 테스트 상품의 100g당 가격 unitPrice와 단위 amountUnit도 준다.
+ * 예시는 Figma 대시보드·인사이트 공통 값이다: 테스트 상품 4,900원 · 520g → 100g당 942원이 카테고리 100g당 중앙값 870원보다 8.3% 높다
+ * (942 ÷ 870 − 1 = 0.083). 25%·75% 값은 760원·1,010원이라 구간 안이다.
+ */
 const MOCK_PRICE_POSITION = {
-  diffRate: 0.094,
-  medianPrice: 4480,
-  p25Price: 3900,
-  p75Price: 5200,
-  unitPrice: 4900,
+  diffRate: 0.083,
+  medianPrice: 870,
+  p25Price: 760,
+  p75Price: 1010,
+  unitPrice: 942,
   amountUnit: 'g',
 } as const;
 
@@ -191,7 +195,7 @@ const BASES: Record<string, MockBase> = {
     views: 70,
     impressionViewers: 300,
   },
-  // Figma 122:2433 숫자(21.7%·5명·가상 구매 6건·23명·노출 125명·0.99배·+9.4%)
+  // Figma 122:2433 숫자(21.7%·5명·가상 구매 6건·23명·노출 125명·0.99배·+8.3%)
   [MOCK_HELD_PRODUCT.id]: {
     uniqueViewers: 23,
     uniqueBuyers: 5,
@@ -679,7 +683,6 @@ export function mockProductMetrics(
       conversionRate,
       interval: proposed.conversionInterval,
       collectionDay: collectionDays(product?.listedAt ?? '', period.to),
-      pricePosition: base.pricePosition,
     });
   }
 
@@ -705,30 +708,23 @@ export function mockProductMetrics(
 const HELD_JUDGEMENT: Judgement = { code: 'insufficient', tone: 'neutral', label: '판정 보류' };
 
 /**
- * 소표본(고유 조회자 30명 미만) 기간의 서버 판정 카드(Figma 382:3912 문구). 서버 판정 자리라 목에서 만든다.
- * 가격 평가 응답은 목 지표에 없어 "응답 적음"으로 둔다.
+ * 소표본(고유 조회자 30명 미만) 기간의 서버 판정 카드(Figma 382:3912). 서버 판정 자리라 목에서 만든다.
+ * 소표본이면 카테고리 대비 반응도 판정 보류라 가격 검토 방향도 서버 규칙(backend JudgementLabels.priceBasis)대로 판정 보류다.
+ * 가격 평가 응답('비싸다' 비율, FR-039)은 데이터가 없어 근거로 쓰지 않는다.
  */
 function smallSampleJudgements(values: {
   uniqueViewers: number;
   conversionRate: number | null;
   interval?: { lower: number; upper: number };
   collectionDay: number;
-  pricePosition?: ProposedDashboardMetrics['pricePosition'];
 }): ServerJudgement[] {
-  const { uniqueViewers, conversionRate, interval, collectionDay, pricePosition } = values;
+  const { uniqueViewers, conversionRate, interval, collectionDay } = values;
   const rate = [
     `전환율 ${formatRate(conversionRate)}`,
     interval && `(95% 구간 ${formatRate(interval.lower)}~${formatRate(interval.upper)})`,
   ]
     .filter(Boolean)
     .join(' ');
-  const price = [
-    // 가격 위치는 카테고리 중앙값 기준(ADR-035). Figma 382:3932 표기.
-    pricePosition && `중앙값 대비 ${formatSignedPercent(pricePosition.diffRate)}`,
-    '가격 평가 응답 적음',
-  ]
-    .filter(Boolean)
-    .join(' · ');
   return [
     {
       key: 'sample',
@@ -742,11 +738,15 @@ function smallSampleJudgements(values: {
       label: '핵심 타깃',
       basis: `모든 고객군 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만 · 고객군별 결론 없음`,
     },
-    { key: 'price', label: '가격 검토 방향', basis: price },
+    {
+      key: 'price',
+      label: '가격 검토 방향',
+      basis: '카테고리 대비 반응을 판정하지 않아 가격 방향도 판정하지 않습니다.',
+    },
   ].map((card) => ({ ...card, judgement: HELD_JUDGEMENT }));
 }
 
-/** 첫 상품 전체 기간의 서버 판정 카드(Figma 119:2357~119:2377 문구 그대로) */
+/** 첫 상품 전체 기간의 서버 판정 카드(Figma 119:2357~119:2377 문구, 가격 카드는 서버 규칙 원문) */
 const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
   {
     key: 'sample',
@@ -778,8 +778,8 @@ const MOCK_SERVER_JUDGEMENTS: ServerJudgement[] = [
   {
     key: 'price',
     label: '가격 검토 방향',
-    judgement: { tone: 'positive', label: '현재 가격 유지 검토' },
-    // 가격 위치는 중앙값 기준(ADR-035). Figma 119:2381 표기 그대로다.
-    basis: '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
+    // 이 목의 category 판정이 higher(낮지 않음)라 서버 규칙(backend PriceCheckRule)상 price는 no_signal이다. 문구는 backend JudgementLabels 원문이다.
+    judgement: { code: 'no_signal', tone: 'neutral', label: '점검 신호 없음' },
+    basis: '카테고리 대비 반응이 낮지 않아 가격 점검 신호가 없습니다.',
   },
 ];
