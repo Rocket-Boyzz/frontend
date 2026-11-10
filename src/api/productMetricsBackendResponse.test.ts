@@ -11,7 +11,7 @@ import { getProductMetrics } from './productMetrics';
  * 손으로 만든 픽스처(src/test/proposedWire.ts)와 달리 서버가 실제로 보내는 모양 그대로라서, 서버 응답이 바뀌면 여기서 먼저 깨진다:
  * - Spring 기본 직렬화라 null 필드도 키가 남는다(conversionInterval: null, testProducts: null).
  * - BigDecimal은 JSON 숫자다(0.5, 1, 0.225).
- * - 이 프런트가 아직 읽지 않는 키(proposed.segmentRatios·keyTargetGap, ROC-212)가 와도 거절하지 않는다.
+ * 값 조합(높음·소표본·1 초과 등)과 블록 오류 처리는 손으로 만든 픽스처로 productMetrics.test.ts가 고정한다.
  */
 
 const PRODUCT_ID = '19ba8a12-9850-4ed6-a583-dacb4979182b';
@@ -27,14 +27,6 @@ afterEach(() => {
 async function fetchWith(data: unknown) {
   server = mockApi(() => ({ status: 200, data }));
   return getProductMetrics(PRODUCT_ID, QUERY);
-}
-
-/** 실제 응답의 categoryBaseline만 바꾼 본문. 바꾼 값도 서버가 만들 수 있는 모양이다(조합은 시드로 받아 확인한 값). */
-function withBaseline(categoryBaseline: unknown) {
-  return {
-    ...categoryLowerCheckPrice,
-    proposed: { ...categoryLowerCheckPrice.proposed, categoryBaseline },
-  };
 }
 
 describe('getProductMetrics: backend가 실제로 보낸 응답(ROC-60)', () => {
@@ -92,30 +84,16 @@ describe('getProductMetrics: backend가 실제로 보낸 응답(ROC-60)', () => 
     });
   });
 
-  it('ROC-60: 응답에 최상위 comparison이 없고(ADR-049 결정 8), 아직 읽지 않는 proposed 키(segmentRatios·keyTargetGap)는 무시한다', async () => {
-    expect('comparison' in categoryLowerCheckPrice).toBe(false);
-    expect(categoryLowerCheckPrice.proposed).toHaveProperty('segmentRatios');
-    expect(categoryLowerCheckPrice.proposed).toHaveProperty('keyTargetGap');
+  it('ROC-60: 모르는 키(최상위·proposed 안)가 와도 응답을 거절하지 않고 categoryBaseline·judgements는 읽는다', async () => {
+    const { proposed, core } = await fetchWith({
+      ...categoryLowerCheckPrice,
+      futureTopLevel: { any: 'value' },
+      proposed: { ...categoryLowerCheckPrice.proposed, futureBlock: [{ any: 'value' }] },
+    });
 
-    const { proposed } = await fetchWith(categoryLowerCheckPrice);
-
-    expect(proposed).toBeDefined();
-    expect(proposed).not.toHaveProperty('segmentRatios');
-    expect(proposed).not.toHaveProperty('keyTargetGap');
-    expect(Object.keys(proposed ?? {}).sort()).toEqual(
-      [
-        'categoryBaseline',
-        'conversionInterval',
-        'impression',
-        'judgements',
-        'keyTargetGroups',
-        'previous',
-        'pricePosition',
-        'sample',
-        'segmentIntervals',
-        'trendIntervals',
-      ].sort(),
-    );
+    expect(core.uniqueViewers).toBe(120);
+    expect(proposed?.categoryBaseline?.judgement.code).toBe('lower');
+    expect(proposed?.judgements).toHaveLength(5);
   });
 
   it('ROC-60: 비교할 기존 상품이 없고 이 상품도 소표본이면 객체는 오고 평균·ratio·구간이 null(구간은 키를 두지 않음), 판정은 보류다', async () => {
@@ -152,99 +130,5 @@ describe('getProductMetrics: backend가 실제로 보낸 응답(ROC-60)', () => 
       tone: 'neutral',
       label: '판정 보류',
     });
-  });
-
-  it('ROC-60: 높음 판정에 다른 기업 테스트 상품 평균과 두 평균의 구간이 오면 모두 읽는다', async () => {
-    const { proposed } = await fetchWith(
-      withBaseline({
-        categoryName: '피자',
-        conversionRate: 0.225,
-        conversionInterval: { lower: 0.173, upper: 0.288 },
-        uniqueViewers: 200,
-        smallSample: false,
-        ratio: 1.78,
-        judgement: { code: 'higher', tone: 'positive', label: '높음' },
-        testProducts: {
-          conversionRate: 0.2,
-          conversionInterval: { lower: 0.138, upper: 0.28 },
-          uniqueViewers: 120,
-          smallSample: false,
-        },
-      }),
-    );
-
-    expect(proposed?.categoryBaseline).toMatchObject({
-      ratio: 1.78,
-      judgement: { code: 'higher', tone: 'positive', label: '높음' },
-      testProducts: {
-        conversionRate: 0.2,
-        conversionInterval: { lower: 0.138, upper: 0.28 },
-        uniqueViewers: 120,
-        smallSample: false,
-      },
-    });
-  });
-
-  it('ROC-60: 기존 상품 조회자가 소표본이면 값과 구간은 오고 판정만 보류다(smallSample true)', async () => {
-    const { proposed } = await fetchWith(
-      withBaseline({
-        categoryName: '만두/딤섬',
-        conversionRate: 0.2,
-        conversionInterval: { lower: 0.081, upper: 0.416 },
-        uniqueViewers: 20,
-        smallSample: true,
-        ratio: 1,
-        judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
-        testProducts: null,
-      }),
-    );
-
-    expect(proposed?.categoryBaseline).toMatchObject({
-      conversionRate: 0.2,
-      conversionInterval: { lower: 0.081, upper: 0.416 },
-      uniqueViewers: 20,
-      smallSample: true,
-      ratio: 1,
-      judgement: { code: 'insufficient', tone: 'neutral', label: '판정 보류' },
-    });
-  });
-
-  it('ROC-60: 다른 기업 평균이 1(100%)이고 구간 상한이 1이어도 받는다(구매자가 조회자 이상이면 1을 넘을 수도 있다)', async () => {
-    const { proposed } = await fetchWith(
-      withBaseline({
-        categoryName: '샐러드',
-        conversionRate: 0.2,
-        conversionInterval: { lower: 0.15, upper: 0.261 },
-        uniqueViewers: 200,
-        smallSample: false,
-        ratio: 1,
-        judgement: { code: 'similar', tone: 'neutral', label: '비슷' },
-        testProducts: {
-          conversionRate: 1,
-          conversionInterval: { lower: 0.839, upper: 1 },
-          uniqueViewers: 20,
-          smallSample: true,
-        },
-      }),
-    );
-
-    expect(proposed?.categoryBaseline?.testProducts).toEqual({
-      conversionRate: 1,
-      conversionInterval: { lower: 0.839, upper: 1 },
-      uniqueViewers: 20,
-      smallSample: true,
-    });
-    expect(proposed?.categoryBaseline?.judgement.code).toBe('similar');
-  });
-
-  it('ROC-54·ROC-60: 실제 응답에서 categoryBaseline 필수 필드가 틀려도 그 블록만 비우고 지표와 다른 proposed 블록은 받는다', async () => {
-    const { proposed, core } = await fetchWith(
-      withBaseline({ categoryName: '햄버거', ratio: 0.2 }),
-    );
-
-    expect(core.uniqueViewers).toBe(120);
-    expect(proposed).not.toHaveProperty('categoryBaseline');
-    expect(proposed?.pricePosition?.unitPrice).toBe(5000);
-    expect(proposed?.judgements).toHaveLength(5);
   });
 });

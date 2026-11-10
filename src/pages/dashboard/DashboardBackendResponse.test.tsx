@@ -45,6 +45,7 @@ describe('ROC-60 실제 backend 응답으로 카테고리 비교 화면을 그�
     expect(panel.getByText('조회자 60명 · 37.7~62.3%')).toBeInTheDocument();
     // 다른 기업 테스트 상품 평균이 null이면 이유(기업 수)를 밝히지 않고 "비교 대상 없음"이다. 개수 "(N개)"는 없다.
     expect(row('test').getAllByText('비교 대상 없음').length).toBeGreaterThan(0);
+    expect(row('test').getAllByText('-').length).toBeGreaterThan(0);
     expect(screen.queryByText(/\d+개\)/)).not.toBeInTheDocument();
   });
 
@@ -75,6 +76,8 @@ describe('ROC-60 실제 backend 응답으로 카테고리 비교 화면을 그�
     // 비교 패널은 그리되 평균 두 줄은 "비교 대상 없음"이다.
     const panel = within(screen.getByRole('region', { name: /^상품 간 비교/ }));
     expect(panel.getAllByText('비교 대상 없음')).toHaveLength(2);
+    // 이 상품 조회자가 10명이라 소표본이다: 구간 대신 "표본 적음"이고, 조회자 수는 함께 보인다(FR-037·FR-038).
+    expect(panel.getByText('조회자 10명 · 표본 적음')).toBeInTheDocument();
   });
 
   it('ROC-60: categoryBaseline이 null이면(세부 카테고리 아님) 비교 패널·기존 평균 대비 카드·기준선을 그리지 않고 지표는 그린다', async () => {
@@ -83,6 +86,9 @@ describe('ROC-60 실제 backend 응답으로 카테고리 비교 화면을 그�
     expect(screen.queryByRole('region', { name: /^상품 간 비교/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /평균 대비/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/기존 \d+\.\d%/)).not.toBeInTheDocument();
+    // 빈 상태 문구도 두지 않는다(ROC-54: 값이 없는 블록은 그리지 않는다).
+    expect(screen.queryByText(/비교 대상 없음/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /상품 간 비교/ })).not.toBeInTheDocument();
     expect(screen.getByRole('group', { name: '가상 구매 전환율' })).toBeInTheDocument();
   });
 });
