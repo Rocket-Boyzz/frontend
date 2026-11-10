@@ -10,7 +10,7 @@ import {
   type SocialProvider,
 } from '../../components/auth';
 import { Notice } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { cx, FOCUS_RING, TEXT_LINK_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { SocialConsent, type SocialConsentProps } from './SocialConsent';
 
@@ -78,8 +78,17 @@ function SocialSelect({ onSelectProvider, isPending, errorMessage }: SocialSelec
         linkLabel="기업 로그인 ›"
         to={ROUTES.bizLogin.path}
       />
-      <p className="text-caption text-cap">
-        계속하면 이용약관과 개인정보 처리방침에 동의하게 돼요.
+      {/* 이용약관·개인정보 처리방침은 밑줄 + text/secondary 링크(Figma 181:1750, 182:1791). 한글은 단어 단위로 줄을 바꾼다. */}
+      <p className="text-caption break-keep text-cap">
+        계속하면{' '}
+        <Link to={ROUTES.terms.path} className={TEXT_LINK_CLASS}>
+          이용약관
+        </Link>
+        과{' '}
+        <Link to={ROUTES.privacy.path} className={TEXT_LINK_CLASS}>
+          개인정보 처리방침
+        </Link>
+        에 동의하게 돼요.
         <span className="hidden lg:inline">
           {' '}
           실제 소셜 로그인 연결 전에는 다음 화면에서 인증 결과를 흉내 내요.

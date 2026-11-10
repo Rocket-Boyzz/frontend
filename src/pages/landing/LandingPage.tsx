@@ -6,12 +6,13 @@ import glowApricot from '../../assets/landing/hero-glow-apricot.svg';
 import glowIndigo from '../../assets/landing/hero-glow-indigo.svg';
 import glowPrimary from '../../assets/landing/hero-glow-primary.svg';
 import { GridLines } from '../../components/brand/GridLines';
+import { PUBLIC_CONTAINER as CONTAINER, PublicHeader } from '../../components/brand/PublicHeader';
 import {
   ReactionMockCard,
   type ReactionMockCardProps,
 } from '../../components/brand/ReactionMockCard';
 import { buttonClassName, Logo, Toast } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { cx, FOCUS_RING, TEXT_LINK_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { HowItWorks } from './HowItWorks';
 
@@ -24,47 +25,9 @@ export const LANDING_LOGGED_OUT_MESSAGE = '로그아웃했어요 · 다음에 �
  */
 const LANDING_TOAST_PLACEMENT = 'inset-x-4 bottom-25 xl:bottom-12';
 
-/** 1280px 이상 데스크톱 배치(1440 프레임의 내용 너비 1152 + 좌우 여백). 그보다 좁으면 모바일 390 배치를 쓴다. */
-const CONTAINER = 'mx-auto box-content max-w-288 px-4';
-
-const NAV_LINK = cx(
-  'rounded-xs text-body-sm-strong whitespace-nowrap text-fg2 hover:text-fg',
-  FOCUS_RING,
-);
-
 export interface LandingPageProps {
   /** 로그아웃 직후 진입이면 true. "로그아웃했어요" Toast를 띄운다(201:3795·201:3923). 로그아웃 연결은 LandingContainer(ROC-30). */
   showLoggedOutToast?: boolean;
-}
-
-function PublicHeader() {
-  return (
-    <header className={cx(CONTAINER, 'flex items-center justify-between py-3.5 xl:py-4.5')}>
-      <Logo variant="horizontal" className="h-7.5 w-27.5 xl:h-9 xl:w-33" />
-      <nav aria-label="처음 화면 메뉴" className="flex items-center gap-6">
-        {/* 신상 월드컵은 이동할 화면이 정해지지 않아(화면 흐름도에 없음) 글자만 둔다. */}
-        <span className="hidden text-body-sm-strong whitespace-nowrap text-fg2 xl:inline">
-          신상 월드컵
-        </span>
-        <Link to={ROUTES.bizLogin.path} className={cx(NAV_LINK, 'hidden xl:inline')}>
-          기업용 서비스
-        </Link>
-        <Link to={ROUTES.consumerLogin.path} className={NAV_LINK}>
-          로그인
-        </Link>
-        <Link
-          to={ROUTES.consumerLogin.path}
-          className={buttonClassName({
-            variant: 'primary',
-            size: 'sm',
-            className: 'hidden xl:inline-flex',
-          })}
-        >
-          시작하기
-        </Link>
-      </nav>
-    </header>
-  );
 }
 
 const HERO_POINTS_DESKTOP = ['✓ 실제 결제 0원', '✓ 30초면 시작', '✓ 이름 없이 통계로만'];
@@ -373,18 +336,29 @@ function StartChoice() {
   );
 }
 
-/** 바닥글(208:2950). 데스크톱만. 이용약관·개인정보 처리방침·운영 문의는 이동할 화면이 아직 없어 글자만 둔다. */
+/**
+ * 바닥글(데스크톱 208:2950, 모바일 620:3663). 내용은 같고 모바일은 위 24·아래 32, 링크가 한 줄을 넘으면 줄바꿈한다(간격 가로 20·세로 8).
+ * 이용약관·개인정보 처리방침은 SCR-036·035로 이동한다(ROC-254). 운영 문의는 이동할 화면이 아직 없어 글자만 둔다.
+ */
 function PublicFooter() {
   return (
-    <footer className="hidden bg-sunk xl:block">
-      <div className={cx(CONTAINER, 'flex flex-col gap-1.5 pt-8 pb-10')}>
+    <footer className="bg-sunk">
+      <div className={cx(CONTAINER, 'flex flex-col gap-1.5 pt-6 pb-8 xl:pt-8 xl:pb-10')}>
         <Logo variant="horizontal" className="h-7 w-25.5" />
         <p className="text-caption text-cap">
           내일 나올 상품, 오늘 먼저 장보기 · 결제와 배송은 실제로 일어나지 않아요.
         </p>
-        <ul className="flex gap-5 text-caption text-fg2">
-          <li>이용약관</li>
-          <li>개인정보 처리방침</li>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-caption text-fg2">
+          <li>
+            <Link to={ROUTES.terms.path} className={TEXT_LINK_CLASS}>
+              이용약관
+            </Link>
+          </li>
+          <li>
+            <Link to={ROUTES.privacy.path} className={TEXT_LINK_CLASS}>
+              개인정보 처리방침
+            </Link>
+          </li>
           <li>
             <Link to={ROUTES.bizLogin.path} className={cx('rounded-xs hover:text-fg', FOCUS_RING)}>
               기업용 서비스

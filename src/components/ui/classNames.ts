@@ -18,3 +18,9 @@ export const HEADER_UTIL_LINK_CLASS = cx(
   'rounded-xs text-body-sm text-sub hover:text-fg',
   FOCUS_RING,
 );
+
+/**
+ * 문장 속·바닥글의 밑줄 글자 링크(이용약관, 개인정보 처리방침). Figma는 text/secondary 색에 밑줄, 굵기 Regular(208:3113, 620:3667).
+ * 글자 크기·색 변형은 놓이는 문장의 것을 따른다(굵기를 바꾸지 않는다). hover 규칙 4(글자색을 한 단계 진하게).
+ */
+export const TEXT_LINK_CLASS = cx('rounded-xs text-fg2 underline hover:text-fg', FOCUS_RING);
