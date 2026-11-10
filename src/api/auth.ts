@@ -85,7 +85,7 @@ export interface CompanyBizNoCheckRequest {
 export interface CompanyBizNoCheckResponse {
   available: true;
   /** 가린 사업자등록번호(예: 123-45-*****). */
-  bizRegNo: string;
+  maskedBizRegNo: string;
 }
 
 export interface CompanyAuthResponse {
@@ -163,10 +163,10 @@ export function signupCompany(body: CompanySignupRequest): Promise<CompanyAuthRe
 }
 
 function parseBizNoCheckResponse(data: unknown, status: number): CompanyBizNoCheckResponse {
-  if (!isRecord(data) || data.available !== true || !isNonEmptyString(data.bizRegNo)) {
+  if (!isRecord(data) || data.available !== true || !isNonEmptyString(data.maskedBizRegNo)) {
     throw unexpectedResponseError(status);
   }
-  return { available: true, bizRegNo: data.bizRegNo };
+  return { available: true, maskedBizRegNo: data.maskedBizRegNo };
 }
 
 /**

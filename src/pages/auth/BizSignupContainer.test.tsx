@@ -14,7 +14,7 @@ const BIZ_REG_NO_TAKEN = '이미 가입된 사업자등록번호입니다.';
 const BIZNO_CHECK_PATH = '/companies/bizno-check';
 const BIZNO_CHECK_OK: MockApiReply = {
   status: 200,
-  data: { available: true, bizRegNo: '123-45-*****' },
+  data: { available: true, maskedBizRegNo: '123-45-*****' },
 };
 
 let server: ReturnType<typeof mockApi> | undefined;
@@ -87,7 +87,7 @@ describe('기업 회원가입(SCR-015) 연동 (ROC-27)', () => {
   it('ROC-245: 1단계 형식이 맞으면 POST /companies/bizno-check로 확인한 뒤 2단계로 가고 서버가 가린 번호를 보인다', async () => {
     replyWith(
       { status: 201 },
-      { status: 200, data: { available: true, bizRegNo: '123-45-*****' } },
+      { status: 200, data: { available: true, maskedBizRegNo: '123-45-*****' } },
     );
     renderWithRouteSource(SIGNUP_PATH, sessionAuthSource);
 
