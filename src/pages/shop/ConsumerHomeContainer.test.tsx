@@ -172,6 +172,28 @@ describe('ConsumerHomeContainer(SCR-005) (ROC-191)', () => {
     ).toBeInTheDocument();
     expect(server?.calls).toHaveLength(callCount ?? -1);
   });
+});
+
+describe('홈 섹션의 무작위 분류 (ROC-192)', () => {
+  it('ROC-192: 후보 5개 중 겹치지 않는 2개를 골라 섹션으로 그린다(고른 순서가 섹션 순서다)', async () => {
+    mockHomeSectionOrder([
+      HOME_CODES.iceCream,
+      HOME_CODES.snack,
+      HOME_CODES.noodle,
+      HOME_CODES.mealKit,
+      HOME_CODES.frozenMeal,
+    ]);
+    renderHome();
+
+    await screen.findByRole('region', { name: '아이스크림/빙수' });
+    await screen.findByRole('region', { name: SNACK_TITLE });
+
+    expect(sectionTitles()).toEqual(['아이스크림/빙수', SNACK_TITLE]);
+    expect(requestedCategoryIds()).toEqual([
+      MIDDLE_CATEGORY_IDS.iceCream,
+      MIDDLE_CATEGORY_IDS.snack,
+    ]);
+  });
 
   it('ROC-192: 같은 화면에 있는 동안 다시 그리기·다시 받기로 섹션이 바뀌지 않는다', async () => {
     const queryClient = createTestQueryClient();
