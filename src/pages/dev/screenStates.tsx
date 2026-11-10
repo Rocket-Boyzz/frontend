@@ -67,7 +67,13 @@ import {
   mockInsightMetrics,
   mockSmallSampleInsightResult,
 } from '../insights/insightMocks';
-import type { InsightHistoryItem, InsightJob, InsightPanelState } from '../insights/insightTypes';
+import type {
+  InsightHistoryItem,
+  InsightJob,
+  InsightPanelState,
+  InsightResult,
+} from '../insights/insightTypes';
+import { ADR_061_NORMAL_RESULT, ADR_061_SMALL_SAMPLE_RESULT } from '../insights/insightExamples';
 import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
 import { MyPage, type MyPageProps } from '../my/MyPage';
@@ -2230,6 +2236,64 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         }),
       );
     },
+  },
+  {
+    id: 'biz-insights-completed-adr061',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 공통 ADR-061 예시 응답(정상): 강조 굵게·근거 지표 단위·차트 5개(ROC-219, 문장 숫자는 목 지표와 다름)',
+    figmaNodes: ['507:4691'],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'COMPLETED',
+          traceId: 'run-adr061-normal',
+          generatedAt: '2026-11-10T00:12:00Z',
+          result: ADR_061_NORMAL_RESULT,
+        }),
+      }),
+  },
+  {
+    id: 'biz-insights-small-sample-completed-adr061',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 공통 ADR-061 예시 응답(소표본 24명): 핵심 타깃·가격·위험 요인은 차트 없이 문장만(ROC-219, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsSmallSampleScreen(
+        insightJob({
+          status: 'COMPLETED',
+          traceId: 'run-adr061-small',
+          generatedAt: '2026-11-10T00:12:00Z',
+          result: ADR_061_SMALL_SAMPLE_RESULT,
+        }),
+      ),
+  },
+  {
+    id: 'biz-insights-completed-item-fallback',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 결과 항목 일부가 빠짐(결론·핵심 타깃·추가 검증·근거 지표 대체 문구, ROC-219, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsScreen({
+        insight: insightJob({
+          status: 'COMPLETED',
+          traceId: 'run-adr061-partial',
+          generatedAt: '2026-11-10T00:12:00Z',
+          // 서버 응답은 항목이 빠지거나 타입이 다를 수 있어 일부러 어긋난 값을 넣는다.
+          result: {
+            ...ADR_061_NORMAL_RESULT,
+            insight: {
+              ...ADR_061_NORMAL_RESULT.insight,
+              conclusion: undefined,
+              target: 42,
+              next: [null],
+              evidence: 'x',
+            },
+          } as unknown as InsightResult,
+        }),
+      }),
   },
   {
     id: 'biz-insights-loading',

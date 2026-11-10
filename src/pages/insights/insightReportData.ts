@@ -1,3 +1,4 @@
+import { parseEmphasis } from './insightEmphasis';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { SMALL_SAMPLE_MIN_VIEWERS, GENDER_LABEL, type Gender } from '../dashboard/dashboardGroups';
 import {
@@ -28,9 +29,30 @@ const NUMBER = new Intl.NumberFormat('ko-KR');
  */
 export function splitConclusion(conclusion: string): { title: string; description?: string } {
   const text = conclusion.trim();
-  const match = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(text);
-  if (!match) return { title: text };
-  return { title: match[1], description: match[2].trim() };
+  const strongSpans = strongSpansOf(text);
+  // 문장 끝 + 공백 + 다음 글자. 강조(**…**) 안의 문장 끝은 건너뛴다(ROC-219: 제목·설명에 짝 없는 별표가 갈라지지 않게).
+  for (const match of text.matchAll(/[.!?]\s+(?=\S)/g)) {
+    const end = match.index + 1;
+    if (end < 2) continue;
+    const title = text.slice(0, end);
+    // 제목은 한 줄 안에서만 만든다.
+    if (title.includes('\n')) break;
+    if (strongSpans.some(([start, stop]) => match.index >= start && match.index < stop)) continue;
+    return { title, description: text.slice(end).trim() };
+  }
+  return { title: text };
+}
+
+/** 원문에서 강조(**…**, 별표 포함) 구간의 [시작, 끝) 목록. 강조 파서(parseEmphasis)와 같은 규칙을 쓴다. */
+function strongSpansOf(text: string): [number, number][] {
+  const spans: [number, number][] = [];
+  let offset = 0;
+  for (const segment of parseEmphasis(text)) {
+    const length = segment.strong ? segment.text.length + 4 : segment.text.length;
+    if (segment.strong) spans.push([offset, offset + length]);
+    offset += length;
+  }
+  return spans;
 }
 
 /** 고객군 이름(Figma 표기): "20대·여" → "20대 여성", "20대" → "20대 전체", "여" → "여성 전체" */
