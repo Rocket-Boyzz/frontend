@@ -1,0 +1,214 @@
+{
+  "productId": "6dfea6bc-4e22-4305-a213-76473a31aa02",
+  "range": { "from": "2026-10-20", "to": "2026-11-10", "unit": "week", "timezone": "Asia/Seoul" },
+  "collection": {
+    "listedAt": "2026-10-20T00:55:41.095210Z",
+    "basis": "로그인한 소비자의 상세 조회·가상 구매"
+  },
+  "core": {
+    "views": 10,
+    "purchases": 2,
+    "uniqueViewers": 10,
+    "uniqueBuyers": 2,
+    "smallSample": true
+  },
+  "conversionRate": 0.2,
+  "trend": [
+    {
+      "period": "2026-10-19",
+      "days": 6,
+      "views": 0,
+      "purchases": 0,
+      "uniqueViewers": 0,
+      "uniqueBuyers": 0,
+      "conversionRate": null,
+      "smallSample": true
+    },
+    {
+      "period": "2026-10-26",
+      "days": 7,
+      "views": 3,
+      "purchases": 0,
+      "uniqueViewers": 3,
+      "uniqueBuyers": 0,
+      "conversionRate": 0,
+      "smallSample": true
+    },
+    {
+      "period": "2026-11-02",
+      "days": 7,
+      "views": 7,
+      "purchases": 2,
+      "uniqueViewers": 7,
+      "uniqueBuyers": 2,
+      "conversionRate": 0.286,
+      "smallSample": true
+    },
+    {
+      "period": "2026-11-09",
+      "days": 2,
+      "views": 0,
+      "purchases": 0,
+      "uniqueViewers": 0,
+      "uniqueBuyers": 0,
+      "conversionRate": null,
+      "smallSample": true
+    }
+  ],
+  "segments": {
+    "ageGroup": [
+      {
+        "group": "10대",
+        "uniqueViewers": 3,
+        "uniqueBuyers": 1,
+        "rate": 0.333,
+        "smallSample": true
+      },
+      {
+        "group": "20대",
+        "uniqueViewers": 3,
+        "uniqueBuyers": 1,
+        "rate": 0.333,
+        "smallSample": true
+      },
+      { "group": "30대", "uniqueViewers": 2, "uniqueBuyers": 0, "rate": 0, "smallSample": true },
+      { "group": "40대", "uniqueViewers": 1, "uniqueBuyers": 0, "rate": 0, "smallSample": true },
+      { "group": "50대+", "uniqueViewers": 1, "uniqueBuyers": 0, "rate": 0, "smallSample": true }
+    ],
+    "gender": [
+      { "group": "여", "uniqueViewers": 5, "uniqueBuyers": 1, "rate": 0.2, "smallSample": true },
+      { "group": "남", "uniqueViewers": 5, "uniqueBuyers": 1, "rate": 0.2, "smallSample": true }
+    ],
+    "ageGroupGender": [
+      {
+        "group": "10대·여",
+        "uniqueViewers": 2,
+        "uniqueBuyers": 1,
+        "rate": 0.5,
+        "smallSample": true
+      },
+      { "group": "10대·남", "uniqueViewers": 1, "uniqueBuyers": 0, "rate": 0, "smallSample": true },
+      { "group": "20대·여", "uniqueViewers": 1, "uniqueBuyers": 0, "rate": 0, "smallSample": true },
+      {
+        "group": "20대·남",
+        "uniqueViewers": 2,
+        "uniqueBuyers": 1,
+        "rate": 0.5,
+        "smallSample": true
+      },
+      { "group": "30대·여", "uniqueViewers": 1, "uniqueBuyers": 0, "rate": 0, "smallSample": true },
+      { "group": "30대·남", "uniqueViewers": 1, "uniqueBuyers": 0, "rate": 0, "smallSample": true },
+      {
+        "group": "40대·여",
+        "uniqueViewers": 0,
+        "uniqueBuyers": 0,
+        "rate": null,
+        "smallSample": true
+      },
+      { "group": "40대·남", "uniqueViewers": 1, "uniqueBuyers": 0, "rate": 0, "smallSample": true },
+      {
+        "group": "50대+·여",
+        "uniqueViewers": 1,
+        "uniqueBuyers": 0,
+        "rate": 0,
+        "smallSample": true
+      },
+      {
+        "group": "50대+·남",
+        "uniqueViewers": 0,
+        "uniqueBuyers": 0,
+        "rate": null,
+        "smallSample": true
+      }
+    ]
+  },
+  "proposed": {
+    "conversionInterval": { "lower": 0.057, "upper": 0.51 },
+    "previous": { "conversionRate": 0.286, "uniqueBuyers": 2, "uniqueViewers": 7, "viewRate": 1 },
+    "impression": { "uniqueImpressed": 10, "viewRate": 1 },
+    "pricePosition": null,
+    "categoryBaseline": {
+      "categoryName": "핫도그",
+      "conversionRate": null,
+      "conversionInterval": null,
+      "uniqueViewers": 0,
+      "smallSample": true,
+      "ratio": null,
+      "judgement": { "code": "insufficient", "tone": "neutral", "label": "판정 보류" },
+      "testProducts": null
+    },
+    "sample": {
+      "judgement": { "code": "insufficient", "tone": "caution", "label": "판정 보류" },
+      "label": "표본 판정 보류 (30명 미만)",
+      "shortLabel": "판정 보류"
+    },
+    "trendIntervals": [
+      { "period": "2026-10-19", "lower": null, "upper": null },
+      { "period": "2026-10-26", "lower": 0, "upper": 0.562 },
+      { "period": "2026-11-02", "lower": 0.082, "upper": 0.641 },
+      { "period": "2026-11-09", "lower": null, "upper": null }
+    ],
+    "segmentIntervals": [
+      { "group": "10대", "lower": 0.061, "upper": 0.792 },
+      { "group": "20대", "lower": 0.061, "upper": 0.792 },
+      { "group": "30대", "lower": 0, "upper": 0.658 },
+      { "group": "40대", "lower": 0, "upper": 0.793 },
+      { "group": "50대+", "lower": 0, "upper": 0.793 },
+      { "group": "여", "lower": 0.036, "upper": 0.624 },
+      { "group": "남", "lower": 0.036, "upper": 0.624 }
+    ],
+    "segmentRatios": [
+      { "group": "10대", "ratio": 1.67 },
+      { "group": "20대", "ratio": 1.67 },
+      { "group": "30대", "ratio": 0 },
+      { "group": "40대", "ratio": 0 },
+      { "group": "50대+", "ratio": 0 },
+      { "group": "여", "ratio": 1 },
+      { "group": "남", "ratio": 1 },
+      { "group": "10대·여", "ratio": 2.5 },
+      { "group": "10대·남", "ratio": 0 },
+      { "group": "20대·여", "ratio": 0 },
+      { "group": "20대·남", "ratio": 2.5 },
+      { "group": "30대·여", "ratio": 0 },
+      { "group": "30대·남", "ratio": 0 },
+      { "group": "40대·여", "ratio": null },
+      { "group": "40대·남", "ratio": 0 },
+      { "group": "50대+·여", "ratio": 0 },
+      { "group": "50대+·남", "ratio": null }
+    ],
+    "keyTargetGroups": [],
+    "keyTargetGap": null,
+    "judgements": [
+      {
+        "key": "sample",
+        "label": "표본 충분도",
+        "judgement": { "code": "insufficient", "tone": "caution", "label": "판정 보류" },
+        "basis": "고른 기간의 고유 조회자 10명입니다. 30명 미만은 판정 보류, 30명 이상 100명 미만은 예비, 100명 이상은 판정 가능입니다."
+      },
+      {
+        "key": "category",
+        "label": "카테고리 대비 반응",
+        "judgement": { "code": "insufficient", "tone": "neutral", "label": "판정 보류" },
+        "basis": "이 상품의 고유 조회자가 30명 미만이라 판정하지 않습니다."
+      },
+      {
+        "key": "trend",
+        "label": "기간 추이",
+        "judgement": { "code": "insufficient", "tone": "neutral", "label": "판정 보류" },
+        "basis": "첫 주 또는 마지막 주의 고유 조회자가 30명 미만이라 판정하지 않습니다."
+      },
+      {
+        "key": "target",
+        "label": "핵심 타깃",
+        "judgement": { "code": "insufficient", "tone": "neutral", "label": "판정 보류" },
+        "basis": "고른 기간의 고유 조회자가 30명 미만이라 고객군 결론을 내리지 않습니다."
+      },
+      {
+        "key": "price",
+        "label": "가격 검토 방향",
+        "judgement": { "code": "insufficient", "tone": "neutral", "label": "판정 보류" },
+        "basis": "카테고리 대비 반응을 판정하지 않아 가격 방향도 판정하지 않습니다."
+      }
+    ]
+  }
+}
