@@ -2229,11 +2229,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         insightJob({
           status: 'COMPLETED',
           traceId,
-          result: mockSmallSampleInsightResult(
-            DEV_SMALL_SAMPLE_METRICS!,
-            traceId,
-            MOCK_HELD_PRODUCT.price,
-          ),
+          result: mockSmallSampleInsightResult(DEV_SMALL_SAMPLE_METRICS!, traceId),
         }),
       );
     },

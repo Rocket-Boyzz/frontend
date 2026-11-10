@@ -71,6 +71,7 @@ Feature: 권한 분리
       | 12345678ab     |
 
   # 메모: 번호 중복 안내는 서버 문구를 그대로 보인다(frontend mapSignupError, Figma 188:3493)
+  # 메모: 1단계 확인 버튼이 번호 확인 API(POST /companies/bizno-check)를 불러 바로 안내하기로 했다(2026-11-10 결정, frontend #139).
   @TC-AUTH-005 @P1 @FR-002 @FE
   Scenario: 이미 가입된 사업자등록번호면 기업 가입 화면의 사업자등록번호 칸에 중복 안내가 보인다
     Given 로그인하지 않은 사용자이고

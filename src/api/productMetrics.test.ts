@@ -320,7 +320,14 @@ describe('getProductMetrics proposed (ROC-54)', () => {
       label: '표본 판정 가능 (100명 이상)',
       shortLabel: '판정 가능',
     });
-    expect(proposed?.keyTargetGroups).toEqual(['20대', '20대·여']);
+    expect(proposed?.keyTargetGroups).toEqual(['20대·여', '20대']);
+    expect(proposed?.keyTargetGap).toEqual({
+      first: '20대·여',
+      second: '20대',
+      diff: 0.091,
+      code: 'distinct',
+    });
+    expect(proposed?.segmentRatios).toEqual(proposedWire().segmentRatios);
     expect(proposed?.judgements?.map((card) => card.key)).toEqual([
       'sample',
       'category',
@@ -560,7 +567,9 @@ describe('getProductMetrics proposed (ROC-54)', () => {
       sample: proposedWire().sample,
       trendIntervals: [],
       segmentIntervals: [],
+      segmentRatios: [],
       keyTargetGroups: [],
+      keyTargetGap: null,
       judgements: proposedWire().judgements,
     });
 
@@ -571,7 +580,43 @@ describe('getProductMetrics proposed (ROC-54)', () => {
     expect(proposed?.trendIntervals).toEqual([]);
     expect(proposed?.segmentIntervals).toEqual([]);
     expect(proposed?.keyTargetGroups).toEqual([]);
+    // 후보가 2개 미만이면 서버가 keyTargetGap을 null로 준다(키는 남는다). 블록만 비고 화면은 그리지 않는다.
+    expect(proposed?.segmentRatios).toEqual([]);
+    expect(proposed?.keyTargetGap).toBeUndefined();
     expect(proposed?.sample?.label).toBe('표본 판정 가능 (100명 이상)');
+  });
+
+  it('ROC-244: 고객군 배수는 값이 없는 칸(ratio null)을 남기고, 0·1 초과 배수도 받는다', async () => {
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      segmentRatios: [
+        { group: '10대', ratio: 0 },
+        { group: '20대', ratio: 1.36 },
+        { group: '40대', ratio: null },
+        { group: '20대·여', ratio: 3 },
+      ],
+    });
+
+    expect(proposed?.segmentRatios).toEqual([
+      { group: '10대', ratio: 0 },
+      { group: '20대', ratio: 1.36 },
+      { group: '40대', ratio: null },
+      { group: '20대·여', ratio: 3 },
+    ]);
+  });
+
+  it('ROC-244: keyTargetGap은 동률(diff 0, close)도 받는다', async () => {
+    const { proposed } = await fetchProposed({
+      ...proposedWire(),
+      keyTargetGap: { first: '20대', second: '30대', diff: 0, code: 'close' },
+    });
+
+    expect(proposed?.keyTargetGap).toEqual({
+      first: '20대',
+      second: '30대',
+      diff: 0,
+      code: 'close',
+    });
   });
 
   it('ROC-54: 직전 칸 값이 일부 null이어도(조회자 0명 칸의 전환율, 칸별 노출 집계 없음) 받는다', async () => {
@@ -658,6 +703,36 @@ describe('getProductMetrics proposed (ROC-54)', () => {
       { ...proposedWire().categoryBaseline, judgement: { tone: 'great', label: '좋음' } },
     ],
     ['keyTargetGroups', '문자열이 아닌 값이 섞임', ['20대', 3]],
+    ['segmentRatios', 'ROC-244: 배열이 아님', {}],
+    ['segmentRatios', 'ROC-244: 칸의 이름이 없음', [{ ratio: 1.2 }]],
+    ['segmentRatios', 'ROC-244: 배수가 문자열', [{ group: '20대', ratio: '1.2' }]],
+    ['segmentRatios', 'ROC-244: 배수가 음수', [{ group: '20대', ratio: -0.5 }]],
+    [
+      'segmentRatios',
+      'ROC-244: 한 칸이라도 틀리면 배열 전체를 비운다',
+      [
+        { group: '20대', ratio: 1.36 },
+        { group: '30대', ratio: 'x' },
+      ],
+    ],
+    ['keyTargetGap', 'ROC-244: 객체가 아님', ['20대·여', '20대']],
+    ['keyTargetGap', 'ROC-244: 1위 이름이 없음', { second: '20대', diff: 0.09, code: 'distinct' }],
+    [
+      'keyTargetGap',
+      'ROC-244: 차이가 문자열',
+      { first: '20대·여', second: '20대', diff: '0.09', code: 'distinct' },
+    ],
+    [
+      'keyTargetGap',
+      'ROC-244: 차이가 0~1 밖',
+      { first: '20대·여', second: '20대', diff: 9, code: 'distinct' },
+    ],
+    [
+      'keyTargetGap',
+      'ROC-244: 모르는 코드',
+      { first: '20대·여', second: '20대', diff: 0.09, code: 'tie' },
+    ],
+    ['keyTargetGap', 'ROC-244: 코드가 없음', { first: '20대·여', second: '20대', diff: 0.09 }],
     ['judgements', '카드의 판정이 없음', [{ key: 'sample', label: '표본 충분도', basis: '근거' }]],
     [
       'judgements',

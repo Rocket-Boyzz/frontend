@@ -53,7 +53,28 @@ export function proposedWire() {
       { group: '여', lower: 0.2, upper: 0.4 },
       { group: '남', lower: 0.2, upper: 0.4 },
     ],
-    keyTargetGroups: ['20대', '20대·여'],
+    // 고객군 비교값(ROC-244, backend ROC-212): 전체 대비 배수 17칸, 전환율 높은 순 후보, 1·2위 차이
+    segmentRatios: [
+      { group: '10대', ratio: 0.84 },
+      { group: '20대', ratio: 1.36 },
+      { group: '30대', ratio: 0.88 },
+      { group: '40대', ratio: 0.71 },
+      { group: '50대+', ratio: 0.55 },
+      { group: '여', ratio: 1.12 },
+      { group: '남', ratio: 0.85 },
+      { group: '10대·여', ratio: 0.9 },
+      { group: '10대·남', ratio: 0.75 },
+      { group: '20대·여', ratio: 1.63 },
+      { group: '20대·남', ratio: 0.98 },
+      { group: '30대·여', ratio: 1 },
+      { group: '30대·남', ratio: 0.75 },
+      { group: '40대·여', ratio: 0.67 },
+      { group: '40대·남', ratio: 0.75 },
+      { group: '50대+·여', ratio: 0.25 },
+      { group: '50대+·남', ratio: 0.9 },
+    ],
+    keyTargetGroups: ['20대·여', '20대'],
+    keyTargetGap: { first: '20대·여', second: '20대', diff: 0.091, code: 'distinct' },
     judgements: [
       {
         key: 'sample',
@@ -81,7 +102,7 @@ export function proposedWire() {
         label: '핵심 타깃',
         judgement: { code: 'candidates', tone: 'positive', label: '후보 2개' },
         basis:
-          '20대, 20대·여: 조회자 30명 이상, 전체 전환율 대비 1.2배 이상, 95% 구간 하한이 전체 전환율(33.2%)보다 높습니다.',
+          '20대·여, 20대: 조회자 30명 이상, 전체 전환율 대비 1.2배 이상, 95% 구간 하한이 전체 전환율(33.2%)보다 높습니다. 상위 두 후보의 전환율 차이가 기준 1%p 이상이라 차이가 있습니다.',
       },
       {
         key: 'price',
