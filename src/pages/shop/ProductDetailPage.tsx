@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import backIcon16 from '../../assets/shop/icon-back-16.svg';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
@@ -21,6 +22,7 @@ import {
   QtyStepper,
   Skeleton,
   SkeletonGroup,
+  Toast,
 } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
@@ -38,6 +40,15 @@ const DETAIL_CONTAINER_CLASS = 'xl:mx-auto xl:box-content xl:max-w-288 xl:px-4';
 
 /** 모바일 하단 고정 행동 바 높이: 위 테두리 1 + 위아래 12 + 버튼 48. 본문 끝을 이만큼 띄운다. */
 const ACTION_BAR_SPACER_CLASS = 'h-18.25';
+
+/** 담기 알림 문구(ROC-258). */
+const CART_ADDED_MESSAGE = '장바구니에 담았어요';
+
+/**
+ * 담기 알림 위치. 모바일(xl 미만)은 하단 행동 바(18.25 = 73px) 위로 16px 띄워 바를 가리지 않고(22.25 = 89px),
+ * 데스크톱(xl 이상)은 행동 바가 없어 Toast 기본 위치(아래 48px)를 쓴다.
+ */
+const CART_ADDED_TOAST_PLACEMENT = 'inset-x-4 bottom-22.25 xl:bottom-12';
 
 export interface ProductDetailPageProps {
   product?: ProductDetail;
@@ -58,7 +69,10 @@ export interface ProductDetailPageProps {
    * false면 수량·합계·담기·구매 영역을 숨긴다. 역할 판단 연결은 ROC-32·33.
    */
   canPurchase?: boolean;
-  /** 장바구니 담기. 저장·cart_add 이벤트·모달 열기는 ProductDetailContainer가 CartProvider로 한다(ROC-38). */
+  /**
+   * 장바구니 담기. 저장·cart_add 이벤트는 ProductDetailContainer가 CartProvider로 한다(ROC-38).
+   * 장바구니 모달은 열지 않는다. 화면이 "장바구니에 담았어요" 알림(Toast)을 보인다(ROC-258).
+   */
   onAddToCart?: (selection: ProductQuantitySelection) => void;
   /**
    * '바로 구매'를 누를 때. 화면은 이와 함께 그 상품·수량으로 가상 주문·결제 모달(SCR-009)을 연다.
@@ -198,9 +212,17 @@ function ProductBody({
   // 바로 구매 모달에 담은 수량. 모달이 열린 동안 뒤의 수량을 바꿔도 주문 내용은 누른 때 그대로다. null이면 닫힘.
   const [buyNowQuantity, setBuyNowQuantity] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<DetailTab>('description');
+  const [isAddedToastOpen, setIsAddedToastOpen] = useState(false);
   const selection: ProductQuantitySelection = { productId: product.id, quantity };
   // 표시 가격 × 수량. 할인·반올림 없이 받은 가격으로만 계산한다(D11).
   const total = product.price * quantity;
+
+  function handleAddToCart() {
+    onAddToCart?.(selection);
+    // 알림이 떠 있는 중에 다시 담으면 한 번 닫았다 열어 표시 시간을 처음부터 다시 세고, 화면 읽기 프로그램이 문구를 다시 읽게 한다.
+    flushSync(() => setIsAddedToastOpen(false));
+    setIsAddedToastOpen(true);
+  }
 
   function handleBuyNow() {
     onBuyNow?.(selection);
@@ -287,7 +309,7 @@ function ProductBody({
                   <span className="text-h3 text-fg">{formatPrice(total)}</span>
                 </div>
                 <div className="flex gap-2">
-                  <Button className="min-w-0 flex-1" onClick={() => onAddToCart?.(selection)}>
+                  <Button className="min-w-0 flex-1" onClick={handleAddToCart}>
                     장바구니 담기
                   </Button>
                   <Button variant="point" className="min-w-0 flex-1" onClick={handleBuyNow}>
@@ -378,13 +400,19 @@ function ProductBody({
           {/* 모바일 하단 고정 행동 바(102:1174). */}
           <div className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-2 border-t border-line3 bg-surface px-4 py-3 xl:hidden">
             <QtyStepper value={quantity} onChange={setQuantity} />
-            <Button className="min-w-0 flex-1" onClick={() => onAddToCart?.(selection)}>
+            <Button className="min-w-0 flex-1" onClick={handleAddToCart}>
               담기
             </Button>
             <Button variant="point" className="min-w-0 flex-1" onClick={handleBuyNow}>
               바로 구매
             </Button>
           </div>
+          <Toast
+            open={isAddedToastOpen}
+            message={CART_ADDED_MESSAGE}
+            onClose={() => setIsAddedToastOpen(false)}
+            placementClassName={CART_ADDED_TOAST_PLACEMENT}
+          />
         </>
       )}
 

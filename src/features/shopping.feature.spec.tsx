@@ -330,7 +330,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
         await screen.findByRole('heading', { level: 1, name: product.name });
         if (screenName === '상품 A 상세 화면') return;
         if (screenName === '장바구니 화면') {
+          // 담기는 모달을 열지 않는다(ROC-258). 담은 뒤 헤더의 장바구니 버튼으로 연다.
           fireEvent.click(screen.getByRole('button', { name: '장바구니 담기' }));
+          fireEvent.click(screen.getAllByRole('button', { name: /^장바구니, [0-9]+개 담김$/ })[0]);
           root = await screen.findByRole('dialog', { name: '장바구니' });
           return;
         }
