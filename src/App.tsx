@@ -8,6 +8,9 @@ import { ConsumerLoginContainer } from './pages/auth/ConsumerLoginContainer';
 import { JoinContainer } from './pages/auth/JoinContainer';
 import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
 import { LandingContainer } from './pages/landing/LandingContainer';
+import { LegalPage } from './pages/legal/LegalPage';
+import { PRIVACY_DOCUMENT } from './pages/legal/privacyContent';
+import { TERMS_DOCUMENT } from './pages/legal/termsContent';
 import { ReviewDetailContainer } from './pages/admin/ReviewDetailContainer';
 import { ReviewListContainer } from './pages/admin/ReviewListContainer';
 import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
@@ -38,6 +41,13 @@ interface AppProps {
 export default function App({ devRoutes }: AppProps) {
   return (
     <Routes>
+      {/*
+        개인정보 처리방침·이용약관(SCR-035·036, ROC-254)은 누구나 열 수 있는 공개 화면이라 어떤 가드 안에도 두지 않는다.
+        로그인한 사용자·가입 진행 중 소비자도 그대로 열린다. 소셜 로그인 제공자 검수에 이 주소를 제출한다.
+      */}
+      <Route path={ROUTES.privacy.path} element={<LegalPage content={PRIVACY_DOCUMENT} />} />
+      <Route path={ROUTES.terms.path} element={<LegalPage content={TERMS_DOCUMENT} />} />
+
       {/* 로그인 화면은 API에 연결했다(ROC-27). 기업·운영자는 로그인되면 GuestOnlyGuard가 from 또는 역할 홈으로 보낸다. */}
       <Route element={<GuestOnlyGuard />}>
         <Route path={ROUTES.landing.path} element={<LandingContainer />} />

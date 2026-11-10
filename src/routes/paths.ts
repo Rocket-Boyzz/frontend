@@ -34,6 +34,17 @@ export const ROUTES = {
     screenName: '추가 정보 입력',
     source: 'poc',
   },
+  /*
+   * 법적 고지 두 화면은 어떤 가드도 거치지 않는 공개 주소다(ROC-254). 소셜 로그인 제공자 검수에 /privacy를 개인정보 처리방침 URL로 낸다.
+   * 주소는 Jira ROC-254에서 정했고 Figma 프레임에는 주소가 없어 proposed로 둔다.
+   */
+  privacy: {
+    path: '/privacy',
+    screenId: 'SCR-035',
+    screenName: '개인정보 처리방침',
+    source: 'proposed',
+  },
+  terms: { path: '/terms', screenId: 'SCR-036', screenName: '이용약관', source: 'proposed' },
   bizLogin: { path: '/biz/login', screenId: 'SCR-014', screenName: '기업 로그인', source: 'poc' },
   bizSignup: {
     path: '/biz/signup',
