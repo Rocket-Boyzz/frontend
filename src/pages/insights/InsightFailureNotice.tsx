@@ -47,6 +47,8 @@ export interface InsightFailureNoticeProps {
    * 오늘 만든 기록이 이미 있으면 하루 한 번 제한이 먼저다(새로 만들기와 같은 규칙).
    */
   canRetry?: boolean;
+  /** 다시 시도가 막힌 이유를 적은 문장의 id. 막혔을 때 다시 시도 버튼의 설명으로 잇는다(ROC-222). */
+  retryHintId?: string;
   /** 실패 문구의 앞말. 기본은 기록 없음의 "리포트를 만들지 못했어요." */
   lead?: InsightFailureLead;
 }
@@ -56,6 +58,7 @@ export function InsightFailureNotice({
   onRetry,
   hasJudgements,
   canRetry = true,
+  retryHintId,
   lead = 'plain',
 }: InsightFailureNoticeProps) {
   const stillAvailable = hasJudgements && DASHBOARD_STILL_AVAILABLE;
@@ -87,7 +90,13 @@ export function InsightFailureNotice({
         ]}
       />
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" size="sm" disabled={!canRetry} onClick={onRetry}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!canRetry}
+          aria-describedby={canRetry ? undefined : retryHintId}
+          onClick={onRetry}
+        >
           다시 시도
         </Button>
         <DashboardLink />

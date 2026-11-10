@@ -42,8 +42,14 @@ interface CreateState {
  */
 type ListLoadMode = 'initial' | 'refresh';
 
-/** 잠겼는데 서버가 아직 풀렸다고 하지 않으면 이 간격으로 다시 묻는다. 이보다 자주 묻지 않는다(PC 시계가 빨라도). */
+/** 잠금을 서버에 다시 묻는 최소 지연. regenerableAt이 1분 안이거나 이미 지났거나 PC 시계가 빨라도 이보다 자주 묻지 않는다. */
 export const CREATE_RECHECK_INTERVAL_MS = 60 * 1000;
+
+/**
+ * 잠금을 서버에 다시 묻는 최대 지연. setTimeout은 2^31-1ms(약 24.8일)를 넘기면 바로 울려 무한 재조회가 되므로,
+ * regenerableAt이 아주 멀거나 잘못된 값이어도 이 안에서 다시 묻는다. 이때 서버가 아직 false면 남은 시간을 다시 계산해 이어서 기다린다.
+ */
+export const CREATE_RECHECK_MAX_DELAY_MS = 60 * 60 * 1000;
 
 export interface InsightHistoryState {
   /** 목록 상태. 아직 응답이 없으면 loading */
@@ -86,14 +92,14 @@ function newestFirst(items: readonly InsightHistoryItem[]): InsightHistoryItem[]
 }
 
 /**
- * 잠금을 서버에 다시 물을 때까지의 지연(ms). 처음에는 regenerableAt까지 남은 시간이고,
- * 이미 지났거나(PC 시계가 서버보다 빠름) 한 번 물었는데 아직 잠겨 있으면 1분이다.
+ * 잠금을 서버에 다시 물을 때까지의 지연(ms): regenerableAt까지 남은 시간을 1분 이상 1시간 이하로 맞춘다.
+ * 이미 지났거나(PC 시계가 서버보다 빠름) 1분 안이면 1분이고, 읽을 수 없는 값도 1분이다.
+ * 1시간을 넘게 남았으면 1시간 뒤에 물어보고, 서버가 아직 false라고 하면 그때 남은 시간으로 다시 계산한다.
  */
-function recheckDelay(regenerableAt: string, hasRechecked: boolean): number {
+export function recheckDelay(regenerableAt: string): number {
   const remaining = Date.parse(regenerableAt) - Date.now();
   if (!Number.isFinite(remaining)) return CREATE_RECHECK_INTERVAL_MS;
-  if (hasRechecked) return Math.max(remaining, CREATE_RECHECK_INTERVAL_MS);
-  return remaining > 0 ? remaining : CREATE_RECHECK_INTERVAL_MS;
+  return Math.min(Math.max(remaining, CREATE_RECHECK_INTERVAL_MS), CREATE_RECHECK_MAX_DELAY_MS);
 }
 
 /**
@@ -103,7 +109,8 @@ function recheckDelay(regenerableAt: string, hasRechecked: boolean): number {
  *
  * 오늘 새로 만들 수 있는지(canCreateToday, ROC-222)는 서버 응답만 따른다.
  * - 잠겼고(false) regenerableAt이 있으면, 브라우저 시각으로 그 시각이 되었을 때 목록을 다시 불러와 서버가 판단하게 한다.
- *   그래도 false면 1분마다 다시 묻는다. regenerableAt이 이미 지났거나 PC 시계가 빨라도 1분보다 자주 묻지 않는다.
+ *   그래도 false면 남은 시간을 다시 계산해 이어서 묻는다. 지연은 최소 1분(regenerableAt이 1분 안이거나 이미 지났거나 PC 시계가 빨라도
+ *   1분보다 자주 묻지 않는다), 최대 1시간(setTimeout 상한 때문에, 1시간 뒤 서버가 아직 false면 다시 계산)이다.
  *   regenerableAt이 없으면 타이머 없이 둔다. 화면을 떠나거나 상품·기간을 바꾸면 타이머를 지운다.
  * - 창이 다시 보이거나 포커스를 받으면 목록을 다시 불러온다(다른 기기에서 만들었거나 자정이 지났을 수 있다).
  * - 다시 불러오다 실패하면 받아 둔 목록과 잠금을 그대로 두고 타이머가 이어서 다시 묻는다.
@@ -118,12 +125,11 @@ export function useInsightHistory(
   const [createStates, setCreateStates] = useState<Readonly<Record<string, CreateState>>>({});
   const [selectedIds, setSelectedIds] = useState<Readonly<Record<string, string>>>({});
   const [results, setResults] = useState<Readonly<Record<string, InsightHistoryResult>>>({});
-  // 목록 요청 번호(같은 조합을 다시 부르면 이전 응답을 버린다), 목록 요청 중인 조합, 타이머로 이미 한 번 다시 물은 조합,
+  // 목록 요청 번호(같은 조합을 다시 부르면 이전 응답을 버린다), 목록 요청 중인 조합,
   // 결과 요청 중인 id, 목록 응답보다 먼저 넣은 새 기록, 고른 기록(목록 응답 처리에서 읽는다).
   // 화면에 그리지 않는 값이라 ref에 둔다.
   const listRunsRef = useRef(new Map<string, number>());
   const loadingListsRef = useRef(new Set<string>());
-  const recheckedRef = useRef(new Set<string>());
   const requestedResultsRef = useRef(new Set<string>());
   const addedRef = useRef(new Map<string, InsightHistoryItem[]>());
   const selectedIdsRef = useRef(new Map<string, string>());
@@ -226,20 +232,14 @@ export function useInsightHistory(
 
   const createState = key ? createStates[key] : undefined;
   useEffect(() => {
-    // 잠긴 조합은 regenerableAt이 되었을 때(이미 지났으면 1분 뒤) 서버에 다시 묻는다.
-    // 응답마다 createState가 새 객체로 바뀌어 다음 타이머가 걸린다.
+    // 잠긴 조합은 regenerableAt이 되었을 때(1분 안이거나 이미 지났으면 1분 뒤, 1시간을 넘게 남았으면 1시간 뒤) 서버에 다시 묻는다.
+    // 응답마다 createState가 새 객체로 바뀌어, 서버가 아직 false라고 하면 남은 시간을 다시 계산해 다음 타이머가 걸린다.
     if (productId === undefined || period === undefined) return;
-    if (!createState || createState.canCreateToday) {
-      recheckedRef.current.delete(key);
+    if (!createState || createState.canCreateToday || createState.regenerableAt === undefined)
       return;
-    }
-    if (createState.regenerableAt === undefined) return;
     const timer = setTimeout(
-      () => {
-        recheckedRef.current.add(key);
-        loadList(productId, period, 'refresh');
-      },
-      recheckDelay(createState.regenerableAt, recheckedRef.current.has(key)),
+      () => loadList(productId, period, 'refresh'),
+      recheckDelay(createState.regenerableAt),
     );
     return () => clearTimeout(timer);
   }, [createState, key, productId, period, loadList]);

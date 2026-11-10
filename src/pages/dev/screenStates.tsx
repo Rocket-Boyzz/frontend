@@ -2003,6 +2003,43 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizInsightsHistoryScreen([]),
   },
   {
+    id: 'biz-insights-history-empty-locked',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 기록 없음인데 서버가 오늘은 더 만들 수 없다고 함(요청 전, 리포트 만들기 막힘, Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <InsightsHistoryPreview
+        items={[]}
+        canCreateToday={false}
+        render={(history) => bizInsightsScreen({ history })}
+      />
+    ),
+  },
+  {
+    id: 'biz-insights-failed-locked',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 기록 없음 실패 화면인데 서버가 오늘은 더 만들 수 없다고 함(다시 시도 막힘, 이유 안내, Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <InsightsHistoryPreview
+        items={[]}
+        canCreateToday={false}
+        render={(history) =>
+          bizInsightsScreen({
+            history,
+            insight: insightJob({
+              status: 'FAILED',
+              traceId: MOCK_RUNNING_TRACE_ID,
+              error: MOCK_VALIDATION_FAILED,
+            }),
+          })
+        }
+      />
+    ),
+  },
+  {
     id: 'biz-insights-history-loading',
     screenId: 'SCR-023',
     title: 'AI 인사이트 · 생성 기록 불러오는 중(Figma에 없음)',

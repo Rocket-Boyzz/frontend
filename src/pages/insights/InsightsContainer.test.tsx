@@ -15,7 +15,7 @@ import {
 } from './insightMocks';
 import { InsightsContainer } from './InsightsContainer';
 import type { InsightHistoryList } from './insightTypes';
-import type { InsightHistoryApi } from './useInsightHistory';
+import { CREATE_RECHECK_INTERVAL_MS, type InsightHistoryApi } from './useInsightHistory';
 
 /*
  * ROC-222 새로 만들기 가능 여부를 서버 응답(생성 기록 목록의 canCreateToday)으로 정하는 화면 연결.
@@ -154,8 +154,18 @@ describe('ROC-222 자정이 지나면 서버에 다시 묻고, 서버가 풀면 
     const records = createMockInsightRecords({ now: () => new Date('2026-10-26T03:00:00Z') });
     const real = createMockInsightHistoryApi({ records });
     let calls = 0;
-    // 브라우저 시계는 가짜 서버가 2026-10-25 12:00 KST로 고정했다. 그보다 0.3초 뒤를 regenerableAt으로 준다.
+    // 브라우저 시계는 가짜 서버가 2026-10-25 12:00 KST로 고정했다. 그보다 0.3초 뒤를 regenerableAt으로 주면 최소 지연(1분)이 적용된다.
+    // 실제 1분을 기다릴 수 없어 그 지연(CREATE_RECHECK_INTERVAL_MS)으로 거는 타이머만 50ms로 줄인다.
     const regenerableAt = new Date(Date.now() + 300).toISOString();
+    const realSetTimeout = globalThis.setTimeout;
+    const timerSpy = vi
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation(((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
+        realSetTimeout(
+          handler,
+          delay === CREATE_RECHECK_INTERVAL_MS ? 50 : delay,
+          ...args,
+        )) as typeof setTimeout);
     const historyApi: InsightHistoryApi = {
       get: real.get,
       list: async (request: { productId: string; period: DashboardPeriod }) => {
@@ -177,6 +187,7 @@ describe('ROC-222 자정이 지나면 서버에 다시 묻고, 서버가 풀면 
       expect(reportPanel.getByRole('button', { name: '새로 만들기' })).toBeEnabled(),
     );
     expect(reportPanel.queryByText(CREATED_TODAY_HINT)).not.toBeInTheDocument();
+    timerSpy.mockRestore();
   });
 
   it('창이 포커스를 받으면 목록을 다시 불러와 다른 기기에서 바뀐 값을 따른다', async () => {

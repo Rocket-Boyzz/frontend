@@ -508,9 +508,30 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(retries).toHaveLength(2);
       for (const retry of retries) {
         expect(retry).toBeDisabled();
+        // 막힌 이유를 보이고 두 버튼 모두 그 문장을 설명으로 쓴다.
+        expect(retry).toHaveAccessibleDescription(
+          '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.',
+        );
         fireEvent.click(retry);
       }
+      expect(
+        panel.getAllByText('오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.'),
+      ).toHaveLength(1);
       expect(onRetry).not.toHaveBeenCalled();
+    });
+
+    it('ROC-222 기록 없는 실패 화면에서 서버가 만들 수 있다고 하면 다시 시도는 켜져 있고 막힘 안내는 없다', () => {
+      const { onRetry, panel } = renderPanel(
+        { kind: 'job', job: { jobId: 'job-1', status: 'FAILED', error: MOCK_VALIDATION_FAILED } },
+        { history: { items: [], onSelect: () => {}, canCreateToday: true } },
+      );
+      for (const retry of panel.getAllByRole('button', { name: '다시 시도' })) {
+        expect(retry).toBeEnabled();
+        expect(retry).not.toHaveAttribute('aria-describedby');
+        fireEvent.click(retry);
+      }
+      expect(onRetry).toHaveBeenCalledTimes(2);
+      expect(panel.queryByText(/오늘 이미 만들었어요/)).not.toBeInTheDocument();
     });
 
     it('고른 기록의 결과만 못 불러오면 기록 고르기·새로 만들기는 두고 리포트 자리에 오류와 다시 시도를 보인다', () => {

@@ -399,7 +399,13 @@ function HeadAction({
       );
     case 'failed':
       return (
-        <Button variant="primary" size="sm" disabled={!canCreate} onClick={onRetry}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!canCreate}
+          aria-describedby={canCreate ? undefined : hintId}
+          onClick={onRetry}
+        >
           다시 시도
         </Button>
       );
@@ -437,12 +443,22 @@ function LegacyBody({
       </p>
     );
   }
+  // 다시 시도가 있는 실패(paused는 없다)가 서버 때문에 막혔으면 이유를 안내 위에 보인다. 머리의 다시 시도와 안내 안의 다시 시도가 이 문장을 설명으로 쓴다.
+  const isRetryLocked = view.kind === 'failed' && !canCreate;
   return (
-    <InsightFailureNotice
-      view={view}
-      onRetry={onRetry}
-      hasJudgements={hasJudgements}
-      canRetry={canCreate}
-    />
+    <>
+      {isRetryLocked && (
+        <p id={hintId} className="text-caption break-keep text-cap">
+          {CREATED_TODAY_HINT}
+        </p>
+      )}
+      <InsightFailureNotice
+        view={view}
+        onRetry={onRetry}
+        hasJudgements={hasJudgements}
+        canRetry={canCreate}
+        retryHintId={isRetryLocked ? hintId : undefined}
+      />
+    </>
   );
 }

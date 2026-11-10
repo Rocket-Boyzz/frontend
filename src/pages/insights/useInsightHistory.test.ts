@@ -4,7 +4,13 @@ import { ApiError } from '../../api/apiError';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
 import { MOCK_INSIGHT_RESULT } from './insightMocks';
 import type { InsightHistoryItem, InsightHistoryList, InsightResult } from './insightTypes';
-import { type InsightHistoryApi, useInsightHistory } from './useInsightHistory';
+import {
+  CREATE_RECHECK_INTERVAL_MS,
+  CREATE_RECHECK_MAX_DELAY_MS,
+  type InsightHistoryApi,
+  recheckDelay,
+  useInsightHistory,
+} from './useInsightHistory';
 
 const ALL: DashboardPeriod = { id: 'all', from: '2026-10-05', to: '2026-10-25' };
 const LAST_WEEK: DashboardPeriod = { id: 'last-week', from: '2026-10-19', to: '2026-10-25' };
@@ -443,6 +449,82 @@ describe('ROC-222 오늘 새로 만들 수 있는지는 서버 응답(canCreateT
     expect(result.current.canCreateToday).toBe(false);
     await advance(0);
     expect(api.list).toHaveBeenCalledTimes(2);
+    expect(result.current.canCreateToday).toBe(true);
+  });
+});
+
+describe('ROC-222 잠금을 다시 묻는 지연은 최소 1분 최대 1시간이다', () => {
+  const NOW = new Date('2026-10-26T03:00:00Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+
+  it('recheckDelay: 남은 시간을 1분 이상 1시간 이하로 맞추고, 읽을 수 없는 값은 1분이다', () => {
+    expect(recheckDelay(at(10 * 60 * 1000))).toBe(10 * 60 * 1000);
+    expect(recheckDelay(at(30 * 1000))).toBe(CREATE_RECHECK_INTERVAL_MS);
+    expect(recheckDelay(at(0))).toBe(CREATE_RECHECK_INTERVAL_MS);
+    expect(recheckDelay(at(-5 * 60 * 1000))).toBe(CREATE_RECHECK_INTERVAL_MS);
+    expect(recheckDelay(at(CREATE_RECHECK_MAX_DELAY_MS * 5))).toBe(CREATE_RECHECK_MAX_DELAY_MS);
+    // setTimeout 상한(2^31-1ms)을 넘는 값도 1시간으로 막는다.
+    expect(recheckDelay(at(2 ** 31 * 2))).toBe(CREATE_RECHECK_MAX_DELAY_MS);
+    expect(recheckDelay('not-a-date')).toBe(CREATE_RECHECK_INTERVAL_MS);
+  });
+
+  function scripted(...lists: InsightHistoryList[]) {
+    let calls = 0;
+    return {
+      list: vi.fn(async () => lists[Math.min(calls++, lists.length - 1)]),
+      get: vi.fn(async () => resultOf(NEW)),
+    } satisfies InsightHistoryApi;
+  }
+
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  it('regenerableAt이 1분 안에 있어도 첫 재조회는 1분 뒤다(최소 지연 1분)', async () => {
+    const api = scripted(
+      { items: [NEW], canCreateToday: false, regenerableAt: at(10_000) },
+      {
+        items: [NEW],
+        canCreateToday: true,
+      },
+    );
+    const { result } = renderHook(() => useInsightHistory(api, 'p1', ALL));
+    await advance(0);
+    await advance(59_999);
+    expect(api.list).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(result.current.canCreateToday).toBe(true);
+  });
+
+  it('regenerableAt이 setTimeout 상한보다 멀어도 즉시 반복해서 묻지 않고, 1시간 뒤 한 번 묻고 서버가 false면 남은 시간으로 다시 계산한다', async () => {
+    const far = at(2 ** 31 * 2);
+    const locked = { items: [NEW], canCreateToday: false, regenerableAt: far };
+    const api = scripted(locked, locked, { items: [NEW], canCreateToday: true });
+    const { result } = renderHook(() => useInsightHistory(api, 'p1', ALL));
+    await advance(0);
+    // 즉시 울려 무한 재조회가 되지 않는다.
+    await advance(CREATE_RECHECK_MAX_DELAY_MS - 1);
+    expect(api.list).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(result.current.canCreateToday).toBe(false);
+    // 다시 1시간을 기다린 뒤 묻는다(남은 시간은 여전히 멀다).
+    await advance(CREATE_RECHECK_MAX_DELAY_MS - 1);
+    expect(api.list).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(api.list).toHaveBeenCalledTimes(3);
     expect(result.current.canCreateToday).toBe(true);
   });
 });
