@@ -266,6 +266,28 @@ describe('상세 담기 → 로컬 장바구니·cart_add (ROC-38)', () => {
     expect(cartAddEvents(calls)).toHaveLength(1);
   });
 
+  it('ROC-264: 모달의 삭제 버튼은 수량이 2 이상이어도 상품을 통째로 빼고 저장도 비우며, 이벤트는 더 보내지 않는다', async () => {
+    const { calls } = serve();
+    signInSessionAs('consumer-1');
+    renderDetail();
+    clickAddToCart();
+    await waitFor(() => expect(cartAddEvents(calls)).toHaveLength(1));
+
+    const dialog = openCartFromHeader();
+    fireEvent.click(within(dialog).getByRole('button', { name: `${QUANTITY_GROUP} 늘리기` }));
+    expect(storedCart()).toEqual([cartRow(2)]);
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: `${PRODUCT_NAME} 장바구니에서 삭제` }),
+    );
+
+    expect(within(dialog).getByText('장바구니가 비어 있습니다.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: '장보기로 가기' })).toHaveFocus();
+    expect(storedCart()).toEqual([]);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(cartAddEvents(calls)).toHaveLength(1);
+    expect(calls.filter((call) => call.url === '/events')).toHaveLength(1);
+  });
+
   it('ROC-38: 다른 계정으로 로그인하면 앞 계정의 장바구니가 보이지 않는다', () => {
     serve();
     signInSessionAs('consumer-1');

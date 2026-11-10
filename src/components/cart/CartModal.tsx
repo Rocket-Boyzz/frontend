@@ -23,7 +23,7 @@ export interface CartModalProps {
   onClose: () => void;
   /** 수량 늘리기·줄이기(1~99, QTY_STEPPER_MAX). 0이 되는 줄이기는 onRemove로 간다. */
   onChangeQuantity?: (productId: string, quantity: number) => void;
-  /** 수량 1에서 줄이기(장바구니에서 빼기). */
+  /** 상품 빼기: 수량 1에서 줄이기(장바구니에서 빼기)와 행의 삭제 버튼(수량 무관, ROC-264). */
   onRemove?: (productId: string) => void;
   /** '가상 결제하기'. 담은 상품 전체를 넘긴다. 결제 모달(CheckoutModal)의 items로 그대로 쓸 수 있다(ROC-40). */
   onCheckout?: (items: readonly CheckoutItem[]) => void;
@@ -125,6 +125,7 @@ function CartDialog({
                     key={item.productId}
                     item={item}
                     onQuantityChange={(quantity) => handleQuantityChange(item.productId, quantity)}
+                    onDelete={() => onRemove?.(item.productId)}
                   />
                 ))}
               </ul>
@@ -168,40 +169,63 @@ function findRemovedIndex(previousItems: readonly CartItem[], items: readonly Ca
   return previousItems.findIndex((item) => !currentIds.has(item.productId));
 }
 
-/** 장바구니 상품 행(Figma Cart Item 94:143): 썸네일 64 · 이름·단가 · 수량 · 금액(너비 72, 오른쪽 맞춤). */
+/**
+ * 장바구니 상품 행(Figma Cart Item 94:143): 썸네일 64 + 두 단 body(간격 8).
+ * 윗단(top)은 이름·단가가 남은 폭을 채우고 오른쪽에 삭제 버튼 40×40, 아랫단(bottom)은 수량 조절과 금액(너비 72, 오른쪽 맞춤)이 양끝에 선다.
+ */
 function CartItemRow({
   item,
   onQuantityChange,
+  onDelete,
 }: {
   item: CartItem;
   onQuantityChange: (quantity: number) => void;
+  onDelete: () => void;
 }) {
   return (
     <li
       data-product-id={item.productId}
-      className="flex items-center gap-3 border-b border-line3 py-3"
+      className="flex items-start gap-3 border-b border-line3 py-3"
     >
       <ProductImage imageUrl={item.imageUrl} alt="" size="S" className="w-16 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {/* Figma 103:1109는 상품명을 글자 단위로도 줄바꿈한다("버터꿀 감자 / 칩"). break-keep을 주면 달라져 쓰지 않는다. */}
-        <p className="text-body text-fg">{item.productName}</p>
-        <p className="text-caption text-cap">{formatPrice(item.price)}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* Figma 103:1109는 상품명을 글자 단위로도 줄바꿈한다("버터꿀 감자 / 칩"). break-keep을 주면 달라져 쓰지 않는다. */}
+            <p className="text-body text-fg">{item.productName}</p>
+            <p className="text-caption text-cap">{formatPrice(item.price)}</p>
+          </div>
+          {/* 수량과 관계없이 상품을 통째로 뺀다. 수량 1에서 줄이기로 빼는 것과 같은 onRemove를 쓴다. hover는 흰 바탕 조작 요소 규칙(bg/sunken). */}
+          <button
+            type="button"
+            aria-label={`${item.productName} 장바구니에서 삭제`}
+            onClick={onDelete}
+            className={cx(
+              'flex size-10 shrink-0 items-center justify-center rounded-xs text-sub hover:bg-sunk',
+              FOCUS_RING,
+            )}
+          >
+            <Icon name="trash" />
+          </button>
+        </div>
+        <div className="flex items-center justify-between">
+          <QtyStepper
+            value={item.quantity}
+            onChange={onQuantityChange}
+            label={`${item.productName} 수량`}
+            // 1에서 줄이면 0이 되어 행이 빠진다. 그때 버튼 이름으로 빠진다는 것을 알린다.
+            decreaseLabel={
+              item.quantity === 1
+                ? `${item.productName} 장바구니에서 빼기`
+                : `${item.productName} 수량 줄이기`
+            }
+            min={REMOVE_QUANTITY}
+          />
+          <p className="w-18 shrink-0 text-right text-body-strong text-fg">
+            {formatPrice(item.price * item.quantity)}
+          </p>
+        </div>
       </div>
-      <QtyStepper
-        value={item.quantity}
-        onChange={onQuantityChange}
-        label={`${item.productName} 수량`}
-        // 1에서 줄이면 0이 되어 행이 빠진다. 그때 버튼 이름으로 빠진다는 것을 알린다.
-        decreaseLabel={
-          item.quantity === 1
-            ? `${item.productName} 장바구니에서 빼기`
-            : `${item.productName} 수량 줄이기`
-        }
-        min={REMOVE_QUANTITY}
-      />
-      <p className="w-18 shrink-0 text-right text-body-strong text-fg">
-        {formatPrice(item.price * item.quantity)}
-      </p>
     </li>
   );
 }
