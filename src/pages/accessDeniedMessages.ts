@@ -59,6 +59,9 @@ export function getDeniedMessage(group: ScreenGroup, viewerRole: Role): DeniedMe
     case 'consumerHome':
       // Figma 장보기 문구는 /shop/** 전용이라, 소비자 홈에는 공통 문구를 쓴다(사용자 지정).
       return GENERIC_DENIED_MESSAGE;
+    case 'consumerWorldCup':
+      // 월드컵은 소비자 전용이다. 안내 문구 변형이 Figma에 없어 공통 문구를 쓴다.
+      return GENERIC_DENIED_MESSAGE;
     case 'consumerMyPage':
       return viewerRole === 'company' ? MY_PAGE_FOR_COMPANY : GENERIC_DENIED_MESSAGE;
     case 'consumerJoin':

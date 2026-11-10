@@ -83,6 +83,8 @@ describe('비로그인 사용자의 보호 화면 접근', () => {
     ['/home', '/login'],
     ['/shop', '/login'],
     ['/shop/products/1', '/login'],
+    ['/worldcup', '/login'],
+    ['/worldcup/a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a01', '/login'],
     ['/my', '/login'],
     ['/my/profile', '/login'],
     ['/join', '/login'],
@@ -165,6 +167,16 @@ describe('다른 역할 전용 화면 접근(SCR-034)', () => {
       returnPath: '/biz/admin',
     },
     {
+      name: '기업 → 신상 월드컵(ROC-271)',
+      viewer: company,
+      path: '/worldcup',
+      title: GENERIC_DENIED,
+      description: null,
+      navLabel: '기업 메뉴',
+      returnLabel: '기업 관리자 페이지로',
+      returnPath: '/biz/admin',
+    },
+    {
       name: '기업 → 마이페이지',
       viewer: company,
       path: '/my',
@@ -214,7 +226,7 @@ describe('다른 역할 전용 화면 접근(SCR-034)', () => {
       returnLabel: '기업 관리자 페이지로',
       returnPath: '/biz/admin',
     },
-    ...['/biz/admin', '/biz/create', '/home', '/my', '/my/profile', '/join'].map(
+    ...['/biz/admin', '/biz/create', '/home', '/worldcup', '/my', '/my/profile', '/join'].map(
       (path): DeniedCase => ({
         name: `운영자 → ${path}`,
         viewer: operator,
@@ -285,6 +297,7 @@ describe('허용된 역할의 화면 표시', () => {
       ROUTES.shopProduct.screenName,
       '소비자 메뉴',
     ],
+    ['소비자', consumerComplete, '/worldcup', ROUTES.worldCup.screenName, '소비자 메뉴'],
     ['소비자', consumerComplete, '/my', ROUTES.myPage.screenName, '소비자 메뉴'],
     ['소비자', consumerComplete, '/my/profile', ROUTES.myProfile.screenName, '소비자 메뉴'],
     ['기업', company, '/biz/admin', ROUTES.bizAdmin.screenName, '기업 메뉴'],
@@ -320,7 +333,7 @@ describe('허용된 역할의 화면 표시', () => {
 });
 
 describe('소비자 프로필 완성 여부', () => {
-  it.each(['/home', '/shop', '/shop/products/1', '/my', '/my/profile'])(
+  it.each(['/home', '/shop', '/shop/products/1', '/worldcup', '/my', '/my/profile'])(
     '프로필 미완성 소비자가 %s 에 오면 /join 으로 보낸다',
     (path) => {
       renderWithRoute(path, consumerIncomplete);
@@ -396,7 +409,7 @@ describe('비회원 전용 화면', () => {
 });
 
 describe('없는 주소(404)', () => {
-  it.each(['/unknown', '/biz/unknown', '/worldcup'])(
+  it.each(['/unknown', '/biz/unknown', '/shop/unknown'])(
     '비로그인 사용자가 %s 에 오면 메뉴 없이 404를 보여 주고 랜딩으로 돌아가는 링크를 둔다',
     (path) => {
       renderWithRoute(path, anonymous);
@@ -415,9 +428,9 @@ describe('없는 주소(404)', () => {
     ['기업', company, '기업 관리자 페이지로', '/biz/admin'],
     ['운영자', operator, '운영자 페이지로', '/admin'],
   ])('로그인한 %s 는 역할 기본 화면으로 돌아가는 링크를 본다', (_roleName, viewer, label, href) => {
-    renderWithRoute('/worldcup', viewer);
+    renderWithRoute('/shop/unknown', viewer);
 
-    expectPathname('/worldcup');
+    expectPathname('/shop/unknown');
     expectScreenHeading(NOT_FOUND_TITLE);
     expectNoMenu();
     expect(within(screen.getByRole('main')).getByRole('link', { name: label })).toHaveAttribute(

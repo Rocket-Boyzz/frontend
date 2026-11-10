@@ -66,6 +66,23 @@ export const ROUTES = {
     screenName: '상품 상세',
     source: 'proposed',
   },
+  /*
+   * 신상 월드컵 소비자 화면(FR-043, ROC-271). 화면 ID·주소를 정한 문서가 없어 주소는 제안값이고, 화면 ID는 미정이다.
+   * 목록(/worldcup)에서 월드컵을 고르면 /worldcup/:worldCupId에서 대결부터 우승 결과까지 한 주소로 진행한다.
+   * 근거: docs/adr/2026-11-10-worldcup-mock-first.md
+   */
+  worldCup: {
+    path: '/worldcup',
+    screenId: '신상 월드컵(ID 미정)',
+    screenName: '신상 월드컵',
+    source: 'proposed',
+  },
+  worldCupPlay: {
+    path: '/worldcup/:worldCupId',
+    screenId: '신상 월드컵(ID 미정)',
+    screenName: '신상 월드컵 대결',
+    source: 'proposed',
+  },
   myPage: { path: '/my', screenId: 'SCR-011', screenName: '마이페이지', source: 'poc' },
   myProfile: {
     path: '/my/profile',
