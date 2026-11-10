@@ -522,6 +522,7 @@ export function ProductCreatePage({
   /**
    * "✧ 설명 초안 만들기". 필수 칸이 비었거나 형식이 맞지 않으면 요청하지 않고 그 칸에 안내한다.
    * 초안이 오면 칸이 비어 있을 때 바로 채우고, 쓴 글이 있으면 바꿀지 묻는다(그 사이 쓴 글도 지금 값으로 본다).
+   * 검사(productCheck)가 fail이어도 채우고 경고한다. 근거: docs/adr/2026-11-10-intro-draft-fill-and-check-fail.md
    */
   async function handleRequestIntroDraft() {
     if (introDraftState.status === 'running') return;
