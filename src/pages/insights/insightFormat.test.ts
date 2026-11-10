@@ -66,6 +66,9 @@ describe('ROC-61 AI 인사이트 표기', () => {
       label: '100g당 가격',
       value: '2,100원',
     });
+    // 원은 정수라 소수는 반올림해 표기한다.
+    expect(formatEvidence({ metric: '100g당 가격(원)', value: 2100.5 }).value).toBe('2,101원');
+    expect(formatEvidence({ metric: '100g당 가격(원)', value: 2100.4 }).value).toBe('2,100원');
     expect(formatEvidence({ metric: '기존 상품 대비 상대 반응(배)', value: 1.51 })).toEqual({
       label: '기존 상품 대비 상대 반응',
       value: '1.51배',

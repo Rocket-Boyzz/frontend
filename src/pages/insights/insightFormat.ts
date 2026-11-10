@@ -35,7 +35,8 @@ function formatByNameUnit(value: number, unit: string | undefined): string {
     case '%p':
       return formatPointDelta(value / 100, 0) ?? String(value);
     case '원':
-      return formatPrice(value);
+      // 금액은 원 단위 정수다(api-convention). 소수가 오면 반올림해 표기한다.
+      return formatPrice(Math.round(value));
     case '배':
       return formatRatioTimes(value);
     default:
