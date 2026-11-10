@@ -94,7 +94,7 @@ function WorldCupPlay({ worldCup, onRestart, onPick }: WorldCupPlayProps) {
 }
 
 /**
- * 신상 월드컵 진행(ROC-271): 대진 조회 → 대결 → 라운드 진행 → 우승 결과. 데이터는 worldCupApi(지금은 목업)에서 받는다.
+ * 상품 월드컵 진행(ROC-271): 대진 조회 → 대결 → 라운드 진행 → 우승 결과. 데이터는 worldCupApi(지금은 목업)에서 받는다.
  * 없는 월드컵·후보 수가 맞지 않는 월드컵은 목록으로 돌아가는 안내를, 조회 실패는 다시 시도를 보여 준다.
  * 월드컵 화면에서는 impression을 보내지 않고, 선택은 submitPick으로만 넘긴다(이벤트는 계약이 정해질 때까지 보내지 않는다).
  */

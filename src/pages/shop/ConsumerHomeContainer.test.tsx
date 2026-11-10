@@ -154,7 +154,7 @@ describe('ConsumerHomeContainer(SCR-005) (ROC-191)', () => {
     expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/shop');
   });
 
-  it('ROC-271: 월드컵 참여하기를 누르면 신상 월드컵 목록으로 간다(상품 조회를 더 부르지 않는다)', async () => {
+  it('ROC-271: 월드컵 참여하기를 누르면 상품 월드컵 목록으로 간다(상품 조회를 더 부르지 않는다)', async () => {
     renderHome();
 
     await screen.findByRole('region', { name: FIRST_TITLE });
@@ -168,7 +168,7 @@ describe('ConsumerHomeContainer(SCR-005) (ROC-191)', () => {
 
     expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/worldcup');
     expect(
-      await screen.findByRole('heading', { level: 1, name: '신상 월드컵' }),
+      await screen.findByRole('heading', { level: 1, name: '상품 월드컵' }),
     ).toBeInTheDocument();
     expect(server?.calls).toHaveLength(callCount ?? -1);
   });

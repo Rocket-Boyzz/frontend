@@ -9,7 +9,7 @@ function menus() {
 }
 
 describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
-  it('데스크톱 메뉴는 홈·장보기·신상 월드컵으로, 모바일 하단 탭은 홈·장보기·월드컵·마이로 이동한다', () => {
+  it('데스크톱 메뉴는 홈·장보기·상품 월드컵으로, 모바일 하단 탭은 홈·장보기·월드컵·마이로 이동한다', () => {
     renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
 
     const [desktopMenu, tabBar] = menus();
@@ -17,7 +17,7 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     expect(desktopLinks.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['홈', '/home'],
       ['장보기', '/shop'],
-      ['신상 월드컵', '/worldcup'],
+      ['상품 월드컵', '/worldcup'],
     ]);
     const tabLinks = within(tabBar).getAllByRole('link');
     expect(tabLinks.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
@@ -28,11 +28,11 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     ]);
   });
 
-  it('ROC-271: 신상 월드컵은 데스크톱 메뉴와 모바일 하단 탭 모두 월드컵 목록 링크다', () => {
+  it('ROC-271: 상품 월드컵은 데스크톱 메뉴와 모바일 하단 탭 모두 월드컵 목록 링크다', () => {
     renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
 
     const [desktopMenu, tabBar] = menus();
-    expect(within(desktopMenu).getByRole('link', { name: '신상 월드컵' })).toHaveAttribute(
+    expect(within(desktopMenu).getByRole('link', { name: '상품 월드컵' })).toHaveAttribute(
       'href',
       '/worldcup',
     );
@@ -46,7 +46,7 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     renderInRouter(<ConsumerLayout activePath="/worldcup/abc">본문</ConsumerLayout>);
 
     const [desktopMenu, tabBar] = menus();
-    expect(within(desktopMenu).getByRole('link', { name: '신상 월드컵' })).toHaveAttribute(
+    expect(within(desktopMenu).getByRole('link', { name: '상품 월드컵' })).toHaveAttribute(
       'aria-current',
       'page',
     );

@@ -3,7 +3,7 @@ import { ApiError } from './apiError';
 import { createMockWorldCupApi, shuffle } from './worldCupMock';
 import { MOCK_WORLD_CUP_SIZE } from './worldCupMockData';
 
-describe('신상 월드컵 목업 API(ROC-271)', () => {
+describe('상품 월드컵 목업 API(ROC-271)', () => {
   const api = createMockWorldCupApi({ latencyMs: 0 });
 
   it('목록에는 운영진 제작 2개와 기업 등록 1개가 있고 모두 8강이다', async () => {

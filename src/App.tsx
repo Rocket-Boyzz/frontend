@@ -99,7 +99,7 @@ export default function App({ devRoutes }: AppProps) {
         <Route path={ROUTES.shopProduct.path} element={<ProductDetailContainer />} />
       </Route>
 
-      {/* 신상 월드컵(FR-043, ROC-271): 소비자 전용. 데이터는 목업 API로 받는다(ADR 2026-11-10-worldcup-mock-first). */}
+      {/* 상품 월드컵(FR-043, ROC-271): 소비자 전용. 데이터는 목업 API로 받는다(ADR 2026-11-10-worldcup-mock-first). */}
       <Route element={<RoleGuard group="consumerWorldCup" allowedRoles={CONSUMER_ONLY} />}>
         <Route path={ROUTES.worldCup.path} element={<WorldCupListContainer />} />
         <Route path={ROUTES.worldCupPlay.path} element={<WorldCupPlayContainer />} />

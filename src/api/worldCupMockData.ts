@@ -1,7 +1,7 @@
 import type { WorldCupCandidate, WorldCupSummary } from './worldCups';
 
 /*
- * 신상 월드컵 목업 데이터(ADR 2026-11-10-worldcup-mock-first). worldCupMock.ts만 쓴다.
+ * 상품 월드컵 목업 데이터(ADR 2026-11-10-worldcup-mock-first). worldCupMock.ts만 쓴다.
  * 후보 상품 id는 목 값이라 실제 백엔드 상품 id와 다를 수 있다. 실제 API로 바꿀 때 서버가 주는 상품 id를 쓴다.
  * 이미지는 Figma에서 이미지 자리라 비워 둔다.
  */
@@ -38,8 +38,8 @@ export const MOCK_WORLD_CUPS: readonly MockWorldCup[] = [
   {
     summary: {
       id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a01',
-      title: '나왔으면 좋겠는 신상 월드컵 8강',
-      description: '출시 전 신상과 스테디셀러가 둘씩 맞붙어요.',
+      title: '상품 월드컵 8강',
+      description: '여러 상품이 둘씩 맞붙어요.',
       organizer: 'operator',
       roundSize: MOCK_WORLD_CUP_SIZE,
     },
@@ -49,7 +49,7 @@ export const MOCK_WORLD_CUPS: readonly MockWorldCup[] = [
     summary: {
       id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a02',
       title: '겨울 간식 8강',
-      description: '따끈한 간식 신상과 스테디셀러가 맞붙어요.',
+      description: '따끈한 간식 상품이 둘씩 맞붙어요.',
       organizer: 'operator',
       roundSize: MOCK_WORLD_CUP_SIZE,
     },
@@ -58,8 +58,8 @@ export const MOCK_WORLD_CUPS: readonly MockWorldCup[] = [
   {
     summary: {
       id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a03',
-      title: '면 요리 신상 8강',
-      description: '기업이 등록한 면 요리 신상과 스테디셀러가 맞붙어요.',
+      title: '면 요리 8강',
+      description: '기업이 등록한 면 요리 상품이 둘씩 맞붙어요.',
       organizer: 'company',
       roundSize: MOCK_WORLD_CUP_SIZE,
     },

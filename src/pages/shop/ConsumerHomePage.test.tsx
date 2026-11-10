@@ -169,7 +169,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(mobileLink.parentElement?.querySelector('p')).toHaveTextContent('01 / 01');
   });
 
-  it('ROC-271: 월드컵 참여 버튼은 신상 월드컵 목록으로 가는 링크다', () => {
+  it('ROC-271: 월드컵 참여 버튼은 상품 월드컵 목록으로 가는 링크다', () => {
     renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 1)]} />);
 
     for (const name of ['참여', '참여하기']) {

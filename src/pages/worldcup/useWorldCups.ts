@@ -18,7 +18,7 @@ interface WorldCups {
   retry: () => void;
 }
 
-/** 신상 월드컵 목록(ROC-271). 데이터는 worldCupApi(지금은 목업)에서 받는다. */
+/** 상품 월드컵 목록(ROC-271). 데이터는 worldCupApi(지금은 목업)에서 받는다. */
 export function useWorldCups(): WorldCups {
   const query = useQuery({
     queryKey: WORLD_CUPS_QUERY_KEY,

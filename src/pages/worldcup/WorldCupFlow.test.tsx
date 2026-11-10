@@ -6,7 +6,7 @@ import { errorBody, mockApi } from '../../test/mockApi';
 import { LOCATION_TEST_ID, renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 import { stubWorldCupApi } from '../../test/worldCupApi';
 
-const FIRST_CUP_TITLE = '나왔으면 좋겠는 신상 월드컵 8강';
+const FIRST_CUP_TITLE = '상품 월드컵 8강';
 const FIRST_CUP_PATH = '/worldcup/a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a01';
 const COMPANY_CUP_PATH = '/worldcup/a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a03';
 const RESULT_TITLE = '이번 우승은 이 상품이에요';
@@ -46,13 +46,13 @@ function playUntilResult() {
   for (let match = 0; match < 7; match += 1) pickFirst();
 }
 
-describe('신상 월드컵 목록(ROC-271)', () => {
+describe('상품 월드컵 목록(ROC-271)', () => {
   it('소비자는 /worldcup에서 운영진 제작 탭의 월드컵 2개를 본다', async () => {
     stubWorldCupApi();
     renderWithRoute('/worldcup', TEST_AUTH_STATES.consumerComplete);
 
     await screen.findByRole('heading', { level: 2, name: FIRST_CUP_TITLE });
-    expect(screen.getByRole('heading', { level: 1, name: '신상 월드컵' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '상품 월드컵' })).toBeInTheDocument();
     expect(cupTitles()).toEqual([FIRST_CUP_TITLE, '겨울 간식 8강']);
     expect(screen.getByRole('button', { name: '운영진 제작 2' })).toHaveAttribute(
       'aria-pressed',
@@ -73,8 +73,8 @@ describe('신상 월드컵 목록(ROC-271)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '기업 등록 1' }));
 
-    expect(cupTitles()).toEqual(['면 요리 신상 8강']);
-    expect(screen.getByRole('link', { name: '면 요리 신상 8강 참여하기' })).toHaveAttribute(
+    expect(cupTitles()).toEqual(['면 요리 8강']);
+    expect(screen.getByRole('link', { name: '면 요리 8강 참여하기' })).toHaveAttribute(
       'href',
       COMPANY_CUP_PATH,
     );
@@ -141,7 +141,7 @@ describe('신상 월드컵 목록(ROC-271)', () => {
   });
 });
 
-describe('신상 월드컵 진행(ROC-271)', () => {
+describe('상품 월드컵 진행(ROC-271)', () => {
   it('8강 4경기 → 4강 2경기 → 결승을 거쳐 우승 결과에 이른다', async () => {
     stubWorldCupApi({}, FIXED_RANDOM);
     renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);

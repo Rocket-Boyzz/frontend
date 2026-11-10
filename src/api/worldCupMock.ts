@@ -3,7 +3,7 @@ import { MOCK_CANDIDATES, MOCK_WORLD_CUPS } from './worldCupMockData';
 import type { WorldCupApi, WorldCupCandidate, WorldCupDetail } from './worldCups';
 
 /*
- * 신상 월드컵 목업 구현(ADR 2026-11-10-worldcup-mock-first). 실제 /api/v1은 부르지 않는다.
+ * 상품 월드컵 목업 구현(ADR 2026-11-10-worldcup-mock-first). 실제 /api/v1은 부르지 않는다.
  * 규칙: 후보 8개, 대진 순서는 요청마다 무작위, 같은 소비자의 중복 참여 허용(참여 기록을 남기지 않는다).
  * 후보 상품·월드컵 목 데이터는 worldCupMockData.ts에 둔다(홈 픽스처는 쓰지 않는다).
  */

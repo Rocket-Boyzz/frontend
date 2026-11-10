@@ -3,7 +3,7 @@ import { cx } from '../ui/classNames';
 
 /**
  * 안쪽 여백·간격 변형. default는 검색 결과 없음(97:307), compact는 마이페이지 주문 없음(108:1340),
- * snug는 신상 월드컵 참여할 월드컵 없음(173:1722).
+ * snug는 상품 월드컵 참여할 월드컵 없음(173:1722).
  */
 type EmptyStateSpacing = 'default' | 'compact' | 'snug';
 

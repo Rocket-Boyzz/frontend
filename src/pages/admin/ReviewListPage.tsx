@@ -182,7 +182,7 @@ function ReviewTable({ items }: { items: readonly ReviewListItem[] }) {
 
 /**
  * SCR-025 진열 요청 목록(Figma 142:65·142:232·201:722·201:807·201:973). 운영자 데스크톱 전용(Guide D26).
- * 기업 필터·요청 구분 필터, 진열 요청 관리/신상 월드컵 탭은 이번 범위에서 뺐다(ROC-50 결정).
+ * 기업 필터·요청 구분 필터, 진열 요청 관리/상품 월드컵 탭은 이번 범위에서 뺐다(ROC-50 결정).
  */
 export function ReviewListPage({
   counts,

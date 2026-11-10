@@ -181,19 +181,19 @@ function ProductSection({ categoryId, title, subtitle, products }: HomeSection) 
   );
 }
 
-/** 신상 월드컵 홍보 카드. 참여 버튼은 월드컵 목록(/worldcup, ROC-271)으로 이동하는 링크다. */
+/** 상품 월드컵 홍보 카드. 참여 버튼은 월드컵 목록(/worldcup, ROC-271)으로 이동하는 링크다. */
 function WorldCupPromo() {
   return (
     <section
-      aria-label="신상 월드컵"
+      aria-label="상품 월드컵"
       className="flex items-center gap-3 rounded-md bg-tint p-4 xl:gap-4 xl:px-7 xl:py-6"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
-        <p className="text-body-strong text-fg xl:hidden">신상 월드컵</p>
-        <p className="hidden text-h3 text-fg xl:block">나왔으면 좋겠는 신상 월드컵</p>
+        <p className="text-body-strong text-fg xl:hidden">상품 월드컵</p>
+        <p className="hidden text-h3 text-fg xl:block">상품 월드컵</p>
         <p className="text-caption text-sub xl:hidden">둘 중 더 나왔으면 하는 상품 고르기</p>
         <p className="hidden text-body-sm text-fg2 xl:block">
-          상품이 둘씩 맞붙어요. 고르는 순간이 선호 데이터가 돼요.
+          상품이 둘씩 맞붙어요. 내 취향 1등을 골라 보세요.
         </p>
       </div>
       <Link

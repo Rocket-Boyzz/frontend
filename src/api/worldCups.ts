@@ -2,7 +2,7 @@ import type { ProductSummary } from '../components/shop/productTypes';
 import { createMockWorldCupApi } from './worldCupMock';
 
 /*
- * 신상 월드컵(FR-043) 데이터 접근. 백엔드 API 명세에 월드컵이 없어(범위 밖) 경로·필드는 아직 정해지지 않았다.
+ * 상품 월드컵(FR-043) 데이터 접근. 백엔드 API 명세에 월드컵이 없어(범위 밖) 경로·필드는 아직 정해지지 않았다.
  * ADR 2026-11-10-worldcup-mock-first: 화면은 아래 WorldCupApi 인터페이스만 알고, 지금은 목업 구현(worldCupMock)을 연결한다.
  * 계약이 정해지면 이 파일의 worldCupApi를 실제 /api/v1 호출 구현으로 바꾸고 화면·훅은 고치지 않는다.
  * 월드컵 선택 이벤트는 계약이 정해질 때까지 POST /events로 보내지 않는다.

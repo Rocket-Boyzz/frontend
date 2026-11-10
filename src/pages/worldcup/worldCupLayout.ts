@@ -7,7 +7,7 @@ import type { WorldCupOrganizer } from '../../api/worldCups';
 export const WORLD_CUP_SCREEN_ID = ROUTES.worldCup.screenId;
 
 /**
- * 월드컵 화면 본문(main). Figma 신상 월드컵 프레임: 데스크톱은 좌우 144(내용 1152)·위 32·아래 72·블록 간격 24,
+ * 월드컵 화면 본문(main). Figma 상품 월드컵 프레임: 데스크톱은 좌우 144(내용 1152)·위 32·아래 72·블록 간격 24,
  * 모바일 390은 좌우 16·위 16·아래 24·블록 간격 14.
  */
 export const WORLD_CUP_MAIN_CLASS = cx(

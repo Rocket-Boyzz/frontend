@@ -167,7 +167,7 @@ describe('다른 역할 전용 화면 접근(SCR-034)', () => {
       returnPath: '/biz/admin',
     },
     {
-      name: '기업 → 신상 월드컵(ROC-271)',
+      name: '기업 → 상품 월드컵(ROC-271)',
       viewer: company,
       path: '/worldcup',
       title: GENERIC_DENIED,
