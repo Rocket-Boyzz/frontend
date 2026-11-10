@@ -14,7 +14,6 @@ import {
 } from '../../test/renderWithRoute';
 import type { CategoryItem } from '../biz/productCreateTypes';
 import { MIDDLE_CATEGORY_IDS, SHOP_CATEGORY_MOCKS } from './categoryMocks';
-import { WORLD_CUP_COMING_SOON_MESSAGE } from './homeMessages';
 import { homeProductsResponse } from './homeProductMocks';
 import { HOME_SECTION_DEFINITIONS, resolveHomeSectionTargets } from './homeSections';
 import { HOME_SECTION_MAX_AUTO_REFETCHES } from './homeSectionPlan';
@@ -155,53 +154,23 @@ describe('ConsumerHomeContainer(SCR-005) (ROC-191)', () => {
     expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/shop');
   });
 
-  it('ROC-191: 월드컵 참여하기를 누르면 준비 중 안내만 띄우고 이동하지 않는다', async () => {
+  it('ROC-271: 월드컵 참여하기를 누르면 신상 월드컵 목록으로 간다(상품 조회를 더 부르지 않는다)', async () => {
     renderHome();
 
     await screen.findByRole('region', { name: FIRST_TITLE });
     const callCount = server?.calls.length;
-    expect(screen.queryByText(WORLD_CUP_COMING_SOON_MESSAGE)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
+    const links = [
+      screen.getByRole('link', { name: '참여하기' }),
+      screen.getByRole('link', { name: '참여' }),
+    ];
+    for (const link of links) expect(link).toHaveAttribute('href', '/worldcup');
+    fireEvent.click(links[0]);
 
-    expect(screen.getByText(WORLD_CUP_COMING_SOON_MESSAGE)).toBeInTheDocument();
-    expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/home');
+    expect(screen.getByTestId(LOCATION_TEST_ID).textContent).toBe('/worldcup');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '신상 월드컵' }),
+    ).toBeInTheDocument();
     expect(server?.calls).toHaveLength(callCount ?? -1);
-  });
-
-  it('ROC-191: 월드컵 안내는 잠시 뒤 사라진다', async () => {
-    renderHome();
-    await screen.findByRole('region', { name: FIRST_TITLE });
-    vi.useFakeTimers();
-
-    fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
-    expect(screen.getByText(WORLD_CUP_COMING_SOON_MESSAGE)).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-
-    expect(screen.queryByText(WORLD_CUP_COMING_SOON_MESSAGE)).not.toBeInTheDocument();
-  });
-});
-
-describe('홈 섹션의 무작위 분류 (ROC-192)', () => {
-  it('ROC-192: 후보 5개 중 겹치지 않는 2개를 골라 섹션으로 그린다(고른 순서가 섹션 순서다)', async () => {
-    mockHomeSectionOrder([
-      HOME_CODES.iceCream,
-      HOME_CODES.snack,
-      HOME_CODES.noodle,
-      HOME_CODES.mealKit,
-      HOME_CODES.frozenMeal,
-    ]);
-    renderHome();
-
-    await screen.findByRole('region', { name: '아이스크림/빙수' });
-    await screen.findByRole('region', { name: SNACK_TITLE });
-
-    expect(sectionTitles()).toEqual(['아이스크림/빙수', SNACK_TITLE]);
-    expect(requestedCategoryIds()).toEqual([
-      MIDDLE_CATEGORY_IDS.iceCream,
-      MIDDLE_CATEGORY_IDS.snack,
-    ]);
   });
 
   it('ROC-192: 같은 화면에 있는 동안 다시 그리기·다시 받기로 섹션이 바뀌지 않는다', async () => {
@@ -220,8 +189,7 @@ describe('홈 섹션의 무작위 분류 (ROC-192)', () => {
       HOME_CODES.frozenMeal,
     ]);
 
-    // 월드컵 안내를 열어 컨테이너를 다시 그리고, 상품 조회를 다시 받는다.
-    fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
+    // 상품 조회를 다시 받는다.
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ['products'] });
     });

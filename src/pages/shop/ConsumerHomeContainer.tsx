@@ -1,9 +1,6 @@
-import { useState } from 'react';
-import { Toast } from '../../components/ui';
 import { useImpressionEvents } from '../../events/useImpressionEvents';
 import { ConsumerHomePage } from './ConsumerHomePage';
 import { toHomeBanners } from './homeBanners';
-import { WORLD_CUP_COMING_SOON_MESSAGE } from './homeMessages';
 import { useHomeSections } from './useHomeSections';
 import { useHomeCategoryWarning } from './useHomeCategoryWarning';
 import { useShopCategories } from './useShopCategories';
@@ -16,9 +13,6 @@ const HOME_IMPRESSION_CONDITION = {};
 
 /** 불러오는 중·오류일 때 넘기는 빈 목록. 참조를 고정해 훅이 다시 돌지 않게 한다. */
 const NO_PRODUCTS: readonly never[] = [];
-
-/** 모바일 하단 탭(61px) 위로 띄운다. 데스크톱은 Toast 기본 위치(아래 48px)다. */
-const TOAST_PLACEMENT = 'inset-x-4 bottom-20 xl:bottom-12';
 
 /**
  * SCR-005 소비자 홈(ROC-191). 섹션 상품은 GET /products?categoryId=…&size=4로 받는다(useHomeSections, ROC-192).
@@ -44,25 +38,14 @@ export function ConsumerHomeContainer() {
     error: categoriesError,
   } = useShopCategories();
   useHomeCategoryWarning(categories, !isCategoriesLoading && !categoriesError);
-  const [isWorldCupNoticeOpen, setIsWorldCupNoticeOpen] = useState(false);
 
   return (
-    <>
-      <ConsumerHomePage
-        banners={toHomeBanners(categories)}
-        sections={sections}
-        isLoading={isLoading}
-        error={error}
-        onRetry={retry}
-        onJoinWorldCup={() => setIsWorldCupNoticeOpen(true)}
-      />
-      <Toast
-        open={isWorldCupNoticeOpen}
-        message={WORLD_CUP_COMING_SOON_MESSAGE}
-        showIcon={false}
-        placementClassName={TOAST_PLACEMENT}
-        onClose={() => setIsWorldCupNoticeOpen(false)}
-      />
-    </>
+    <ConsumerHomePage
+      banners={toHomeBanners(categories)}
+      sections={sections}
+      isLoading={isLoading}
+      error={error}
+      onRetry={retry}
+    />
   );
 }
