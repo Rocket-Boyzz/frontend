@@ -23,7 +23,6 @@ import {
   MOCK_REVIEW_DETAILS,
   MOCK_REVIEW_LIST,
   mockReviewCategoryPath,
-  mockReviewPriceStats,
 } from '../admin/reviewMocks';
 import { BizAdminPage } from '../biz/BizAdminPage';
 import { bizAdminTabPath } from '../biz/bizAdminTabs';
@@ -529,8 +528,6 @@ const adminDetailScreen = (props: Partial<ReviewDetailPageProps> = {}) => {
       <ReviewDetailPage
         detail={detail}
         categoryPath={mockReviewCategoryPath(detail.revision.categoryId)}
-        priceReference={toPriceReferenceState(mockReviewPriceStats(detail.revision.categoryId))}
-        onRetryPriceReference={noop}
         onApprove={noop}
         onReject={noop}
         {...props}
@@ -2292,37 +2289,9 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'admin-review-detail',
     screenId: 'SCR-026',
-    title: '진열 요청 상세 · 신규 요청(테스트 가격 가격 참고 정상 143:221)',
+    title: '진열 요청 상세 · 신규 요청(테스트 가격은 판매 가격만, 143:221)',
     figmaNodes: ['143:166'],
     render: () => adminDetailScreen(),
-  },
-  {
-    id: 'admin-review-detail-price-insufficient',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 표본 부족(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'insufficient', sampleCount: 2 } }),
-  },
-  {
-    id: 'admin-review-detail-price-not-found',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 통계 없음(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'not-found' } }),
-  },
-  {
-    id: 'admin-review-detail-price-loading',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 불러오는 중(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'loading' } }),
-  },
-  {
-    id: 'admin-review-detail-price-error',
-    screenId: 'SCR-026',
-    title: '진열 요청 상세 · 가격 참고 조회 오류(Figma에 없음)',
-    figmaNodes: [],
-    render: () => adminDetailScreen({ priceReference: { status: 'error', error: DEV_LOAD_ERROR } }),
   },
   {
     id: 'admin-review-detail-reason-missing',
