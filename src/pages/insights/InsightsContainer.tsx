@@ -21,7 +21,7 @@ export interface InsightsContainerProps {
  * 새로 만들기 버튼 상태는 서버 응답(생성 기록 목록의 canCreateToday)만 따르고(ROC-222), 같은 날 다시 요청해 서버가 결과를 다시 쓰면
  * (접수 202 COMPLETED) 바로 잠근다. 이 탭에는 추이 단위 선택이 없어 지표는 주별로 조회한다.
  * 실패(표본 부족·예산 상한이 아닌 일반 실패: 작업 실패·검사 미통과·요청 단계 실패·폴링 상한)하면 같은 상품·기간의
- * 다시 시도를 30초 동안 막는다(ROC-64, useRetryCooldown). 하루 한 번 제한(canCreateToday)과는 둘 중 하나라도 막으면 막는다.
+ * 생성 버튼(다시 시도·지난 리포트 머리의 새로 만들기)을 30초 동안 막는다(ROC-64, useRetryCooldown). 하루 한 번 제한(canCreateToday)과는 둘 중 하나라도 막으면 막는다.
  */
 export function InsightsContainer({
   insightApi = insightJobApi,

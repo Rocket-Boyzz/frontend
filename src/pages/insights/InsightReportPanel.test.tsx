@@ -1003,6 +1003,22 @@ describe('ROC-64 실패 후 30초 동안 다시 시도를 막는다(isRetryWaiti
       expect(panel.queryByText(WAIT_SENTENCE)).not.toBeInTheDocument();
     });
 
+    it('하루 한 번 제한으로 막힌 안내 아래 다시 시도는 머리의 제한 안내를 설명으로 쓰고, 없는 id를 가리키지 않는다', () => {
+      const { panel } = renderPanel(withFailure(GENERATION_FAILED), {
+        now: NOW,
+        history: PAST(false),
+      });
+      const retry = panel.getByRole('button', { name: '다시 시도' });
+      expect(retry).toBeDisabled();
+      expect(retry).toHaveAccessibleDescription(LOCK_HINT);
+      // 이 화면의 모든 aria-describedby는 실제로 있는 요소를 가리킨다.
+      for (const element of document.querySelectorAll('[aria-describedby]')) {
+        for (const id of element.getAttribute('aria-describedby')!.split(' ')) {
+          expect(document.getElementById(id)).not.toBeNull();
+        }
+      }
+    });
+
     it('고른 기록의 결과를 못 불러온 화면(detailError)의 머리 새로 만들기도 막는다', () => {
       const { panel } = renderPanel(
         {

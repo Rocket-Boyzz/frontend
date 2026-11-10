@@ -192,7 +192,7 @@ export function ReportHead({
   onCreate,
   traceId,
   isRetryWaiting = false,
-  waitHintId,
+  sharedHintId,
 }: {
   titleId: string;
   history?: InsightReportHistory;
@@ -203,12 +203,17 @@ export function ReportHead({
   traceId?: string;
   /**
    * 새로 만들기가 실패한 지 30초가 안 돼 막는 중(ROC-64, useRetryWaitLink). 하루 한 번 제한은 이미 걸러진 값이다.
-   * 막는 동안 자기 안내 자리는 비우고, 실패 안내의 "잠시 후 다시 시도해 주세요." 문장(waitHintId)을 설명으로 쓴다.
+   * 막는 동안 자기 안내 자리는 비우고, 실패 안내의 "잠시 후 다시 시도해 주세요." 문장(sharedHintId)을 설명으로 쓴다.
    */
   isRetryWaiting?: boolean;
-  waitHintId?: string;
+  /**
+   * 머리와 실패 안내(안내 아래 다시 시도)가 같이 쓰는 안내 문장의 id(useRetryWaitLink). 한 번에 한 문장만 있다:
+   * 대기 중이면 실패 안내의 대기 문장이, 하루 한 번 제한이면 이 머리의 제한 안내가 이 id를 가진다.
+   */
+  sharedHintId?: string;
 }) {
-  const hintId = useId();
+  const ownHintId = useId();
+  const hintId = sharedHintId ?? ownHintId;
   const now = fixedNow ?? new Date();
   // 서버가 오늘 더 만들 수 없다고 한 경우만 막는다. 기록이 오늘 것인지는 브라우저 시각으로 따지지 않는다(표시용 "· 오늘"만 쓴다).
   const isLocked = history ? !history.canCreateToday : false;
@@ -243,7 +248,7 @@ export function ReportHead({
             size="sm"
             className="shrink-0"
             disabled={isLocked || isRetryWaiting}
-            aria-describedby={isRetryWaiting ? waitHintId : hint ? hintId : undefined}
+            aria-describedby={isRetryWaiting || hint ? hintId : undefined}
             onClick={onCreate}
           >
             새로 만들기

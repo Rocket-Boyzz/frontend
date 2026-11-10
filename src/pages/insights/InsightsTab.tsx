@@ -38,7 +38,7 @@ export interface InsightsTabProps {
   insight: InsightPanelState;
   onCreateInsight: () => void;
   onRetryInsight: () => void;
-  /** 실패한 지 30초가 안 돼 실패 안내의 다시 시도를 막는 중(ROC-64) */
+  /** 실패한 지 30초가 안 돼 생성 버튼(다시 시도·지난 리포트 머리의 새로 만들기)을 막는 중(ROC-64) */
   isRetryWaiting?: boolean;
   /**
    * 고른 상품·기간의 생성 기록(ROC-229, useInsightHistory). 요청 전이면 최신 기록의 결과를 보인다.
