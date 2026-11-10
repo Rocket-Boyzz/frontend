@@ -145,6 +145,105 @@ describe('CartModal(SCR-008) — ROC-37', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  describe('ROC-264 상품별 삭제 버튼', () => {
+    it('ROC-264 상품마다 상품 이름이 든 삭제 버튼이 있고, 수량 줄이기·빼기 버튼과 이름이 겹치지 않는다', () => {
+      renderCart();
+
+      for (const item of ITEMS) {
+        const deleteButton = within(getRow(item.productName)).getByRole('button', {
+          name: `${item.productName} 장바구니에서 삭제`,
+        });
+        expect(deleteButton).toBeEnabled();
+        expect(deleteButton.closest('[role="group"]')).toBeNull();
+      }
+      expect(screen.getAllByRole('button', { name: /장바구니에서 삭제$/ })).toHaveLength(3);
+      expect(screen.getAllByRole('button', { name: /장바구니에서 빼기$/ })).toHaveLength(2);
+    });
+
+    it('ROC-264 수량이 2 이상이어도 삭제 버튼 한 번으로 그 상품을 통째로 빼 달라고 넘긴다', () => {
+      const handleRemove = vi.fn();
+      const handleChangeQuantity = vi.fn();
+      renderCart({ onRemove: handleRemove, onChangeQuantity: handleChangeQuantity });
+
+      fireEvent.click(screen.getByRole('button', { name: '콜라향 제로 탄산수 장바구니에서 삭제' }));
+
+      expect(handleRemove).toHaveBeenCalledTimes(1);
+      expect(handleRemove).toHaveBeenCalledWith('p-cola');
+      expect(handleChangeQuantity).not.toHaveBeenCalled();
+    });
+
+    it('ROC-264 삭제하면 그 상품이 사라지고 합계가 바로 줄어든다', () => {
+      renderInRouter(<RemovableCart initialItems={ITEMS} />);
+
+      fireEvent.click(screen.getByRole('button', { name: '콜라향 제로 탄산수 장바구니에서 삭제' }));
+
+      expect(screen.queryByText('콜라향 제로 탄산수')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+      expect(screen.getByText('상품 금액').nextElementSibling).toHaveTextContent('5,600원');
+      expect(screen.getByRole('button', { name: '5,600원 가상 결제하기' })).toBeInTheDocument();
+    });
+
+    it('ROC-264 가운데 상품을 삭제하면 포커스가 모달 안의 다음 상품 삭제 버튼으로 옮겨진다', () => {
+      renderInRouter(<RemovableCart initialItems={ITEMS} />);
+
+      const deleteButton = screen.getByRole('button', { name: '버터꿀 감자칩 장바구니에서 삭제' });
+      deleteButton.focus();
+      fireEvent.click(deleteButton);
+
+      expect(screen.getByRole('dialog', { name: '장바구니' })).toContainElement(
+        document.activeElement as HTMLElement,
+      );
+      expect(
+        screen.getByRole('button', { name: '떡갈비 냉동 김밥 장바구니에서 삭제' }),
+      ).toHaveFocus();
+    });
+
+    it('ROC-264 첫 상품을 삭제하면 같은 자리에 온 다음 상품의 삭제 버튼으로 포커스를 옮기고, 이어서 지울 수 있다', () => {
+      renderInRouter(<RemovableCart initialItems={ITEMS} />);
+
+      const deleteButton = screen.getByRole('button', {
+        name: '콜라향 제로 탄산수 장바구니에서 삭제',
+      });
+      deleteButton.focus();
+      fireEvent.click(deleteButton);
+
+      const nextDeleteButton = screen.getByRole('button', {
+        name: '버터꿀 감자칩 장바구니에서 삭제',
+      });
+      expect(nextDeleteButton).toHaveFocus();
+      fireEvent.click(nextDeleteButton);
+      expect(
+        screen.getByRole('button', { name: '떡갈비 냉동 김밥 장바구니에서 삭제' }),
+      ).toHaveFocus();
+    });
+
+    it('ROC-264 마지막 상품을 삭제하면 이전 상품의 삭제 버튼으로 포커스를 옮긴다', () => {
+      renderInRouter(<RemovableCart initialItems={ITEMS} />);
+
+      const deleteButton = screen.getByRole('button', {
+        name: '떡갈비 냉동 김밥 장바구니에서 삭제',
+      });
+      deleteButton.focus();
+      fireEvent.click(deleteButton);
+
+      expect(screen.getByRole('button', { name: '버터꿀 감자칩 장바구니에서 삭제' })).toHaveFocus();
+    });
+
+    it('ROC-264 수량 2인 마지막 상품을 삭제하면 빈 장바구니가 되고 장보기로 가기 링크로 포커스를 옮긴다', () => {
+      renderInRouter(<RemovableCart initialItems={[ITEMS[0]]} />);
+
+      const deleteButton = screen.getByRole('button', {
+        name: '콜라향 제로 탄산수 장바구니에서 삭제',
+      });
+      deleteButton.focus();
+      fireEvent.click(deleteButton);
+
+      expect(screen.getByText('장바구니가 비어 있습니다.')).toBeInTheDocument();
+      expect(screen.queryByText('상품 금액')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '장보기로 가기' })).toHaveFocus();
+    });
+  });
+
   describe('ROC-37 상품을 뺀 뒤 포커스(NFR-012)', () => {
     it('ROC-37 가운데 상품을 빼면 같은 자리에 온 다음 상품의 첫 수량 버튼으로 포커스를 옮긴다', () => {
       renderInRouter(<RemovableCart initialItems={SINGLE_QUANTITY_ITEMS} />);

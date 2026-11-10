@@ -19,7 +19,7 @@ describe('Icon', () => {
     expect(screen.getByRole('img', { name: '장바구니' })).not.toHaveAttribute('aria-hidden');
   });
 
-  it('Figma Icon 9종을 모두 제공한다', () => {
+  it('Figma Icon 10종을 모두 제공한다', () => {
     expect(ICON_NAMES).toEqual([
       'search',
       'cart',
@@ -30,6 +30,7 @@ describe('Icon', () => {
       'back',
       'next',
       'close',
+      'trash',
     ]);
   });
 });

@@ -14,6 +14,9 @@ const SCREEN_ID = 'SCR-008';
 /** Figma Cart Item(94:143)·Qty Stepper(93:189) 설명: 수량을 0으로 줄이면 행을 지운다. */
 const REMOVE_QUANTITY = 0;
 
+/** 상품을 뺀 버튼의 종류. 뺀 뒤 포커스가 같은 종류의 다음 버튼으로 가게 한다(키보드 연속 삭제). */
+type RemovalSource = 'delete' | 'quantity';
+
 export interface CartModalProps {
   /** true일 때만 그린다. */
   open: boolean;
@@ -23,7 +26,7 @@ export interface CartModalProps {
   onClose: () => void;
   /** 수량 늘리기·줄이기(1~99, QTY_STEPPER_MAX). 0이 되는 줄이기는 onRemove로 간다. */
   onChangeQuantity?: (productId: string, quantity: number) => void;
-  /** 수량 1에서 줄이기(장바구니에서 빼기). */
+  /** 상품 빼기: 수량 1에서 줄이기(장바구니에서 빼기)와 행의 삭제 버튼(수량 무관, ROC-264). */
   onRemove?: (productId: string) => void;
   /** '가상 결제하기'. 담은 상품 전체를 넘긴다. 결제 모달(CheckoutModal)의 items로 그대로 쓸 수 있다(ROC-40). */
   onCheckout?: (items: readonly CheckoutItem[]) => void;
@@ -53,6 +56,8 @@ function CartDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const shopLinkRef = useRef<HTMLAnchorElement>(null);
   const previousItemsRef = useRef(items);
+  // 어떤 버튼으로 뺐는지. 뺀 버튼이 행과 함께 사라지므로 누른 때 적어 두고, 같은 종류의 버튼으로 포커스를 옮긴다.
+  const removedByRef = useRef<RemovalSource>('quantity');
   const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const isEmpty = items.length === 0;
 
@@ -69,17 +74,22 @@ function CartDialog({
       shopLinkRef.current?.focus();
       return;
     }
-    // 같은 자리에 온 다음 상품, 마지막 상품을 뺐으면 이전 상품의 수량 묶음 첫 버튼.
+    // 같은 자리에 온 다음 상품, 마지막 상품을 뺐으면 이전 상품의 버튼. 삭제 버튼으로 뺐으면 삭제 버튼, 수량 −로 뺐으면 수량 묶음 첫 버튼.
     const targetItem = items[Math.min(removedIndex, items.length - 1)];
+    const targetSelector =
+      removedByRef.current === 'delete'
+        ? '[data-cart-delete]'
+        : '[role="group"] button:not(:disabled)';
     panel
       .querySelector<HTMLElement>(
-        `[data-product-id="${CSS.escape(targetItem.productId)}"] [role="group"] button:not(:disabled)`,
+        `[data-product-id="${CSS.escape(targetItem.productId)}"] ${targetSelector}`,
       )
       ?.focus();
   }, [items]);
 
   function handleQuantityChange(productId: string, quantity: number) {
     if (quantity <= REMOVE_QUANTITY) {
+      removedByRef.current = 'quantity';
       onRemove?.(productId);
       return;
     }
@@ -125,6 +135,10 @@ function CartDialog({
                     key={item.productId}
                     item={item}
                     onQuantityChange={(quantity) => handleQuantityChange(item.productId, quantity)}
+                    onDelete={() => {
+                      removedByRef.current = 'delete';
+                      onRemove?.(item.productId);
+                    }}
                   />
                 ))}
               </ul>
@@ -168,40 +182,64 @@ function findRemovedIndex(previousItems: readonly CartItem[], items: readonly Ca
   return previousItems.findIndex((item) => !currentIds.has(item.productId));
 }
 
-/** 장바구니 상품 행(Figma Cart Item 94:143): 썸네일 64 · 이름·단가 · 수량 · 금액(너비 72, 오른쪽 맞춤). */
+/**
+ * 장바구니 상품 행(Figma Cart Item 94:143): 썸네일 64 + 두 단 body(간격 8).
+ * 윗단(top)은 이름·단가가 남은 폭을 채우고 오른쪽에 삭제 버튼 40×40, 아랫단(bottom)은 수량 조절과 금액(너비 72, 오른쪽 맞춤)이 양끝에 선다.
+ */
 function CartItemRow({
   item,
   onQuantityChange,
+  onDelete,
 }: {
   item: CartItem;
   onQuantityChange: (quantity: number) => void;
+  onDelete: () => void;
 }) {
   return (
     <li
       data-product-id={item.productId}
-      className="flex items-center gap-3 border-b border-line3 py-3"
+      className="flex items-start gap-3 border-b border-line3 py-3"
     >
       <ProductImage imageUrl={item.imageUrl} alt="" size="S" className="w-16 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {/* Figma 103:1109는 상품명을 글자 단위로도 줄바꿈한다("버터꿀 감자 / 칩"). break-keep을 주면 달라져 쓰지 않는다. */}
-        <p className="text-body text-fg">{item.productName}</p>
-        <p className="text-caption text-cap">{formatPrice(item.price)}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {/* Figma 103:1109는 상품명을 글자 단위로도 줄바꿈한다("버터꿀 감자 / 칩"). break-keep을 주면 달라져 쓰지 않는다. */}
+            <p className="text-body text-fg">{item.productName}</p>
+            <p className="text-caption text-cap">{formatPrice(item.price)}</p>
+          </div>
+          {/* 수량과 관계없이 상품을 통째로 뺀다. 수량 1에서 줄이기로 빼는 것과 같은 onRemove를 쓴다. hover는 흰 바탕 조작 요소 규칙(bg/sunken). */}
+          <button
+            type="button"
+            data-cart-delete=""
+            aria-label={`${item.productName} 장바구니에서 삭제`}
+            onClick={onDelete}
+            className={cx(
+              'flex size-10 shrink-0 items-center justify-center rounded-xs text-sub hover:bg-sunk',
+              FOCUS_RING,
+            )}
+          >
+            <Icon name="trash" />
+          </button>
+        </div>
+        <div className="flex items-center justify-between">
+          <QtyStepper
+            value={item.quantity}
+            onChange={onQuantityChange}
+            label={`${item.productName} 수량`}
+            // 1에서 줄이면 0이 되어 행이 빠진다. 그때 버튼 이름으로 빠진다는 것을 알린다.
+            decreaseLabel={
+              item.quantity === 1
+                ? `${item.productName} 장바구니에서 빼기`
+                : `${item.productName} 수량 줄이기`
+            }
+            min={REMOVE_QUANTITY}
+          />
+          <p className="w-18 shrink-0 text-right text-body-strong text-fg">
+            {formatPrice(item.price * item.quantity)}
+          </p>
+        </div>
       </div>
-      <QtyStepper
-        value={item.quantity}
-        onChange={onQuantityChange}
-        label={`${item.productName} 수량`}
-        // 1에서 줄이면 0이 되어 행이 빠진다. 그때 버튼 이름으로 빠진다는 것을 알린다.
-        decreaseLabel={
-          item.quantity === 1
-            ? `${item.productName} 장바구니에서 빼기`
-            : `${item.productName} 수량 줄이기`
-        }
-        min={REMOVE_QUANTITY}
-      />
-      <p className="w-18 shrink-0 text-right text-body-strong text-fg">
-        {formatPrice(item.price * item.quantity)}
-      </p>
     </li>
   );
 }
