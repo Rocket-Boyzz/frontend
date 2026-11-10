@@ -16,7 +16,6 @@ import {
   MOCK_INSIGHT_HISTORY,
   MOCK_INSIGHT_NOW,
   MOCK_INSIGHT_RESULT,
-  mockInsightMetrics,
   mockSmallSampleInsightResult,
   nextSeoulMidnight,
 } from './insightMocks';
@@ -37,42 +36,42 @@ async function pollAll(productId: string, period = ALL) {
   return { accepted, jobs };
 }
 
-describe('ROC-229 AI 인사이트 화면 목 지표', () => {
-  it('첫 상품은 가격 위치·판정 카드 가격 근거만 v2 숫자(100g당 942원·중앙값 870원·+8.3%)이고 리포트 근거 지표와 같다', () => {
-    const insight = mockInsightMetrics(FIRST.id, ALL, 'week')!;
-    expect(insight.proposed?.pricePosition).toMatchObject({
+describe('ROC-223 대시보드 목의 가격 위치·판정은 인사이트 화면과 같은 값이다(Figma 예시 100g당 942원·중앙값 870원·+8.3%)', () => {
+  it('첫 상품의 가격 위치는 Figma 예시 값이고 리포트 근거 지표와 같다', () => {
+    const { proposed } = mockProductMetrics(FIRST.id, ALL, 'week')!;
+    expect(proposed?.pricePosition).toEqual({
       diffRate: 0.083,
       medianPrice: 870,
       p25Price: 760,
       p75Price: 1010,
       unitPrice: 942,
+      amountUnit: 'g',
     });
-    // 서버 규칙: 카테고리 대비 반응이 높음이라 가격은 no_signal(backend JudgementLabels). 가격 평가('비싸다')는 근거로 쓰지 않는다.
-    const priceCard = insight.proposed?.judgements?.find((card) => card.key === 'price');
-    expect(priceCard?.basis).toBe('카테고리 대비 반응이 낮지 않아 가격 점검 신호가 없습니다.');
-    expect(priceCard?.judgement).toEqual({
+    const priceEvidence = MOCK_INSIGHT_RESULT.insight.evidence.find(
+      (item) => item.metric === '카테고리 중앙값 대비 가격 차이',
+    );
+    expect(priceEvidence?.value).toBe(proposed?.pricePosition?.diffRate);
+  });
+
+  it('가격 판정 카드는 서버 규칙(category higher → no_signal) 원문이고 가격 평가("비싸다")를 근거로 쓰지 않는다', () => {
+    const cards = mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.judgements ?? [];
+    const category = cards.find((card) => card.key === 'category');
+    const price = cards.find((card) => card.key === 'price');
+    // PriceCheckRule: 카테고리 대비 반응이 LOWER가 아니면 NO_SIGNAL
+    expect(category?.judgement.code).toBe('higher');
+    expect(price?.judgement).toEqual({
       code: 'no_signal',
       tone: 'neutral',
       label: '점검 신호 없음',
     });
-    expect(priceCard?.basis).not.toContain('비싸다');
-    const priceEvidence = MOCK_INSIGHT_RESULT.insight.evidence.find(
-      (item) => item.metric === '카테고리 중앙값 대비 가격 차이',
-    );
-    expect(priceEvidence?.value).toBe(insight.proposed?.pricePosition?.diffRate);
-    // 가격 위치·판정 근거 밖의 값은 대시보드 목과 같다.
-    const dashboard = mockProductMetrics(FIRST.id, ALL, 'week')!;
-    expect({ ...insight, proposed: undefined }).toEqual({ ...dashboard, proposed: undefined });
-    expect(insight.proposed?.categoryBaseline).toEqual(dashboard.proposed?.categoryBaseline);
+    expect(price?.basis).toBe('카테고리 대비 반응이 낮지 않아 가격 점검 신호가 없습니다.');
+    expect(price?.basis).not.toContain('비싸다');
   });
 
-  it('대시보드 목 지표는 그대로(+9.4% · 중앙값 4,480원)이고 다른 상품은 대시보드 목과 같다', () => {
-    expect(mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.pricePosition).toMatchObject({
-      diffRate: 0.094,
-      medianPrice: 4480,
-    });
-    expect(mockInsightMetrics(SECOND.id, ALL, 'week')).toEqual(
-      mockProductMetrics(SECOND.id, ALL, 'week'),
+  it('판정 보류 상품(막국수)은 같은 가격 위치 상수를 쓰고, 가격 위치를 비운 상품(쿠키)은 그대로 비어 있다', () => {
+    expect(mockProductMetrics(SECOND.id, ALL, 'week')!.proposed?.pricePosition).toBeUndefined();
+    expect(mockProductMetrics(MOCK_HELD_PRODUCT.id, ALL, 'week')!.proposed?.pricePosition).toEqual(
+      mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.pricePosition,
     );
   });
 });
@@ -156,7 +155,10 @@ describe('ROC-61 소표본 조합의 서버 판정 카드(Figma 382:3912)', () =
     expect(cards[1].basis).toMatch(/^전환율 \d+\.\d% \(95% 구간 \d+\.\d%~\d+\.\d%\) · 표본 부족$/);
     expect(cards[2].basis).toBe('수집 21일째 · 표본 부족');
     expect(cards[3].basis).toBe('모든 고객군 30명 미만 · 고객군별 결론 없음');
-    expect(cards[4].basis).toBe('가격 평가 응답 적음');
+    // 소표본이면 카테고리 대비 반응이 보류라 가격 방향도 보류다(backend JudgementLabels.priceBasis). 가격 평가는 근거로 쓰지 않는다.
+    expect(cards[4].basis).toBe(
+      '카테고리 대비 반응을 판정하지 않아 가격 방향도 판정하지 않습니다.',
+    );
   });
 });
 
@@ -275,13 +277,6 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
     ).toBe(later);
     expect(mockSmallSampleInsightResult(metrics, 'run-1').insight.risk).toBe(later);
   });
-
-  it('첫 상품 판정 카드의 가격 근거는 Figma 119:2381 표기(중앙값 대비·25~75% 구간)다', () => {
-    const cards = mockProductMetrics(FIRST.id, ALL, 'week')!.proposed?.judgements ?? [];
-    expect(cards.find((card) => card.key === 'price')?.basis).toBe(
-      '중앙값 대비 +9.4%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
-    );
-  });
 });
 
 describe('ROC-57 목 상품과 맞물림(병합 후)', () => {
@@ -297,12 +292,12 @@ describe('ROC-57 목 상품과 맞물림(병합 후)', () => {
     const { jobs } = await pollAll(MOCK_HELD_PRODUCT.id, period);
     const insight = jobs.at(-1)!.result!.insight;
     expect(insight.improve).toBe(
-      '테스트 상품 100g당 가격 4,900원은 막국수 100g당 중앙값 4,480원보다 9.4% 높고 25~75% 구간 안에 있습니다. 카테고리 대비 반응을 판정하지 않아 가격 방향은 판단하지 않았습니다.',
+      '테스트 상품 100g당 가격 942원은 막국수 100g당 중앙값 870원보다 8.3% 높고 25~75% 구간 안에 있습니다. 카테고리 대비 반응을 판정하지 않아 가격 방향은 판단하지 않았습니다.',
     );
     expect(insight.risk).toMatch(/수집 6일째라 진열 초기/);
     const cards = mockProductMetrics(MOCK_HELD_PRODUCT.id, period, 'week')!.proposed?.judgements;
     expect(cards?.find((card) => card.key === 'price')?.basis).toBe(
-      '중앙값 대비 +9.4% · 가격 평가 응답 적음',
+      '카테고리 대비 반응을 판정하지 않아 가격 방향도 판정하지 않습니다.',
     );
     expect(cards?.find((card) => card.key === 'trend')?.basis).toBe('수집 6일째 · 표본 부족');
   });

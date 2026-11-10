@@ -28,7 +28,7 @@ import { type InsightJobApi, jobKey } from './useInsightJob';
 
 /*
  * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 뒤에는 화면 기본값이 아니라 테스트·상태 미리보기(pages/dev) 픽스처로만 쓴다.
- * 완료 리포트 문장·숫자는 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간) 그대로다. 가격 숫자는 mockInsightMetrics의 가격 위치와 같다.
+ * 완료 리포트 문장·숫자는 Figma v2 507:4691(ROC-229, 첫 상품 전체 기간) 그대로다. 가격 숫자는 대시보드 목(mockProductMetrics)의 가격 위치와 같다(100g당 942원·중앙값 870원·+8.3%).
  * 문장은 AIR-008을 지킨다: 적정가 확정·구매력 단정·출시 성공 보장 표현이 없고, 소표본 고객군으로 결론 내리지 않는다.
  */
 
@@ -75,62 +75,6 @@ export const MOCK_INSIGHT_RESULT: InsightResult = {
   failedAttempts: [{ attempt: 1, reasons: ['금지 표현: 성공을 보장'] }],
   generatedAt: '2026-10-26T00:12:00Z',
 };
-
-/**
- * AI 인사이트 v2 화면용 첫 상품 가격 위치(Figma 507:4729, ROC-229). 100g당 942원(4,900원 · 520g)이 카테고리 100g당 중앙값 870원보다 8.3% 높다.
- * 대시보드 목(Figma 116:2052·119:2381의 +9.4% · 4,480원)은 그대로 두고 인사이트 화면 목에서만 덮어쓴다(사용자 결정).
- */
-const MOCK_INSIGHT_PRICE_POSITION = {
-  diffRate: 0.083,
-  medianPrice: 870,
-  p25Price: 760,
-  p75Price: 1010,
-  unitPrice: 942,
-  amountUnit: 'g',
-} as const;
-
-/**
- * 위 가격 위치에 맞춘 판정 카드 가격 판정(Figma 507:4728). 이 상품은 카테고리 대비 반응이 높음이라 서버 규칙(backend PriceCheckRule)상 no_signal이고,
- * 문구는 backend JudgementLabels 원문이다. 가격 평가('비싸다' 비율, FR-039)는 데이터가 없어 근거로 쓰지 않는다.
- */
-const MOCK_INSIGHT_PRICE_JUDGEMENT = {
-  code: 'no_signal',
-  tone: 'neutral',
-  label: '점검 신호 없음',
-} as const;
-const MOCK_INSIGHT_PRICE_BASIS = '카테고리 대비 반응이 낮지 않아 가격 점검 신호가 없습니다.';
-
-/**
- * AI 인사이트 화면 목 지표. 대시보드 목 지표(mockProductMetrics)에서 첫 상품의 가격 위치와 판정 카드 가격 근거만 v2 숫자로 바꾼다.
- * 그 밖의 상품·값은 대시보드 목과 같다.
- */
-export function mockInsightMetrics(
-  productId: string,
-  period: DashboardPeriod,
-  unit: TrendUnit,
-): ProductMetrics | undefined {
-  const metrics = mockProductMetrics(productId, period, unit);
-  const proposed = metrics?.proposed;
-  if (!metrics || !proposed?.pricePosition || productId !== MOCK_COMPANY_PRODUCTS[0].id) {
-    return metrics;
-  }
-  return {
-    ...metrics,
-    proposed: {
-      ...proposed,
-      pricePosition: { ...MOCK_INSIGHT_PRICE_POSITION },
-      judgements: proposed.judgements?.map((item) =>
-        item.key === 'price'
-          ? {
-              ...item,
-              judgement: { ...MOCK_INSIGHT_PRICE_JUDGEMENT },
-              basis: MOCK_INSIGHT_PRICE_BASIS,
-            }
-          : item,
-      ),
-    },
-  };
-}
 
 /**
  * 생성 기록 목의 "지금"(ROC-229). Figma 507:4691 "2026-10-26 09:12 생성 · 오늘"이 오늘인 시각(한국 시간 10-26 12:00).

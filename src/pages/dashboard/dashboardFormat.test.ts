@@ -59,7 +59,7 @@ describe('ROC-53 대시보드 숫자 표기(Figma 116:2005·124:2466)', () => {
     expect(formatCountDelta(10, 10)).toBe('±0명');
   });
 
-  it('배수는 "1.51배", 부호 있는 %는 "+9.4%"', () => {
+  it('배수는 "1.51배", 부호 있는 %는 "+8.3%"', () => {
     expect(formatRatioTimes(1.509)).toBe('1.51배');
     // ROC-59: 서버가 둘째 자리로 준 ratio는 자릿수만 맞추고, 비교할 수 없으면(null) "-"다.
     expect(formatRatioTimes(1.25)).toBe('1.25배');
@@ -69,7 +69,7 @@ describe('ROC-53 대시보드 숫자 표기(Figma 116:2005·124:2466)', () => {
     expect(formatRatioNumber(1.509)).toBe('1.51');
     expect(formatRatioNumber(0.85)).toBe('0.85');
     expect(formatRatioNumber(2)).toBe('2.00');
-    expect(formatSignedPercent(0.094)).toBe('+9.4%');
+    expect(formatSignedPercent(0.083)).toBe('+8.3%');
     expect(formatSignedPercent(-0.05)).toBe('−5.0%');
   });
 
@@ -89,9 +89,9 @@ describe('ROC-53 대시보드 숫자 표기(Figma 116:2005·124:2466)', () => {
     expect(formatPeriodShort({ from: '2026-10-05', to: '2026-10-25' })).toBe('10/05 ~ 10/25');
   });
 
-  it('가격 범위는 데스크톱 "3,900 ~ 5,200원", 모바일 "3,900~5,200"', () => {
-    expect(formatPriceRange(3900, 5200)).toBe('3,900 ~ 5,200원');
-    expect(formatPriceRangeShort(3900, 5200)).toBe('3,900~5,200');
+  it('가격 범위는 데스크톱 "760 ~ 1,010원", 모바일 "760~1,010"', () => {
+    expect(formatPriceRange(760, 1010)).toBe('760 ~ 1,010원');
+    expect(formatPriceRangeShort(760, 1010)).toBe('760~1,010');
   });
 
   it('ROC-55 추이·고객군 표기', () => {
