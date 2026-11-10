@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { AI_JOB_POLL_INTERVAL_MS } from '../../api/aiJobs';
 import { type ApiError, getApiErrorMessage, toApiError } from '../../api/apiError';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
 import type { AiError, AiJobAccepted, InsightJob, InsightPanelState } from './insightTypes';
 
-/**
- * 작업 조회 간격(제안값, CLAUDE.md·api-convention). ROC-41 useIdeaAnalysis의 같은 이름 상수와 값이 같다.
- * 두 작업이 develop에 모이면 공통 위치로 옮긴다.
- */
-export const AI_JOB_POLL_INTERVAL_MS = 2000;
+// 작업 조회 간격은 AI 작업 공통 값(api/aiJobs.ts)이다. 기존 import 경로를 위해 다시 내보낸다.
+export { AI_JOB_POLL_INTERVAL_MS };
 
 /**
  * 폴링 상한(사용자 결정 2026-11-09). 접수 뒤 이 시간 안에 끝나지 않으면 조회를 멈추고 일반 실패로 보인다.

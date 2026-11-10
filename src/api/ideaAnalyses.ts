@@ -1,10 +1,6 @@
-import type {
-  AiJobAccepted,
-  AiJobError,
-  AiJobStatus,
-  IdeaAnalysisJob,
-} from '../pages/biz/ideaAnalysisTypes';
+import type { AiJobAccepted, IdeaAnalysisJob } from '../pages/biz/ideaAnalysisTypes';
 import type { IdeaAnalysisApi } from '../pages/biz/useIdeaAnalysis';
+import { aiJobPath, isAiJobStatus, readAiJobError } from './aiJobs';
 import { unexpectedResponseError } from './apiError';
 import { getJson, postJson } from './client';
 import { isIdeaAnalysisResult } from './ideaAnalysisGuards';
@@ -23,21 +19,8 @@ import { isNonEmptyString, isRecord } from './metricsGuards';
  */
 
 export const IDEA_ANALYSES_PATH = '/idea-analyses';
-export const AI_JOBS_PATH = '/ai-jobs';
 
 const IDEA_ANALYSIS_TYPE = 'idea_analysis';
-
-/** 브라우저에 오는 작업 상태. 서버 AI의 WAITING은 RUNNING으로 바뀌어 오므로 여기에 없다. */
-const AI_JOB_STATUSES: ReadonlySet<string> = new Set<AiJobStatus>([
-  'CREATED',
-  'RUNNING',
-  'COMPLETED',
-  'FAILED',
-]);
-
-function isAiJobStatus(value: unknown): value is AiJobStatus {
-  return typeof value === 'string' && AI_JOB_STATUSES.has(value);
-}
 
 function parseAccepted(data: unknown, status: number): AiJobAccepted {
   if (
@@ -55,22 +38,6 @@ function parseAccepted(data: unknown, status: number): AiJobAccepted {
     status: data.status,
     statusUrl: data.statusUrl,
   };
-}
-
-/** 실패한 작업의 error. code가 없는 등 읽을 수 없으면 undefined(화면이 기본 문구를 쓴다). */
-function readJobError(value: unknown): AiJobError | undefined {
-  if (!isRecord(value) || !isNonEmptyString(value.code)) return undefined;
-  const error: AiJobError = {
-    code: value.code,
-    message: typeof value.message === 'string' ? value.message : '',
-  };
-  if (typeof value.requestId === 'string') error.requestId = value.requestId;
-  if (isRecord(value.details)) {
-    // 화면이 실행 ID로 그대로 보이므로 문자열이 아닌 traceId는 버린다.
-    const { traceId, ...rest } = value.details;
-    error.details = typeof traceId === 'string' ? { ...rest, traceId } : rest;
-  }
-  return error;
 }
 
 function parseJob(data: unknown, status: number): IdeaAnalysisJob {
@@ -98,7 +65,7 @@ function parseJob(data: unknown, status: number): IdeaAnalysisJob {
     job.result = data.result;
   }
   if (data.status === 'FAILED') {
-    const error = readJobError(data.error);
+    const error = readAiJobError(data.error);
     if (error) job.error = error;
   }
   return job;
@@ -111,7 +78,7 @@ export function submitIdeaAnalysis(oneLiner: string): Promise<AiJobAccepted> {
 
 /** 1차 분석 작업의 상태·결과를 조회한다. */
 export function getIdeaAnalysisJob(jobId: string): Promise<IdeaAnalysisJob> {
-  return getJson(`${AI_JOBS_PATH}/${encodeURIComponent(jobId)}`, parseJob);
+  return getJson(aiJobPath(jobId), parseJob);
 }
 
 /** 화면(useIdeaAnalysis)이 쓰는 실제 API. */
