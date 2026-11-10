@@ -2,9 +2,10 @@
 
 - 상태: 확정
 - 날짜: 2026-10-29
+- 갱신: 2026-11-10 (ROC-245, 기업 가입 1단계 번호 확인)
 - 범위: frontend
 - 결정한 사람: 강태훈
-- 관련: Jira ROC-27(후속 ROC-29·ROC-30), 공통 ADR-008·ADR-009, backend ADR `2026-10-29-jwt-auth.md`·`2026-10-29-oauth-social-login.md`, 관련 ADR [인증 상태 인터페이스와 개발용 인증 Mock 분리](2026-10-29-auth-state-and-dev-mock.md)·[화면 접근 제어 정책](2026-10-29-access-control-policy.md)
+- 관련: Jira ROC-27(후속 ROC-29·ROC-30)·ROC-245, 공통 ADR-008·ADR-009, backend ADR `2026-10-29-jwt-auth.md`·`2026-10-29-oauth-social-login.md`, 관련 ADR [인증 상태 인터페이스와 개발용 인증 Mock 분리](2026-10-29-auth-state-and-dev-mock.md)·[화면 접근 제어 정책](2026-10-29-access-control-policy.md)
 
 ## 배경
 
@@ -36,8 +37,9 @@ ROC-27은 기업 가입·로그인, 운영자 로그인, 소비자 소셜 로그
 
 ### 기업 가입
 
-- 백엔드에 사업자등록번호 사전 확인 API(`POST /companies/bizno-check`)가 없으므로(ROC-108 미착수) 1단계는 클라이언트 형식 검사(회사명 공백, 하이픈·공백 제거 후 숫자 10자리)만 하고 서버를 부르지 않는다.
-- 2단계 `POST /companies`의 오류 코드를 입력칸에 연결하고, 회사 정보 오류(`COMPANY_NAME_REQUIRED`·`INVALID_BIZ_REG_NO`·`BIZ_REG_NO_TAKEN`)는 1단계로 되돌려 보여 준다. 코드로 칸을 못 찾으면 `details.fields[].field`로 연결한다.
+- 1단계 "사업자등록번호 확인"은 클라이언트 형식 검사(회사명 공백, 하이픈·공백 제거 후 숫자 10자리)를 통과하면 `POST /companies/bizno-check`(`{ name, bizRegNo }`, 회사명은 trim, 번호는 숫자만)를 부른다. 200이면 서버가 가린 번호(`bizRegNo`, 예 `123-45-*****`)를 2단계에 보인다. 오류는 `POST /companies`와 같은 칸 대응으로 1단계 칸 아래에 보이고, 1단계 칸에 대응하지 않는 오류(연결 실패 등)는 폼 위 안내로 보인다. 요청 중에는 다시 제출하지 않는다. (2026-11-10 ROC-245에서 변경. 이전에는 ROC-108 미착수로 형식 검사만 하고 서버를 부르지 않았다.)
+- 2단계 `POST /companies`의 오류 코드를 입력칸에 연결하고, 회사 정보 오류(`COMPANY_NAME_REQUIRED`·`INVALID_BIZ_REG_NO`·`BIZ_REG_NO_TAKEN`)는 1단계로 되돌려 보여 준다. 1단계 확인 뒤 다른 사람이 같은 번호로 먼저 가입하는 경우에 대비해 유지한다. 코드로 칸을 못 찾으면 `details.fields[].field`로 연결한다.
+- 중복 번호 안내는 서버 문구("이미 가입된 사업자등록번호입니다.")를 그대로 쓴다. Figma(188:3493)의 "…기업 로그인을 이용하거나 운영자에게 문의해 주세요." 문구는 쓰지 않는다. (2026-11-10 결정)
 
 ### 소셜 로그인 콜백
 
@@ -59,6 +61,7 @@ ROC-27은 기업 가입·로그인, 운영자 로그인, 소비자 소셜 로그
 - 신규 소비자를 위한 새 `AuthState.status` 추가: `RoleGuard`·`JoinGuard`·기존 테스트를 모두 바꿔야 해 선택 필드 `isSignupPending`으로 대신했다.
 - 백엔드가 제공자 콜백을 직접 받기: 백엔드 ADR이 STATELESS 구성과 맞지 않아 이미 제외한 방식이다.
 - `vi.mock('../api/client')`로 테스트: baseURL·인터셉터·오류 변환이 검증되지 않아 axios 어댑터를 바꿔 끼우는 `src/test/mockApi.ts`를 썼다.
+- 1단계에서 서버를 부르지 않고 가입 완료 때만 중복 확인: 아이디·비밀번호를 다 입력한 뒤에야 중복을 알게 되어 제외(QA TC-AUTH-005).
 
 ## 영향
 
