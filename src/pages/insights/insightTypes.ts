@@ -1,5 +1,5 @@
 /*
- * AI 인사이트 작업 응답 모양(ROC-61, 연동 ROC-62). 타입은 backend·ai 실제 구현과 공통 ADR-061(제안)을 따른다.
+ * AI 인사이트 작업 응답 모양(ROC-61, 연동 ROC-62). 타입은 backend·ai 실제 구현과 공통 ADR-061(확정)을 따른다.
  * - 접수: POST /company/products/{productId}/insights → 202 { jobId, type: "insight", status, statusUrl, regenerableAt? } (ADR-013)
  * - 조회: GET /api/v1/ai-jobs/{jobId}를 2초 간격으로 부른다. 상태는 CREATED·RUNNING·COMPLETED·FAILED(WAITING 없음).
  * - 완료 result는 ai가 내는 { attempts, insight, checks, failedAttempts }다. 생성 시각·실행 ID·기록 ID·다시 만들 수 있는 시각은
@@ -46,14 +46,14 @@ export type InsightEvidenceUnit = 'count' | 'rate' | 'times';
 
 /**
  * 근거 지표 한 줄. ai는 { metric, value }만 내고 단위는 지표 이름 끝에 있다: (%)·(원)·(배)·(%p), 없으면 개수.
- * 비율은 퍼센트 값이다(17.7 = 17.7%). 값 표기는 ROC-219가 이 규칙으로 바꾼다.
+ * 비율은 퍼센트 값이다(17.7 = 17.7%). 값 표기는 formatEvidence(insightFormat.ts)가 이 규칙으로 정한다.
  */
 export interface InsightEvidence {
   metric: string;
   value: number;
   /**
-   * (이전 모양) 값 단위. 지금 ai는 보내지 않는다(ADR-061 제안). 와도 깨지지 않게 읽는다.
-   * 없거나 모르는 값이면 화면은 숫자를 그대로 보이고 단위를 추측하지 않는다.
+   * (이전 모양) 값 단위. 지금 ai는 보내지 않는다(ADR-061). 오면 이름 끝 단위 대신 기존 표기를 쓴다.
+   * 없거나 모르는 값이면 이름 끝 단위 규칙을 따른다.
    */
   unit?: InsightEvidenceUnit;
 }
@@ -61,6 +61,8 @@ export interface InsightEvidence {
 /**
  * 리포트 항목. Figma 119:2382 구성(한 줄 결론 + 7개 항목)을 따르고 이름은 ADR-030(제안)을 쓴다.
  * BE-API §11·FR-042와 다른 점: conclusion이 더 있고, next가 문자열이 아니라 목록이다.
+ * 이 타입은 서버가 내려는 모양이다. 실제 응답은 항목이 빠지거나 타입이 다를 수 있어(ROC-219) 화면은
+ * 이 타입의 필드를 직접 읽지 않고 readInsightContent(insightContent.ts)로 항목마다 읽는다.
  */
 export interface Insight {
   /** 한 줄 결론. 명세 미반영·제안 중(ADR-037 제안, 출처 ADR-030). §11에 없다. */
@@ -79,6 +81,11 @@ export interface Insight {
   risk: string;
   /** 7. 추가 검증 사항. 목록 모양은 명세 미반영·제안 중(ADR-037 제안, 출처 ADR-030). §11은 문자열이다. */
   next: string[];
+  /**
+   * 어느 항목에 차트를 그릴지(공통 ADR-061). 항목 문장·근거 지표와 같은 `insight` 안에 있다.
+   * 없는 이전 저장 결과는 모든 차트를 그린다. 키가 빠졌거나 boolean이 아니면 그 키도 같게 본다(isChartAllowed).
+   */
+  charts?: InsightCharts;
 }
 
 export type InsightCheckResult = 'pass' | 'fail';
@@ -94,7 +101,8 @@ export interface InsightChecks {
 }
 
 /**
- * 어느 섹션에 그래프를 그릴지(ADR-061 제안). ai는 아직 내지 않는다(ROC-210). 렌더링은 ROC-219 범위라 받아만 둔다.
+ * 어느 항목에 그래프를 그릴지(공통 ADR-061 확정). 차트 데이터가 아니라 그릴지 여부만이다.
+ * 차트 종류·숫자는 화면이 대시보드 지표 응답으로 정한다(ROC-219).
  */
 export interface InsightCharts {
   summary: boolean;
@@ -111,8 +119,6 @@ export interface InsightResult {
   insight: Insight;
   checks: InsightChecks;
   failedAttempts?: { attempt: number; reasons: string[] }[];
-  /** 선택. 어느 섹션에 그래프를 그릴지(ADR-061 제안, ai 미구현). */
-  charts?: InsightCharts;
   /** (이전 모양) 실행 ID. 지금은 작업 응답 최상위 traceId와 기록의 traceId에 있다. */
   traceId?: string;
   /** (이전 모양) 생성 시각 ISO UTC. 지금은 작업 응답 최상위 generatedAt과 기록의 generatedAt에 있다. */

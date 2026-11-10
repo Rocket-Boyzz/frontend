@@ -14,6 +14,7 @@ import type {
   ServerJudgement,
 } from '../dashboard/dashboardTypes';
 import { InsightHero } from './InsightHero';
+import { conclusionOf } from './insightContent';
 import { InsightReportPanel } from './InsightReportPanel';
 import type { InsightPanelState } from './insightTypes';
 import { type HistoryForPanel, insightViewOf, resolveInsightPanelState } from './insightView';
@@ -137,7 +138,7 @@ function InsightsBody({
   return (
     <>
       {view.kind === 'report' && (
-        <InsightHero conclusion={view.result.insight.conclusion} metrics={metrics} />
+        <InsightHero conclusion={conclusionOf(view.result)} metrics={metrics} />
       )}
       {showsJudgements && <JudgementCards judgements={judgements} />}
       <InsightReportPanel
