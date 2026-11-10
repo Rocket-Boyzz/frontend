@@ -1,6 +1,18 @@
-import { formatRate, formatRatioTimes } from '../dashboard/dashboardFormat';
+import { formatPrice } from '../../components/shop/formatPrice';
+import {
+  formatPointDelta,
+  formatRate,
+  formatRatioTimes,
+  MINUS,
+} from '../dashboard/dashboardFormat';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
-import type { InsightChecks, InsightEvidence, InsightJob, InsightResult } from './insightTypes';
+import type {
+  InsightChecks,
+  InsightEvidence,
+  InsightEvidenceUnit,
+  InsightJob,
+  InsightResult,
+} from './insightTypes';
 
 /*
  * AI 인사이트 표기(ROC-61). 숫자는 대시보드 표기(dashboardFormat)를 다시 쓴다.
@@ -11,15 +23,28 @@ const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS_PER_WEEK = 7;
 
-/**
- * 근거 지표 값(Figma v2 Insight/Evidence Row 507:133, ROC-229). unit으로 표기를 정한다: count는 단위 없는 숫자("214"),
- * rate는 대시보드 % 표기("33.2%", 0·1도 "0.0%"·"100.0%"), times는 대시보드 배수 표기("1.51배").
- * unit이 없거나 모르는 값이면 단위를 추측하지 않고 숫자를 그대로 보인다.
- */
-export function formatEvidenceValue({
-  value,
-  unit,
-}: Pick<InsightEvidence, 'value' | 'unit'>): string {
+/** 지표 이름 끝에 붙는 단위. `(%p)`가 `(%)`보다 먼저 맞아야 한다. */
+const NAME_UNIT = /\s*\((%p|%|원|배)\)\s*$/;
+
+/** 이름 끝 단위로 값을 표기한다. 비율은 퍼센트 값이다(17.7 = 17.7%). 자릿수·부호는 대시보드 규칙(dashboardFormat)을 쓴다. */
+function formatByNameUnit(value: number, unit: string | undefined): string {
+  switch (unit) {
+    case '%':
+      // formatRate는 부호를 쓰지 않아 음수는 빼기 부호를 직접 붙인다.
+      return value < 0 ? `${MINUS}${formatRate(-value / 100)}` : formatRate(value / 100);
+    case '%p':
+      return formatPointDelta(value / 100, 0) ?? String(value);
+    case '원':
+      return formatPrice(value);
+    case '배':
+      return formatRatioTimes(value);
+    default:
+      return NUMBER.format(value);
+  }
+}
+
+/** (이전 모양) unit 필드로 값을 표기한다. count는 단위 없는 숫자, rate는 0~1 비율 %, times는 배수. */
+function formatByLegacyUnit(value: number, unit: InsightEvidenceUnit): string {
   switch (unit) {
     case 'count':
       return NUMBER.format(value);
@@ -27,9 +52,30 @@ export function formatEvidenceValue({
       return formatRate(value);
     case 'times':
       return formatRatioTimes(value);
-    default:
-      return String(value);
   }
+}
+
+const LEGACY_UNITS: ReadonlySet<string> = new Set<InsightEvidenceUnit>(['count', 'rate', 'times']);
+
+/**
+ * 근거 지표 한 줄의 이름과 값(Figma Insight/Evidence Row 507:133, ROC-219).
+ * 단위는 지표 이름 끝 `(%)`·`(원)`·`(배)`·`(%p)`가 정하고 없으면 개수다. Figma 행은 이름에 단위 접미사가 없고
+ * 값에 단위가 붙으므로("가상 구매 전환율" 33.2%) 접미사는 이름에서 뗀다. 이름이 접미사뿐이면 그대로 둔다.
+ * (이전 모양) unit 필드가 오면 이름은 그대로 두고 기존 표기를 쓴다. 모르는 unit은 없는 것으로 본다.
+ */
+export function formatEvidence({ metric, value, unit }: InsightEvidence): {
+  label: string;
+  value: string;
+} {
+  if (unit !== undefined && LEGACY_UNITS.has(unit)) {
+    return { label: metric, value: formatByLegacyUnit(value, unit) };
+  }
+  const match = NAME_UNIT.exec(metric);
+  const label = match ? metric.slice(0, match.index) : metric;
+  return {
+    label: label.trim() === '' ? metric : label,
+    value: formatByNameUnit(value, match?.[1]),
+  };
 }
 
 /** 리포트 기간 길이(Figma 245:3894 "3주"). 7일 단위면 주, 아니면 일 */

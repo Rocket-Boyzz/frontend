@@ -199,8 +199,17 @@ describe('ROC-62 인사이트 작업 조회 GET /ai-jobs/{jobId}', () => {
     await expect(getInsightJob('job-1')).resolves.toMatchObject({ result: failedChecks });
   });
 
-  it('완료인데 결과가 없거나 모양이 다르면 지어내지 않고 예상과 다른 응답 오류로 던진다', async () => {
-    for (const result of [undefined, 'text', { insight: {}, checks: {} }, { checks: {} }]) {
+  it('완료인데 결과가 없거나 insight가 객체가 아니거나 checks가 없으면 지어내지 않고 예상과 다른 응답 오류로 던진다', async () => {
+    for (const result of [
+      undefined,
+      'text',
+      { checks: {} },
+      { insight: 'x', checks: {} },
+      { insight: [], checks: {} },
+      { insight: null, checks: {} },
+      { insight: {} },
+      { insight: {}, checks: 'pass' },
+    ]) {
       server?.restore();
       server = mockApi(() => ({
         status: 200,
@@ -210,6 +219,21 @@ describe('ROC-62 인사이트 작업 조회 GET /ai-jobs/{jobId}', () => {
         code: CLIENT_ERROR_CODES.unexpectedResponse,
       });
     }
+  });
+
+  it('ROC-219 insight 안의 항목이 빠지거나 타입이 달라도 오류로 던지지 않고 그대로 넘긴다(항목 단위 대체는 화면이 한다)', async () => {
+    const partial = {
+      ...RESULT,
+      insight: { conclusion: 3, evidence: 'x', next: [1], charts: { summary: 'yes' } },
+    };
+    server = mockApi(() => ({
+      status: 200,
+      data: { jobId: 'job-1', type: 'insight', status: 'COMPLETED', result: partial },
+    }));
+
+    const job = await getInsightJob('job-1');
+
+    expect(job.result).toEqual(partial);
   });
 
   it('실패 응답의 error(code·message·details.traceId·attempts)를 읽는다', async () => {
@@ -390,7 +414,7 @@ describe('ROC-62 생성 기록 상세 GET /company/products/{productId}/insights
     expect(result).toEqual(RESULT);
   });
 
-  it('결과 모양이 다르면 예상과 다른 응답 오류로 던진다', async () => {
+  it('결과 모양이 다르면(insight가 객체가 아니거나 checks가 없음) 예상과 다른 응답 오류로 던진다', async () => {
     server = mockApi(() => ({ status: 200, data: { insight: {} } }));
 
     await expect(
