@@ -86,12 +86,17 @@ export function jobKey(productId: string, period: DashboardPeriod): string {
  * 다른 조합으로 옮겨도 진행 중이던 조회는 계속하고, 같은 조합을 다시 시작하면 이전 작업의 늦은 응답은 무시한다.
  * 화면을 떠나면 모든 조회를 멈춘다.
  * 완료(COMPLETED + result)되면 onCompleted로 그 상품·기간과 작업을 알린다(ROC-229: 생성 기록 맨 앞에 넣는다).
+ * 접수 응답을 받으면 바로 onAccepted로 알린다(ROC-222: 같은 날 결과를 다시 쓴 COMPLETED면 조회 결과를 기다리지 않고 버튼을 잠근다).
  */
 export function useInsightJob(
   api: InsightJobApi,
   productId: string | undefined,
   period: DashboardPeriod | undefined,
   onCompleted?: (target: { productId: string; period: DashboardPeriod }, job: InsightJob) => void,
+  onAccepted?: (
+    target: { productId: string; period: DashboardPeriod },
+    accepted: AiJobAccepted,
+  ) => void,
 ) {
   const [states, setStates] = useState<Readonly<Record<string, InsightPanelState>>>({});
   // 조합별 작업 번호와 조회 대기 타이머. 화면에 그리지 않는 값이라 ref에 둔다.
@@ -136,6 +141,7 @@ export function useInsightJob(
       update({ kind: 'rejected', error: toAiError(error) });
       return;
     }
+    if (!isStale()) onAccepted?.({ productId, period }, accepted);
     // 접수 응답이 COMPLETED여도(같은 날 결과 재사용) result는 조회로 받으므로, 받기 전까지는 진행 중으로 보인다.
     // 그대로 COMPLETED를 넣으면 result가 없어 "검사를 통과하지 못한 리포트" 실패 화면이 그려진다.
     const pending: InsightJob = {
