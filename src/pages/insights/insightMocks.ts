@@ -1,7 +1,7 @@
 import { ApiError } from '../../api/apiError';
 import { createUuidV4 } from '../../utils/uuid';
 import { formatPrice } from '../../components/shop/formatPrice';
-import { formatCount, formatRate, formatSignedPercent } from '../dashboard/dashboardFormat';
+import { formatCount, formatRate } from '../dashboard/dashboardFormat';
 import {
   hasCollectedData,
   isSmallSample,
@@ -89,8 +89,16 @@ const MOCK_INSIGHT_PRICE_POSITION = {
   amountUnit: 'g',
 } as const;
 
-/** 위 가격 위치에 맞춘 판정 카드 가격 근거(표기는 Figma 119:2381) */
-const MOCK_INSIGHT_PRICE_BASIS = '중앙값 대비 +8.3%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)';
+/**
+ * 위 가격 위치에 맞춘 판정 카드 가격 판정(Figma 507:4728). 이 상품은 카테고리 대비 반응이 높음이라 서버 규칙(backend PriceCheckRule)상 no_signal이고,
+ * 문구는 backend JudgementLabels 원문이다. 가격 평가('비싸다' 비율, FR-039)는 데이터가 없어 근거로 쓰지 않는다.
+ */
+const MOCK_INSIGHT_PRICE_JUDGEMENT = {
+  code: 'no_signal',
+  tone: 'neutral',
+  label: '점검 신호 없음',
+} as const;
+const MOCK_INSIGHT_PRICE_BASIS = '카테고리 대비 반응이 낮지 않아 가격 점검 신호가 없습니다.';
 
 /**
  * AI 인사이트 화면 목 지표. 대시보드 목 지표(mockProductMetrics)에서 첫 상품의 가격 위치와 판정 카드 가격 근거만 v2 숫자로 바꾼다.
@@ -112,7 +120,13 @@ export function mockInsightMetrics(
       ...proposed,
       pricePosition: { ...MOCK_INSIGHT_PRICE_POSITION },
       judgements: proposed.judgements?.map((item) =>
-        item.key === 'price' ? { ...item, basis: MOCK_INSIGHT_PRICE_BASIS } : item,
+        item.key === 'price'
+          ? {
+              ...item,
+              judgement: { ...MOCK_INSIGHT_PRICE_JUDGEMENT },
+              basis: MOCK_INSIGHT_PRICE_BASIS,
+            }
+          : item,
       ),
     },
   };
@@ -289,14 +303,12 @@ export const MOCK_NO_DATA: AiError = {
 /**
  * 소표본(고유 조회자 30명 미만) 기간의 목 리포트. 문장 구성은 Figma 382:4168을 따르고, 숫자는 그 기간 목 지표에서 가져온다.
  * AIR-008·009를 지킨다: 금지 표현이 없고, 고객군 결론·핵심 타깃·가격 방향을 정하지 않으며 참고용임을 밝힌다.
- * 가격 위치는 카테고리 중앙값 기준이다(ADR-035, pricePosition.medianPrice·p25Price·p75Price).
+ * 가격 위치는 카테고리 중앙값 기준이고 가격은 모두 100g(ml)당이다(ADR-035, 공통 ADR-041 제안, pricePosition.unitPrice·medianPrice·p25Price·p75Price).
  * 소표본 리포트 생성 허용은 ADR-039(제안)를 따른다.
- * @param testPrice 상품의 테스트 가격(원). 지표 응답에 없어 상품 목록 값을 넘긴다. 모르면 가격 위치를 판단하지 않는다.
  */
 export function mockSmallSampleInsightResult(
   metrics: ProductMetrics,
   traceId: string,
-  testPrice: number | undefined,
 ): InsightResult {
   const { core, conversionRate, range, proposed = {} } = metrics;
   const viewers = formatCount(core.uniqueViewers);
@@ -341,11 +353,9 @@ export function mockSmallSampleInsightResult(
       evidence,
       target: `표본이 적어 고객군별 결론을 내리지 않았습니다. 연령대×성별 모든 칸의 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 미만이라, 어느 고객군이 핵심 타깃인지 판단하기 어렵습니다.`,
       improve: [
-        price &&
-          (testPrice === undefined
-            ? '테스트 가격 정보가 없어 가격 위치를 판단하지 않았습니다.'
-            : priceSentence(testPrice, price, baseline?.categoryName)),
-        '가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+        price && priceSentence(price, baseline?.categoryName),
+        // 소표본이면 서버가 카테고리 대비 반응을 판정하지 않아 가격 방향도 판정하지 않는다(backend JudgementLabels.priceBasis).
+        '카테고리 대비 반응을 판정하지 않아 가격 방향은 판단하지 않았습니다.',
       ]
         .filter(Boolean)
         .join(' '),
@@ -381,19 +391,23 @@ export function mockSmallSampleInsightResult(
 const EARLY_COLLECTION_MAX_DAYS = 7;
 
 /**
- * "테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다."(Figma 382:4230)
- * 기준은 카테고리 중앙값(medianPrice)과 25%·75% 값(p25Price·p75Price)이다(ADR-035).
+ * "테스트 상품 100g당 가격 942원은 비빔면 100g당 중앙값 870원보다 8.3% 높고 25~75% 구간 안에 있습니다."(Figma 382:4230)
+ * 기준은 카테고리 중앙값(medianPrice)과 25%·75% 값(p25Price·p75Price)이고 모두 100g(ml)당 원이다(ADR-035, 공통 ADR-041 제안).
+ * 비교하는 값은 서버가 환산한 테스트 상품의 100g(ml)당 가격(unitPrice)이다. 전체 가격을 중앙값과 비교하지 않는다.
+ * 증감은 "높고·낮고·같고"가 방향을 말하므로 부호 없는 비율(formatRate)로 쓴다. 단위(amountUnit)가 없으면 "100g당"을 붙이지 않는다.
  */
 function priceSentence(
-  testPrice: number,
   price: NonNullable<ProposedDashboardMetrics['pricePosition']>,
   categoryName: string | undefined,
 ): string {
-  const direction = price.diffRate > 0 ? '높고' : price.diffRate < 0 ? '낮고' : '같고';
-  // 중앙값·25~75% 값은 100g(ml)당이라 구간 안팎은 같은 단위인 테스트 상품 단위 가격으로 본다.
+  const per = price.amountUnit ? `100${price.amountUnit}당 ` : '';
+  const median = `${categoryName ? `${categoryName} ` : ''}${per}중앙값 ${formatPrice(price.medianPrice)}`;
+  const comparison =
+    price.diffRate === 0
+      ? `${median}과 같고`
+      : `${median}보다 ${formatRate(Math.abs(price.diffRate))} ${price.diffRate > 0 ? '높고' : '낮고'}`;
   const isInRange = price.unitPrice >= price.p25Price && price.unitPrice <= price.p75Price;
-  const median = `${categoryName ? `${categoryName} ` : ''}중앙값 ${formatPrice(price.medianPrice)}`;
-  return `테스트 가격 ${formatPrice(testPrice)}은 ${median}보다 ${formatSignedPercent(price.diffRate)} ${direction} 25~75% 구간 ${isInRange ? '안' : '밖'}에 있습니다.`;
+  return `테스트 상품 ${per || '단위 '}가격 ${formatPrice(price.unitPrice)}은 ${comparison} 25~75% 구간 ${isInRange ? '안' : '밖'}에 있습니다.`;
 }
 
 /** 목 작업 하나. 조회할 때마다 polls가 늘고, 정해진 횟수가 지나면 끝난다. */
@@ -431,15 +445,13 @@ function finishedJob(
   const { traceId } = record;
   const metrics = metricsOf(record.productId, record.period, 'week');
   if (metrics && isSmallSample(metrics.core)) {
-    // 상품을 못 찾으면 가격을 지어내지 않는다(문장에서 가격 위치를 판단하지 않았다고 쓴다).
-    const testPrice = MOCK_COMPANY_PRODUCTS.find((item) => item.id === record.productId)?.price;
     return {
       jobId,
       type: 'insight',
       status: 'COMPLETED',
       traceId,
       result: {
-        ...mockSmallSampleInsightResult(metrics, traceId, testPrice),
+        ...mockSmallSampleInsightResult(metrics, traceId),
         generatedAt: now.toISOString(),
       },
     };

@@ -8,6 +8,7 @@ import {
   mockProductMetrics,
 } from '../dashboard/dashboardMocks';
 import { periodOptions } from '../dashboard/dashboardPeriods';
+import type { ProductMetrics } from '../dashboard/dashboardTypes';
 import {
   createMockInsightApi,
   createMockInsightHistoryApi,
@@ -46,9 +47,15 @@ describe('ROC-229 AI 인사이트 화면 목 지표', () => {
       p75Price: 1010,
       unitPrice: 942,
     });
-    expect(insight.proposed?.judgements?.find((card) => card.key === 'price')?.basis).toBe(
-      '중앙값 대비 +8.3%, 25~75% 구간 안 · ‘비싸다’ 28.8%(응답 52명)',
-    );
+    // 서버 규칙: 카테고리 대비 반응이 높음이라 가격은 no_signal(backend JudgementLabels). 가격 평가('비싸다')는 근거로 쓰지 않는다.
+    const priceCard = insight.proposed?.judgements?.find((card) => card.key === 'price');
+    expect(priceCard?.basis).toBe('카테고리 대비 반응이 낮지 않아 가격 점검 신호가 없습니다.');
+    expect(priceCard?.judgement).toEqual({
+      code: 'no_signal',
+      tone: 'neutral',
+      label: '점검 신호 없음',
+    });
+    expect(priceCard?.basis).not.toContain('비싸다');
     const priceEvidence = MOCK_INSIGHT_RESULT.insight.evidence.find(
       (item) => item.metric === '카테고리 중앙값 대비 가격 차이',
     );
@@ -171,42 +178,79 @@ describe('ROC-61 고유 조회자 0명(core 모두 0)은 데이터 없음', () =
 });
 
 describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 중앙값 기준 ADR-035)', () => {
-  it('가격 문장은 "테스트 가격 …은 {소분류} 중앙값 …보다 +X% 높고 25~75% 구간 안에 있습니다"(Figma 382:4230)', () => {
-    const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
-    const result = mockSmallSampleInsightResult(metrics, 'run-1', 4900);
-    expect(result.insight.improve).toBe(
-      '테스트 가격 4,900원은 비빔면 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
-    );
-    expect(result.insight.improve).not.toContain('평균');
-  });
+  const UNIT_PRICE_POSITION = {
+    diffRate: 0.083,
+    medianPrice: 870,
+    p25Price: 760,
+    p75Price: 1010,
+    unitPrice: 942,
+    amountUnit: 'g',
+  } as const;
+  const HOLD_PRICE_DIRECTION =
+    '카테고리 대비 반응을 판정하지 않아 가격 방향은 판단하지 않았습니다.';
 
-  it('25~75% 구간 밖이면 "밖", 중앙값보다 낮으면 "낮고"로 쓴다', () => {
+  /** 소표본 목 지표에 가격 위치만 바꿔 끼운 값 */
+  function withPricePosition(
+    pricePosition: NonNullable<NonNullable<ProductMetrics['proposed']>['pricePosition']>,
+  ): ProductMetrics {
     const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
-    const lowPrice = {
-      ...metrics,
-      proposed: {
-        ...metrics.proposed,
-        pricePosition: {
-          diffRate: -0.2,
-          medianPrice: 4480,
-          p25Price: 3900,
-          p75Price: 5200,
-          unitPrice: 3580,
-        },
-      },
-    };
-    expect(mockSmallSampleInsightResult(lowPrice, 'run-1', 3580).insight.improve).toMatch(
-      /^테스트 가격 3,580원은 비빔면 중앙값 4,480원보다 −20\.0% 낮고 25~75% 구간 밖에 있습니다\./,
-    );
-  });
+    return { ...metrics, proposed: { ...metrics.proposed, pricePosition } };
+  }
 
-  it('테스트 가격을 모르면 0원을 지어내지 않고 가격 위치를 판단하지 않았다고 쓴다', () => {
-    const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
-    const { improve } = mockSmallSampleInsightResult(metrics, 'run-1', undefined).insight;
+  it('ROC-216 가격 문장은 100g당 가격을 100g당 중앙값과 비교한다(Figma 382:4230). 전체 가격 4,900원은 비교에 쓰지 않는다', () => {
+    const { improve } = mockSmallSampleInsightResult(
+      withPricePosition(UNIT_PRICE_POSITION),
+      'run-1',
+    ).insight;
     expect(improve).toBe(
-      '테스트 가격 정보가 없어 가격 위치를 판단하지 않았습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+      `테스트 상품 100g당 가격 942원은 비빔면 100g당 중앙값 870원보다 8.3% 높고 25~75% 구간 안에 있습니다. ${HOLD_PRICE_DIRECTION}`,
     );
-    expect(improve).not.toContain('0원');
+    expect(improve).not.toContain('4,900');
+    expect(improve).not.toContain('평균');
+    expect(improve).not.toContain('가격 평가');
+  });
+
+  it('ROC-216 단위가 ml이면 "100ml당", 단위가 없으면 100g당을 붙이지 않고 "단위 가격"이라 쓴다', () => {
+    expect(
+      mockSmallSampleInsightResult(
+        withPricePosition({ ...UNIT_PRICE_POSITION, amountUnit: 'ml' }),
+        'run-1',
+      ).insight.improve,
+    ).toMatch(/^테스트 상품 100ml당 가격 942원은 비빔면 100ml당 중앙값 870원보다 8\.3% 높고 /);
+    const withoutUnit = { ...UNIT_PRICE_POSITION, amountUnit: undefined };
+    const { improve } = mockSmallSampleInsightResult(
+      withPricePosition(withoutUnit),
+      'run-1',
+    ).insight;
+    expect(improve).toMatch(/^테스트 상품 단위 가격 942원은 비빔면 중앙값 870원보다 8\.3% 높고 /);
+    expect(improve).not.toContain('100g당');
+  });
+
+  it('ROC-216 25~75% 구간 밖이면 "밖", 중앙값보다 낮으면 "낮고", 같으면 "같고"로 쓴다(증감은 부호 없이 방향 말로)', () => {
+    expect(
+      mockSmallSampleInsightResult(
+        withPricePosition({ ...UNIT_PRICE_POSITION, diffRate: -0.2, unitPrice: 696 }),
+        'run-1',
+      ).insight.improve,
+    ).toMatch(
+      /^테스트 상품 100g당 가격 696원은 비빔면 100g당 중앙값 870원보다 20\.0% 낮고 25~75% 구간 밖에 있습니다\./,
+    );
+    expect(
+      mockSmallSampleInsightResult(
+        withPricePosition({ ...UNIT_PRICE_POSITION, diffRate: 0, unitPrice: 870 }),
+        'run-1',
+      ).insight.improve,
+    ).toMatch(
+      /^테스트 상품 100g당 가격 870원은 비빔면 100g당 중앙값 870원과 같고 25~75% 구간 안에 있습니다\./,
+    );
+  });
+
+  it('ROC-216 가격 위치가 없으면 가격 문장을 쓰지 않고 가격 방향 판단 보류 문장만 쓴다', () => {
+    const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
+    const noPrice = { ...metrics, proposed: { ...metrics.proposed, pricePosition: undefined } };
+    expect(mockSmallSampleInsightResult(noPrice, 'run-1').insight.improve).toBe(
+      HOLD_PRICE_DIRECTION,
+    );
   });
 
   it('위험 요인: 수집 7일째까지는 "수집 N일째라 진열 초기 …", 그보다 길면 기간 표현 없이 소표본 위험만 쓴다', () => {
@@ -217,19 +261,19 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
     });
     // range.to 2026-10-25. 10/20 진열 → 6일째, 10/19 진열 → 7일째, 10/18 진열 → 8일째
     expect(
-      mockSmallSampleInsightResult(listedOn('2026-10-19T15:00:00Z'), 'run-1', 2500).insight.risk,
+      mockSmallSampleInsightResult(listedOn('2026-10-19T15:00:00Z'), 'run-1').insight.risk,
     ).toBe(
       '가상 구매는 실제 결제와 다를 수 있습니다. 수집 6일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.',
     );
     expect(
-      mockSmallSampleInsightResult(listedOn('2026-10-18T15:00:00Z'), 'run-1', 2500).insight.risk,
+      mockSmallSampleInsightResult(listedOn('2026-10-18T15:00:00Z'), 'run-1').insight.risk,
     ).toMatch(/수집 7일째라 진열 초기/);
     const later =
       '가상 구매는 실제 결제와 다를 수 있습니다. 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.';
     expect(
-      mockSmallSampleInsightResult(listedOn('2026-10-17T15:00:00Z'), 'run-1', 2500).insight.risk,
+      mockSmallSampleInsightResult(listedOn('2026-10-17T15:00:00Z'), 'run-1').insight.risk,
     ).toBe(later);
-    expect(mockSmallSampleInsightResult(metrics, 'run-1', 2500).insight.risk).toBe(later);
+    expect(mockSmallSampleInsightResult(metrics, 'run-1').insight.risk).toBe(later);
   });
 
   it('첫 상품 판정 카드의 가격 근거는 Figma 119:2381 표기(중앙값 대비·25~75% 구간)다', () => {
@@ -253,7 +297,7 @@ describe('ROC-57 목 상품과 맞물림(병합 후)', () => {
     const { jobs } = await pollAll(MOCK_HELD_PRODUCT.id, period);
     const insight = jobs.at(-1)!.result!.insight;
     expect(insight.improve).toBe(
-      '테스트 가격 4,900원은 막국수 중앙값 4,480원보다 +9.4% 높고 25~75% 구간 안에 있습니다. 가격 평가 응답이 적어 가격 방향은 판단하지 않았습니다.',
+      '테스트 상품 100g당 가격 4,900원은 막국수 100g당 중앙값 4,480원보다 9.4% 높고 25~75% 구간 안에 있습니다. 카테고리 대비 반응을 판정하지 않아 가격 방향은 판단하지 않았습니다.',
     );
     expect(insight.risk).toMatch(/수집 6일째라 진열 초기/);
     const cards = mockProductMetrics(MOCK_HELD_PRODUCT.id, period, 'week')!.proposed?.judgements;
