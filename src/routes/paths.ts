@@ -1,0 +1,97 @@
+/**
+ * 주소의 근거.
+ * - figma: Figma 화면에 주소가 명시됨
+ * - poc: Figma 화면 구성 + PoC 경로를 근거로 정함
+ * - proposed: 근거 문서 없이 새로 제안함. 팀 합의 전까지 바뀔 수 있다.
+ */
+export type RouteSource = 'figma' | 'poc' | 'proposed';
+
+export interface ScreenRoute {
+  path: string;
+  screenId: string;
+  /** 자리 화면에 표시할 작업용 이름. 화면 흐름도 문서의 공식 화면명이 정해지면 맞춘다. */
+  screenName: string;
+  source: RouteSource;
+}
+
+export const ROUTES = {
+  landing: { path: '/', screenId: 'SCR-001', screenName: '랜딩', source: 'poc' },
+  consumerLogin: {
+    path: '/login',
+    screenId: 'SCR-002·003',
+    screenName: '소비자 로그인',
+    source: 'poc',
+  },
+  consumerLoginCallback: {
+    path: '/oauth/callback/:provider',
+    screenId: 'SCR-002',
+    screenName: '소셜 로그인 처리',
+    source: 'proposed',
+  },
+  join: {
+    path: '/join',
+    screenId: 'SCR-004',
+    screenName: '추가 정보 입력',
+    source: 'poc',
+  },
+  bizLogin: { path: '/biz/login', screenId: 'SCR-014', screenName: '기업 로그인', source: 'poc' },
+  bizSignup: {
+    path: '/biz/signup',
+    screenId: 'SCR-015',
+    screenName: '기업 회원가입',
+    source: 'poc',
+  },
+  adminLogin: {
+    path: '/admin/login',
+    screenId: 'SCR-024',
+    screenName: '운영자 로그인',
+    source: 'poc',
+  },
+  consumerHome: { path: '/home', screenId: 'SCR-005', screenName: '홈', source: 'poc' },
+  shop: { path: '/shop', screenId: 'SCR-006', screenName: '장보기', source: 'figma' },
+  shopProduct: {
+    path: '/shop/products/:productId',
+    screenId: 'SCR-007',
+    screenName: '상품 상세',
+    source: 'proposed',
+  },
+  myPage: { path: '/my', screenId: 'SCR-011', screenName: '마이페이지', source: 'poc' },
+  myProfile: {
+    path: '/my/profile',
+    screenId: 'SCR-004',
+    screenName: '내 정보 수정',
+    source: 'proposed',
+  },
+  bizAdmin: {
+    path: '/biz/admin',
+    screenId: 'SCR-016·023',
+    screenName: '기업 관리자 페이지',
+    source: 'figma',
+  },
+  bizCreate: {
+    path: '/biz/create',
+    screenId: 'SCR-017~021',
+    screenName: '상품 생성 도우미',
+    source: 'poc',
+  },
+  bizProductEdit: {
+    path: '/biz/products/:productDraftId/edit',
+    screenId: 'SCR-022',
+    screenName: '반려된 상품 수정 · 재요청',
+    source: 'proposed',
+  },
+  adminHome: {
+    path: '/admin',
+    screenId: 'SCR-025',
+    screenName: '서비스 운영자 페이지',
+    source: 'figma',
+  },
+  adminRequest: {
+    path: '/admin/requests/:requestId',
+    screenId: 'SCR-026',
+    screenName: '진열 요청 상세',
+    source: 'proposed',
+  },
+} as const satisfies Record<string, ScreenRoute>;
+
+export const ACCESS_DENIED_SCREEN_ID = 'SCR-034';

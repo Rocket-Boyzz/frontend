@@ -1,0 +1,241 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import type { ProductDetail } from '../../components/shop/productTypes';
+import { renderInRouter } from '../../test/renderInRouter';
+import { ProductDetailPage, VIRTUAL_DELIVERY_TEXT } from './ProductDetailPage';
+
+const PRODUCT: ProductDetail = {
+  id: 'p-squid',
+  name: '버터풍미 오징어채',
+  price: 4900,
+  unitLabel: '200g · 1봉',
+  imageUrl: '',
+  categoryId: 3,
+  description: '버터 향을 입힌 오징어채예요.\n맥주 안주로 좋아요.',
+};
+
+function renderDetail(props: Partial<Parameters<typeof ProductDetailPage>[0]> = {}) {
+  return renderInRouter(
+    <ProductDetailPage
+      product={PRODUCT}
+      categoryName="스낵/과자"
+      categoryPath={['식품', '스낵/과자', '스낵']}
+      {...props}
+    />,
+  );
+}
+
+/** rerender로 props를 바꿀 때 쓴다. renderInRouter와 같은 라우터 안에 그려 화면 상태가 이어진다. */
+function inRouter(props: ComponentProps<typeof ProductDetailPage>) {
+  return (
+    <MemoryRouter>
+      <ProductDetailPage {...props} />
+    </MemoryRouter>
+  );
+}
+
+describe('ProductDetailPage(SCR-007)', () => {
+  it('상품명·가격·분류 경로·배송 안내를 보여 주고 경로는 들어온 목록으로 돌아간다', () => {
+    renderDetail({ listPath: '/shop?category=2' });
+
+    expect(screen.getByRole('heading', { level: 1, name: PRODUCT.name })).toBeInTheDocument();
+    expect(screen.getAllByText('4,900원').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('식품 > 스낵/과자 > 스낵').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(VIRTUAL_DELIVERY_TEXT).length).toBeGreaterThan(0);
+
+    const breadcrumb = screen.getByRole('navigation', { name: '경로' });
+    expect(within(breadcrumb).getByRole('link', { name: '장보기' })).toHaveAttribute(
+      'href',
+      '/shop?category=2',
+    );
+    expect(within(breadcrumb).getByText('스낵/과자')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← 이전 목록으로' })).toHaveAttribute(
+      'href',
+      '/shop?category=2',
+    );
+    expect(screen.getByRole('link', { name: '이전 목록으로' })).toHaveAttribute(
+      'href',
+      '/shop?category=2',
+    );
+  });
+
+  it('ROC-241: 분류 이름이 없으면(조회 전·실패·찾지 못함) 분류 줄을 숨기고 나머지 정보는 그대로 보인다', () => {
+    renderDetail({ categoryName: undefined, categoryPath: undefined });
+
+    expect(screen.getByRole('heading', { level: 1, name: PRODUCT.name })).toBeInTheDocument();
+    expect(screen.queryByText('분류')).not.toBeInTheDocument();
+    expect(screen.getAllByText('배송').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(VIRTUAL_DELIVERY_TEXT).length).toBeGreaterThan(0);
+    // 경로는 '장보기 › 상품명'만 남는다.
+    const breadcrumb = screen.getByRole('navigation', { name: '경로' });
+    expect(within(breadcrumb).getAllByText('›')).toHaveLength(1);
+  });
+
+  it('ROC-241: 숨기는 것은 분류 줄뿐이다. 용량·구성이 빈 문자열이어도 그 줄은 그대로 둔다', () => {
+    renderDetail({ product: { ...PRODUCT, unitLabel: '' } });
+
+    expect(screen.getAllByText('용량·구성').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('분류').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('배송').length).toBeGreaterThan(0);
+  });
+
+  it('수량을 바꾸면 합계가 바뀌고, 담기·바로 구매는 상품 id와 수량을 넘긴다', () => {
+    const handleAddToCart = vi.fn();
+    const handleBuyNow = vi.fn();
+    renderDetail({ onAddToCart: handleAddToCart, onBuyNow: handleBuyNow });
+
+    // 데스크톱 정보 영역과 모바일 하단 바가 같은 수량을 쓴다.
+    fireEvent.click(screen.getAllByRole('button', { name: '수량 늘리기' })[0]);
+    expect(screen.getByText('9,800원')).toBeInTheDocument();
+    for (const group of screen.getAllByRole('group', { name: '수량' })) {
+      expect(group).toHaveTextContent('2');
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: '장바구니 담기' }));
+    fireEvent.click(screen.getByRole('button', { name: '담기' }));
+    expect(handleAddToCart.mock.calls).toEqual([
+      [{ productId: 'p-squid', quantity: 2 }],
+      [{ productId: 'p-squid', quantity: 2 }],
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: '바로 가상 구매' }));
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+    expect(handleBuyNow).toHaveBeenCalledTimes(2);
+    expect(handleBuyNow).toHaveBeenLastCalledWith({ productId: 'p-squid', quantity: 2 });
+  });
+
+  it('ROC-33: 바로 구매를 누르면 그 상품·수량으로 가상 주문·결제 모달이 열리고, 결제하기는 콜백으로 넘긴다', () => {
+    const handleSubmitBuyNow = vi.fn();
+    renderDetail({ onSubmitBuyNow: handleSubmitBuyNow });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: '수량 늘리기' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    const dialog = screen.getByRole('dialog', { name: '가상 주문·결제' });
+    expect(within(dialog).getByText('주문 상품 1종 · 2개')).toBeInTheDocument();
+    expect(within(dialog).getByText('버터풍미 오징어채 × 2')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /가상 결제임을 확인했습니다/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '9,800원 가상 결제하기' }));
+    expect(handleSubmitBuyNow).toHaveBeenCalledWith(
+      { productId: 'p-squid', quantity: 2 },
+      { paymentMethod: 'card', payLabel: '새벽카드' },
+    );
+
+    // 닫으면 상세 화면으로 돌아간다.
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('ROC-34: 결제 요청 중(isSubmittingBuyNow)이면 결제 모달이 처리 중 단계로 바뀐다', () => {
+    const { rerender } = renderDetail();
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    rerender(inRouter({ product: PRODUCT, isSubmittingBuyNow: true }));
+
+    expect(screen.getByRole('dialog', { name: '가상 결제 진행 중' })).toBeInTheDocument();
+  });
+
+  it('ROC-34: 결제 실패(buyNowError)는 결제 모달 안에 서버 문구와 요청 ID를 보이고 다시 누를 수 있다', () => {
+    const handleSubmitBuyNow = vi.fn();
+    renderDetail({
+      onSubmitBuyNow: handleSubmitBuyNow,
+      buyNowError: { message: '진열 중이 아닌 상품입니다.', requestId: 'req_1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    const dialog = screen.getByRole('dialog', { name: '가상 주문·결제' });
+    expect(within(dialog).getByText('진열 중이 아닌 상품입니다.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/req_1/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /가상 결제임을 확인했습니다/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '4,900원 가상 결제하기' }));
+    expect(handleSubmitBuyNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-34: 완료 주문(completedOrder)이 오면 결제 모달 대신 완료 모달을 보이고, 쇼핑 계속하기는 상세로 돌아간다', () => {
+    const handleCloseOrderComplete = vi.fn();
+    const { rerender } = renderDetail();
+    fireEvent.click(screen.getByRole('button', { name: '바로 구매' }));
+
+    rerender(
+      inRouter({
+        product: PRODUCT,
+        completedOrder: { orderNo: 'VO-1', payLabel: '새벽카드', totalAmount: 4900 },
+        onCloseOrderComplete: handleCloseOrderComplete,
+      }),
+    );
+
+    expect(screen.queryByRole('dialog', { name: '가상 주문·결제' })).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    expect(within(dialog).getByText('VO-1')).toBeInTheDocument();
+    // 가격 평가 저장 위치가 정해지지 않아(FR-028 Should) 영역을 두지 않는다.
+    expect(within(dialog).queryByText(/가격 평가/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '쇼핑 계속하기' }));
+    expect(handleCloseOrderComplete).toHaveBeenCalledTimes(1);
+
+    // 부르는 쪽이 완료 주문을 비우면 모달이 모두 닫히고 결제 모달도 다시 열리지 않는다.
+    rerender(inRouter({ product: PRODUCT }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: PRODUCT.name })).toBeInTheDocument();
+  });
+
+  it('담기·구매를 할 수 없는 사용자(운영자)에게는 수량·담기·구매 영역을 숨긴다', () => {
+    renderDetail({ canPurchase: false });
+
+    expect(screen.queryByRole('group', { name: '수량' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '장바구니 담기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '바로 구매' })).not.toBeInTheDocument();
+    expect(screen.queryByText('합계 (가상)')).not.toBeInTheDocument();
+    // 모바일 상단 바의 장바구니도 같은 기준으로 숨긴다.
+    expect(screen.queryByRole('button', { name: '장바구니' })).not.toBeInTheDocument();
+  });
+
+  it('담기·구매를 할 수 있으면 모바일 상단 바의 장바구니 버튼이 콜백을 부른다', () => {
+    const handleOpenCart = vi.fn();
+    renderDetail({ onOpenCart: handleOpenCart });
+
+    fireEvent.click(screen.getByRole('button', { name: '장바구니' }));
+    expect(handleOpenCart).toHaveBeenCalledTimes(1);
+  });
+
+  it('상품 설명·상품 정보 탭을 바꾼다(구매 반응 탭은 없다)', () => {
+    renderDetail();
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['상품 설명', '상품 정보']);
+    expect(screen.getByRole('tabpanel', { name: '상품 설명' })).toHaveTextContent(
+      '버터 향을 입힌 오징어채예요.',
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: '상품 정보' }));
+    expect(screen.getByRole('tab', { name: '상품 정보' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: '상품 정보' })).toHaveTextContent('용량·구성');
+  });
+
+  it('볼 수 없는 상품이면 판매 종료 안내와 장보기 링크를 보여 준다', () => {
+    renderInRouter(<ProductDetailPage isUnavailable />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: '판매가 끝난 상품이에요' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '장보기로 가기' })).toHaveAttribute('href', '/shop');
+  });
+
+  it('불러오는 중·조회 오류 상태를 보여 준다', () => {
+    const handleRetry = vi.fn();
+    const { unmount } = renderInRouter(<ProductDetailPage isLoading />);
+    expect(screen.getByRole('status')).toHaveTextContent('상품 정보를 불러오는 중');
+    unmount();
+
+    renderInRouter(
+      <ProductDetailPage error={{ message: '서버 오류예요.' }} onRetry={handleRetry} />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('서버 오류예요.');
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(handleRetry).toHaveBeenCalledTimes(1);
+  });
+});

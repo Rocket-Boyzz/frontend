@@ -1,0 +1,355 @@
+# 공통 UI 컴포넌트
+
+Figma `🧩 Components` 페이지(파일 키 `KkbbKvds1P7tM7ho7Wgec6`)를 옮긴 공통 컴포넌트입니다. 화면에서는 `src/components/ui`에서 가져다 씁니다.
+
+```tsx
+import { Button, TextField, ConfirmModal, Notice } from '../components/ui';
+```
+
+- 색·글자·모서리는 `src/index.css`의 `@theme` 토큰(`bg-primary`, `text-body`, `rounded-sm` 등)을 씁니다.
+- 각 컴포넌트의 `className`은 바깥 여백·너비 같은 배치용입니다. 색·크기를 덮어쓰지 마세요(같은 속성의 클래스가 충돌하면 결과를 보장하지 않습니다).
+- 키보드 포커스는 모든 컴포넌트에서 `action/primary` 색 2px 외곽선으로 표시합니다(`classNames.ts`의 `FOCUS_RING`).
+- 개발 서버(`npm run dev`)에서 `/__dev/ui`를 열면 모든 컴포넌트와 상태를 볼 수 있습니다. 운영 빌드에는 들어가지 않습니다.
+
+## hover 규칙
+
+Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다. 새 색을 만들지 않고 Foundations 토큰 안에서 아래 순서로 정합니다. 화면에서 직접 만드는 조작 요소도 같은 규칙을 따릅니다.
+
+1. Figma에 hover 토큰이 있으면 그 토큰: `primary` 바탕 → `primary-d`
+2. 흰 바탕(`surface`) 조작 요소 → 바탕을 `bg/sunken`(`bg-sunk`)으로
+3. 색이 채워졌는데 hover 토큰이 없는 조작 요소 → `action/ink`를 8% 겹치는 상태 레이어(`state-dim`, `src/index.css`). 바탕이 그라데이션(`background-image`)이면 같은 요소에 걸 때 그라데이션을 덮어쓰므로 `::after` 층에 겁니다(`relative overflow-hidden after:pointer-events-none after:absolute after:inset-0 hover:after:state-dim`, [결제 모달 ADR](../../../docs/adr/2026-10-29-checkout-modal-decisions.md))
+4. 글자 링크 → 글자색을 한 단계 진하게(`text-sub` → `text-fg`, `text-fg2` → `text-fg`). 탭처럼 기본 글자가 `text-cap`이면 `text-sub`로 한 단계만 올립니다([보충 ADR](../../../docs/adr/2026-10-29-hover-rule-caption-tab.md)). 어두운 바탕(`ink` 등) 위 글자 링크는 바탕과 대비가 더 큰 쪽으로 한 단계 올립니다(`text-tint2` → `text-on-ink`, [보충 ADR](../../../docs/adr/2026-10-29-hover-rule-dark-background-link.md))
+5. 정보만 보여 주는 요소(Notice·Toast·Skeleton·Icon)에는 hover를 두지 않습니다. 그 안의 버튼은 Button 규칙을 따릅니다.
+6. 비활성 요소에는 hover를 걸지 않습니다(`not-disabled:hover:`·`enabled:hover:`). Button은 `aria-disabled="true"`도 비활성으로 봅니다(`not-disabled:not-aria-disabled:hover:`). 입력칸은 입력 중(포커스)에도 바탕을 바꾸지 않습니다.
+
+| 컴포넌트·변형                  | hover                              | 규칙 |
+| ------------------------------ | ---------------------------------- | ---- |
+| Button `primary`               | `bg-primary` → `bg-primary-d`      | 1    |
+| Button `default`               | `bg-surface` → `bg-sunk`           | 2    |
+| Button `point`                 | `bg-point` + `state-dim`           | 3    |
+| TextField·SelectField·Textarea | `bg-surface` → `bg-sunk`           | 2, 6 |
+| Checkbox 미체크                | 상자 `bg-surface` → `bg-sunk`      | 2    |
+| Checkbox 체크                  | 상자 `bg-primary` → `bg-primary-d` | 1    |
+| SelectTileGroup 고르지 않은 타일 | `bg-surface` → `bg-sunk`         | 2, 6 |
+| Modal 닫기 버튼                | 투명 → `bg-sunk`                   | 2    |
+| 가상 카드(SCR-009, 고르지 않음) | 그라데이션 + `::after` `state-dim`  | 3    |
+| 어두운 바탕 위 글자 링크       | `text-tint2` → `text-on-ink`       | 4    |
+| 탭(현재가 아닌 탭)             | `text-cap` → `text-sub`            | 4    |
+| Notice·Toast·Skeleton·Icon     | 없음                               | 5    |
+
+## Button (Figma `29:26`)
+
+| props      | 값                                    | 기본값      | 설명                                               |
+| ---------- | ------------------------------------- | ----------- | -------------------------------------------------- |
+| `variant`  | `'point'` · `'primary'` · `'default'` | `'default'` | point=주요 행동, primary=로그인·확정, default=보조 |
+| `size`     | `'lg'`(48px) · `'sm'`(36px)           | `'lg'`      |                                                    |
+| `type`     | `button` 속성                         | `'button'`  | 폼 제출 버튼은 `type="submit"`을 명시              |
+| `disabled` | boolean                               |             | 50% 투명(Figma Disabled), 누를 수 없음             |
+| `aria-disabled` | boolean                          |             | 50% 투명·hover 없음·누를 수 없음. 포커스는 남아 "누를 수 없음"을 알릴 수 있음 |
+
+그 밖의 `<button>` 속성은 그대로 전달됩니다.
+
+```tsx
+<Button variant="point" onClick={handleRequest}>진열 요청</Button>
+<Button variant="default" size="sm" disabled>임시 저장</Button>
+```
+
+페이지 이동은 `<button>`이 아니라 링크로 만듭니다. 버튼 모양이 필요하면 `buttonClassName`으로 같은 클래스를 붙입니다(`variant`·`size`·`className`, 기본값은 Button과 같음).
+
+```tsx
+<Link to={homePath} className={buttonClassName({ variant: 'point' })}>
+  홈으로 돌아가기
+</Link>
+```
+
+## 입력 필드: TextField · SelectField · TextareaField (Figma `30:54`)
+
+| props          | 설명                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------- |
+| `label`        | 필수. 화면 레이블이자 입력칸 이름                                                      |
+| `required`     | 빨간 `*`와 `aria-required`. 브라우저 기본 검증 말풍선은 띄우지 않으므로 화면에서 검증  |
+| `hint`         | 레이블 옆 보조 설명. 화면 너비별로 문구가 다르면 요소(ReactNode)로 넘김                |
+| `helperText`   | 입력칸 아래 도움말. 화면 너비별로 문구가 다르면 요소(ReactNode)로 넘김                 |
+| `errorMessage` | 값이 있으면 오류 상태(빨간 테두리·문구). `aria-invalid`·`aria-describedby`로 연결      |
+| `isInvalid`    | 문구 없이 오류 상태(빨간 테두리·`aria-invalid`)만. 문구를 다른 칸 아래 한 곳에만 둘 때 |
+| `isLabelHidden` | 레이블 줄을 화면에서 숨기고 입력칸 이름으로만 남김. 레이블을 화면이 다른 모양(제목 + 버튼 줄 등)으로 직접 그릴 때(SCR-019 상품 상세 설명) |
+| `labelHiddenBelow` | `'xl'`이면 xl보다 좁은 화면에서만 레이블 줄을 숨기고 입력칸 이름으로 남김. 데스크톱만 칸 위 레이블이 있을 때(SCR-023 상품·기간 선택) |
+| `suffix`       | `TextField`만. 입력칸 안쪽 오른쪽에 고정으로 보이는 단위(예: `g`). 입력값에는 넣지 않고 입력칸 설명으로 읽힘(SCR-019 전체 중량) |
+| `className`    | 감싸는 요소에 붙는 배치용 클래스                                                       |
+
+그 밖의 `<input>`·`<select>`·`<textarea>` 속성(`value`, `onChange`, `placeholder`, `disabled`, `id` 등)은 입력칸에 전달됩니다. `SelectField`는 `<option>`을 children으로 받습니다. 값이 빈 문자열인 옵션(`<option value="">선택</option>`)을 고른 동안에는 Figma 자리표시 글자처럼 `text-cap`으로 보입니다.
+
+```tsx
+<TextField label="상품명" required value={name} onChange={handleNameChange}
+  errorMessage={errors.name} />
+<SelectField label="카테고리" value={category} onChange={handleCategoryChange}>
+  <option value="">선택</option>
+  <option value="snack">과자</option>
+</SelectField>
+<TextareaField label="상품 소개" hint="선택" helperText="200자 이내" />
+```
+
+서버 오류 응답의 `details.fields`를 받으면 해당 필드의 `errorMessage`로 넘깁니다.
+
+## Checkbox (Figma `29:91`)
+
+| props          | 설명                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `label`        | 필수. 체크 상자 오른쪽 문구                                                                  |
+| `errorMessage` | 값이 있으면 16px 아래에 오류 Notice를 띄우고 체크 상자와 연결(SCR-009 동의 미체크 오류 기준) |
+| `className`    | 배치용 클래스                                                                                |
+
+그 밖의 `<input type="checkbox">` 속성(`checked`, `defaultChecked`, `onChange`, `disabled` 등)은 그대로 전달됩니다.
+
+```tsx
+<Checkbox
+  label="실제 돈이 나가지 않는 가상 결제임을 확인했습니다."
+  checked={isAgreed}
+  onChange={(event) => setIsAgreed(event.target.checked)}
+  errorMessage={
+    isSubmitted && !isAgreed ? '주문 내용과 가상 결제 안내를 확인하고 동의해 주세요.' : undefined
+  }
+/>
+```
+
+## Modal · ConfirmModal (Figma `30:122`)
+
+`Modal`은 틀, `ConfirmModal`은 Figma Modal/Confirm 그대로(취소 + 확인)입니다. 열림 상태는 부모가 관리합니다.
+
+| Modal props   | 설명                                                           |
+| ------------- | -------------------------------------------------------------- |
+| `open`        | true일 때만 그림. 닫으면 안쪽 상태가 초기화됨                  |
+| `onClose`     | 닫기 버튼·Esc·딤 클릭 때 호출. `open`을 false로 바꾸는 건 부모 |
+| `title`       | 제목(모달 이름)                                                |
+| `description` | 제목 아래 설명(모달 설명)                                      |
+| `children`    | 설명 아래 추가 내용                                            |
+| `actions`     | 오른쪽 아래 버튼 영역                                          |
+| `closeLabel`  | 닫기 버튼 이름. 기본 `'닫기'`                                  |
+
+| ConfirmModal props             | 설명                            |
+| ------------------------------ | ------------------------------- |
+| `open`, `title`, `description` | Modal과 같음                    |
+| `onConfirm`                    | 확인(Point) 버튼                |
+| `onCancel`                     | 취소 버튼·닫기 버튼·Esc·딤 클릭 |
+| `confirmLabel` · `cancelLabel` | 기본 `'확인'` · `'취소'`        |
+
+- 브라우저 `<dialog>`의 `showModal()`로 띄워 배경을 비활성으로 만들고, 닫으면 열기 전에 포커스가 있던 요소로 포커스를 돌려줍니다.
+- 열려 있는 동안 배경 스크롤을 막습니다.
+
+### ModalFrame — 패널 모양이 다른 모달
+
+위 동작(포커스 복귀·Esc·딤 클릭·배경 스크롤 막기)만 쓰고 흰 상자는 화면이 직접 그릴 때 씁니다(SCR-008 장바구니, SCR-009 가상 주문·결제, SCR-010 가상 주문 완료처럼 크기가 다르거나 모바일에서 전체 화면 시트인 모달). 그리는 동안 열려 있으므로 `open`이 false면 부모가 그리지 않습니다.
+
+| props              | 설명                                                                            |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `onClose`          | Esc·딤 클릭·브라우저가 닫은 경우                                                |
+| `labelledBy`       | 모달 이름이 되는 제목의 id                                                      |
+| `describedBy`      | 모달 설명이 되는 요소의 id                                                      |
+| `isDismissible`    | false면 Esc·딤 클릭으로 닫지 않음(결제 처리 중). 기본 true                      |
+| `paddingClassName` | 화면 가장자리와 패널 사이 여백. 기본 `p-4`. 모바일 전체 화면 시트는 `p-0 xl:p-4` |
+| `children`         | 패널. 크기·모서리·그림자(`shadow-modal`)는 패널이 정함                          |
+
+```tsx
+<ModalFrame onClose={onClose} labelledBy={titleId} paddingClassName="p-0 xl:p-4">
+  <div className="flex h-full w-full flex-col bg-surface xl:h-auto xl:w-130 xl:rounded-md xl:shadow-modal">
+    <h2 id={titleId}>가상 주문·결제</h2>
+    …
+  </div>
+</ModalFrame>
+```
+
+```tsx
+<ConfirmModal
+  open={isConfirmOpen}
+  title="진열을 요청할까요?"
+  description="요청하면 운영자가 검토합니다."
+  onConfirm={handleConfirm}
+  onCancel={() => setIsConfirmOpen(false)}
+/>
+```
+
+## Skeleton · SkeletonGroup (Figma `198:107`)
+
+| props                     | 설명                                                                  |
+| ------------------------- | --------------------------------------------------------------------- |
+| `Skeleton.className`      | 크기 클래스. 없으면 Figma 기본 240×16. 글줄은 높이 12~16(`h-3`~`h-4`) |
+| `SkeletonGroup.label`     | 필수. 화면 읽기 프로그램에 알릴 로딩 안내                             |
+| `SkeletonGroup.className` | 묶음 배치용 클래스                                                    |
+
+```tsx
+<SkeletonGroup label="상품 목록을 불러오는 중" className="flex flex-col gap-2">
+  <Skeleton className="h-40 w-full" />
+  <Skeleton className="h-4 w-3/4" />
+</SkeletonGroup>
+```
+
+## StepList (Figma `Step` 29:67) — 세로 단계 목록
+
+| props          | 설명                                                        |
+| -------------- | ----------------------------------------------------------- |
+| `label`        | 필수. 목록 이름(화면 읽기 프로그램용)                       |
+| `steps`        | 단계 이름 목록                                              |
+| `currentIndex` | 현재 단계(0부터). 앞은 완료(체크), 뒤는 할 일(번호)로 보인다 |
+
+```tsx
+<StepList label="리포트 생성 단계" steps={['집계', '작성', '검사']} currentIndex={1} />
+```
+
+결제 처리 중 모달(`CheckoutModal`)과 상품 생성 도우미 단계(`ProductCreatePage`)는 같은 모양을 각자 그리고 있어, 나중에 이 컴포넌트로 옮길 수 있습니다.
+
+## Notice (Figma `29:82`) — 안내·오류 표시
+
+| props       | 값·설명                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| `tone`      | `'note'`(기본) · `'warn'` · `'error'` · `'success'`                                           |
+| `children`  | 문구. 오류는 서버 오류 응답의 `message`를 그대로 넘깁니다(코드별 문구를 컴포넌트에 두지 않음) |
+| `requestId` | 서버 오류의 `requestId`. "요청 ID"로 표시                                                     |
+| `traceId`   | AI 실행 오류의 `details.traceId`. "실행 ID"로 표시                                            |
+| `actions`   | 문구 아래 행동 버튼(재시도·직접 작성 등). `Button size="sm"` 권장                             |
+| `className` | 배치용 클래스                                                                                 |
+| `id`        | 입력칸의 `aria-describedby`로 이 문구를 연결할 때 쓰는 id                                     |
+
+`error`는 `role="alert"`, `success`는 `role="status"`로 알립니다. `note`·`warn`은 알림 역할이 없습니다.
+
+```tsx
+<Notice
+  tone="error"
+  requestId={error.requestId}
+  traceId={error.details?.traceId}
+  actions={
+    <Button size="sm" onClick={retry}>
+      다시 시도
+    </Button>
+  }
+>
+  {error.message}
+</Notice>
+```
+
+## Toast (Figma `198:108`)
+
+| props                | 설명                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `open`               | true일 때 보임                                                                             |
+| `message`            | 문구                                                                                       |
+| `showIcon`           | 앞쪽 체크 표시(✓). 기본 true                                                               |
+| `onClose`            | 표시 시간이 끝나면 호출. `open`을 false로 바꾸는 건 부모                                   |
+| `durationMs`         | 표시 시간(ms). 기본 `TOAST_DEFAULT_DURATION_MS`(4000, 임시값). null이면 자동으로 닫지 않음 |
+| `placementClassName` | 위치 클래스. 기본 `TOAST_DEFAULT_PLACEMENT`(`inset-x-4 bottom-12`)                         |
+
+- 화면 하단 가운데(아래에서 48px)에 뜹니다. Figma 데스크톱 프레임(SCR-001 201:3795, SCR-024 201:661)이 모두 48px입니다.
+- 화면 아래 고정 버튼을 피하거나(SCR-001 모바일 100px) 분할 화면의 오른쪽 영역 가운데에 띄울 때(SCR-024)는 `placementClassName`으로 바꿉니다.
+- 알림 영역(`role="status"`)을 항상 그려 두므로, 화면에 `<Toast>`를 하나 두고 `open`·`message`만 바꿉니다.
+- 여러 개 쌓기, 닫기 버튼, 마우스를 올렸을 때 멈추기는 아직 정하지 않았습니다.
+
+```tsx
+<Toast open={isToastOpen} message="로그아웃했어요" onClose={() => setIsToastOpen(false)} />
+```
+
+## Icon (Figma `Icon/*` `92:55`~`92:83`)
+
+| props       | 설명                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------- |
+| `name`      | `search` · `cart` · `user` · `home` · `menu` · `trophy` · `back` · `next` · `close`    |
+| `label`     | 의미가 있는 아이콘이면 읽어 줄 이름(`role="img"`). 없으면 장식으로 숨김(`aria-hidden`) |
+| `className` | 배치용 클래스                                                                          |
+
+크기는 24×24 고정입니다. 선 색은 글자색을 따르므로 감싸는 요소의 `text-*`로 바꿉니다(Figma 기본은 `text-fg`).
+
+```tsx
+<button type="button" aria-label="장바구니" className="text-fg">
+  <Icon name="cart" />
+</button>
+<span className="text-primary"><Icon name="home" label="홈" /></span>
+```
+
+## Logo (Figma `Logo/Horizontal` 154:107, `Logo/Symbol` 154:108)
+
+| props       | 설명                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| `variant`   | `horizontal`(가로형 logo_h.png) · `symbol`(심볼 logo.png)                                   |
+| `className` | 크기 클래스. 원본 비율을 유지한 채 상자 안에 맞춤(object-contain). 예: `h-9 w-33`, `size-8` |
+| `alt`       | 기본 서비스 이름(`SERVICE_NAME`). 옆에 서비스 이름 글자가 있으면 빈 문자열로 숨김           |
+
+```tsx
+<Logo variant="horizontal" className="h-9 w-33" />
+<Logo variant="symbol" alt="" className="size-8" />
+```
+
+## TabChip (Figma `Tab Chip` 29:53)
+
+| props       | 설명                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `selected`  | 고른 칩이면 true(`aria-pressed`). 다른 화면을 여는 칩(장보기 모바일 '카테고리')은 비워 둡니다 |
+| `tone`      | 고른 칩의 색. 기본 `ink`, 장보기 소분류 패널은 `tint`(`bg/tint` 바탕 + `action/primary` 굵은 글자) |
+| `children`  | 칩 글자. 아이콘을 함께 넣으면 6px 간격으로 놓입니다                                            |
+| `className` | 배치용 클래스                                                                                  |
+
+높이 36, 좌우 14, `radius/pill`. 고른 칩은 `action/ink` 바탕에 굵은 글자, 고르지 않은 칩은 흰 바탕에 `border/strong` 테두리입니다. 그 밖의 `<button>` 속성은 그대로 전달됩니다.
+
+| 상태        | hover                     | 규칙 |
+| ----------- | ------------------------- | ---- |
+| 고르지 않음 | `bg-surface` → `bg-sunk`  | 2    |
+| 고름        | `bg-ink` 또는 `bg-tint`(tone=tint) + `state-dim` | 3 |
+
+```tsx
+<TabChip selected={categoryId === null} onClick={() => onSelect(null)}>전체</TabChip>
+```
+
+페이지 이동은 `<button>`이 아니라 링크로 만듭니다. 칩 모양이 필요하면 `tabChipClassName`으로 같은 클래스를 붙입니다(`selected`·`tone`·`className`).
+
+```tsx
+<Link to={shopCategoryPath(2)} className={tabChipClassName()}>과자/떡/베이커리</Link>
+```
+
+## QtyStepper (Figma `Qty Stepper` 93:189)
+
+| props           | 설명                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------- |
+| `value`         | 현재 수량                                                                                             |
+| `onChange`      | 새 수량을 받는 함수                                                                                   |
+| `label`         | 묶음 이름. 기본 `수량`. 버튼은 "{label} 줄이기"·"{label} 늘리기"로 읽힘                               |
+| `decreaseLabel` | 줄이기 버튼 이름. 기본 "{label} 줄이기". 장바구니(SCR-008)는 수량 1일 때 "{상품명} 장바구니에서 빼기" |
+| `min`·`max`     | 기본 `QTY_STEPPER_MIN`(1)·`QTY_STEPPER_MAX`(99). 가상 주문 API 범위(Figma 설명도 1~99)                |
+| `disabled`      | 두 버튼 모두 비활성                                                                                   |
+
+− 36 · 값 40 · + 36, `border/default` 테두리, `radius/sm`. 범위 끝에서는 해당 버튼이 비활성(50% 투명)입니다. 버튼 hover는 규칙 2(`bg-sunk`)입니다.
+
+```tsx
+<QtyStepper value={quantity} onChange={setQuantity} />
+```
+
+장바구니처럼 0으로 줄여 항목을 빼는 곳은 `min={0}`을 주고, 0이 된 값을 받으면 항목을 지웁니다(`src/components/cart/CartModal.tsx`).
+
+## SelectTileGroup (Figma `Select Tile` 177:127)
+
+하나만 고르는 큰 선택 타일 묶음입니다(온보딩·내 정보 수정의 연령대·성별). 네이티브 라디오(같은 `name`)와 `fieldset`·`legend`로 그려서 그룹 이름, 선택 상태, 화살표 키 이동, Tab 한 번으로 묶음에 들어가기를 브라우저가 맡습니다.
+
+| props      | 설명                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `legend`   | 묶음 이름(그룹의 접근 가능한 이름)                                                    |
+| `name`     | 라디오 `name`. 같은 화면 안에서 묶음마다 다르게                                        |
+| `options`  | `{ value, label }` 목록. `label`이 타일 글자이자 라디오 이름                            |
+| `value`    | 고른 값. 아직 고르지 않았으면 `null`                                                  |
+| `onChange` | 고른 값을 받는 함수                                                                   |
+| `columns`  | 한 줄 타일 수(`2`·`3`)                                                                |
+| `hint`     | 타일 아래 안내(Caption·`status/err`). 그룹 설명(`aria-describedby`)으로 연결         |
+| `disabled` | 모든 타일을 고를 수 없게(저장 요청 중 등)                                             |
+
+고르지 않은 타일은 흰 바탕에 `border/default` 1px, 고른 타일은 `bg/tint` 바탕에 `action/primary` 2px 테두리·글자입니다. 모서리 12, 글자 Body/Strong, 높이는 SCR-004 화면 값(모바일 52·1024px 이상 56)입니다. 키보드 포커스는 타일 외곽선으로 보입니다.
+
+| 상태        | hover                    | 규칙 |
+| ----------- | ------------------------ | ---- |
+| 고르지 않음 | `bg-surface` → `bg-sunk` | 2    |
+| 고름        | 없음(Figma 값 그대로)    | -    |
+
+```tsx
+<SelectTileGroup
+  legend="성별"
+  name="gender"
+  options={[{ value: '여', label: '여성' }, { value: '남', label: '남성' }]}
+  value={gender}
+  onChange={setGender}
+  columns={2}
+/>
+```

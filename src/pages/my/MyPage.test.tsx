@@ -1,0 +1,337 @@
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { VirtualOrder } from '../../api/virtualOrders';
+import { MemoryRouter } from 'react-router';
+import { renderInRouter } from '../../test/renderInRouter';
+import { DELIVERY_STAGE_AFTER_MS } from './deliveryStatus';
+import { MyPage } from './MyPage';
+import { MOCK_VIRTUAL_ORDERS } from './myOrderMocks';
+
+const PROFILE = {
+  nickname: '장보는곰',
+  ageGroup: '20대',
+  gender: '여',
+  loginMethod: '카카오 로그인',
+};
+
+/** 목 데이터 첫 주문(2026-10-28 14:22 KST) 기준으로 나중 시각을 만든다. */
+const FIRST_CREATED_MS = Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt);
+const NOW_DELIVERED = FIRST_CREATED_MS + DELIVERY_STAGE_AFTER_MS.arrived + 1;
+
+function orderCards() {
+  return screen.getAllByRole('article');
+}
+
+describe('MyPage(SCR-011, ROC-39) 내 정보', () => {
+  it('마이페이지 제목과 내 정보(닉네임·연령대·성별·로그인 방식)를 보여 준다', () => {
+    renderInRouter(<MyPage profile={PROFILE} orders={[]} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: '마이페이지' })).toBeInTheDocument();
+    const profile = screen.getByRole('region', { name: '내 정보' });
+    expect(within(profile).getByText('장보는곰 님')).toBeInTheDocument();
+    expect(within(profile).getByText('20대 · 여 · 카카오 로그인')).toBeInTheDocument();
+  });
+
+  it('값이 없는 항목은 빼고 이어 쓴다', () => {
+    renderInRouter(<MyPage profile={{ ageGroup: '30대', gender: '남' }} orders={[]} />);
+
+    const profile = screen.getByRole('region', { name: '내 정보' });
+    expect(within(profile).getByText('30대 · 남')).toBeInTheDocument();
+    expect(within(profile).queryByText(/님$/)).not.toBeInTheDocument();
+  });
+
+  it('로그아웃 버튼은 콜백을 부르고, 정보 수정 링크는 두지 않는다(사용자 결정, ROC-202 닫음)', () => {
+    const onLogout = vi.fn();
+    renderInRouter(<MyPage profile={PROFILE} orders={[]} onLogout={onLogout} />);
+
+    expect(screen.queryByText('정보 수정')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /정보 수정/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MyPage(SCR-011, ROC-39) 주문 목록', () => {
+  it('제목·설명·건수와 주문 카드를 받은 순서(최신순) 그대로 보여 준다', () => {
+    renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} />);
+
+    expect(screen.getByRole('heading', { level: 2, name: /가상 주문 내역/ })).toBeInTheDocument();
+    expect(
+      screen.getByText('주문 당시 상품명·가격·수량이 그대로 남아요. 내 주문만 보여요.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('2건')).toBeInTheDocument();
+
+    const cards = orderCards();
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent('주문번호 20261028-000002');
+    expect(cards[1]).toHaveTextContent('주문번호 20261028-000001');
+  });
+
+  it('카드에 주문 시각(한국 시각)·결제 수단(가상)·품목 줄·합계를 보여 준다', () => {
+    renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} />);
+
+    const [first, second] = orderCards();
+    expect(first).toHaveTextContent('2026.10.28 14:22 · 새벽카드 (가상)');
+    expect(within(first).getByText('콜라향 제로 탄산수 × 2 · 3,000원')).toBeInTheDocument();
+    expect(within(first).getByText('버터꿀 감자칩 × 1 · 1,700원')).toBeInTheDocument();
+    expect(within(first).getByText('떡갈비 냉동 김밥 × 1 · 3,900원')).toBeInTheDocument();
+    expect(within(first).getByText('결제 금액 (가상) · 실제 지출 0원')).toBeInTheDocument();
+    expect(within(first).getByText('8,600원')).toBeInTheDocument();
+    expect(second).toHaveTextContent('2026.10.28 13:01 · 간편결제 (가상)');
+    expect(within(second).getByText('버터꿀 감자칩 × 2 · 3,400원')).toBeInTheDocument();
+    expect(within(second).getByText('8,300원')).toBeInTheDocument();
+  });
+
+  it('payLabel이 없으면 결제 수단 부분을 빼고 빈 (가상)이 남지 않는다', () => {
+    const order: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0], payLabel: null };
+    renderInRouter(<MyPage profile={PROFILE} orders={[order]} now={NOW_DELIVERED} />);
+
+    const [card] = orderCards();
+    expect(card).toHaveTextContent('2026.10.28 14:22');
+    expect(card).not.toHaveTextContent('2026.10.28 14:22 ·');
+    expect(card).not.toHaveTextContent('14:22 (가상)');
+    // 결제 금액 줄의 (가상)은 그대로다.
+    expect(within(card).getByText('결제 금액 (가상) · 실제 지출 0원')).toBeInTheDocument();
+  });
+
+  it('UTC 주문 시각을 Asia/Seoul로 바꿔 날짜가 하루 넘어가는 경우도 보여 준다', () => {
+    const order: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0], createdAt: '2026-10-28T16:30:00Z' };
+    renderInRouter(<MyPage profile={PROFILE} orders={[order]} now={NOW_DELIVERED} />);
+
+    expect(orderCards()[0]).toHaveTextContent('2026.10.29 01:30');
+  });
+
+  it('상세 화면으로 가는 링크는 만들지 않고, 더 보기 버튼은 다음 페이지가 있을 때만 둔다', () => {
+    renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} />);
+
+    expect(screen.queryByRole('link', { name: /주문번호/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /더 보기/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Delivery Progress 450:242)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** 카드의 하늘 배너 제목(지금 단계). */
+  function skyTitle(card: HTMLElement) {
+    return within(within(card).getByTestId('delivery-sky')).getAllByText(/.+/)[0].textContent;
+  }
+
+  it.each([
+    ['주문 직후', 0, '주문 완료'],
+    ['6초 이상', DELIVERY_STAGE_AFTER_MS.packing, '상품 담는 중'],
+    ['14초 이상', DELIVERY_STAGE_AFTER_MS.departed, '배송 출발'],
+    ['24초 이상', DELIVERY_STAGE_AFTER_MS.shipping, '배송 중'],
+    ['38초 이상', DELIVERY_STAGE_AFTER_MS.arrived, '도착'],
+  ])(
+    '주문 후 %s이면 카드가 %s 단계이고 진행 막대의 지금 단계에 aria-current가 붙는다',
+    (_name, elapsed, label) => {
+      renderInRouter(
+        <MyPage
+          profile={PROFILE}
+          orders={[MOCK_VIRTUAL_ORDERS[0]]}
+          now={FIRST_CREATED_MS + elapsed}
+        />,
+      );
+
+      const [card] = orderCards();
+      expect(skyTitle(card)).toBe(label);
+      const progress = within(card).getByRole('list', { name: '배송 진행' });
+      const current = progress.querySelector('[aria-current="step"]');
+      expect(current).toHaveTextContent(label);
+      // 상태 배지·체험용 안내 문구는 두지 않는다(ADR-051 결정 1·5).
+      expect(screen.queryByText('가상 주문 완료')).not.toBeInTheDocument();
+      expect(screen.queryByText(/체험용|가상 배송/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('주문마다 자기 주문 시각으로 단계를 정한다(Figma 예시: 첫 카드 상품 담는 중, 둘째 카드 도착)', () => {
+    const now = FIRST_CREATED_MS + DELIVERY_STAGE_AFTER_MS.packing + 2000;
+    renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={now} />);
+
+    const [first, second] = orderCards();
+    expect(skyTitle(first)).toBe('상품 담는 중');
+    expect(skyTitle(second)).toBe('도착');
+    expect(
+      within(second).getByText('문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.'),
+    ).toBeInTheDocument();
+  });
+
+  it('now를 넘기지 않으면 화면을 연 채로 1초마다 단계가 바뀌고, 모두 도착하면 타이머가 멈춘다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FIRST_CREATED_MS + 4000);
+    const order: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0] };
+    renderInRouter(<MyPage profile={PROFILE} orders={[order]} />);
+    expect(skyTitle(orderCards()[0])).toBe('주문 완료');
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(skyTitle(orderCards()[0])).toBe('상품 담는 중');
+
+    act(() => {
+      vi.advanceTimersByTime(DELIVERY_STAGE_AFTER_MS.arrived);
+    });
+    expect(skyTitle(orderCards()[0])).toBe('도착');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('now를 넘기면 타이머를 돌리지 않는다', () => {
+    vi.useFakeTimers();
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={FIRST_CREATED_MS} />,
+    );
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('MyPage(SCR-011, ROC-39) 주문 더 보기(Figma 452:4048, 규칙 메모 452:4043)', () => {
+  it('다음 페이지가 있으면 목록 아래에 "주문 더 보기" 버튼을 두고, 누르면 콜백을 부른다', () => {
+    const onLoadMore = vi.fn();
+    renderInRouter(
+      <MyPage
+        profile={PROFILE}
+        orders={MOCK_VIRTUAL_ORDERS}
+        now={NOW_DELIVERED}
+        hasMore
+        onLoadMore={onLoadMore}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: '주문 더 보기' });
+    // 목록 아래에 온다.
+    const lastCard = orderCards()[1];
+    expect(
+      lastCard.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('더 불러올 주문이 남아 있는 동안은 건수(N건)를 숨긴다', () => {
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} hasMore />,
+    );
+
+    // 전체 건수를 모르므로 데스크톱 오른쪽 건수도, 모바일 제목 옆 건수도 보이지 않는다.
+    expect(screen.queryByText(/\d+건/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '가상 주문 내역' })).toBeInTheDocument();
+  });
+
+  it('모두 불러온 뒤에는 버튼이 없고 건수가 보인다', () => {
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} hasMore={false} />,
+    );
+
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
+    expect(screen.getByText('2건')).toBeInTheDocument();
+  });
+
+  it('불러오는 중에는 버튼을 막고(disabled) aria-busy로 알린다', () => {
+    const onLoadMore = vi.fn();
+    renderInRouter(
+      <MyPage
+        profile={PROFILE}
+        orders={MOCK_VIRTUAL_ORDERS}
+        now={NOW_DELIVERED}
+        hasMore
+        isLoadingMore
+        onLoadMore={onLoadMore}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: '주문 더 보기' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(button);
+    expect(onLoadMore).not.toHaveBeenCalled();
+  });
+
+  it('주문이 없거나 불러오는 중·오류일 때는 더 보기 버튼을 그리지 않는다', () => {
+    const { rerender } = renderInRouter(<MyPage profile={PROFILE} orders={[]} hasMore />);
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <MyPage profile={PROFILE} isLoading hasMore />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <MyPage profile={PROFILE} error={{}} hasMore />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: '주문 더 보기' })).not.toBeInTheDocument();
+  });
+
+  it('ROC-40: 더 보기가 실패하면 받은 주문은 그대로 두고 목록 아래에 안내를 보이며 더 보기 버튼으로 다시 시도한다', () => {
+    const onLoadMore = vi.fn();
+    renderInRouter(
+      <MyPage
+        profile={PROFILE}
+        orders={MOCK_VIRTUAL_ORDERS}
+        now={NOW_DELIVERED}
+        hasMore
+        loadMoreError={{ message: '잠시 후 다시 시도해 주세요.' }}
+        onLoadMore={onLoadMore}
+      />,
+    );
+
+    expect(orderCards()).toHaveLength(2);
+    expect(screen.getByText('주문을 더 불러오지 못했어요')).toBeInTheDocument();
+    expect(screen.getByText('잠시 후 다시 시도해 주세요.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '주문 더 보기' }));
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MyPage(SCR-011, ROC-39) 상태', () => {
+  it('주문이 없으면 안내와 장보기 시작 링크를 보여 주고 건수는 보이지 않는다', () => {
+    renderInRouter(<MyPage profile={PROFILE} orders={[]} />);
+
+    expect(screen.getByRole('heading', { name: '아직 주문이 없어요.' })).toBeInTheDocument();
+    expect(screen.getByText('장바구니에 담고 가상 결제를 해 보세요.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '장보기 시작' })).toHaveAttribute('href', '/shop');
+    expect(screen.queryByText(/\d+건/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    // 주문 없음에서도 내 정보 카드는 그대로다.
+    expect(screen.getByRole('region', { name: '내 정보' })).toBeInTheDocument();
+  });
+
+  it('불러오는 중에는 자리표시와 안내만 보이고 내 정보는 그대로다', () => {
+    renderInRouter(<MyPage profile={PROFILE} isLoading />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('주문 내역을 불러오는 중');
+    expect(screen.queryByText('아직 주문이 없어요.')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '내 정보' })).toBeInTheDocument();
+  });
+
+  it('조회에 실패하면 오류와 다시 시도를 보이고, 누르면 콜백을 부른다', () => {
+    const onRetry = vi.fn();
+    renderInRouter(
+      <MyPage
+        profile={PROFILE}
+        error={{ message: '서버 오류 문구', requestId: 'req_7f3c21' }}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(screen.getByText('서버 오류 문구')).toBeInTheDocument();
+    expect(screen.getByText(/req_7f3c21/)).toBeInTheDocument();
+    expect(screen.queryByText('아직 주문이 없어요.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('오류 문구가 없으면 주문 내역 기본 문구를 쓴다', () => {
+    renderInRouter(<MyPage profile={PROFILE} error={{}} />);
+
+    expect(screen.getByText(/주문 내역을 불러오지 못했어요/)).toBeInTheDocument();
+  });
+});
