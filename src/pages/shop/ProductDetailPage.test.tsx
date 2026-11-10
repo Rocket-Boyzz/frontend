@@ -254,6 +254,9 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.queryByText('합계 (가상)')).not.toBeInTheDocument();
     // 모바일 상단 바의 장바구니도 같은 기준으로 숨긴다.
     expect(screen.queryByRole('button', { name: '장바구니' })).not.toBeInTheDocument();
+    // 담기 알림 영역도 두지 않는다(ROC-258).
+    expect(screen.queryByText('장바구니에 담았어요')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('담기·구매를 할 수 있으면 모바일 상단 바의 장바구니 버튼이 콜백을 부른다', () => {
