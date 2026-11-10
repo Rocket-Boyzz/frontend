@@ -7,6 +7,7 @@ import {
   CATEGORIES_STALE_TIME_MS,
   getCategories,
 } from '../../api/categories';
+import { introDraftApi } from '../../api/introDrafts';
 import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
@@ -191,6 +192,7 @@ function ResubmitForm({
       onSelectImage={(file) => void image.select(file)}
       onRemoveImage={image.remove}
       onRetryImageUpload={() => void image.retry()}
+      introDraftApi={introDraftApi}
     />
   );
 }

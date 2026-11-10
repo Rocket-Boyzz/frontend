@@ -12,6 +12,7 @@ import { LoadErrorNotice, type LoadError } from '../../components/shop/LoadError
 import {
   Button,
   buttonClassName,
+  ConfirmModal,
   Notice,
   SelectField,
   TextareaField,
@@ -29,6 +30,24 @@ import { PriceReference } from './PriceReference';
 import { ProductFinalReview } from './ProductFinalReview';
 import { ProductSubmitComplete } from './ProductSubmitComplete';
 import { ProductDraftPreview } from './ProductDraftPreview';
+import { IntroDraftPanel } from './IntroDraftPanel';
+import { buildIntroDraftRequest } from './introDraftForm';
+import {
+  descriptionPlaceholder,
+  INTRO_DRAFT_BUTTON_LABEL,
+  INTRO_DRAFT_FAILED_NOTICE,
+  INTRO_DRAFT_REPLACE_CANCEL,
+  INTRO_DRAFT_REPLACE_CONFIRM,
+  INTRO_DRAFT_REPLACE_DESCRIPTION,
+  INTRO_DRAFT_REPLACE_TITLE,
+  INTRO_DRAFT_RUNNING_BUTTON_LABEL,
+  INTRO_DRAFT_RUNNING_NOTICE,
+  introDraftFailedCheckText,
+  introDraftPassedText,
+  introDraftUnknownNumbersText,
+} from './introDraftText';
+import type { IntroDraftResult } from './introDraftTypes';
+import { type IntroDraftApi, useIntroDraft } from './useIntroDraft';
 import { ProductImageField } from './ProductImageField';
 import {
   IMAGE_MISSING_MESSAGE,
@@ -113,6 +132,11 @@ const DIRECT_ROUTE_NOTICE =
   '1차 분석 없이 바로 작성합니다. 상품 정보와 테스트 가격을 직접 입력해 주세요.';
 
 const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
+/** introDraftApi가 없을 때 쓰는 빈 구현. handleRequestIntroDraft가 요청 전에 돌아가 부르지 않는다. */
+const NO_INTRO_DRAFT_API: IntroDraftApi = {
+  submit: () => Promise.reject(new Error('introDraftApi가 없습니다.')),
+  getJob: () => Promise.reject(new Error('introDraftApi가 없습니다.')),
+};
 
 /**
  * forbiddenHits(SCR-019 금지어 목 상태)를 backend productCheck 모양으로 바꾼다. 걸린 단어가 없으면 통과.
@@ -230,8 +254,13 @@ export interface ProductCreatePageProps {
   /** 상태 미리보기용 처음 단계와 SCR-020 확인 동의. */
   initialStep?: ProductCreateStep;
   initialIsAgreed?: boolean;
-  /** 실시간 미리보기 아래 자리(데스크톱 오른쪽 열). 설명 초안 에이전트(ROC-42)가 들어갈 자리. */
+  /** 설명 초안 에이전트 카드 아래 자리(데스크톱 오른쪽 열). */
   aside?: ReactNode;
+  /**
+   * 설명 초안(2차) 접수·작업 조회(POST /intro-drafts, GET /ai-jobs/{jobId}). 운영 화면은 api/introDrafts.ts의 introDraftApi를 넣는다.
+   * 없으면 "✧ 설명 초안 만들기"는 입력 검사만 하고 요청하지 않는다(상태 미리보기).
+   */
+  introDraftApi?: IntroDraftApi;
   /** 시작 방식. 1차 분석에서 왔으면 idea(탭·단계가 1차 경로로 보인다, 50:347). 기본은 바로 만들기. */
   route?: CreateRoute;
   onRouteChange?: (route: CreateRoute) => void;
@@ -293,6 +322,7 @@ export function ProductCreatePage({
   initialStep = 'edit',
   initialIsAgreed = false,
   aside,
+  introDraftApi,
   route = 'direct',
   onRouteChange,
   routeNotice,
@@ -300,6 +330,8 @@ export function ProductCreatePage({
   resubmit,
 }: ProductCreatePageProps) {
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
+  const introDraft = useIntroDraft(introDraftApi ?? NO_INTRO_DRAFT_API);
+  const introDraftState = introDraft.state;
   // 상태 미리보기용 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장 응답의 checkedAt이다.
   const [mockCheckedAt] = useState(() => new Date().toISOString());
   // 수정본 저장 상태. 저장하는 동안 버튼을 막고, 서버가 돌려준 칸별 오류·금지어·검사 결과를 보인다.
@@ -330,6 +362,14 @@ export function ProductCreatePage({
     ...EMPTY_PRODUCT_CREATE_VALUES,
     ...initialValues,
   });
+  // 설명 초안 요청 전 검사·접수 거절로 칸에 보이는 오류. 최종 미리보기 오류(validationErrors)와 따로 두어 요약 문구에 섞이지 않게 한다.
+  const [draftErrors, setDraftErrors] = useState<ProductCreateErrors>({});
+  // 상세 설명 칸에 채운 초안의 검사 결과·확인할 숫자. 직접 고치면 더 이상 이 초안의 결과가 아니라 지운다.
+  const [introDraftResult, setIntroDraftResult] = useState<IntroDraftResult>();
+  // 쓴 글이 있어 덮어써도 되는지 묻는 중인 초안.
+  const [pendingIntroDraft, setPendingIntroDraft] = useState<IntroDraftResult>();
+  // 초안이 늦게 도착할 때 그 사이 쓴 글을 보려고 최신 상세 설명을 ref에 둔다. 이벤트 처리에서만 읽는다.
+  const latestDescriptionRef = useRef('');
   const [hasSubmitAttempt, setHasSubmitAttempt] = useState(initialHasSubmitAttempt);
   const [imageSelectionError, setImageSelectionError] = useState<ImageSelectionError | null>(
     initialImageSelectionError ?? null,
@@ -350,6 +390,10 @@ export function ProductCreatePage({
    * '← 수정'(SCR-020)은 누른 곳인 최종 미리보기 버튼, '새 상품 만들기'(SCR-021)는 첫 칸인 상품명.
    */
   const focusOnEditRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    latestDescriptionRef.current = values.description;
+  }, [values.description]);
 
   useEffect(() => {
     if (step !== 'edit' || !focusOnEditRef.current) return;
@@ -413,6 +457,7 @@ export function ProductCreatePage({
   function fieldError(field: ProductCreateFieldName): string | undefined {
     if (validationErrors[field]) return validationErrors[field];
     if (serverErrors[field]) return serverErrors[field];
+    if (draftErrors[field]) return draftErrors[field];
     const words = forbiddenByField.get(field);
     return words ? forbiddenWordMessage(words) : undefined;
   }
@@ -447,12 +492,61 @@ export function ProductCreatePage({
       return next;
     });
     setServerHits((previous) => previous?.filter((hit) => !fields.includes(hit.field)));
+    setDraftErrors((previous) => {
+      if (!fields.some((field) => previous[field])) return previous;
+      const next = { ...previous };
+      for (const field of fields) delete next[field];
+      return next;
+    });
   }
 
   function updateField(field: ProductCreateFieldName) {
     return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
       changeValues({ [field]: event.target.value });
     };
+  }
+
+  function handleDescriptionChange(
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+  ) {
+    setIntroDraftResult(undefined);
+    updateField('description')(event);
+  }
+
+  /** 초안을 상세 설명 칸에 채운다. 채운 내용은 실시간 미리보기에도 바로 반영된다. */
+  function applyIntroDraft(result: IntroDraftResult) {
+    changeValues({ description: result.description });
+    setIntroDraftResult(result);
+  }
+
+  /**
+   * "✧ 설명 초안 만들기". 필수 칸이 비었거나 형식이 맞지 않으면 요청하지 않고 그 칸에 안내한다.
+   * 초안이 오면 칸이 비어 있을 때 바로 채우고, 쓴 글이 있으면 바꿀지 묻는다(그 사이 쓴 글도 지금 값으로 본다).
+   */
+  async function handleRequestIntroDraft() {
+    if (introDraftState.status === 'running') return;
+    const { errors, request } = buildIntroDraftRequest(values);
+    setDraftErrors(errors);
+    if (!request) {
+      focusFirstProblemField(errors, [], false);
+      return;
+    }
+    if (!introDraftApi) return;
+    setIntroDraftResult(undefined);
+    const outcome = await introDraft.start(request);
+    if (!outcome || outcome.status === 'failed') return;
+    if (outcome.status === 'rejected') {
+      setDraftErrors(outcome.fieldErrors);
+      focusFirstProblemField(outcome.fieldErrors, [], false);
+      return;
+    }
+    if (latestDescriptionRef.current.trim()) setPendingIntroDraft(outcome.result);
+    else applyIntroDraft(outcome.result);
+  }
+
+  function handleConfirmReplaceDescription() {
+    if (pendingIntroDraft) applyIntroDraft(pendingIntroDraft);
+    setPendingIntroDraft(undefined);
   }
 
   function handleMidCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
@@ -666,11 +760,16 @@ export function ProductCreatePage({
    */
   const isCompleteMobileCardOnly = step === 'complete';
   const isBusy = isSaving || isSubmitting;
+  const isIntroDraftRunning = introDraftState.status === 'running';
 
   /** 새 상품 만들기: 입력·대표 이미지·검사 상태를 비우고 상품 정보 입력으로 돌아간다(바로 만들기 경로). */
   function handleNewProduct() {
     setValues(EMPTY_PRODUCT_CREATE_VALUES);
     onValuesChange?.(EMPTY_PRODUCT_CREATE_VALUES);
+    setDraftErrors({});
+    setIntroDraftResult(undefined);
+    setPendingIntroDraft(undefined);
+    introDraft.reset();
     setHasSubmitAttempt(false);
     setImageSelectionError(null);
     setServerErrors({});
@@ -941,11 +1040,22 @@ export function ProductCreatePage({
                 >
                   상품 상세 설명<span aria-hidden="true"> *</span>
                 </h2>
-                {/* 설명 초안 만들기(소개문 초안 에이전트)는 ROC-42에서 연결한다. 지금은 자리만 둔다. */}
-                <Button size="sm" className="w-full xl:w-auto">
-                  <span>
-                    <span aria-hidden="true">✧ </span>설명 초안 만들기
-                  </span>
+                {/* 진행 중에는 Figma(193:3672) 비활성 버튼 "초안 만드는 중…"이고 다시 누를 수 없다. */}
+                <Button
+                  size="sm"
+                  className="w-full xl:w-auto"
+                  onClick={() => void handleRequestIntroDraft()}
+                  disabled={isIntroDraftRunning}
+                  aria-busy={isIntroDraftRunning || undefined}
+                >
+                  {isIntroDraftRunning ? (
+                    <span>{INTRO_DRAFT_RUNNING_BUTTON_LABEL}</span>
+                  ) : (
+                    <span>
+                      <span aria-hidden="true">✧ </span>
+                      {INTRO_DRAFT_BUTTON_LABEL}
+                    </span>
+                  )}
                 </Button>
               </div>
               <TextareaField
@@ -953,11 +1063,39 @@ export function ProductCreatePage({
                 label="상품 상세 설명"
                 isLabelHidden
                 required
-                placeholder="직접 쓰거나 ‘설명 초안 만들기’로 초안을 받아 보세요."
+                placeholder={descriptionPlaceholder(introDraftState)}
                 value={values.description}
-                onChange={updateField('description')}
+                onChange={handleDescriptionChange}
                 errorMessage={fieldError('description')}
               />
+              {/* 초안 상태 안내(Figma draft-result 193:3674·50:481·50:772). 진행·실패는 작업 상태를, 검사·확인은 채운 초안의 결과를 따른다. */}
+              {isIntroDraftRunning && (
+                <div role="status">
+                  <Notice>{INTRO_DRAFT_RUNNING_NOTICE}</Notice>
+                </div>
+              )}
+              {introDraftState.status === 'failed' && (
+                <Notice tone="error">{INTRO_DRAFT_FAILED_NOTICE}</Notice>
+              )}
+              {introDraftResult && (
+                <>
+                  {introDraftResult.productCheck.result === 'pass' ? (
+                    <Notice tone="success">{introDraftPassedText(introDraftResult.traceId)}</Notice>
+                  ) : (
+                    <Notice tone="warn">
+                      {introDraftFailedCheckText(
+                        introDraftResult.productCheck.hits,
+                        introDraftResult.traceId,
+                      )}
+                    </Notice>
+                  )}
+                  {introDraftResult.unknownNumbers.length > 0 && (
+                    <Notice tone="warn">
+                      {introDraftUnknownNumbersText(introDraftResult.unknownNumbers)}
+                    </Notice>
+                  )}
+                </>
+              )}
             </section>
 
             {/*
@@ -1042,10 +1180,23 @@ export function ProductCreatePage({
               keywords={parseKeywords(values.keywords)}
               isEmpty={isFormEmpty}
             />
+            <IntroDraftPanel
+              state={introDraftState}
+              onRetry={() => void handleRequestIntroDraft()}
+            />
             {aside}
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={pendingIntroDraft !== undefined}
+        title={INTRO_DRAFT_REPLACE_TITLE}
+        description={INTRO_DRAFT_REPLACE_DESCRIPTION}
+        confirmLabel={INTRO_DRAFT_REPLACE_CONFIRM}
+        cancelLabel={INTRO_DRAFT_REPLACE_CANCEL}
+        onConfirm={handleConfirmReplaceDescription}
+        onCancel={() => setPendingIntroDraft(undefined)}
+      />
     </main>
   );
 }
