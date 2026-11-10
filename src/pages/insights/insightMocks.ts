@@ -8,7 +8,7 @@ import {
   SMALL_SAMPLE_MIN_VIEWERS,
 } from '../dashboard/dashboardGroups';
 import { MOCK_COMPANY_PRODUCTS, mockProductMetrics } from '../dashboard/dashboardMocks';
-import { collectionDays, DEFAULT_PERIOD_ID } from '../dashboard/dashboardPeriods';
+import { collectionDays, DEFAULT_PERIOD_ID, toSeoulDate } from '../dashboard/dashboardPeriods';
 import type {
   DashboardPeriod,
   ProductMetrics,
@@ -24,7 +24,7 @@ import type {
   InsightResult,
 } from './insightTypes';
 import type { InsightHistoryApi } from './useInsightHistory';
-import type { InsightJobApi } from './useInsightJob';
+import { type InsightJobApi, jobKey } from './useInsightJob';
 
 /*
  * ROC-61 목데이터. API를 부르지 않고 작업 상태만 흉내 낸다. 인사이트 연동(ROC-62) 뒤에는 화면 기본값이 아니라 테스트·상태 미리보기(pages/dev) 픽스처로만 쓴다.
@@ -155,28 +155,94 @@ export function mockHistoryResult(item: InsightHistoryItem): InsightResult {
   return { ...MOCK_INSIGHT_RESULT, traceId: item.traceId, generatedAt: item.generatedAt };
 }
 
+const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 접수일(한국 시간)의 다음 자정(ISO UTC). 서버가 같은 날 재요청을 막으며 주는 regenerableAt과 같은 규칙이다. */
+export function nextSeoulMidnight(date: Date): string {
+  const seoulDayStart = Math.floor((date.getTime() + SEOUL_OFFSET_MS) / DAY_MS) * DAY_MS;
+  return new Date(seoulDayStart + DAY_MS - SEOUL_OFFSET_MS).toISOString().replace('.000Z', 'Z');
+}
+
+/** 오늘(한국 시간, 접수일) 만든 기록이 있으면 같은 기간에는 오늘 더 만들 수 없다. 서버의 canCreateToday 규칙이다(ROC-222). */
+export function hasRecordOfToday(items: readonly InsightHistoryItem[], now: Date): boolean {
+  const today = toSeoulDate(now.toISOString());
+  return items.some((item) => toSeoulDate(item.generatedAt) === today);
+}
+
+/**
+ * 가짜 서버의 생성 기록(ROC-222). 접수(같은 날 결과 재사용)·목록(canCreateToday·regenerableAt)·상세가 같은 기록을 본다.
+ * 첫 상품 전체 기간에만 처음부터 기록(items)이 있고, 그 밖의 조합은 접수가 완료될 때 기록이 생긴다.
+ * now는 "오늘"의 기준이다. 서버처럼 브라우저가 아니라 이 시계로 정한다.
+ */
+export function createMockInsightRecords({
+  items = MOCK_INSIGHT_HISTORY,
+  now = () => new Date(),
+}: { items?: readonly InsightHistoryItem[]; now?: () => Date } = {}) {
+  const added = new Map<string, InsightHistoryItem[]>();
+  const results = new Map<string, InsightResult>();
+  const seeded = (productId: string, period: DashboardPeriod) =>
+    productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === DEFAULT_PERIOD_ID;
+  const byNewest = (a: InsightHistoryItem, b: InsightHistoryItem) =>
+    Date.parse(b.generatedAt) - Date.parse(a.generatedAt);
+
+  return {
+    now,
+    /** 상품·기간의 기록(최신순) */
+    list(productId: string, period: DashboardPeriod): InsightHistoryItem[] {
+      const own = added.get(jobKey(productId, period)) ?? [];
+      return [...own, ...(seeded(productId, period) ? items : [])].sort(byNewest);
+    },
+    /** 오늘 만든 기록(접수일이 오늘인 것 중 하나) */
+    todayOf(productId: string, period: DashboardPeriod): InsightHistoryItem | undefined {
+      const today = toSeoulDate(now().toISOString());
+      return this.list(productId, period).find((item) => toSeoulDate(item.generatedAt) === today);
+    },
+    /** 완료한 결과를 저장한다(실패한 작업은 저장하지 않는다). */
+    save(
+      productId: string,
+      period: DashboardPeriod,
+      item: InsightHistoryItem,
+      result: InsightResult,
+    ) {
+      const key = jobKey(productId, period);
+      added.set(key, [item, ...(added.get(key) ?? [])]);
+      results.set(item.id, result);
+    },
+    /** 저장된 결과. 처음부터 있는 기록은 목 상세(mockHistoryResult)다. */
+    resultOf(insightId: string): InsightResult | undefined {
+      const stored = results.get(insightId);
+      if (stored) return stored;
+      const item = items.find((record) => record.id === insightId);
+      return item && mockHistoryResult(item);
+    },
+  };
+}
+
+export type MockInsightRecords = ReturnType<typeof createMockInsightRecords>;
+
 /**
  * 목 생성 기록 API(ROC-229). API를 부르지 않는다. 같은 모양(InsightHistoryApi)의 실제 API는 api/insights.ts다.
- * 첫 상품 전체 기간에만 기록이 있고, 그 밖의 조합은 빈 목록이다.
+ * 서버처럼 오늘(records.now 기준 한국 시간) 만든 기록이 있으면 canCreateToday가 false이고 regenerableAt은 다음 자정이다(ROC-222).
  */
 export function createMockInsightHistoryApi({
-  items = MOCK_INSIGHT_HISTORY,
-}: { items?: readonly InsightHistoryItem[] } = {}): InsightHistoryApi {
+  records = createMockInsightRecords(),
+}: { records?: MockInsightRecords } = {}): InsightHistoryApi {
   return {
-    // canCreateToday는 화면이 아직 쓰지 않는다(ROC-222). 목은 항상 true로 둔다.
-    list: async ({ productId, period }) => ({
-      items:
-        productId === MOCK_COMPANY_PRODUCTS[0].id && period.id === DEFAULT_PERIOD_ID
-          ? [...items]
-          : [],
-      canCreateToday: true,
-    }),
+    list: async ({ productId, period }) => {
+      const today = records.todayOf(productId, period);
+      return {
+        items: records.list(productId, period),
+        canCreateToday: !today,
+        ...(today && { regenerableAt: nextSeoulMidnight(records.now()) }),
+      };
+    },
     get: async ({ insightId }) => {
-      const item = items.find((record) => record.id === insightId);
-      if (!item) {
+      const result = records.resultOf(insightId);
+      if (!result) {
         throw new ApiError({ status: 404, code: 'NOT_FOUND', message: '기록을 찾을 수 없습니다.' });
       }
-      return mockHistoryResult(item);
+      return result;
     },
   };
 }
@@ -336,6 +402,10 @@ interface MockJobRecord {
   period: DashboardPeriod;
   traceId: string;
   polls: number;
+  /** 같은 날 결과를 다시 쓴 접수(202 COMPLETED)면 그 기록. 조회하면 RUNNING 없이 바로 이 기록의 결과로 끝난다. */
+  reused?: InsightHistoryItem;
+  /** 끝난 응답. 한 번 끝나면 같은 응답을 다시 준다(기록도 한 번만 저장한다). */
+  finished?: InsightJob;
 }
 
 /** RUNNING으로 보이는 조회 횟수. 2초 간격이면 접수 후 약 6초 만에 끝난다(Figma "보통 30초 안에"보다 짧게). */
@@ -351,7 +421,12 @@ function mockTraceId(jobId: string): string {
  * 고른 기간이 소표본(고유 조회자 30명 미만)이면 그 기간 숫자로 쓴 참고용 리포트로 완료한다(생성은 막지 않음, ADR-039 제안).
  * 첫 상품의 다른 기간·두 번째 상품은 검사 실패, 그 밖은 LLM 오류로 실패한다(상태별 화면을 모두 보려는 것).
  */
-function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetricsOf): InsightJob {
+function finishedJob(
+  jobId: string,
+  record: MockJobRecord,
+  metricsOf: MockMetricsOf,
+  now: Date,
+): InsightJob {
   const [first, second] = MOCK_COMPANY_PRODUCTS;
   const { traceId } = record;
   const metrics = metricsOf(record.productId, record.period, 'week');
@@ -365,7 +440,7 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
       traceId,
       result: {
         ...mockSmallSampleInsightResult(metrics, traceId, testPrice),
-        generatedAt: new Date().toISOString(),
+        generatedAt: now.toISOString(),
       },
     };
   }
@@ -376,7 +451,7 @@ function finishedJob(jobId: string, record: MockJobRecord, metricsOf: MockMetric
       status: 'COMPLETED',
       traceId,
       // 새로 만든 결과는 지금 시각에 생성된 것으로 둔다(생성 기록 맨 앞에 들어가 오늘 기록이 된다).
-      result: { ...MOCK_INSIGHT_RESULT, traceId, generatedAt: new Date().toISOString() },
+      result: { ...MOCK_INSIGHT_RESULT, traceId, generatedAt: now.toISOString() },
     };
   }
   const base =
@@ -398,10 +473,14 @@ type MockMetricsOf = (
  * 목 인사이트 API(202 + jobId → 작업 조회). API를 부르지 않는다. 실제 API는 api/insights.ts다.
  * 접수 직후 조회는 RUNNING을 두 번 돌려주고 세 번째에 COMPLETED·FAILED를 돌려준다.
  * 고른 기간의 core가 모두 0이면(고유 조회자 0명) 소표본이 아니라 데이터 없음이라 접수에서 NO_DATA(422)로 거절한다.
+ * 서버처럼(ROC-222) 오늘(records.now 기준 한국 시간) 같은 상품·기간으로 만든 결과가 있으면 새로 만들지 않고
+ * 202 `COMPLETED` + regenerableAt으로 그 결과를 다시 쓴다(오류가 아니다). 이때는 첫 조회에서 바로 결과를 준다.
+ * 완료한 결과는 records에 저장해 생성 기록 목(createMockInsightHistoryApi)이 같은 기록을 본다. 실패한 작업은 저장하지 않는다.
  */
 export function createMockInsightApi({
   metricsOf = mockProductMetrics,
-}: { metricsOf?: MockMetricsOf } = {}): InsightJobApi {
+  records = createMockInsightRecords(),
+}: { metricsOf?: MockMetricsOf; records?: MockInsightRecords } = {}): InsightJobApi {
   const jobs = new Map<string, MockJobRecord>();
   return {
     submit: async ({ productId, period }) => {
@@ -415,19 +494,73 @@ export function createMockInsightApi({
         });
       }
       const jobId = createUuidV4();
-      jobs.set(jobId, { productId, period, traceId: mockTraceId(jobId), polls: 0 });
-      return { jobId, type: 'insight', status: 'CREATED', statusUrl: `/api/v1/ai-jobs/${jobId}` };
+      const statusUrl = `/api/v1/ai-jobs/${jobId}`;
+      const reused = records.todayOf(productId, period);
+      const traceId = reused?.traceId ?? mockTraceId(jobId);
+      jobs.set(jobId, { productId, period, traceId, polls: 0, ...(reused && { reused }) });
+      if (reused) {
+        return {
+          jobId,
+          type: 'insight',
+          status: 'COMPLETED',
+          statusUrl,
+          regenerableAt: nextSeoulMidnight(records.now()),
+        };
+      }
+      return { jobId, type: 'insight', status: 'CREATED', statusUrl };
     },
     getJob: async (jobId) => {
       const record = jobs.get(jobId);
       if (!record) {
         throw new ApiError({ status: 404, code: 'NOT_FOUND', message: '작업을 찾을 수 없습니다.' });
       }
+      if (record.finished) return record.finished;
+      const { reused } = record;
+      if (reused) {
+        const result = records.resultOf(reused.id);
+        if (!result) {
+          throw new ApiError({
+            status: 404,
+            code: 'NOT_FOUND',
+            message: '기록을 찾을 수 없습니다.',
+          });
+        }
+        record.finished = {
+          jobId,
+          type: 'insight',
+          status: 'COMPLETED',
+          traceId: reused.traceId,
+          result,
+          generatedAt: reused.generatedAt,
+          regenerableAt: nextSeoulMidnight(records.now()),
+          insightId: reused.id,
+        };
+        return record.finished;
+      }
       record.polls += 1;
       if (record.polls <= MOCK_RUNNING_POLLS) {
         return { jobId, type: 'insight', status: 'RUNNING', traceId: record.traceId };
       }
-      return finishedJob(jobId, record, metricsOf);
+      const now = records.now();
+      const job = finishedJob(jobId, record, metricsOf, now);
+      if (job.status === 'COMPLETED' && job.result) {
+        // 서버처럼 완료를 처음 본 시각에 기록을 저장하고, 기록 id·생성 시각·다음에 만들 수 있는 시각을 최상위에 준다.
+        const item: InsightHistoryItem = {
+          id: createUuidV4(),
+          generatedAt: now.toISOString(),
+          traceId: record.traceId,
+        };
+        records.save(record.productId, record.period, item, job.result);
+        record.finished = {
+          ...job,
+          generatedAt: item.generatedAt,
+          regenerableAt: nextSeoulMidnight(now),
+          insightId: item.id,
+        };
+      } else {
+        record.finished = job;
+      }
+      return record.finished;
     },
   };
 }

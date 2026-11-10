@@ -14,6 +14,7 @@ import type {
   TrendUnit,
 } from '../pages/dashboard/dashboardTypes';
 import { createInsightApiReply } from './insightApi';
+import type { MockInsightRecords } from '../pages/insights/insightMocks';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from './mockApi';
 
 const METRICS_URL = /^\/company\/products\/([^/]+)\/metrics\?(.*)$/;
@@ -208,6 +209,8 @@ export interface DashboardApiOptions {
     request: NonNullable<ReturnType<typeof parseProductListCall>>,
     call: MockApiCall,
   ) => MockApiReply | undefined;
+  /** AI 인사이트 가짜 서버의 생성 기록과 서버 시계(createMockInsightRecords). 없으면 목 기본 기록과 브라우저 시계다. */
+  insightRecords?: MockInsightRecords;
 }
 
 /**
@@ -224,7 +227,7 @@ export function serveDashboardMetrics(
 ) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${MOCK_TODAY}T03:00:00Z`));
-  const insightApiReply = createInsightApiReply();
+  const insightApiReply = createInsightApiReply({ records: options.insightRecords });
   const api = mockApi(async (call) => {
     // AI 인사이트 탭(접수·작업 조회·생성 기록)도 같은 가짜 서버가 답한다(ROC-62).
     const insightReply = await insightApiReply(call);
