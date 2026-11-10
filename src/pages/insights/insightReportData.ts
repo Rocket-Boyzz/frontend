@@ -54,28 +54,31 @@ export interface InsightStat {
   description: string;
 }
 
-/** 핵심 타깃 후보 중 응답 고객군에서 찾았고 전환율이 있는 것(서버가 준 후보 순서 그대로) */
-function keyTargetSegments(metrics: ProductMetrics): (SegmentMetric & { rate: Ratio })[] {
-  return (metrics.proposed?.keyTargetGroups ?? []).flatMap((group) => {
-    const item = findSegment(metrics, group);
-    return item && item.rate !== null ? [{ ...item, rate: item.rate }] : [];
-  });
+/** 응답 고객군에서 찾았고 전환율이 있는 고객군. 못 찾거나 전환율이 없으면 undefined */
+function ratedSegment(
+  metrics: ProductMetrics,
+  group: string,
+): (SegmentMetric & { rate: Ratio }) | undefined {
+  const item = findSegment(metrics, group);
+  return item && item.rate !== null ? { ...item, rate: item.rate } : undefined;
 }
 
 /**
- * 대표 핵심 타깃: 후보 중 전환율이 가장 높은 고객군. 같으면 서버가 준 후보 순서에서 앞선 것이다.
- * 고객군별 막대(targetBars)의 첫 막대(전체 제외)와 같은 고객군이라 결론 카드·2번 항목 차트가 어긋나지 않는다.
+ * 대표 핵심 타깃(ROC-244). 서버가 정한 1위인 keyTargetGap.first를 쓰고, 후보가 1개라 keyTargetGap이 없으면 keyTargetGroups의 첫 고객군이다.
+ * 서버는 화면에 보이는 전환율(소수 셋째 자리)로 순위를 매기므로 화면이 전환율을 다시 비교해 고르지 않는다.
+ * 그 고객군이 응답 고객군에 없거나 전환율이 없으면 다른 후보로 바꾸지 않고 없다고 본다.
  */
-export function topKeyTarget(metrics: ProductMetrics): SegmentMetric | undefined {
-  return keyTargetSegments(metrics).reduce<(SegmentMetric & { rate: Ratio }) | undefined>(
-    (best, item) => (best === undefined || item.rate > best.rate ? item : best),
-    undefined,
-  );
+export function representativeKeyTarget(
+  metrics: ProductMetrics,
+): (SegmentMetric & { rate: Ratio }) | undefined {
+  const { keyTargetGap, keyTargetGroups } = metrics.proposed ?? {};
+  const group = keyTargetGap?.first ?? keyTargetGroups?.[0];
+  return group === undefined ? undefined : ratedSegment(metrics, group);
 }
 
 /**
  * 한 줄 결론 옆 핵심 수치(Figma Insight/Hero Stat 507:141). 값이 없는 수치는 뺀다.
- * 핵심 타깃은 후보 중 전환율이 가장 높은 고객군이다(topKeyTarget).
+ * 핵심 타깃은 서버가 정한 대표 고객군이다(representativeKeyTarget).
  */
 export function heroStats(metrics: ProductMetrics): InsightStat[] {
   const stats: InsightStat[] = [];
@@ -97,8 +100,8 @@ export function heroStats(metrics: ProductMetrics): InsightStat[] {
       description: `기존 평균 ${formatRate(baseline.conversionRate)}`,
     });
   }
-  const target = topKeyTarget(metrics);
-  if (target && target.rate !== null) {
+  const target = representativeKeyTarget(metrics);
+  if (target) {
     stats.push({
       key: 'target',
       label: segmentLabel(target.group),
@@ -141,20 +144,25 @@ export function compareBars(metrics: ProductMetrics): RateBar[] {
 const MAX_TARGET_BARS = 4;
 
 /**
- * 2. 고객군별 가상 구매 전환율 막대(Figma 508:4694). 핵심 타깃 고객군과 전체를 전환율 높은 순서로, 최대 4개.
+ * 2. 고객군별 가상 구매 전환율 막대(Figma 508:4694). 핵심 타깃 고객군과 전체, 최대 4개.
+ * 핵심 타깃 고객군은 서버 keyTargetGroups 순서(전환율 높은 순) 그대로 두고 다시 정렬하지 않는다(ROC-244).
+ * 전체는 전환율이 전체보다 낮은 첫 후보 앞에 끼운다. 값이 같으면 후보 뒤에 온다.
  * 다른 테스트 상품·기존 평균 막대는 두지 않는다(ROC-214). 핵심 타깃이 없으면 그리지 않는다.
  */
 export function targetBars(metrics: ProductMetrics): RateBar[] {
-  const targets = keyTargetSegments(metrics).map((item) => ({
-    key: item.group,
-    label: segmentLabel(item.group),
-    rate: item.rate,
-  }));
-  if (targets.length === 0 || metrics.conversionRate === null) return [];
-  // 정렬은 안정 정렬이라 전환율이 같으면 후보 순서를 지키고, 전체는 같은 값의 후보 뒤에 온다(topKeyTarget과 같은 규칙).
-  return [...targets, { key: 'overall', label: '전체', rate: metrics.conversionRate }]
-    .sort((a, b) => b.rate - a.rate)
-    .slice(0, MAX_TARGET_BARS);
+  const { conversionRate } = metrics;
+  const targets = (metrics.proposed?.keyTargetGroups ?? []).flatMap((group): RateBar[] => {
+    const item = ratedSegment(metrics, group);
+    return item ? [{ key: item.group, label: segmentLabel(item.group), rate: item.rate }] : [];
+  });
+  if (targets.length === 0 || conversionRate === null) return [];
+  const overall: RateBar = { key: 'overall', label: '전체', rate: conversionRate };
+  const overallIndex = targets.findIndex((bar) => bar.rate < conversionRate);
+  const bars =
+    overallIndex === -1
+      ? [...targets, overall]
+      : [...targets.slice(0, overallIndex), overall, ...targets.slice(overallIndex)];
+  return bars.slice(0, MAX_TARGET_BARS);
 }
 
 /** 막대 끝 기본값 60%(Figma "막대 끝 = 60%") */
