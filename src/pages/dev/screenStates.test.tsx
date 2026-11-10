@@ -47,6 +47,16 @@ describe('화면 상태 미리보기 목록', () => {
     expect(screen.getByRole('button', { name: '다시 만들기' })).toBeEnabled();
   });
 
+  it('ROC-64 biz-insights-failed-retry-wait 상태는 다시 시도를 막고 "잠시 후 다시 시도해 주세요."를 한 번만 보인다', () => {
+    const state = SCREEN_STATES.find((item) => item.id === 'biz-insights-failed-retry-wait');
+    renderInRouter(<>{state?.render()}</>);
+    const panel = within(screen.getByRole('region', { name: 'AI 인사이트 리포트' }));
+    expect(panel.getAllByText(/잠시 후 다시 시도해 주세요\./)).toHaveLength(1);
+    for (const retry of panel.getAllByRole('button', { name: '다시 시도' })) {
+      expect(retry).toBeDisabled();
+    }
+  });
+
   it('ROC-63 biz-insights-history-failed 상태는 지난 리포트·기록 고르기를 두고 머리 아래에 실패 안내를 그린다', () => {
     const state = SCREEN_STATES.find((item) => item.id === 'biz-insights-history-failed');
     renderInRouter(<>{state?.render()}</>);

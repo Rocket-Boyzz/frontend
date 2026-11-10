@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button, buttonClassName, Notice } from '../../components/ui';
 import { bizAdminSelectionOf, bizAdminTabPath } from '../biz/bizAdminTabs';
@@ -30,6 +30,12 @@ const FAILED_LEADS: Record<InsightFailureLead, string> = {
   overReport: FAILED_LEAD_OVER_REPORT,
 };
 /**
+ * 실패 직후 다시 시도를 막는 동안의 안내(ROC-64, 사용자 결정 2026-11-10). 남은 초는 보이지 않는다.
+ * 실패 문구(view.message)가 이미 이 문장을 담고 있으면 문장을 또 덧붙이지 않고 그 문구를 버튼의 설명으로 잇는다.
+ */
+export const RETRY_WAIT_HINT = '잠시 후 다시 시도해 주세요.';
+
+/**
  * 운영자 확인 문구(ROC-220). 실제 알림 채널은 없고 서버 로그만 남으므로(ADR-048) "알림을 보냈어요"라고 쓰지 않는다.
  * 실행 ID가 있을 때만 보여 운영자가 원인을 찾을 단서가 있다는 사실과 맞춘다.
  */
@@ -47,8 +53,16 @@ export interface InsightFailureNoticeProps {
    * 오늘 만든 기록이 이미 있으면 하루 한 번 제한이 먼저다(새로 만들기와 같은 규칙).
    */
   canRetry?: boolean;
-  /** 다시 시도가 막힌 이유를 적은 문장의 id. 막혔을 때 다시 시도 버튼의 설명으로 잇는다(ROC-222). */
+  /**
+   * 다시 시도가 막힌 이유를 적은 문장의 id. 막혔을 때 다시 시도 버튼의 설명으로 잇는다(ROC-222).
+   * 실패 직후 대기(isRetryWaiting) 문장도 이 id를 쓴다. 없으면 이 안내가 자기 id를 만든다.
+   */
   retryHintId?: string;
+  /**
+   * 실패한 지 30초가 안 돼 다시 시도를 막는 중인지(ROC-64). 하루 한 번 제한(canRetry false)이 이미 막고 있으면
+   * 그 안내가 우선이라 이 안내는 보이지 않는다.
+   */
+  isRetryWaiting?: boolean;
   /** 실패 문구의 앞말. 기본은 기록 없음의 "리포트를 만들지 못했어요." */
   lead?: InsightFailureLead;
 }
@@ -59,8 +73,10 @@ export function InsightFailureNotice({
   hasJudgements,
   canRetry = true,
   retryHintId,
+  isRetryWaiting = false,
   lead = 'plain',
 }: InsightFailureNoticeProps) {
+  const ownHintId = useId();
   const stillAvailable = hasJudgements && DASHBOARD_STILL_AVAILABLE;
   if (view.kind === 'paused') {
     return (
@@ -75,10 +91,14 @@ export function InsightFailureNotice({
       </>
     );
   }
+  const hintId = retryHintId ?? ownHintId;
+  // 하루 한 번 제한이 먼저다. 그 안내는 부모가 보이고(retryHintId), 이 안내는 제한이 없을 때만 대기를 보인다.
+  const isWaiting = isRetryWaiting && canRetry;
+  const messageHasWaitHint = view.message.includes(RETRY_WAIT_HINT);
   return (
     <>
       <Notice tone="error">
-        <KeepWords>
+        <KeepWords id={isWaiting && messageHasWaitHint ? hintId : undefined}>
           {FAILED_LEADS[lead]} {view.message}
         </KeepWords>
       </Notice>
@@ -93,14 +113,19 @@ export function InsightFailureNotice({
         <Button
           variant="primary"
           size="sm"
-          disabled={!canRetry}
-          aria-describedby={canRetry ? undefined : retryHintId}
+          disabled={!canRetry || isWaiting}
+          aria-describedby={canRetry ? (isWaiting ? hintId : undefined) : retryHintId}
           onClick={onRetry}
         >
           다시 시도
         </Button>
         <DashboardLink />
       </div>
+      {isWaiting && !messageHasWaitHint && (
+        <p id={hintId} className="text-caption break-keep text-cap">
+          {RETRY_WAIT_HINT}
+        </p>
+      )}
     </>
   );
 }
@@ -108,8 +133,12 @@ export function InsightFailureNotice({
 /**
  * 좁은 화면(390)에서 단어 중간이 끊기지 않게 한다. 공통 Notice에는 break-keep이 없어(ADR 2026-11-06 확인 필요) 이 안내 안에서만 건다.
  */
-function KeepWords({ children }: { children: ReactNode }) {
-  return <span className="break-keep">{children}</span>;
+function KeepWords({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <span id={id} className="break-keep">
+      {children}
+    </span>
+  );
 }
 
 /**

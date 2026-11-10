@@ -38,6 +38,8 @@ export interface InsightsTabProps {
   insight: InsightPanelState;
   onCreateInsight: () => void;
   onRetryInsight: () => void;
+  /** 실패한 지 30초가 안 돼 실패 안내의 다시 시도를 막는 중(ROC-64) */
+  isRetryWaiting?: boolean;
   /**
    * 고른 상품·기간의 생성 기록(ROC-229, useInsightHistory). 요청 전이면 최신 기록의 결과를 보인다.
    * 없으면(연결 전) 작업 상태만 그린다.
@@ -117,9 +119,13 @@ function InsightsBody({
   insight,
   onCreateInsight,
   onRetryInsight,
+  isRetryWaiting,
   history,
   now,
-}: Pick<InsightsTabProps, 'insight' | 'onCreateInsight' | 'onRetryInsight' | 'history' | 'now'> & {
+}: Pick<
+  InsightsTabProps,
+  'insight' | 'onCreateInsight' | 'onRetryInsight' | 'isRetryWaiting' | 'history' | 'now'
+> & {
   metrics: ProductMetrics;
   judgements: readonly ServerJudgement[];
   testPrice: number;
@@ -151,6 +157,7 @@ function InsightsBody({
         metrics={metrics}
         onCreate={onCreateInsight}
         onRetry={onRetryInsight}
+        isRetryWaiting={isRetryWaiting}
         hasJudgements={showsJudgements}
         hasCollectedData={hasData}
         // 고유 조회자 0명은 소표본이 아니라 데이터 없음이다(hasCollectedData가 먼저).

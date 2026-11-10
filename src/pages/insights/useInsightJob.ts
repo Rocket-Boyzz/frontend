@@ -87,6 +87,8 @@ export function jobKey(productId: string, period: DashboardPeriod): string {
  * 화면을 떠나면 모든 조회를 멈춘다.
  * 완료(COMPLETED + result)되면 onCompleted로 그 상품·기간과 작업을 알린다(ROC-229: 생성 기록 맨 앞에 넣는다).
  * 접수 응답을 받으면 바로 onAccepted로 알린다(ROC-222: 같은 날 결과를 다시 쓴 COMPLETED면 조회 결과를 기다리지 않고 버튼을 잠근다).
+ * 작업이 끝나면(접수·조회 거절, 폴링 상한, COMPLETED·FAILED·모르는 상태) 그때의 상태를 onSettled로 알린다
+ * (ROC-64: 화면이 실패인지 보고 다시 시도 대기를 건다). 늦게 온 응답·화면을 떠난 뒤의 응답은 알리지 않는다.
  */
 export function useInsightJob(
   api: InsightJobApi,
@@ -96,6 +98,10 @@ export function useInsightJob(
   onAccepted?: (
     target: { productId: string; period: DashboardPeriod },
     accepted: AiJobAccepted,
+  ) => void,
+  onSettled?: (
+    target: { productId: string; period: DashboardPeriod },
+    state: InsightPanelState,
   ) => void,
 ) {
   const [states, setStates] = useState<Readonly<Record<string, InsightPanelState>>>({});
@@ -132,13 +138,18 @@ export function useInsightJob(
     const update = (state: InsightPanelState) => {
       if (!isStale()) setStates((prev) => ({ ...prev, [key]: state }));
     };
+    // 더 조회하지 않는 마지막 상태를 정한다.
+    const settle = (state: InsightPanelState) => {
+      update(state);
+      if (!isStale()) onSettled?.({ productId, period }, state);
+    };
 
     update({ kind: 'submitting' });
     let accepted: AiJobAccepted;
     try {
       accepted = await api.submit({ productId, period });
     } catch (error) {
-      update({ kind: 'rejected', error: toAiError(error) });
+      settle({ kind: 'rejected', error: toAiError(error) });
       return;
     }
     if (!isStale()) onAccepted?.({ productId, period }, accepted);
@@ -160,7 +171,7 @@ export function useInsightJob(
       shouldWait = true;
       if (isStale()) return;
       if (Date.now() >= deadline) {
-        update({ kind: 'job', job: pollTimeoutJob(lastJob) });
+        settle({ kind: 'job', job: pollTimeoutJob(lastJob) });
         return;
       }
       let job: InsightJob;
@@ -168,16 +179,19 @@ export function useInsightJob(
         job = await api.getJob(accepted.jobId);
       } catch (error) {
         if (isRetryablePollError(error)) continue;
-        update({ kind: 'rejected', error: toAiError(error) });
+        settle({ kind: 'rejected', error: toAiError(error) });
         return;
       }
       lastJob = job;
-      update({ kind: 'job', job });
+      const jobState: InsightPanelState = { kind: 'job', job };
+      update(jobState);
       // 늦게 온 응답(화면을 떠났거나 같은 조합을 다시 시작함)은 생성 기록에 넣지 않는다.
       if (job.status === 'COMPLETED' && job.result && !isStale()) {
         onCompleted?.({ productId, period }, job);
       }
-      if (!POLLING_STATUSES.has(job.status)) return;
+      if (POLLING_STATUSES.has(job.status)) continue;
+      if (!isStale()) onSettled?.({ productId, period }, jobState);
+      return;
     }
   }
 
