@@ -183,7 +183,7 @@ describe('CartModal(SCR-008) — ROC-37', () => {
       expect(screen.getByRole('button', { name: '5,600원 가상 결제하기' })).toBeInTheDocument();
     });
 
-    it('ROC-264 가운데 상품을 삭제하면 포커스가 모달 안의 다음 상품 수량 버튼으로 옮겨진다', () => {
+    it('ROC-264 가운데 상품을 삭제하면 포커스가 모달 안의 다음 상품 삭제 버튼으로 옮겨진다', () => {
       renderInRouter(<RemovableCart initialItems={ITEMS} />);
 
       const deleteButton = screen.getByRole('button', { name: '버터꿀 감자칩 장바구니에서 삭제' });
@@ -194,11 +194,30 @@ describe('CartModal(SCR-008) — ROC-37', () => {
         document.activeElement as HTMLElement,
       );
       expect(
-        screen.getByRole('button', { name: '떡갈비 냉동 김밥 장바구니에서 빼기' }),
+        screen.getByRole('button', { name: '떡갈비 냉동 김밥 장바구니에서 삭제' }),
       ).toHaveFocus();
     });
 
-    it('ROC-264 마지막 상품을 삭제하면 이전 상품의 수량 버튼으로 포커스를 옮긴다', () => {
+    it('ROC-264 첫 상품을 삭제하면 같은 자리에 온 다음 상품의 삭제 버튼으로 포커스를 옮기고, 이어서 지울 수 있다', () => {
+      renderInRouter(<RemovableCart initialItems={ITEMS} />);
+
+      const deleteButton = screen.getByRole('button', {
+        name: '콜라향 제로 탄산수 장바구니에서 삭제',
+      });
+      deleteButton.focus();
+      fireEvent.click(deleteButton);
+
+      const nextDeleteButton = screen.getByRole('button', {
+        name: '버터꿀 감자칩 장바구니에서 삭제',
+      });
+      expect(nextDeleteButton).toHaveFocus();
+      fireEvent.click(nextDeleteButton);
+      expect(
+        screen.getByRole('button', { name: '떡갈비 냉동 김밥 장바구니에서 삭제' }),
+      ).toHaveFocus();
+    });
+
+    it('ROC-264 마지막 상품을 삭제하면 이전 상품의 삭제 버튼으로 포커스를 옮긴다', () => {
       renderInRouter(<RemovableCart initialItems={ITEMS} />);
 
       const deleteButton = screen.getByRole('button', {
@@ -207,7 +226,7 @@ describe('CartModal(SCR-008) — ROC-37', () => {
       deleteButton.focus();
       fireEvent.click(deleteButton);
 
-      expect(screen.getByRole('button', { name: '버터꿀 감자칩 장바구니에서 빼기' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: '버터꿀 감자칩 장바구니에서 삭제' })).toHaveFocus();
     });
 
     it('ROC-264 수량 2인 마지막 상품을 삭제하면 빈 장바구니가 되고 장보기로 가기 링크로 포커스를 옮긴다', () => {

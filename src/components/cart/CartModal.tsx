@@ -14,6 +14,9 @@ const SCREEN_ID = 'SCR-008';
 /** Figma Cart Item(94:143)·Qty Stepper(93:189) 설명: 수량을 0으로 줄이면 행을 지운다. */
 const REMOVE_QUANTITY = 0;
 
+/** 상품을 뺀 버튼의 종류. 뺀 뒤 포커스가 같은 종류의 다음 버튼으로 가게 한다(키보드 연속 삭제). */
+type RemovalSource = 'delete' | 'quantity';
+
 export interface CartModalProps {
   /** true일 때만 그린다. */
   open: boolean;
@@ -53,6 +56,8 @@ function CartDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const shopLinkRef = useRef<HTMLAnchorElement>(null);
   const previousItemsRef = useRef(items);
+  // 어떤 버튼으로 뺐는지. 뺀 버튼이 행과 함께 사라지므로 누른 때 적어 두고, 같은 종류의 버튼으로 포커스를 옮긴다.
+  const removedByRef = useRef<RemovalSource>('quantity');
   const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const isEmpty = items.length === 0;
 
@@ -69,17 +74,22 @@ function CartDialog({
       shopLinkRef.current?.focus();
       return;
     }
-    // 같은 자리에 온 다음 상품, 마지막 상품을 뺐으면 이전 상품의 수량 묶음 첫 버튼.
+    // 같은 자리에 온 다음 상품, 마지막 상품을 뺐으면 이전 상품의 버튼. 삭제 버튼으로 뺐으면 삭제 버튼, 수량 −로 뺐으면 수량 묶음 첫 버튼.
     const targetItem = items[Math.min(removedIndex, items.length - 1)];
+    const targetSelector =
+      removedByRef.current === 'delete'
+        ? '[data-cart-delete]'
+        : '[role="group"] button:not(:disabled)';
     panel
       .querySelector<HTMLElement>(
-        `[data-product-id="${CSS.escape(targetItem.productId)}"] [role="group"] button:not(:disabled)`,
+        `[data-product-id="${CSS.escape(targetItem.productId)}"] ${targetSelector}`,
       )
       ?.focus();
   }, [items]);
 
   function handleQuantityChange(productId: string, quantity: number) {
     if (quantity <= REMOVE_QUANTITY) {
+      removedByRef.current = 'quantity';
       onRemove?.(productId);
       return;
     }
@@ -125,7 +135,10 @@ function CartDialog({
                     key={item.productId}
                     item={item}
                     onQuantityChange={(quantity) => handleQuantityChange(item.productId, quantity)}
-                    onDelete={() => onRemove?.(item.productId)}
+                    onDelete={() => {
+                      removedByRef.current = 'delete';
+                      onRemove?.(item.productId);
+                    }}
                   />
                 ))}
               </ul>
@@ -198,6 +211,7 @@ function CartItemRow({
           {/* 수량과 관계없이 상품을 통째로 뺀다. 수량 1에서 줄이기로 빼는 것과 같은 onRemove를 쓴다. hover는 흰 바탕 조작 요소 규칙(bg/sunken). */}
           <button
             type="button"
+            data-cart-delete=""
             aria-label={`${item.productName} 장바구니에서 삭제`}
             onClick={onDelete}
             className={cx(
