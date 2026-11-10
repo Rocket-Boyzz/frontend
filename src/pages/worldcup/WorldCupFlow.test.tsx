@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
 import { createMockWorldCupApi } from '../../api/worldCupMock';
@@ -185,6 +185,22 @@ describe('신상 월드컵 진행(ROC-271)', () => {
       roundSize: 8,
       matchNumber: 1,
     });
+  });
+
+  it('같은 경기에서 카드를 빠르게 두 번 눌러도 선택은 한 번만 제출하고 한 경기만 넘어간다', async () => {
+    const stubs = stubWorldCupApi({}, FIXED_RANDOM);
+    renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
+    await screen.findByText('8강 · 1 / 4');
+
+    const [firstPick] = screen.getAllByRole('button', { name: /이 상품 선택$/ });
+    // 다시 그리기 전에 두 번째 클릭이 들어오는 경우(느린 기기의 연타). act로 묶어 두 클릭 사이에 화면을 다시 그리지 않는다.
+    act(() => {
+      firstPick.click();
+      firstPick.click();
+    });
+
+    await waitFor(() => expect(stubs.submitPick).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
   });
 
   it('월드컵 화면에서는 어떤 HTTP 요청도 보내지 않는다(impression·선택 이벤트 없음)', async () => {

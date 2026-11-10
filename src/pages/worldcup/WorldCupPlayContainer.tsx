@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { WorldCupDetail, WorldCupPick } from '../../api/worldCups';
 import { EmptyState } from '../../components/shop/EmptyState';
@@ -49,6 +49,8 @@ interface WorldCupPlayProps {
 /** 진행 상태를 들고 대결과 결과를 번갈아 그린다. 다시 하기로 새 대진을 받으면 key가 바뀌어 처음부터 다시 시작한다. */
 function WorldCupPlay({ worldCup, onRestart, onPick }: WorldCupPlayProps) {
   const [game, setGame] = useState(() => startGame(worldCup.candidates));
+  // 같은 경기에서 카드를 빠르게 두 번 눌러도 선택은 한 번만 제출한다(다시 그리기 전에는 game이 그대로라 막아야 한다).
+  const submittedMatchRef = useRef<string | null>(null);
 
   if (game.champion) {
     return (
@@ -72,6 +74,9 @@ function WorldCupPlay({ worldCup, onRestart, onPick }: WorldCupPlayProps) {
       matchCount={matchCount(game)}
       match={match}
       onPick={(winner) => {
+        const matchKey = `${game.round.length}:${game.matchIndex}`;
+        if (submittedMatchRef.current === matchKey) return;
+        submittedMatchRef.current = matchKey;
         const loser = match.find((candidate) => candidate.id !== winner.id);
         if (loser) {
           onPick({
