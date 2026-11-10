@@ -81,6 +81,62 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(screen.getByText('둘째')).toBeInTheDocument();
   });
 
+  it('ROC-263: 데스크톱 배너는 [이전 버튼][문구][다음 버튼]이 가로로 놓이고 순서 표시는 버튼 묶음 밖에 따로 있다', () => {
+    renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
+
+    const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+    const previous = within(carousel).getByRole('button', { name: '이전 배너' });
+    const next = within(carousel).getByRole('button', { name: '다음 배너' });
+    // 두 화살표 버튼은 배너의 직계 자식이고, 문구 블록이 둘 사이에 있다.
+    expect(previous.parentElement).toBe(carousel);
+    expect(next.parentElement).toBe(carousel);
+    const copy = screen.getByText('첫째').parentElement as HTMLElement;
+    expect(copy.parentElement).toBe(carousel);
+    expect(previous.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(copy.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 데스크톱 순서 표시(01 / 02)는 문구 블록 밖, 배너의 직계 자식이다(배너 아래 가운데에 겹쳐 놓는다).
+    const desktopCounter = within(carousel)
+      .getAllByText('01 / 02')
+      .find((node) => node.parentElement === carousel);
+    expect(desktopCounter).toBeDefined();
+  });
+
+  it('ROC-263: 배너는 본문 너비 상자(max-w-288) 밖에 그려 화면 전체 너비를 쓰고, 섹션은 그 상자 안에 둔다', () => {
+    renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
+
+    const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+    expect(carousel.closest('[class*="max-w-288"]')).toBeNull();
+    expect(
+      screen.getByRole('region', { name: '가분류' }).closest('[class*="max-w-288"]'),
+    ).not.toBeNull();
+  });
+
+  it('ROC-263: 데스크톱에서 배너는 헤더 바로 아래에 붙고(본문 위 여백 0), 배너가 없는 상태는 위 여백을 유지한다', () => {
+    const withBanner = renderInRouter(
+      <ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />,
+    );
+    expect(withBanner.container.querySelector('main')).toHaveClass('xl:pt-0');
+    expect(withBanner.container.querySelector('main')).not.toHaveClass('xl:pt-8');
+    withBanner.unmount();
+
+    const withoutBanner = renderInRouter(
+      <ConsumerHomePage sections={[makeSection(4, '가분류', 1)]} />,
+    );
+    expect(withoutBanner.container.querySelector('main')).toHaveClass('xl:pt-8');
+  });
+
+  it('ROC-263: 배너가 한 장이면 화살표를 그리지 않고, 모바일 줄(버튼·순서)은 문구 블록 안에 그대로 있다', () => {
+    renderInRouter(
+      <ConsumerHomePage banners={BANNERS.slice(0, 1)} sections={[makeSection(4, '가분류', 1)]} />,
+    );
+
+    expect(screen.queryByRole('button', { name: '이전 배너' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다음 배너' })).not.toBeInTheDocument();
+    const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+    const mobileLink = within(carousel).getByRole('link', { name: '보기' });
+    expect(mobileLink.parentElement?.querySelector('p')).toHaveTextContent('01 / 01');
+  });
+
   it('월드컵 화면이 없으면 참여 버튼을 누를 수 없음으로 알린다', () => {
     renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 1)]} />);
 

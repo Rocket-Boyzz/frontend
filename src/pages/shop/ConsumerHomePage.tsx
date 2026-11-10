@@ -54,11 +54,17 @@ function formatBannerIndex(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+/** 데스크톱 배너 양쪽 화살표(96:62·96:65). 모바일에는 없다(102:967). */
 const ARROW_BUTTON_CLASS = cx(
-  'flex size-10 items-center justify-center rounded-full border border-line bg-surface text-fg hover:bg-sunk',
+  'flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg hover:bg-sunk max-xl:hidden',
   FOCUS_RING,
 );
 
+/**
+ * 홈 상단 배너(데스크톱 96:52, 모바일 102:967).
+ * 데스크톱은 화면 전체 너비·높이 360 고정에 가로로 [이전][문구 1152][다음]을 놓고, 문구 블록은 가운데에 둬 아래 섹션과 같은 내용 열(1152)에 맞춘다.
+ * 순서 표시는 배너 아래에서 24px 띄워 가운데에 겹친다. 모바일은 기존 모양 그대로다.
+ */
 function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
   const [index, setIndex] = useState(0);
   const current = banners[index % banners.length];
@@ -73,9 +79,20 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
     <section
       aria-roledescription="carousel"
       aria-label="오늘의 장보기"
-      className="flex flex-col gap-2 rounded-md bg-navy-tint p-5 xl:flex-row xl:items-center xl:gap-6 xl:px-12 xl:py-10"
+      className="mx-4 mb-5 flex flex-col gap-2 rounded-md bg-navy-tint p-5 xl:relative xl:mx-0 xl:mb-10 xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10"
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-2 xl:gap-3">
+      {hasMany && (
+        <button
+          type="button"
+          aria-label="이전 배너"
+          onClick={() => move(-1)}
+          className={ARROW_BUTTON_CLASS}
+        >
+          <Icon name="back" />
+        </button>
+      )}
+      {/* 가운데 정렬(xl:mx-auto): 화살표가 없는 한 장짜리 배너도 내용 열에 맞는다. */}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 xl:mx-auto xl:w-288 xl:flex-initial xl:gap-3">
         <p className="text-caption text-sub xl:hidden">{current.kicker}</p>
         <p className="hidden self-start rounded-full bg-sunk2 px-2 py-0.5 text-badge text-sub xl:block">
           {current.kicker}
@@ -100,31 +117,22 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
           </p>
         </div>
       </div>
-      <div className="hidden shrink-0 flex-col items-end gap-3 xl:flex">
-        {hasMany && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-label="이전 배너"
-              onClick={() => move(-1)}
-              className={ARROW_BUTTON_CLASS}
-            >
-              <Icon name="back" />
-            </button>
-            <button
-              type="button"
-              aria-label="다음 배너"
-              onClick={() => move(1)}
-              className={ARROW_BUTTON_CLASS}
-            >
-              <Icon name="next" />
-            </button>
-          </div>
-        )}
-        <p aria-live="polite" className="text-body-sm-strong text-fg2">
-          {counter}
-        </p>
-      </div>
+      {hasMany && (
+        <button
+          type="button"
+          aria-label="다음 배너"
+          onClick={() => move(1)}
+          className={ARROW_BUTTON_CLASS}
+        >
+          <Icon name="next" />
+        </button>
+      )}
+      <p
+        aria-live="polite"
+        className="text-body-sm-strong text-fg2 max-xl:hidden xl:absolute xl:bottom-6 xl:left-1/2 xl:-translate-x-1/2"
+      >
+        {counter}
+      </p>
     </section>
   );
 }
@@ -289,7 +297,6 @@ export function ConsumerHomePage({
     }
     return (
       <>
-        {banners.length > 0 && <HomeBannerCarousel banners={banners} />}
         {isEmpty && (
           // Figma에 없는 상태. 장보기 검색 결과 없음(97:307) 상자 모양으로 만들었다.
           <EmptyState
@@ -315,17 +322,22 @@ export function ConsumerHomePage({
     );
   }
 
+  // 배너는 데스크톱에서 화면 전체 너비라 본문 너비 상자(CONSUMER_CONTAINER_CLASS) 밖, main의 직계 자식으로 둔다.
+  // main은 너비를 제한하지 않는 블록이고, 나머지 내용만 상자 안에서 1152 열에 맞춘다.
+  const showBanner = !isLoading && !error && banners.length > 0;
+
   return (
     <main
       data-screen-id={SCREEN_ID}
-      className={cx(
-        CONSUMER_CONTAINER_CLASS,
-        'flex flex-col gap-5 pt-4 pb-6 xl:gap-10 xl:pt-8 xl:pb-16',
-      )}
+      // 데스크톱은 배너가 헤더 바로 아래에 붙는다(96:51 main 위 여백 0). 배너가 없는 상태는 기존 위 여백을 둔다.
+      className={cx('pt-4 pb-6 xl:pb-16', showBanner ? 'xl:pt-0' : 'xl:pt-8')}
     >
       {/* Figma 홈에는 화면 제목 글자가 없어 화면 읽기 프로그램에만 알린다. */}
       <h1 className="sr-only">홈</h1>
-      {renderContent()}
+      {showBanner && <HomeBannerCarousel banners={banners} />}
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex flex-col gap-5 xl:gap-10')}>
+        {renderContent()}
+      </div>
     </main>
   );
 }
