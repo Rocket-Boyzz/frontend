@@ -391,6 +391,38 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     });
   });
 
+  Scenario('검색 결과가 없으면 결과 없음 안내가 보인다', ({ Given, And, When, Then }) => {
+    let emptyKeyword = '';
+
+    Given('키워드 {string}의 검색 결과가 없고', (_, keyword: string) => {
+      emptyKeyword = keyword;
+    });
+
+    And('소비자 {word}이 로그인해 있고', () => {
+      authState = TEST_AUTH_STATES.consumerComplete;
+    });
+
+    When('{word}이 키워드 {string}으로 상품을 검색하면', async (_, __: string, keyword: string) => {
+      // 가짜 서버는 목록 조회에 항상 빈 목록을 돌려준다. 키워드가 emptyKeyword일 때만 빈 결과라는 점은 아래에서 확인한다.
+      expect(keyword).toBe(emptyKeyword);
+      server = mockApi((call: MockApiCall): MockApiReply => {
+        if (call.url === '/events') return { status: 202, data: { saved: [], duplicates: [] } };
+        return { status: 200, data: { items: [], nextCursor: null } };
+      });
+      renderWithRoute('/shop', authState);
+      fireEvent.change(await screen.findByRole('textbox', { name: '상품 검색' }), {
+        target: { value: keyword },
+      });
+      fireEvent.submit(screen.getByRole('search'));
+    });
+
+    Then('조건에 맞는 상품이 없다는 안내가 보인다', async () => {
+      expect(
+        await screen.findByRole('heading', { name: '조건에 맞는 상품이 없습니다.' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   /** 마이페이지(주문 내역)를 소비자 C1로 연다. 주문은 GET /virtual-orders로 불러온다. */
   function viewOrderHistory(reply: Parameters<typeof serveOrderHistory>[0]) {
     server = serveOrderHistory(reply);

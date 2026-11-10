@@ -208,6 +208,8 @@ export interface DashboardApiOptions {
     request: NonNullable<ReturnType<typeof parseProductListCall>>,
     call: MockApiCall,
   ) => MockApiReply | undefined;
+  /** AI 인사이트 요청(접수·작업 조회·생성 기록)에 답한다. undefined를 돌려주면 기본 목 응답(createInsightApiReply). */
+  insights?: (call: MockApiCall) => MockApiReply | undefined;
 }
 
 /**
@@ -227,7 +229,7 @@ export function serveDashboardMetrics(
   const insightApiReply = createInsightApiReply();
   const api = mockApi(async (call) => {
     // AI 인사이트 탭(접수·작업 조회·생성 기록)도 같은 가짜 서버가 답한다(ROC-62).
-    const insightReply = await insightApiReply(call);
+    const insightReply = options.insights?.(call) ?? (await insightApiReply(call));
     if (insightReply) return insightReply;
     const listRequest = parseProductListCall(call);
     if (listRequest) {

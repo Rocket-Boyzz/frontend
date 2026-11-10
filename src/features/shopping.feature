@@ -58,7 +58,7 @@ Feature: 가상 구매와 주문 내역
     Then 상품 B와 C만 보인다
 
   # 메모: 안내 문구는 API 명세 §8 "조건에 맞는 상품이 없습니다."와 카테고리 바로가기(backend ADR 2026-11-02-shopping-search 영향). 화면 문구는 Figma SCR-006 97:251 기준으로 확인 필요
-  @TC-SHOP-004 @P2 @FR-024 @FE @todo
+  @TC-SHOP-004 @P2 @FR-024 @FE
   Scenario: 검색 결과가 없으면 결과 없음 안내가 보인다
     Given 키워드 "수박"의 검색 결과가 없고
     And 소비자 C1이 로그인해 있고
