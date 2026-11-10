@@ -91,10 +91,18 @@ export interface IntroDraftAgentView {
 
 /** 실패한 작업의 에이전트 줄 설명(Figma 50:736). 서버 문구가 있으면 뒤에 붙이고 실행 ID는 · 뒤에 쓴다. */
 function failedDescription(error: AiJobError): string {
+  return `소개문 초안을 만들지 못했어요.${introDraftFailedDetail(error)}`;
+}
+
+/**
+ * 실패한 작업의 서버 문구와 실행 ID(앞에 공백). 에이전트 줄 설명에 붙고,
+ * 에이전트 카드가 없는 모바일(53:1312)에서는 실패 안내 상자 안에서 같은 내용을 보인다.
+ */
+export function introDraftFailedDetail(error: AiJobError): string {
   const traceId = error.details?.traceId;
   const message = error.message ? ` ${error.message}` : '';
   const runId = typeof traceId === 'string' ? ` · 실행 ID ${traceId}` : '';
-  return `소개문 초안을 만들지 못했어요.${message}${runId}`;
+  return `${message}${runId}`;
 }
 
 /** 상태에 맞는 에이전트 줄(Figma Agent Row 29:153). */

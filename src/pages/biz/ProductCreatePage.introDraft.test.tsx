@@ -147,6 +147,21 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
     });
   });
 
+  it('ROC-262: 에이전트 카드는 모바일(Figma 53:1312에 없음)에서 상태와 관계없이 숨기고, 실패해도 버튼으로 다시 시도한다', async () => {
+    const api = apiWith(failedJob(), completedJob());
+    renderPage(api);
+    expect(agentPanel()).toHaveClass('max-xl:hidden');
+
+    clickDraftButton();
+    await screen.findByRole('alert');
+    expect(agentPanel()).toHaveClass('max-xl:hidden');
+
+    // 모바일에서는 카드의 "다시 시도" 대신 상세 설명 위 버튼으로 다시 시도한다.
+    expect(screen.getByRole('button', { name: /설명 초안 만들기/ })).toBeEnabled();
+    clickDraftButton();
+    await waitFor(() => expect(api.submit).toHaveBeenCalledTimes(2));
+  });
+
   it('필수 5칸이 비면 요청하지 않고 해당 칸에 안내를 보이며, 값을 고치면 그 칸 안내가 사라진다', () => {
     const api = apiWith();
     renderPage(api, {
@@ -374,6 +389,11 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
         '설명 초안을 만들지 못했어요. 상세 설명을 직접 작성해 주세요. 입력한 상품 정보는 그대로 남아 있어요.',
       ),
     ).toBeInTheDocument();
+    // 에이전트 카드가 없는 모바일(53:1312)에서도 서버 문구와 실행 ID를 안내 상자에서 볼 수 있다(데스크톱은 CSS로 숨긴다).
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('LLM 응답 오류로 3번 시도 모두 실패했습니다.');
+    expect(alert).toHaveTextContent('실행 ID run-demo03');
+    expect(within(alert).getByText(/실행 ID run-demo03/)).toHaveClass('xl:hidden');
     const panel = agentPanel();
     expect(within(panel).getByText('오류')).toBeInTheDocument();
     expect(

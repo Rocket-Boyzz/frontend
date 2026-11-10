@@ -43,6 +43,7 @@ import {
   INTRO_DRAFT_RUNNING_BUTTON_LABEL,
   INTRO_DRAFT_RUNNING_NOTICE,
   introDraftFailedCheckText,
+  introDraftFailedDetail,
   introDraftPassedText,
   introDraftUnknownNumbersText,
 } from './introDraftText';
@@ -1083,7 +1084,11 @@ export function ProductCreatePage({
                 </div>
               )}
               {introDraftState.status === 'failed' && (
-                <Notice tone="error">{INTRO_DRAFT_FAILED_NOTICE}</Notice>
+                <Notice tone="error">
+                  {INTRO_DRAFT_FAILED_NOTICE}
+                  {/* 데스크톱(Figma 50:772)은 서버 문구·실행 ID를 에이전트 카드에 보인다. 카드가 없는 모바일(53:1312)에서만 안내 상자에 넣는다. */}
+                  <span className="xl:hidden">{introDraftFailedDetail(introDraftState.error)}</span>
+                </Notice>
               )}
               {introDraftResult && (
                 <>
