@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './apiError';
-import { createMockWorldCupApi, MOCK_WORLD_CUP_SIZE, shuffle } from './worldCupMock';
+import { createMockWorldCupApi, shuffle } from './worldCupMock';
+import { MOCK_WORLD_CUP_SIZE } from './worldCupMockData';
 
 describe('신상 월드컵 목업 API(ROC-271)', () => {
   const api = createMockWorldCupApi({ latencyMs: 0 });
