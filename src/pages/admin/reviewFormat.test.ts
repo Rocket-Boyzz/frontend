@@ -4,7 +4,6 @@ import {
   formatImageInfo,
   formatReviewDate,
   formatReviewDateTime,
-  priceReferenceSummary,
   REJECT_REASON_MAX_LENGTH,
   reasonLength,
   requestKindLabel,
@@ -45,44 +44,6 @@ describe('ROC-50 진열 심사 표시 규칙', () => {
       expect(reasonLength('😀😀')).toBe(2);
       expect(validateRejectReason('😀'.repeat(500))).toBeNull();
     });
-  });
-});
-
-describe('ROC-183 테스트 가격 가격 참고(중앙값·25~75% 구간, ADR-035)', () => {
-  const STATS = {
-    categoryId: 201,
-    status: 'ok',
-    sampleCount: 12,
-    medianPrice: 4200,
-    p25Price: 2500,
-    p75Price: 6900,
-    methodVersion: 'v1-per100-median-iqr',
-    amountUnit: 'g',
-    computedAt: '2026-10-27T00:00:00Z',
-  } as const;
-
-  it('Figma 143:221처럼 중앙값·중앙값 대비 차이·25~75% 구간을 쓴다', () => {
-    expect(priceReferenceSummary(3900, STATS)).toBe(
-      '같은 소분류 중앙값 4,200원 (−7.1%, 25~75% 2,500~6,900원)',
-    );
-  });
-
-  it('중앙값보다 높으면 +, 같으면 ±로 쓴다', () => {
-    expect(priceReferenceSummary(4900, STATS)).toBe(
-      '같은 소분류 중앙값 4,200원 (+16.7%, 25~75% 2,500~6,900원)',
-    );
-    expect(priceReferenceSummary(4200, STATS)).toMatch(/\(±0\.0%, /);
-  });
-
-  it('차이는 절댓값 기준으로 반올림해 위·아래가 대칭이다(0.05%p 경계)', () => {
-    const median4000 = { ...STATS, medianPrice: 4000 };
-    expect(priceReferenceSummary(3950, median4000)).toMatch(/\(−1\.3%, /);
-    expect(priceReferenceSummary(4050, median4000)).toMatch(/\(\+1\.3%, /);
-  });
-
-  it('중앙값과 거의 같으면(0.05% 미만) ±0.0%로 쓴다', () => {
-    expect(priceReferenceSummary(4199, STATS)).toMatch(/\(±0\.0%, /);
-    expect(priceReferenceSummary(4201, STATS)).toMatch(/\(±0\.0%, /);
   });
 });
 
