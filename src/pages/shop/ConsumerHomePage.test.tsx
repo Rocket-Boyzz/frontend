@@ -101,14 +101,22 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(desktopCounter).toBeDefined();
   });
 
-  it('ROC-263: 배너는 본문 너비 상자(max-w-288) 밖에 그려 화면 전체 너비를 쓰고, 섹션은 그 상자 안에 둔다', () => {
+  it('ROC-263: 배너는 본문 너비 상자(box-content) 밖에 그려 데스크톱 전체 너비를 쓰고, 섹션은 그 상자 안에 둔다', () => {
     renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
 
     const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
-    expect(carousel.closest('[class*="max-w-288"]')).toBeNull();
+    expect(carousel.closest('[class*="box-content"]')).toBeNull();
     expect(
-      screen.getByRole('region', { name: '가분류' }).closest('[class*="max-w-288"]'),
+      screen.getByRole('region', { name: '가분류' }).closest('[class*="box-content"]'),
     ).not.toBeNull();
+  });
+
+  it('ROC-263: 모바일(1280 미만) 배너는 섹션과 같게 좌우 16px 안쪽에서 최대 1152로 가운데에 놓이고, 데스크톱에서만 제한이 풀린다', () => {
+    renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
+
+    const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+    expect(carousel).toHaveClass('mx-auto', 'max-w-288', 'xl:max-w-none');
+    expect(carousel.parentElement).toHaveClass('px-4', 'xl:px-0');
   });
 
   it('ROC-263: 데스크톱에서는 어느 상태든 본문 위 여백이 0이라 배너(자리표시)가 헤더 바로 아래에 붙는다', () => {
@@ -132,11 +140,19 @@ describe('ConsumerHomePage(SCR-005)', () => {
     renderInRouter(<ConsumerHomePage isLoading />);
 
     const group = screen.getByRole('status');
-    const banner = group.children[1] as HTMLElement;
-    expect(banner).toHaveClass('xl:h-90', 'xl:rounded-none');
-    expect(banner.closest('[class*="max-w-288"]')).toBeNull();
+    const slot = group.children[1] as HTMLElement;
+    const banner = slot.firstElementChild as HTMLElement;
+    expect(banner).toHaveClass(
+      'xl:h-90',
+      'xl:rounded-none',
+      'mx-auto',
+      'max-w-288',
+      'xl:max-w-none',
+    );
+    expect(slot).toHaveClass('px-4', 'xl:px-0');
+    expect(banner.closest('[class*="box-content"]')).toBeNull();
     // 섹션 자리표시와 월드컵 자리는 본문 너비 상자 안에 있다.
-    const content = group.querySelector('[class*="max-w-288"]');
+    const content = group.querySelector('[class*="box-content"]');
     expect(content).not.toBeNull();
     expect(content).not.toContainElement(banner);
   });
