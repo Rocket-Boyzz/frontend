@@ -246,11 +246,11 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 <Toast open={isToastOpen} message="로그아웃했어요" onClose={() => setIsToastOpen(false)} />
 ```
 
-## Icon (Figma `Icon/*` `92:55`~`92:83`)
+## Icon (Figma `Icon/*` `92:55`~`92:83`, `Icon/Trash` `634:138`)
 
 | props       | 설명                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------- |
-| `name`      | `search` · `cart` · `user` · `home` · `menu` · `trophy` · `back` · `next` · `close`    |
+| `name`      | `search` · `cart` · `user` · `home` · `menu` · `trophy` · `back` · `next` · `close` · `trash` |
 | `label`     | 의미가 있는 아이콘이면 읽어 줄 이름(`role="img"`). 없으면 장식으로 숨김(`aria-hidden`) |
 | `className` | 배치용 클래스                                                                          |
 

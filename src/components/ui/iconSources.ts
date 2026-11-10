@@ -5,10 +5,11 @@ import homeIcon from './icons/24/home.svg';
 import menuIcon from './icons/24/menu.svg';
 import nextIcon from './icons/24/next.svg';
 import searchIcon from './icons/24/search.svg';
+import trashIcon from './icons/24/trash.svg';
 import trophyIcon from './icons/24/trophy.svg';
 import userIcon from './icons/24/user.svg';
 
-/** Figma Icon/*(92:55~92:83) 원본 SVG */
+/** Figma Icon/*(92:55~92:83, Trash 634:138) 원본 SVG */
 export const ICON_SOURCES = {
   search: searchIcon,
   cart: cartIcon,
@@ -19,6 +20,7 @@ export const ICON_SOURCES = {
   back: backIcon,
   next: nextIcon,
   close: closeIcon,
+  trash: trashIcon,
 } as const;
 
 export type IconName = keyof typeof ICON_SOURCES;
