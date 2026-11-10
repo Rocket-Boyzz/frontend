@@ -176,7 +176,39 @@ describe('ROC-55 목 추이·고객군(Figma 예시 숫자)', () => {
       uniqueViewers: 30,
       smallSample: false,
     });
-    expect(proposed?.keyTargetGroups).toEqual(['20대', '20대·여']);
+    // ROC-244: 서버처럼 전환율 높은 순(20대 여성 54.2% → 20대 45.1%)이고 1·2위 차이는 보이는 값끼리 뺀다.
+    expect(proposed?.keyTargetGroups).toEqual(['20대·여', '20대']);
+    expect(proposed?.keyTargetGap).toEqual({
+      first: '20대·여',
+      second: '20대',
+      diff: 0.091,
+      code: 'distinct',
+    });
+  });
+
+  it('ROC-244: 전체 대비 배수는 연령대 5 → 성별 2 → 교차 10칸이고 정확한 분수를 한 번만 반올림한다', () => {
+    const { proposed } = mockProductMetrics(FIRST.id, ALL, 'week')!;
+    const ratios = proposed?.segmentRatios ?? [];
+    expect(ratios).toHaveLength(17);
+    expect(ratios.slice(0, 7).map((item) => item.group)).toEqual([
+      '10대',
+      '20대',
+      '30대',
+      '40대',
+      '50대+',
+      '여',
+      '남',
+    ]);
+    // 20대: (37 × 214) ÷ (82 × 71) = 1.36. 보이는 전환율 45.1% ÷ 33.2%(1.358)와 같은 값이 아니라 서버 방식이다.
+    expect(ratios.find((item) => item.group === '20대')?.ratio).toBe(1.36);
+    expect(ratios.find((item) => item.group === '20대·여')?.ratio).toBe(1.63);
+  });
+
+  it('ROC-244: 후보가 2개 미만이면 keyTargetGap이 없다', () => {
+    const [, second] = MOCK_COMPANY_PRODUCTS;
+    const { proposed } = mockProductMetrics(second.id, ALL, 'week')!;
+    expect(proposed?.keyTargetGroups?.length ?? 0).toBeLessThan(2);
+    expect(proposed?.keyTargetGap).toBeUndefined();
   });
 
   it('연령대×성별 전환율이 Figma 표(사용자 결정 기준, 소수 첫째 자리)와 같다', () => {

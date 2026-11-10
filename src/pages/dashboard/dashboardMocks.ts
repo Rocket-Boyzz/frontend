@@ -11,6 +11,7 @@ import type {
   CompanyProduct,
   DashboardPeriod,
   Judgement,
+  KeyTargetGap,
   ProductMetrics,
   ProposedDashboardMetrics,
   SegmentMetric,
@@ -411,6 +412,8 @@ const SOURCE_VIEWERS = 214;
 const SOURCE_BUYERS = 71;
 /** 핵심 타깃 후보로 보는 기준: 상품 전체 전환율의 1.2배 이상(목 규칙, 서버 판정 자리) */
 const KEY_TARGET_RATIO = 1.2;
+/** 핵심 타깃 1·2위 전환율 차이가 이 값(1%p) 미만이면 근소(close)다(backend 설정 rocket.dashboard.key-target-close-gap) */
+const KEY_TARGET_CLOSE_GAP = 0.01;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function addDays(date: string, days: number): string {
@@ -512,12 +515,48 @@ function mockSegments(scale: Scale, cross: MockBase['cross'] = CROSS) {
  * 소표본이 아닌 고객군 중 전환율이 가장 높고 전체의 1.2배 이상이면 핵심 타깃 후보.
  * 소표본 칸은 순위·강조에서 뺀다(지표 정의 5.2).
  */
-function keyTarget(items: SegmentMetric[], overall: number | null): string[] {
+function keyTarget(items: SegmentMetric[], overall: number | null): SegmentMetric[] {
   if (overall === null) return [];
   const best = items
     .filter((item) => !item.smallSample && item.rate !== null)
     .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0))[0];
-  return best && (best.rate ?? 0) >= overall * KEY_TARGET_RATIO ? [best.group] : [];
+  return best && (best.rate ?? 0) >= overall * KEY_TARGET_RATIO ? [best] : [];
+}
+
+/**
+ * 서버(backend ROC-212)처럼 후보를 화면에 보이는 전환율 높은 순으로 놓는다. 같으면 들어온 순서(연령대 → 성별 → 교차)를 지킨다.
+ * 정렬은 안정 정렬이라 같은 값은 순서가 바뀌지 않는다.
+ */
+function rankKeyTargets(candidates: SegmentMetric[]): string[] {
+  return [...candidates]
+    .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0))
+    .map((candidate) => candidate.group);
+}
+
+/**
+ * 1·2위 차이. 보이는 전환율끼리 뺀 값이고 다시 반올림하지 않는다(소수 셋째 자리 값끼리 빼 부동소수 오차만 정리한다).
+ * 차이가 1%p 미만이면(동률 포함) close, 그 이상이면 distinct다. 후보가 2개 미만이면 없다.
+ */
+function keyTargetGapOf(candidates: SegmentMetric[]): KeyTargetGap | undefined {
+  const [first, second] = [...candidates].sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
+  if (!first || !second) return undefined;
+  const diff = round3((first.rate ?? 0) - (second.rate ?? 0));
+  return {
+    first: first.group,
+    second: second.group,
+    diff,
+    code: diff < KEY_TARGET_CLOSE_GAP ? 'close' : 'distinct',
+  };
+}
+
+/**
+ * 고객군 한 칸의 전체 대비 배수. 서버처럼 정확한 분수 (구매자 × 전체 조회자) ÷ (조회자 × 전체 구매자)를
+ * 소수 둘째 자리로 한 번만 반올림한다. 고객군 조회자가 0명이거나 전체 구매자가 0명이면 null이다.
+ */
+function segmentRatioOf(item: SegmentMetric, overall: { viewers: number; buyers: number }) {
+  if (item.uniqueViewers === 0 || overall.buyers === 0 || overall.viewers === 0) return null;
+  const ratio = (item.uniqueBuyers * overall.viewers) / (item.uniqueViewers * overall.buyers);
+  return Math.round(ratio * 100) / 100;
 }
 
 /**
@@ -582,6 +621,10 @@ export function mockProductMetrics(
   // 직전 칸은 서버처럼 trend의 끝에서 두 번째 칸 그대로다(칸이 둘 미만이면 없다). 칸별 노출 집계가 없어 viewRate는 늘 null이다.
   const previousCell = trend.length >= 2 ? trend[trend.length - 2] : undefined;
 
+  const keyTargets = [
+    ...keyTarget(segments.ageGroup, conversionRate),
+    ...keyTarget(segments.ageGroupGender, conversionRate),
+  ];
   const proposed: ProposedDashboardMetrics = {
     conversionInterval: wilsonInterval(uniqueBuyers, uniqueViewers),
     previous: previousCell && {
@@ -601,11 +644,16 @@ export function mockProductMetrics(
       const interval = wilsonInterval(item.uniqueBuyers, item.uniqueViewers);
       return interval ? [{ group: item.group, ...interval }] : [];
     }),
-    keyTargetGroups: [
-      ...keyTarget(segments.ageGroup, conversionRate),
-      ...keyTarget(segments.ageGroupGender, conversionRate),
-    ],
+    segmentRatios: [...segments.ageGroup, ...segments.gender, ...segments.ageGroupGender].map(
+      (item) => ({
+        group: item.group,
+        ratio: segmentRatioOf(item, { viewers: uniqueViewers, buyers: uniqueBuyers }),
+      }),
+    ),
+    keyTargetGroups: rankKeyTargets(keyTargets),
   };
+  const keyTargetGap = keyTargetGapOf(keyTargets);
+  if (keyTargetGap) proposed.keyTargetGap = keyTargetGap;
   if (base.baseline) {
     proposed.categoryBaseline = categoryBaselineFor(base.baseline, {
       conversionRate,
