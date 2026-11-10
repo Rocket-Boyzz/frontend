@@ -198,6 +198,8 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
     expect(screen.getByText(/조회할 요소를 찾지 못해 외부 관심도/)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '종합 해석' })).not.toBeInTheDocument();
     expect(region('카테고리 가격 참고')).toHaveTextContent('803원');
+    // 보여 줄 서버 한계·출처가 없으면 내용 없는 "이 결과를 읽을 때"를 만들지 않는다(ROC-251).
+    expect(screen.queryByText('이 결과를 읽을 때')).not.toBeInTheDocument();
   });
 
   describe('카테고리 가격 참고', () => {
@@ -235,7 +237,7 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
     });
   });
 
-  it('이 결과를 읽을 때는 접혀 있고 서버가 준 한계와 출처, 연령 구간 안내를 보인다', () => {
+  it('이 결과를 읽을 때는 접혀 있고 서버가 준 한계와 출처를 보이며 연령 구간 안내 문장은 없다(ROC-251)', () => {
     renderPage();
     const note = screen.getByText('이 결과를 읽을 때').closest('details');
 
@@ -244,7 +246,9 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
       '클릭 지수는 네이버 쇼핑인사이트 클릭의 상대값이며 실제 판매량이 아닙니다.',
     );
     expect(note).toHaveTextContent('출처: 네이버 쇼핑인사이트 · 네이버 검색광고');
-    expect(note).toHaveTextContent('서비스의 소비자 연령대와 다를 수 있어요');
+    // 2026-11-09 팀 결정(FR-012): 연령 구간이 서비스 연령대와 다를 수 있다는 안내는 쓰지 않는다.
+    expect(note).not.toHaveTextContent('서비스의 소비자 연령대와 다를 수 있어요');
+    expect(note).not.toHaveTextContent('네이버 쇼핑인사이트의 구간');
   });
 
   it('입력 수정과 상품 작성 진행 버튼을 알린다', () => {

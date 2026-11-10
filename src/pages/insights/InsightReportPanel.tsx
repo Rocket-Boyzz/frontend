@@ -14,6 +14,7 @@ import {
   ReportHead,
 } from './InsightReport';
 import type { InsightPanelState } from './insightTypes';
+import { useRetryWaitLink } from './useRetryWaitLink';
 import { type InsightView, insightViewOf } from './insightView';
 
 /*
@@ -61,6 +62,11 @@ export interface InsightReportPanelProps {
   onRetryHistoryDetail?: () => void;
   /** 기록 고르기의 "· 오늘" 표시 기준 시각(테스트·상태 미리보기). 버튼 잠금에는 쓰지 않는다. */
   now?: Date;
+  /**
+   * 실패한 지 30초가 안 돼 그 상품·기간의 생성 버튼(실패 안내의 다시 시도, 지난 리포트 머리의 새로 만들기)을 막는 중인지(ROC-64).
+   * 하루 한 번 제한이 먼저다. 표본 부족의 다시 만들기·예산 상한 안내는 대상이 아니다.
+   */
+  isRetryWaiting?: boolean;
 }
 
 /** 소표본 경고를 보이는 칸 상태: 요청 전·생성 중·완료. 실패 안내에는 겹쳐 보이지 않는다. */
@@ -79,6 +85,7 @@ export function InsightReportPanel({
   onReloadHistory,
   onRetryHistoryDetail,
   now,
+  isRetryWaiting = false,
 }: InsightReportPanelProps) {
   const view = insightViewOf(state, hasCollectedData);
   const smallSampleNotice = isSmallSample && SMALL_SAMPLE_VISIBLE_VIEWS.has(view.kind) && (
@@ -98,7 +105,7 @@ export function InsightReportPanel({
           testPrice={reportMeta.price}
           onCreate={onCreate}
           smallSampleNotice={smallSampleNotice}
-          failure={view.failure && { view: view.failure, onRetry, hasJudgements }}
+          failure={view.failure && { view: view.failure, onRetry, hasJudgements, isRetryWaiting }}
           history={history}
           now={now}
         />
@@ -123,7 +130,7 @@ export function InsightReportPanel({
           <div className="rounded-md border border-line3 bg-surface py-2">
             <FailureBlock
               lead="newReport"
-              failure={{ view: view.failure, onRetry, hasJudgements }}
+              failure={{ view: view.failure, onRetry, hasJudgements, isRetryWaiting }}
               history={history}
             />
           </div>
@@ -140,7 +147,7 @@ export function InsightReportPanel({
           onRetry={onRetryHistoryDetail}
           message={view.error.message}
           requestId={view.error.requestId}
-          failure={view.failure && { view: view.failure, onRetry, hasJudgements }}
+          failure={view.failure && { view: view.failure, onRetry, hasJudgements, isRetryWaiting }}
         />
       );
     case 'historyError':
@@ -222,6 +229,7 @@ export function InsightReportPanel({
           hasJudgements={hasJudgements}
           smallSampleNotice={smallSampleNotice}
           canCreate={history?.canCreateToday ?? true}
+          isRetryWaiting={isRetryWaiting}
         />
       );
   }
@@ -250,6 +258,7 @@ function DetailErrorPanel({
   failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'lead'>;
 }) {
   const titleId = useId();
+  const retryWait = useRetryWaitLink(failure, history?.canCreateToday ?? true);
   const selected = history?.items.find((item) => item.id === history.selectedId);
   return (
     <section
@@ -262,10 +271,11 @@ function DetailErrorPanel({
         now={now}
         onCreate={onCreate}
         traceId={selected?.traceId}
+        {...retryWait.head}
       />
-      {failure && (
+      {retryWait.failure && (
         // 고른 기록의 결과를 못 불러와 아래에 지난 리포트가 없다.
-        <FailureBlock lead="newReport" failure={failure} history={history} />
+        <FailureBlock lead="newReport" failure={retryWait.failure} history={history} />
       )}
       <div className="px-4 pt-1 pb-4 xl:px-6">
         <Notice
@@ -331,6 +341,7 @@ function LegacyPanel({
   hasJudgements,
   smallSampleNotice,
   canCreate,
+  isRetryWaiting,
 }: {
   view: Extract<InsightView, { kind: 'idle' | 'failed' | 'paused' }>;
   onCreate: () => void;
@@ -339,6 +350,8 @@ function LegacyPanel({
   smallSampleNotice: ReactNode;
   /** 서버가 정한 오늘 생성 가능 여부(ROC-222). false면 리포트 만들기·다시 시도를 막는다. */
   canCreate: boolean;
+  /** 실패 직후 30초 대기 중(ROC-64). 다시 시도만 막는다. */
+  isRetryWaiting: boolean;
 }) {
   const titleId = useId();
   const hintId = useId();
@@ -356,6 +369,7 @@ function LegacyPanel({
           onCreate={onCreate}
           onRetry={onRetry}
           canCreate={canCreate}
+          isRetryWaiting={isRetryWaiting}
           hintId={hintId}
         />
       </div>
@@ -365,6 +379,7 @@ function LegacyPanel({
         onRetry={onRetry}
         hasJudgements={hasJudgements}
         canCreate={canCreate}
+        isRetryWaiting={isRetryWaiting}
         hintId={hintId}
       />
     </section>
@@ -376,12 +391,14 @@ function HeadAction({
   onCreate,
   onRetry,
   canCreate,
+  isRetryWaiting,
   hintId,
 }: {
   view: InsightView;
   onCreate: () => void;
   onRetry: () => void;
   canCreate: boolean;
+  isRetryWaiting: boolean;
   hintId: string;
 }) {
   switch (view.kind) {
@@ -398,12 +415,13 @@ function HeadAction({
         </Button>
       );
     case 'failed':
+      // 하루 한 번 제한이 먼저다. 둘 중 하나라도 막으면 막고, 설명은 보이는 문장(제한 안내 또는 대기 안내)을 잇는다.
       return (
         <Button
           variant="primary"
           size="sm"
-          disabled={!canCreate}
-          aria-describedby={canCreate ? undefined : hintId}
+          disabled={!canCreate || isRetryWaiting}
+          aria-describedby={canCreate && !isRetryWaiting ? undefined : hintId}
           onClick={onRetry}
         >
           다시 시도
@@ -419,12 +437,14 @@ function LegacyBody({
   onRetry,
   hasJudgements,
   canCreate,
+  isRetryWaiting,
   hintId,
 }: {
   view: Extract<InsightView, { kind: 'idle' | 'failed' | 'paused' }>;
   onRetry: () => void;
   hasJudgements: boolean;
   canCreate: boolean;
+  isRetryWaiting: boolean;
   hintId: string;
 }) {
   if (view.kind === 'idle' && !canCreate) {
@@ -457,7 +477,8 @@ function LegacyBody({
         onRetry={onRetry}
         hasJudgements={hasJudgements}
         canRetry={canCreate}
-        retryHintId={isRetryLocked ? hintId : undefined}
+        retryHintId={hintId}
+        isRetryWaiting={isRetryWaiting}
       />
     </>
   );

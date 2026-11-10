@@ -5,7 +5,13 @@ import { DemandDashboardContainer } from '../dashboard/DemandDashboardContainer'
 import { InsightsContainer } from '../insights/InsightsContainer';
 import { BizAdminPage } from './BizAdminPage';
 import { CompanyProductsContainer } from './CompanyProductsContainer';
-import { BIZ_ADMIN_TAB_PARAM as TAB_PARAM, BIZ_ADMIN_TABS, type BizAdminTab } from './bizAdminTabs';
+import {
+  BIZ_ADMIN_PERIOD_PARAM,
+  BIZ_ADMIN_PRODUCT_PARAM,
+  BIZ_ADMIN_TAB_PARAM as TAB_PARAM,
+  BIZ_ADMIN_TABS,
+  type BizAdminTab,
+} from './bizAdminTabs';
 
 function readTab(value: string | null): BizAdminTab {
   return BIZ_ADMIN_TABS.find((item) => item.tab === value)?.tab ?? 'products';
@@ -27,8 +33,17 @@ export function BizAdminContainer() {
   const tab = readTab(searchParams.get(TAB_PARAM));
   const companyName = useCompanyName();
 
+  // 대시보드와 AI 인사이트는 같은 상품·기간 선택을 쓰므로(ROC-64) 두 탭 사이에서는 선택을 가져간다. 상품·진열 요청 탭은 비운다.
   const changeTab = (next: BizAdminTab) => {
-    setSearchParams(next === 'products' ? {} : { [TAB_PARAM]: next });
+    const carriesSelection = next !== 'products' && tab !== 'products';
+    const params = new URLSearchParams({ [TAB_PARAM]: next });
+    if (carriesSelection) {
+      for (const name of [BIZ_ADMIN_PRODUCT_PARAM, BIZ_ADMIN_PERIOD_PARAM]) {
+        const value = searchParams.get(name);
+        if (value) params.set(name, value);
+      }
+    }
+    setSearchParams(next === 'products' ? {} : params);
   };
 
   return (

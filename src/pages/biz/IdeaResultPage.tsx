@@ -22,9 +22,6 @@ const NO_VALUE_NOTICE =
 /** 요소를 찾지 못해 네이버를 조회하지 않았을 때(trend 없음). Figma에 없는 상태다. */
 const NO_TREND_NOTICE =
   '한 줄 소개에서 조회할 요소를 찾지 못해 외부 관심도(네이버 쇼핑인사이트)를 조회하지 않았어요. 분류와 가격 참고는 아래에서 확인할 수 있어요.';
-/** 연령 구간은 네이버 외부 지표다(ADR-027). */
-const AGE_NOTE =
-  '연령 구간(10대~60대 이상)은 네이버 쇼핑인사이트의 구간이며, 서비스의 소비자 연령대와 다를 수 있어요.';
 
 export interface IdeaResultPageProps {
   result: IdeaAnalysisResult;
@@ -41,6 +38,8 @@ function hasOkElement(trend: IdeaTrend): boolean {
 
 /** 이 결과를 읽을 때: 서버가 준 한계 문장과 출처. 접어 두고 눌러 연다. */
 function ReadingNote({ trend }: { trend: IdeaTrend | undefined }) {
+  // 보여 줄 한계·출처가 trend에만 있다. 조회하지 않았으면 빈 펼침 영역을 만들지 않는다.
+  if (!trend) return null;
   return (
     <details className="group rounded-md border border-line3 bg-surface">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-5 py-4 text-panel text-fg [&::-webkit-details-marker]:hidden">
@@ -54,19 +53,14 @@ function ReadingNote({ trend }: { trend: IdeaTrend | undefined }) {
         이 결과를 읽을 때
       </summary>
       <div className="flex flex-col gap-2 px-5 pb-5">
-        {trend && (
-          <>
-            <ul className="flex list-disc flex-col gap-1 pl-4">
-              {trend.limits.map((limit) => (
-                <li key={limit} className="text-body-sm text-sub">
-                  {limit}
-                </li>
-              ))}
-            </ul>
-            <p className="text-caption text-cap">출처: {trend.source.join(' · ')}</p>
-          </>
-        )}
-        <p className="text-caption text-cap">{AGE_NOTE}</p>
+        <ul className="flex list-disc flex-col gap-1 pl-4">
+          {trend.limits.map((limit) => (
+            <li key={limit} className="text-body-sm text-sub">
+              {limit}
+            </li>
+          ))}
+        </ul>
+        <p className="text-caption text-cap">출처: {trend.source.join(' · ')}</p>
       </div>
     </details>
   );

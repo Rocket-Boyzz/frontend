@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router';
 import { getProductMetrics } from '../../api/productMetrics';
+import {
+  BIZ_ADMIN_PERIOD_PARAM,
+  BIZ_ADMIN_PRODUCT_PARAM,
+  bizAdminSelectionOf,
+} from '../biz/bizAdminTabs';
 import { DEFAULT_PERIOD_ID, productPeriodOptions, todaySeoul } from './dashboardPeriods';
 import { toMetricsLoadError } from './metricsLoadError';
 import type { DashboardPeriod, TrendUnit } from './dashboardTypes';
@@ -14,10 +20,13 @@ import { useCompanyProducts } from './useCompanyProducts';
  *   상품을 바꾸면 그 상품의 운영 기간 전체(기본값)로 돌아간다. 서버는 요청 기간을 운영 기간과 겹치는 부분만 계산해
  *   range로 돌려주므로 화면은 응답 range를 따른다.
  * - 지표: GET /company/products/{productId}/metrics?from&to&unit(BE-API §10, ROC-58).
+ * - 고른 상품·기간은 주소(?product=&period=)가 갖는다(ROC-64). 인사이트에서 대시보드로 옮겨도, 새로고침·뒤로 가기에도 그대로다.
+ *   목록에 없는 값이 오면 위 기본값으로 떨어진다. 고를 때는 기록(history)을 쌓지 않고 바꾼다(replace).
  */
 export function useProductMetrics(unit: TrendUnit) {
-  const [pickedProductId, setPickedProductId] = useState<string>();
-  const [periodId, setPeriodId] = useState(DEFAULT_PERIOD_ID);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { productId: pickedProductId, periodId = DEFAULT_PERIOD_ID } =
+    bizAdminSelectionOf(searchParams);
 
   const productsQuery = useCompanyProducts();
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
@@ -31,9 +40,27 @@ export function useProductMetrics(unit: TrendUnit) {
   );
   const period = periods.find((item) => item.id === periodId) ?? periods[0];
 
+  // 상품을 바꾸면 기간은 기본값으로 돌아가므로 주소에서 뺀다. 탭(?tab=)처럼 다른 검색어는 그대로 둔다.
   const changeProduct = (id: string) => {
-    setPickedProductId(id);
-    setPeriodId(DEFAULT_PERIOD_ID);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set(BIZ_ADMIN_PRODUCT_PARAM, id);
+        next.delete(BIZ_ADMIN_PERIOD_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+  const changePeriod = (id: string) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set(BIZ_ADMIN_PERIOD_PARAM, id);
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   const metricsQuery = useQuery({
@@ -59,7 +86,7 @@ export function useProductMetrics(unit: TrendUnit) {
     changeProduct,
     periods,
     periodId: period?.id ?? DEFAULT_PERIOD_ID,
-    changePeriod: setPeriodId,
+    changePeriod,
     metrics: metricsQuery.data,
     isLoading: productsQuery.isPending,
     isMetricsLoading: productId !== undefined && metricsQuery.isPending,
