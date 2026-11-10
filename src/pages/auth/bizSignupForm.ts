@@ -32,11 +32,6 @@ export function normalizeBizRegNo(value: string): string {
   return value.replace(BIZ_REG_NO_SEPARATOR, '');
 }
 
-/** 2단계 확인 표시용 가린 번호(123-45-*****). 서버 응답의 maskedBizRegNo와 같은 모양이다. */
-export function maskBizRegNo(digits: string): string {
-  return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-*****`;
-}
-
 export function validateCompanyValues(
   values: BizCompanyValues,
 ): FieldErrors<keyof BizCompanyValues> {
@@ -68,7 +63,7 @@ export function hasFieldErrors(errors: FieldErrors<string>): boolean {
   return Object.keys(errors).length > 0;
 }
 
-/** 가입 API 오류 코드 → 오류를 보일 칸. 회사 정보 칸 오류는 1단계로 되돌려 보여 준다. */
+/** 가입·번호 확인 API 오류 코드 → 오류를 보일 칸. 회사 정보 칸 오류는 1단계로 되돌려 보여 준다. */
 const SIGNUP_ERROR_FIELD: Readonly<Record<string, BizSignupFieldName>> = {
   COMPANY_NAME_REQUIRED: 'name',
   INVALID_BIZ_REG_NO: 'bizRegNo',
@@ -80,6 +75,11 @@ const SIGNUP_ERROR_FIELD: Readonly<Record<string, BizSignupFieldName>> = {
 };
 
 const COMPANY_STEP_FIELDS: ReadonlySet<BizSignupFieldName> = new Set(['name', 'bizRegNo']);
+
+export interface BizNoCheckErrorOutcome {
+  fieldErrors?: FieldErrors<BizSignupFieldName>;
+  errorMessage?: string;
+}
 
 export interface SignupErrorOutcome {
   step: Exclude<BizSignupStep, 'complete'>;
@@ -130,4 +130,14 @@ export function mapSignupError(error: ApiError): SignupErrorOutcome {
     return { step: 'account', errorMessage: getApiErrorMessage(error) };
   }
   return { step: stepOf(fieldErrors), fieldErrors };
+}
+
+/**
+ * 번호 확인(1단계) 실패를 1단계 어느 칸에 보일지 정한다. 오류 코드 → 칸 대응은 가입 API와 같다.
+ * 1단계 칸(회사명·번호)에 속하지 않는 오류(통신 오류 등)는 칸이 아니라 폼 위 문구로 보인다.
+ */
+export function mapBizNoCheckError(error: ApiError): BizNoCheckErrorOutcome {
+  const outcome = mapSignupError(error);
+  if (outcome.step === 'company') return { fieldErrors: outcome.fieldErrors };
+  return { errorMessage: getApiErrorMessage(error) };
 }

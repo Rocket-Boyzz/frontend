@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
 import {
+  checkCompanyBizNo,
   completeConsumerSignup,
   getMyConsumerProfile,
   loginCompany,
@@ -67,6 +68,45 @@ describe('가입·로그인 API (ROC-27)', () => {
     await signupCompany(body);
 
     expect(server.calls[0]).toMatchObject({ method: 'POST', url: '/companies', body });
+  });
+
+  it('ROC-245: 기업 번호 확인은 POST /companies/bizno-check 로 회사명·번호를 보내 가린 번호를 받는다', async () => {
+    server = mockApi(() => ({ status: 200, data: { available: true, bizRegNo: '123-45-*****' } }));
+
+    const response = await checkCompanyBizNo({ name: '가온식품', bizRegNo: '1234567890' });
+
+    expect(server.calls[0]).toMatchObject({
+      method: 'POST',
+      url: '/companies/bizno-check',
+      body: { name: '가온식품', bizRegNo: '1234567890' },
+    });
+    expect(response).toEqual({ available: true, bizRegNo: '123-45-*****' });
+  });
+
+  it('ROC-245: 이미 가입된 번호는 409 BIZ_REG_NO_TAKEN ApiError로 던진다', async () => {
+    server = mockApi(() => ({
+      status: 409,
+      data: errorBody('BIZ_REG_NO_TAKEN', '이미 가입된 사업자등록번호입니다.'),
+    }));
+
+    await expect(
+      checkCompanyBizNo({ name: '가온식품', bizRegNo: '1234567890' }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'BIZ_REG_NO_TAKEN',
+      message: '이미 가입된 사업자등록번호입니다.',
+    });
+  });
+
+  it.each([
+    ['available이 true가 아닌', { available: false, bizRegNo: '123-45-*****' }],
+    ['bizRegNo가 없는', { available: true }],
+  ])('ROC-245: %s 200 응답은 UNEXPECTED_RESPONSE로 실패한다', async (_name, data) => {
+    server = mockApi(() => ({ status: 200, data }));
+
+    await expect(
+      checkCompanyBizNo({ name: '가온식품', bizRegNo: '1234567890' }),
+    ).rejects.toMatchObject({ code: CLIENT_ERROR_CODES.unexpectedResponse, status: 200 });
   });
 
   it('ROC-27: 운영자 로그인은 POST /operators/login', async () => {

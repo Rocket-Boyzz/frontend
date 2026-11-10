@@ -3,7 +3,14 @@ import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useLocation } from 'react-router';
 import type { ApiError } from '../../api/apiError';
-import { type CompanyAuthResponse, type CompanySignupRequest, signupCompany } from '../../api/auth';
+import {
+  checkCompanyBizNo,
+  type CompanyAuthResponse,
+  type CompanyBizNoCheckRequest,
+  type CompanyBizNoCheckResponse,
+  type CompanySignupRequest,
+  signupCompany,
+} from '../../api/auth';
 import { signIn } from '../../auth/session';
 import { useAuth } from '../../auth/useAuth';
 import { resolvePostLoginPath } from '../../routes/postLoginPath';
@@ -17,8 +24,8 @@ import {
 } from './BizSignupPage';
 import {
   hasFieldErrors,
+  mapBizNoCheckError,
   mapSignupError,
-  maskBizRegNo,
   normalizeBizRegNo,
   validateAccountValues,
   validateCompanyValues,
@@ -27,7 +34,8 @@ import type { FieldErrors } from './formValues';
 
 /**
  * SCR-015 기업 회원가입 연동(ROC-27).
- * 1단계는 형식만 확인하고(번호 확인 API 없음), 2단계에서 POST /companies 한 번으로 가입한다.
+ * 1단계는 형식을 먼저 보고 POST /companies/bizno-check로 가입할 수 있는 번호인지 서버에 확인한다(ROC-245).
+ * 확인을 통과해야 2단계로 가고, 2단계에서 POST /companies로 가입한다.
  *
  * 가입에 성공하면 바로 로그인 상태가 되는데, 그래도 완료 단계를 보여 줘야 한다.
  * GuestOnlyGuard 안에 두면 로그인 즉시 역할 홈으로 보내 버리므로, 이 라우트는 가드 밖에 두고 비회원 확인을 여기서 한다.
@@ -41,6 +49,21 @@ export function BizSignupContainer() {
   const [verifiedCompany, setVerifiedCompany] = useState<VerifiedCompany>();
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<BizSignupFieldName>>();
   const [errorMessage, setErrorMessage] = useState<string>();
+
+  const bizNoCheck = useMutation<CompanyBizNoCheckResponse, ApiError, CompanyBizNoCheckRequest>({
+    mutationFn: checkCompanyBizNo,
+    onSuccess: ({ bizRegNo }, { name }) => {
+      showErrors({});
+      // 2단계 표시는 서버가 가려 준 번호를 쓴다.
+      setVerifiedCompany({ name, maskedBizRegNo: bizRegNo });
+      setStep('account');
+    },
+    onError: (error) => {
+      const outcome = mapBizNoCheckError(error);
+      setFieldErrors(outcome.fieldErrors);
+      setErrorMessage(outcome.errorMessage);
+    },
+  });
 
   const mutation = useMutation<CompanyAuthResponse, ApiError, CompanySignupRequest>({
     mutationFn: signupCompany,
@@ -78,12 +101,13 @@ export function BizSignupContainer() {
       showErrors(errors);
       return;
     }
+    // 요청 중 다시 누르거나 Enter로 보내도 한 번만 보낸다.
+    if (bizNoCheck.isPending) return;
     showErrors({});
-    setVerifiedCompany({
+    bizNoCheck.mutate({
       name: values.name.trim(),
-      maskedBizRegNo: maskBizRegNo(normalizeBizRegNo(values.bizRegNo)),
+      bizRegNo: normalizeBizRegNo(values.bizRegNo),
     });
-    setStep('account');
   }
 
   function handleSubmitAccount(values: BizAccountValues) {
@@ -119,7 +143,7 @@ export function BizSignupContainer() {
       verifiedCompany={verifiedCompany}
       fieldErrors={fieldErrors}
       errorMessage={errorMessage}
-      isSubmitting={mutation.isPending}
+      isSubmitting={bizNoCheck.isPending || mutation.isPending}
       onSubmitCompany={handleSubmitCompany}
       onSubmitAccount={handleSubmitAccount}
       onBack={handleBack}
