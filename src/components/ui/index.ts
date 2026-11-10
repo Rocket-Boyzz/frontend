@@ -28,6 +28,7 @@ export {
   type SelectTileOption,
 } from './SelectTileGroup';
 export { Skeleton, SkeletonGroup, type SkeletonGroupProps, type SkeletonProps } from './Skeleton';
+export { Spinner, type SpinnerProps, type SpinnerSize } from './Spinner';
 export { StepList, type StepListProps } from './StepList';
 export { TabChip, type TabChipProps } from './TabChip';
 export { tabChipClassName, type TabChipClassNameOptions, type TabChipTone } from './tabChipStyles';

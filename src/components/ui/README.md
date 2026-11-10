@@ -183,6 +183,20 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 </SkeletonGroup>
 ```
 
+## Spinner (Figma `642:137`)
+
+| props       | 설명                                                                  |
+| ----------- | --------------------------------------------------------------------- |
+| `size`      | `28`(기본, 인사이트 생성 중) 또는 `14`(Agent Row 진행 중)             |
+| `className` | 바깥 여백 같은 배치용 클래스                                          |
+
+장식이라 화면 읽기 프로그램에서 숨기므로 진행 상태는 옆 글자나 `role="status"` 영역으로 알립니다. 움직임 줄이기 설정이면 멈춥니다(`motion-reduce:animate-none`).
+
+```tsx
+<Spinner />
+<Spinner size={14} />
+```
+
 ## StepList (Figma `Step` 29:67) — 세로 단계 목록
 
 | props          | 설명                                                        |

@@ -14,6 +14,7 @@ import {
   SelectField,
   Skeleton,
   SkeletonGroup,
+  Spinner,
   TabChip,
   TextareaField,
   TextField,
@@ -199,6 +200,15 @@ function SkeletonSection() {
   );
 }
 
+function SpinnerSection() {
+  return (
+    <Section title="Spinner" figmaNode="642:137">
+      <Spinner />
+      <Spinner size={14} />
+    </Section>
+  );
+}
+
 function NoticeSection() {
   return (
     <Section title="Notice" figmaNode="29:82">
@@ -312,6 +322,7 @@ export function UiPreviewPage() {
         <CheckboxSection />
         <ModalSection />
         <SkeletonSection />
+        <SpinnerSection />
         <NoticeSection />
         <ToastSection />
         <IconSection />
