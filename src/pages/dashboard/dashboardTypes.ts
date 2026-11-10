@@ -152,8 +152,24 @@ export interface ProposedDashboardMetrics {
   trendIntervals?: { period: string; lower: Ratio; upper: Ratio }[];
   /** 연령대·성별 고객군의 전환율 윌슨 95% 구간(ROC-55). group으로 segments와 짝짓는다. */
   segmentIntervals?: { group: string; lower: Ratio; upper: Ratio }[];
-  /** 핵심 타깃 후보 고객군 group(예: "20대", "20대·여"). 소표본 고객군은 들어가지 않는다. */
+  /**
+   * 고객군 한 칸의 전체 대비 배수(ROC-244, backend ROC-212): 고객군 전환율 ÷ 상품 전체 전환율을 서버가 소수 둘째 자리로 반올림한 값.
+   * 연령대 → 성별 → 연령대×성별 순서의 17칸이고 group으로 segments와 짝짓는다. 고객군 조회자가 0명이거나 전체 전환율이 없거나 0이면 ratio가 null이다.
+   * 1을 넘을 수 있다. 화면은 아직 쓰지 않는다(값을 받아 두기만 한다).
+   */
+  segmentRatios?: { group: string; ratio: Ratio | null }[];
+  /**
+   * 핵심 타깃 후보 고객군 group(예: "20대", "20대·여"). 소표본 고객군은 들어가지 않는다.
+   * 서버(backend ROC-212)가 화면에 보이는 전환율(소수 셋째 자리) 높은 순으로 주고, 같으면 연령대 → 성별 → 연령대×성별 순서다.
+   * 화면은 이 순서를 그대로 쓰고 다시 정렬하지 않는다.
+   */
   keyTargetGroups?: string[];
+  /**
+   * 핵심 타깃 1·2위 차이(ROC-244, backend ROC-212). first·second는 keyTargetGroups와 같은 이름이고 diff는 1위 − 2위(0~1, 보이는 값끼리 뺀 값)다.
+   * code가 close면 차이가 1%p 미만(동률 포함), distinct면 그 이상이다. 후보가 2개 미만이면 서버가 null을 주고 이 키는 비어 있다.
+   * 대표 핵심 타깃은 first다.
+   */
+  keyTargetGap?: KeyTargetGap;
   /**
    * 서버 판정 카드(ROC-61, Figma 119:2356은 5장: 표본 충분도·카테고리 대비 반응·기간 추이·핵심 타깃·가격 검토 방향).
    * AI 인사이트 탭 위에 받은 순서대로 그린다. 판정과 근거 문장은 서버가 만들고 AI는 계산하지 않는다.
@@ -161,6 +177,17 @@ export interface ProposedDashboardMetrics {
    * 문구는 서버 임시 문구라 label·basis로 분기하지 않는다.
    */
   judgements?: ServerJudgement[];
+}
+
+/** 핵심 타깃 1·2위 차이 판정. close는 차이가 1%p 미만(동률 포함), distinct는 그 이상이다. */
+export type KeyTargetGapCode = 'close' | 'distinct';
+
+export interface KeyTargetGap {
+  first: string;
+  second: string;
+  /** 1위 전환율 − 2위 전환율(0~1) */
+  diff: Ratio;
+  code: KeyTargetGapCode;
 }
 
 /** 다른 기업 테스트 상품 평균(categoryBaseline.testProducts). 상품·기업 개수는 응답에 없다. */

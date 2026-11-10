@@ -1,6 +1,8 @@
 import type {
   Judgement,
   JudgementTone,
+  KeyTargetGap,
+  KeyTargetGapCode,
   ProposedDashboardMetrics,
   ServerJudgement,
   TestProductsBaseline,
@@ -169,6 +171,44 @@ function readKeyTargetGroups(value: unknown): string[] | undefined {
   return readList(value, (item) => (isNonEmptyString(item) ? item : null)) ?? undefined;
 }
 
+/*
+ * 고객군 비교값(ROC-244, backend ROC-212, backend ADR 2026-11-09-key-target-comparison).
+ * segmentRatios는 칸마다 {group, ratio}이고 값이 없는 칸은 칸을 남기고 ratio가 null이다(조회자 0명·전체 전환율 없음). 한 칸이라도 틀리면 배열 전체를 비운다.
+ * keyTargetGap은 후보가 2개 미만이면 null이다. 객체가 모양이 다르거나 code가 모르는 값이면 그 블록만 비운다
+ * (판정 코드를 추측해 close·distinct로 바꾸지 않는다). 화면은 keyTargetGap이 없으면 keyTargetGroups의 첫 후보를 쓴다.
+ */
+
+const KEY_TARGET_GAP_CODES: ReadonlySet<string> = new Set<KeyTargetGapCode>(['close', 'distinct']);
+
+function isKeyTargetGapCode(value: unknown): value is KeyTargetGapCode {
+  return typeof value === 'string' && KEY_TARGET_GAP_CODES.has(value);
+}
+
+function readSegmentRatios(value: unknown): ProposedDashboardMetrics['segmentRatios'] {
+  return (
+    readList(value, (item) => {
+      // 배수는 1을 넘을 수 있어 0~1로 제한하지 않는다(전환율과 같은 규칙). 서버가 이미 반올림한 값이라 다시 반올림하지 않는다.
+      if (!isRecord(item) || !isNonEmptyString(item.group) || !isNullableRate(item.ratio)) {
+        return null;
+      }
+      return { group: item.group, ratio: item.ratio };
+    }) ?? undefined
+  );
+}
+
+function readKeyTargetGap(value: unknown): KeyTargetGap | undefined {
+  if (
+    !isRecord(value) ||
+    !isNonEmptyString(value.first) ||
+    !isNonEmptyString(value.second) ||
+    !isUnitRatio(value.diff) ||
+    !isKeyTargetGapCode(value.code)
+  ) {
+    return undefined;
+  }
+  return { first: value.first, second: value.second, diff: value.diff, code: value.code };
+}
+
 function readServerJudgement(value: unknown): ServerJudgement | null {
   if (
     !isRecord(value) ||
@@ -258,7 +298,9 @@ export function readProposed(value: unknown): ProposedDashboardMetrics | undefin
     sample: readSample(value.sample),
     trendIntervals: readTrendIntervals(value.trendIntervals),
     segmentIntervals: readSegmentIntervals(value.segmentIntervals),
+    segmentRatios: readSegmentRatios(value.segmentRatios),
     keyTargetGroups: readKeyTargetGroups(value.keyTargetGroups),
+    keyTargetGap: readKeyTargetGap(value.keyTargetGap),
     judgements: readJudgements(value.judgements),
   };
   // 값이 없는 블록은 undefined 키가 아니라 아예 없는 키로 둔다(비교·직렬화가 키 유무를 구분한다).
