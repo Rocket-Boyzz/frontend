@@ -368,8 +368,11 @@ export function ProductCreatePage({
   const [introDraftResult, setIntroDraftResult] = useState<IntroDraftResult>();
   // 쓴 글이 있어 덮어써도 되는지 묻는 중인 초안.
   const [pendingIntroDraft, setPendingIntroDraft] = useState<IntroDraftResult>();
-  // 초안이 늦게 도착할 때 그 사이 쓴 글을 보려고 최신 상세 설명을 ref에 둔다. 이벤트 처리에서만 읽는다.
-  const latestDescriptionRef = useRef('');
+  // 초안은 버튼을 누른 뒤 한참 만에 도착한다. 그 사이 고친 값을 잃지 않으려고 최신 입력값을 ref에 둔다(이벤트·비동기 처리에서만 읽는다).
+  const latestValuesRef = useRef<ProductCreateValues>({
+    ...EMPTY_PRODUCT_CREATE_VALUES,
+    ...initialValues,
+  });
   const [hasSubmitAttempt, setHasSubmitAttempt] = useState(initialHasSubmitAttempt);
   const [imageSelectionError, setImageSelectionError] = useState<ImageSelectionError | null>(
     initialImageSelectionError ?? null,
@@ -392,8 +395,8 @@ export function ProductCreatePage({
   const focusOnEditRef = useRef<string | null>(null);
 
   useEffect(() => {
-    latestDescriptionRef.current = values.description;
-  }, [values.description]);
+    latestValuesRef.current = values;
+  }, [values]);
 
   useEffect(() => {
     if (step !== 'edit' || !focusOnEditRef.current) return;
@@ -471,9 +474,12 @@ export function ProductCreatePage({
       ? `${priceError} 가격 참고: ${priceStatsSummary(priceReference.stats)}`
       : priceError;
 
-  /** 입력값을 바꾸고 바뀐 전체 값을 알린다(탭 전환 자동 보관, ROC-41). 이벤트마다 지금 값에서 계산한다. */
-  function changeValues(patch: Partial<ProductCreateValues>) {
-    const next = { ...values, ...patch };
+  /**
+   * 입력값을 바꾸고 바뀐 전체 값을 알린다(탭 전환 자동 보관, ROC-41). 이벤트마다 지금 값에서 계산한다.
+   * 이벤트가 아니라 이전 렌더의 함수가 늦게 부르는 경우(설명 초안 도착)는 base에 최신 값(latestValuesRef)을 넘긴다.
+   */
+  function changeValues(patch: Partial<ProductCreateValues>, base: ProductCreateValues = values) {
+    const next = { ...base, ...patch };
     setValues(next);
     onValuesChange?.(next);
     clearServerFeedback(Object.keys(patch) as ProductCreateFieldName[]);
@@ -515,7 +521,8 @@ export function ProductCreatePage({
 
   /** 초안을 상세 설명 칸에 채운다. 채운 내용은 실시간 미리보기에도 바로 반영된다. */
   function applyIntroDraft(result: IntroDraftResult) {
-    changeValues({ description: result.description });
+    // 초안은 한참 뒤 도착하므로, 요청한 때의 값이 아니라 그 사이 고친 값을 기준으로 상세 설명만 바꾼다.
+    changeValues({ description: result.description }, latestValuesRef.current);
     setIntroDraftResult(result);
   }
 
@@ -541,7 +548,7 @@ export function ProductCreatePage({
       focusFirstProblemField(outcome.fieldErrors, [], false);
       return;
     }
-    if (latestDescriptionRef.current.trim()) setPendingIntroDraft(outcome.result);
+    if (latestValuesRef.current.description.trim()) setPendingIntroDraft(outcome.result);
     else applyIntroDraft(outcome.result);
   }
 

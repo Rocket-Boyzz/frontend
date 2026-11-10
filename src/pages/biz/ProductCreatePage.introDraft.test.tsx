@@ -290,6 +290,29 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
     expect(descriptionInput()).toHaveValue('기다리다 쓴 글');
   });
 
+  it('ROC-262: 초안을 기다리는 사이 다른 칸을 고쳐도 초안이 도착하면 고친 값이 유지되고 컨테이너에도 최신 값이 간다', async () => {
+    let finish: (job: IntroDraftJob) => void = () => {};
+    const api = apiWith();
+    vi.mocked(api.getJob).mockReturnValue(
+      new Promise<IntroDraftJob>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const onValuesChange = vi.fn();
+    renderPage(api, { onValuesChange });
+
+    clickDraftButton();
+    await screen.findByRole('button', { name: '초안 만드는 중…' });
+    fireEvent.change(screen.getByLabelText(/상품명/), { target: { value: '고친 상품명' } });
+    await act(async () => finish(completedJob()));
+
+    await waitFor(() => expect(descriptionInput()).toHaveValue(DRAFT));
+    expect(screen.getByLabelText(/상품명/)).toHaveValue('고친 상품명');
+    expect(onValuesChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: '고친 상품명', description: DRAFT }),
+    );
+  });
+
   it('검사에 걸리면 초안은 채우되 걸린 표현과 수정 경고를 보이고 검사 통과로 표시하지 않는다', async () => {
     renderPage(
       apiWith(
