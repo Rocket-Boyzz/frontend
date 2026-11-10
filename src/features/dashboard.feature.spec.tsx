@@ -1,6 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { cleanup, screen } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, test, vi } from 'vitest';
 import { MOCK_COMPANY_PRODUCTS } from '../pages/dashboard/dashboardMocks';
 import { metricsWireBody, serveDashboardMetrics } from '../test/dashboardMetricsApi';
 import { renderWithRoute, TEST_AUTH_STATES } from '../test/renderWithRoute';
@@ -21,6 +22,28 @@ function listedAtOf(kstDate: string): string {
   return new Date(start).toISOString().replace('.000Z', 'Z');
 }
 
+/**
+ * 오늘이 today(Asia/Seoul)인 가짜 서버. serveDashboardMetrics는 날짜를 목 기준일로 고정하므로 이어서 바꾼다(restore가 되돌린다).
+ * 고른 기간은 어느 것이든 상품 A의 전체 기간 목 지표에 그 기간을 range로 붙여 돌려준다.
+ */
+function serveDashboardAt(today: string) {
+  const server = serveDashboardMetrics(({ from, to, unit }) => {
+    const base = metricsWireBody(PRODUCT_A.id, ALL_PERIOD.from, ALL_PERIOD.to, unit);
+    if (!base) throw new Error('목 지표가 없습니다');
+    return { status: 200, data: { ...base, range: { ...base.range, from, to } } };
+  });
+  vi.setSystemTime(new Date(`${today}T03:00:00Z`));
+  return server;
+}
+
+/**
+ * 포커스 표시 확인. jsdom은 스타일을 계산하지 않아 :focus-visible 윤곽선이 실제로 그려지는지는 볼 수 없다.
+ * 대신 포커스된 요소가 Tailwind focus-visible 윤곽선 클래스(공통 FOCUS_RING)를 가졌는지 본다. 그려지는 모습은 E2E·탐색 테스트에서 확인한다.
+ */
+function hasFocusRing(element: Element): boolean {
+  return /(^|\s)focus-visible:outline-\d/.test(element.className);
+}
+
 // 시나리오가 모두 @todo면 describeFeature가 빈 묶음을 만들어 Vitest가 실패한다.
 // @todo가 빠진 시나리오가 하나라도 생기면 describeFeature를 실행하고, 이 파일에 구현하지 않았으면 red가 된다.
 if (feature.scenarii.every((scenario) => scenario.tags.has('todo'))) {
@@ -30,6 +53,7 @@ if (feature.scenarii.every((scenario) => scenario.tags.has('todo'))) {
     let listedAt = listedAtOf('2026-10-26');
     let uniqueViewers = 0;
     let server: ReturnType<typeof serveDashboardMetrics> | undefined;
+    let today = '';
 
     AfterEachScenario(() => {
       cleanup();
@@ -98,5 +122,112 @@ if (feature.scenarii.every((scenario) => scenario.tags.has('todo'))) {
         });
       },
     );
+    /** 기업 K로 상품 A의 대시보드를 열고 상품 요약이 보일 때까지 기다린다. */
+    async function openDashboard() {
+      server = serveDashboardAt(today);
+      renderWithRoute(DASHBOARD_PATH, TEST_AUTH_STATES.company);
+      await screen.findByRole('heading', { name: PRODUCT_A.name });
+      await screen.findByRole('combobox', { name: '기간' });
+    }
+
+    Scenario(
+      '대시보드의 조건 선택 칸과 추이 단위 버튼에는 읽을 수 있는 이름이 있다',
+      ({ Given, When, Then, And }) => {
+        Given('오늘이 {any}이고', (_, date: string) => {
+          today = date;
+        });
+
+        When('기업 {word}가 상품 {word}의 대시보드 화면을 열면', openDashboard);
+
+        Then(
+          '상품 선택 칸의 이름은 {string}, 기간 선택 칸의 이름은 {string}이고',
+          (_, productName: string, periodName: string) => {
+            expect(screen.getByRole('combobox', { name: productName })).toBeInTheDocument();
+            expect(screen.getByRole('combobox', { name: periodName })).toBeInTheDocument();
+          },
+        );
+
+        And(
+          '추이 단위 버튼 묶음의 이름은 {string}이고 그 안에 일별·주별 버튼이 있다',
+          (_, groupName: string) => {
+            const group = screen.getByRole('group', { name: groupName });
+            expect(within(group).getByRole('button', { name: '일별' })).toBeInTheDocument();
+            expect(within(group).getByRole('button', { name: '주별' })).toBeInTheDocument();
+          },
+        );
+      },
+    );
+
+    Scenario(
+      '키보드 Tab으로 상품·기간 선택과 추이 단위 버튼에 차례로 포커스가 간다',
+      ({ Given, And, When, Then }) => {
+        const user = userEvent.setup();
+        const focused: Element[] = [];
+
+        Given('오늘이 {any}이고', (_, date: string) => {
+          today = date;
+        });
+
+        And('기업 {word}가 상품 {word}의 대시보드 화면을 보고 있고', openDashboard);
+
+        And('포커스가 상품 선택 칸에 있고', () => {
+          screen.getByRole('combobox', { name: '상품' }).focus();
+          expect(screen.getByRole('combobox', { name: '상품' })).toHaveFocus();
+        });
+
+        // user-event의 tab()은 DOM 순서의 탭 가능한 요소(비활성·tabindex -1 제외)로 실제 Tab 키처럼 포커스를 옮긴다.
+        When('Tab 키를 {int}번 누르면', async (_, count: number) => {
+          for (let press = 0; press < count; press += 1) {
+            await user.tab();
+            if (document.activeElement) focused.push(document.activeElement);
+          }
+        });
+
+        Then('포커스는 기간 선택 칸, 일별 버튼, 주별 버튼 순서로 옮겨 가고', () => {
+          expect(focused).toEqual([
+            screen.getByRole('combobox', { name: '기간' }),
+            screen.getByRole('button', { name: '일별' }),
+            screen.getByRole('button', { name: '주별' }),
+          ]);
+        });
+
+        And('포커스가 간 요소마다 포커스 표시가 보인다', () => {
+          for (const element of focused) expect(hasFocusRing(element)).toBe(true);
+        });
+      },
+    );
+
+    Scenario('키보드로 추이 단위 버튼을 누를 수 있다', ({ Given, And, When, Then }) => {
+      const user = userEvent.setup();
+
+      Given('오늘이 {any}이고', (_, date: string) => {
+        today = date;
+      });
+
+      And('기업 {word}가 상품 {word}의 대시보드 화면을 보고 있고', openDashboard);
+
+      And('포커스가 주별 버튼에 있고', () => {
+        screen.getByRole('button', { name: '주별' }).focus();
+        expect(screen.getByRole('button', { name: '주별' })).toHaveFocus();
+      });
+
+      // Enter를 누르면 브라우저는 포커스된 버튼에 click을 일으킨다. user-event가 그 변환까지 한다.
+      When('Enter 키를 누르면', async () => {
+        await user.keyboard('{Enter}');
+      });
+
+      Then('주별 버튼이 눌린 상태가 되고 주별 추이가 보인다', async () => {
+        expect(screen.getByRole('button', { name: '주별' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        expect(screen.getByRole('button', { name: '일별' })).toHaveAttribute(
+          'aria-pressed',
+          'false',
+        );
+        const table = await screen.findByRole('table', { name: '기간별 추이 수치' });
+        expect(within(table).getByRole('columnheader', { name: '주' })).toBeInTheDocument();
+      });
+    });
   });
 }

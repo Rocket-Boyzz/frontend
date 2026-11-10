@@ -101,14 +101,14 @@ Feature: 대시보드 지표
 
   # 기준: 입력·버튼·차트에 레이블, 키보드 포커스, 차트 수치를 텍스트로도 제공(NFR-012)
   # 메모: 상품·기간 레이블은 1280px 미만에서 눈에는 숨기지만 이름으로는 읽힌다(frontend SelectField labelHiddenBelow)
-  @TC-DASH-016 @P2 @NFR-012 @FE @todo
+  @TC-DASH-016 @P2 @NFR-012 @FE
   Scenario: 대시보드의 조건 선택 칸과 추이 단위 버튼에는 읽을 수 있는 이름이 있다
     Given 오늘이 2026-11-08이고
     When 기업 K가 상품 A의 대시보드 화면을 열면
     Then 상품 선택 칸의 이름은 "상품", 기간 선택 칸의 이름은 "기간"이고
     And 추이 단위 버튼 묶음의 이름은 "추이 단위"이고 그 안에 일별·주별 버튼이 있다
 
-  @TC-DASH-016 @P2 @NFR-012 @FE @E2E @todo
+  @TC-DASH-016 @P2 @NFR-012 @FE @E2E
   Scenario: 키보드 Tab으로 상품·기간 선택과 추이 단위 버튼에 차례로 포커스가 간다
     Given 오늘이 2026-11-08이고
     And 기업 K가 상품 A의 대시보드 화면을 보고 있고
@@ -117,7 +117,7 @@ Feature: 대시보드 지표
     Then 포커스는 기간 선택 칸, 일별 버튼, 주별 버튼 순서로 옮겨 가고
     And 포커스가 간 요소마다 포커스 표시가 보인다
 
-  @TC-DASH-016 @P2 @NFR-012 @FE @E2E @todo
+  @TC-DASH-016 @P2 @NFR-012 @FE @E2E
   Scenario: 키보드로 추이 단위 버튼을 누를 수 있다
     Given 오늘이 2026-11-08이고
     And 기업 K가 상품 A의 대시보드 화면을 보고 있고
