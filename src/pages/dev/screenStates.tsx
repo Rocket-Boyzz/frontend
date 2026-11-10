@@ -96,6 +96,7 @@ import {
   MOCK_IDEA_ANALYSIS_TEMPLATE,
   mockAgentStatuses,
 } from '../biz/ideaAnalysisMocks';
+import { createMockIntroDraftApi } from '../biz/introDraftMocks';
 import {
   agentStatusesForError,
   agentStatusesForRunning,
@@ -1427,6 +1428,62 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizCreateScreen({
         ...BIZ_CREATE_FILLED_PRICE,
         priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+      }),
+  },
+  {
+    id: 'biz-create-draft-running',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 만드는 중(상세 설명을 비우고 "설명 초안 만들기"를 누르면 계속 진행 중. 상단 안내는 193:3640 참고)',
+    figmaNodes: ['193:3640'],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('running'),
+      }),
+  },
+  {
+    id: 'biz-create-draft-completed',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 완료(상세 설명을 비우고 "설명 초안 만들기"를 누르면 초안이 채워지고 검사 통과. 입력 칸은 50:347 참고)',
+    figmaNodes: ['50:347'],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('completed'),
+      }),
+  },
+  {
+    id: 'biz-create-draft-warnings',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 완료 · 금지어 검사 미통과·확인할 숫자(상세 설명을 비우고 버튼을 누른다, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('completed-with-warnings'),
+      }),
+  },
+  {
+    id: 'biz-create-draft-failed',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 실패(상세 설명을 비우고 "설명 초안 만들기"를 누르면 실패 안내와 다시 시도. 50:736 참고)',
+    figmaNodes: ['50:736'],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('failed'),
       }),
   },
   {
