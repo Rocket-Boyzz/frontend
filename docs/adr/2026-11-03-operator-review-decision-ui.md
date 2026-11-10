@@ -22,7 +22,7 @@ SCR-026의 가격 참고는 `/categories/*/price-stats`가 기업 전용이라 �
   - 상태별 건수: 불러오는 중·실패 시 건수 카드를 숨긴다(목록이 심사 기준이고, ROC-176의 "준비 안 되면 카드 숨김" 합의와 같다).
   - 분류 경로(`GET /categories`): 불러오는 중·실패 시 빈칸으로 둔다. Figma에 없는 대체 값은 넣지 않는다.
   - '요청 더 보기': 실패하면 목록 화면의 기존 Toast로 "요청을 더 불러오지 못했어요. 다시 눌러 주세요."를 띄우고 버튼은 다시 누를 수 있게 둔다(Figma 없음, 기존 Toast 재사용). 이 안내는 ✓ 아이콘 없이 보이고, 알림 자리는 하나라 승인·반려 알림이 떠 있으면 더 늦게 생긴 실패 안내가 대신 보인다. 닫으면 가려진 알림은 다시 띄우지 않는다.
-- 가격 참고: 연동을 보류하고 테스트 가격만 보인다. 가격 참고 상태 화면은 화면 상태 미리보기에만 남긴다.
+- 가격 참고: 연동을 보류하고 테스트 가격만 보인다. 가격 참고 상태 화면은 화면 상태 미리보기에만 남긴다. → 2026-11-10 결정으로 대체: [운영자 심사 상세 가격만 표시](2026-11-10-operator-review-price-only.md)
 
 ## 고려한 대안
 
@@ -36,9 +36,9 @@ SCR-026의 가격 참고는 `/categories/*/price-stats`가 기업 전용이라 �
 
 - 바뀌는 것: `src/api/productReviews.ts`, `src/api/categories.ts`, `src/pages/admin/ReviewDetailContainer.tsx`, `src/pages/admin/ReviewDetailPage.tsx`, `src/pages/admin/ReviewListContainer.tsx`, `src/pages/admin/ReviewListPage.tsx`
 - 수정해야 할 문서: 백엔드 API 명세서 §7에 반려 사유 규칙(trim·500자·`INVALID_INPUT`)·`/counts`·상세 응답 모양 반영(backend 담당)
-- 후속 작업: 운영자 가격 참고 연동(백엔드 권한 결정 뒤), QA에 승인·반려·사유 비어 있음·이미 처리됨(409) 시나리오 추가 요청
+- 후속 작업: 운영자 가격 참고 연동(백엔드 권한 결정 뒤, → 2026-11-10 결정으로 대체: [운영자 심사 상세 가격만 표시](2026-11-10-operator-review-price-only.md)), QA에 승인·반려·사유 비어 있음·이미 처리됨(409) 시나리오 추가 요청
 
 ## 확인 필요
 
-- 운영자에게 `/categories/*/price-stats` 권한을 열지(backend)
-- 100g(ml)당 중앙값과 테스트 가격을 비교하는 표기(`price × 100 / totalAmount` 환산 여부, `totalAmount`가 null인 수정본 처리)와 Figma 143:221 문구 수정. 기업 화면 가격 참고(ROC-44·ROC-179)에도 같은 문제가 있다.
+- 운영자에게 `/categories/*/price-stats` 권한을 열지(backend) → 2026-11-10 결정으로 대체: [운영자 심사 상세 가격만 표시](2026-11-10-operator-review-price-only.md)
+- 100g(ml)당 중앙값과 테스트 가격을 비교하는 표기(`price × 100 / totalAmount` 환산 여부, `totalAmount`가 null인 수정본 처리)와 Figma 143:221 문구 수정. 기업 화면 가격 참고(ROC-44·ROC-179)에도 같은 문제가 있다. → 운영자 화면은 2026-11-10 결정으로 대체: [운영자 심사 상세 가격만 표시](2026-11-10-operator-review-price-only.md)(기업 화면 가격 참고는 이 결정 범위 밖)
