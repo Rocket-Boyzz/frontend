@@ -148,6 +148,7 @@ const MAX_TARGET_BARS = 4;
  * 핵심 타깃 고객군은 서버 keyTargetGroups 순서(전환율 높은 순) 그대로 두고 다시 정렬하지 않는다(ROC-244).
  * 전체는 전환율이 전체보다 낮은 첫 후보 앞에 끼운다. 값이 같으면 후보 뒤에 온다.
  * 다른 테스트 상품·기존 평균 막대는 두지 않는다(ROC-214). 핵심 타깃이 없으면 그리지 않는다.
+ * 핵심 타깃 후보와 전체만 그린다. Figma의 비후보 막대(20대 남성)는 예시 값이라 그리지 않는다(2026-11-10 사용자 결정, ROC-244).
  */
 export function targetBars(metrics: ProductMetrics): RateBar[] {
   const { conversionRate } = metrics;
