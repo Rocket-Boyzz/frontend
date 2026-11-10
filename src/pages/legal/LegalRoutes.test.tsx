@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStaticAuthSource } from '../../auth/staticAuthSource';
 import type { AuthState } from '../../auth/types';
 import {
@@ -56,5 +56,41 @@ describe('/privacy·/terms 공개 라우트(ROC-254)', () => {
       screen.getByRole('heading', { level: 1, name: '개인정보 처리방침' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId(LOCATION_TEST_ID)).toHaveTextContent(/^\/privacy$/);
+  });
+  describe('문서를 바꾸면 상태를 처음부터 시작한다', () => {
+    beforeEach(() => {
+      // jsdom은 요소의 scrollTo를 구현하지 않는다.
+      Element.prototype.scrollTo = vi.fn() as unknown as Element['scrollTo'];
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('ROC-254: 약관 맨 아래(부칙)까지 내린 뒤 개인정보 처리방침 탭을 누르면 스크롤·목차 현재 항목이 처음으로 돌아온다', async () => {
+      const user = userEvent.setup();
+      renderWithRouteSource('/terms', createStaticAuthSource(TEST_AUTH_STATES.anonymous));
+      const termsToc = within(screen.getByRole('navigation', { name: '목차' }));
+      await user.click(termsToc.getByRole('link', { name: '부칙' }));
+      screen.getByRole('region', { name: '이용약관 본문' }).scrollTop = 1216;
+
+      await user.click(
+        within(screen.getByRole('navigation', { name: '약관 종류' })).getByRole('link', {
+          name: '개인정보 처리방침',
+        }),
+      );
+
+      const box = screen.getByRole('region', { name: '개인정보 처리방침 본문' });
+      expect(box.scrollTop).toBe(0);
+      const toc = within(screen.getByRole('navigation', { name: '목차' }));
+      expect(toc.getByRole('link', { name: '1. 개인정보의 처리 목적' })).toHaveAttribute(
+        'aria-current',
+        'location',
+      );
+      expect(
+        toc.getAllByRole('link').filter((link) => link.hasAttribute('aria-current')),
+      ).toHaveLength(1);
+      expect(document.getElementById('terms-addendum')).toBeNull();
+    });
   });
 });
