@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { aiJobPath, isAiJobStatus, readAiJobError, toAiJobError, withTraceId } from './aiJobs';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  AI_JOB_POLL_TIMEOUT_MS,
+  aiJobPath,
+  isAiJobStatus,
+  isPollDeadlineReached,
+  readAiJobError,
+  startPollDeadline,
+  toAiJobError,
+  withTraceId,
+} from './aiJobs';
 import { ApiError, RETRY_LATER_MESSAGE } from './apiError';
 
 describe('ROC-262 AI 작업 공통 규칙', () => {
@@ -46,5 +55,19 @@ describe('ROC-262 AI 작업 공통 규칙', () => {
 
     expect(toAiJobError(apiError).message).toBe(RETRY_LATER_MESSAGE);
     expect(toAiJobError(apiError, new Set(['AI_UNAVAILABLE'])).message).toBe('AI 연결 실패');
+  });
+
+  it('ROC-262: 폴링 상한은 5분이고, 마감 시각이 되면 상한에 닿은 것으로 본다', () => {
+    vi.useFakeTimers();
+    try {
+      expect(AI_JOB_POLL_TIMEOUT_MS).toBe(5 * 60 * 1000);
+      const deadline = startPollDeadline();
+      vi.advanceTimersByTime(AI_JOB_POLL_TIMEOUT_MS - 1);
+      expect(isPollDeadlineReached(deadline)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(isPollDeadlineReached(deadline)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

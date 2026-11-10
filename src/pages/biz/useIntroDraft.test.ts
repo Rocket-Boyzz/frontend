@@ -2,8 +2,13 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
 import type { IntroDraftJob, IntroDraftRequest } from './introDraftTypes';
-import { AI_JOB_POLL_INTERVAL_MS } from '../../api/aiJobs';
-import { type IntroDraftApi, type IntroDraftOutcome, useIntroDraft } from './useIntroDraft';
+import { AI_JOB_POLL_INTERVAL_MS, AI_JOB_POLL_TIMEOUT_MS } from '../../api/aiJobs';
+import {
+  INTRO_DRAFT_POLL_TIMEOUT_CODE,
+  type IntroDraftApi,
+  type IntroDraftOutcome,
+  useIntroDraft,
+} from './useIntroDraft';
 
 const REQUEST: IntroDraftRequest = {
   name: '버터풍미 오징어채',
@@ -309,6 +314,66 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
       error: { code, message: shown },
     });
     expect(api.getJob).not.toHaveBeenCalled();
+  });
+
+  it('ROC-262: 접수한 뒤 5분 안에 끝나지 않으면 조회를 멈추고 마지막 실행 ID와 함께 실패로 둔다', async () => {
+    const getJob = vi
+      .fn<IntroDraftApi['getJob']>()
+      .mockResolvedValue(job({ status: 'RUNNING', traceId: 'run-slow' }));
+    const api: IntroDraftApi = { submit: vi.fn().mockResolvedValue(ACCEPTED), getJob };
+    const { result } = renderHook(() => useIntroDraft(api));
+    let outcome: IntroDraftOutcome | null | undefined;
+
+    act(() => {
+      void result.current.start(REQUEST).then((value) => (outcome = value));
+    });
+    await flush();
+    // 상한 직전까지는 계속 조회하고 진행 중이다.
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_TIMEOUT_MS - AI_JOB_POLL_INTERVAL_MS));
+    expect(result.current.state).toEqual({ status: 'running' });
+    const callsBeforeTimeout = getJob.mock.calls.length;
+    expect(callsBeforeTimeout).toBeGreaterThan(1);
+
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
+
+    expect(result.current.state).toEqual({
+      status: 'failed',
+      error: {
+        code: INTRO_DRAFT_POLL_TIMEOUT_CODE,
+        message: '초안을 만드는 데 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.',
+        details: { traceId: 'run-slow' },
+      },
+    });
+    expect(outcome).toMatchObject({ status: 'failed' });
+    // 더 이상 조회하지 않고, 다시 시도(새 접수)할 수 있다.
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 5));
+    expect(getJob.mock.calls.length).toBe(callsBeforeTimeout);
+    act(() => {
+      void result.current.start(REQUEST);
+    });
+    expect(result.current.state).toEqual({ status: 'running' });
+    expect(api.submit).toHaveBeenCalledTimes(2);
+  });
+
+  it('ROC-262: 상한 안(5분 직전)에 완료하면 초안을 받는다', async () => {
+    const getJob = vi
+      .fn<IntroDraftApi['getJob']>()
+      .mockResolvedValue(job({ status: 'RUNNING' }))
+      .mockResolvedValueOnce(job({ status: 'RUNNING' }));
+    const api: IntroDraftApi = { submit: vi.fn().mockResolvedValue(ACCEPTED), getJob };
+    const { result } = renderHook(() => useIntroDraft(api));
+
+    act(() => {
+      void result.current.start(REQUEST);
+    });
+    await flush();
+    await act(() =>
+      vi.advanceTimersByTimeAsync(AI_JOB_POLL_TIMEOUT_MS - 3 * AI_JOB_POLL_INTERVAL_MS),
+    );
+    getJob.mockResolvedValue(job({ status: 'COMPLETED', result: RESULT }));
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
+
+    expect(result.current.state.status).toBe('completed');
   });
 
   it('reset하면 진행 중이던 작업의 늦은 응답을 무시하고 처음 상태로 돌아간다', async () => {

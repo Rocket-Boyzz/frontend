@@ -12,6 +12,22 @@ export const AI_JOBS_PATH = '/ai-jobs';
 /** 작업 조회 간격(제안값, CLAUDE.md·api-convention). */
 export const AI_JOB_POLL_INTERVAL_MS = 2000;
 
+/**
+ * 폴링 상한(사용자 결정 2026-11-09, 인사이트·설명 초안). 접수 뒤 이 시간 안에 끝나지 않으면 조회를 멈추고 실패로 보인다.
+ * 서버 쪽 보관 기간·AI 작업 시간 상한과 별개로 화면이 기다리는 한계다. 1차 분석에는 적용하지 않는다.
+ */
+export const AI_JOB_POLL_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** 지금부터 폴링 상한까지의 마감 시각(ms). 접수를 받은 직후에 구한다. */
+export function startPollDeadline(): number {
+  return Date.now() + AI_JOB_POLL_TIMEOUT_MS;
+}
+
+/** 폴링 마감 시각이 지났는지. */
+export function isPollDeadlineReached(deadline: number): boolean {
+  return Date.now() >= deadline;
+}
+
 /** 작업 조회 경로. */
 export function aiJobPath(jobId: string): string {
   return `${AI_JOBS_PATH}/${encodeURIComponent(jobId)}`;

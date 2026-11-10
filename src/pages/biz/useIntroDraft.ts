@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AI_JOB_POLL_INTERVAL_MS,
+  isPollDeadlineReached,
+  startPollDeadline,
   toAiJobError,
   UNKNOWN_JOB_ERROR,
   withTraceId,
@@ -47,6 +49,11 @@ const SERVER_MESSAGE_CODES: ReadonlySet<string> = new Set([
   'AI_TIMEOUT',
 ]);
 
+/** 폴링 상한(5분, api/aiJobs.ts)에 걸렸을 때의 클라이언트 전용 오류 코드. 서버 코드가 아니다. */
+export const INTRO_DRAFT_POLL_TIMEOUT_CODE = 'INTRO_DRAFT_POLL_TIMEOUT';
+const INTRO_DRAFT_POLL_TIMEOUT_MESSAGE =
+  '초안을 만드는 데 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.';
+
 const RUNNING: IntroDraftState = { status: 'running' };
 const IDLE: IntroDraftState = { status: 'idle' };
 
@@ -56,6 +63,7 @@ const IDLE: IntroDraftState = { status: 'idle' };
  * - 조회 오류는 기존 재시도 규칙(queryRetry)을 따른다: 연결 끊김·5xx는 연속 MAX_QUERY_RETRIES번까지 2초 뒤 다시 조회하고,
  *   404 JOB_NOT_FOUND·403 FORBIDDEN_COMPANY 같은 4xx와 응답 모양 오류는 바로 실패다. 성공하면 연속 실패 횟수를 비운다.
  * - 접수 응답이 이미 끝난 상태(FAILED 등)여도 error는 조회로 받으므로, 이때는 2초를 기다리지 않고 바로 한 번 조회한다.
+ * - 접수한 뒤 AI_JOB_POLL_TIMEOUT_MS(5분, 사용자 결정, 인사이트와 같은 상한) 안에 끝나지 않으면 조회를 멈추고 실패로 둔다. 다시 시도할 수 있다.
  * - 접수는 자동으로 다시 보내지 않는다. 진행 중 start는 무시한다(null). 화면을 떠나거나 다시 시작하면 이전 작업의 늦은 응답은 무시한다.
  * - 초안은 서버에 저장하지 않으므로(ADR-007) 새로고침 뒤 이어 조회하지 않는다.
  */
@@ -122,6 +130,9 @@ export function useIntroDraft(api: IntroDraftApi) {
           return fail(toAiJobError(error, SERVER_MESSAGE_CODES));
         }
 
+        const deadline = startPollDeadline();
+        // 상한에 걸리면 마지막으로 받은 실행 ID를 남긴다.
+        let lastTraceId: string | undefined;
         let isFirstPoll = accepted.status === 'COMPLETED' || accepted.status === 'FAILED';
         let consecutiveFailures = 0;
         for (;;) {
@@ -129,6 +140,13 @@ export function useIntroDraft(api: IntroDraftApi) {
           if (!isFirstPoll) await waitForNextPoll();
           isFirstPoll = false;
           if (isStale()) return null;
+          if (isPollDeadlineReached(deadline)) {
+            return fail({
+              code: INTRO_DRAFT_POLL_TIMEOUT_CODE,
+              message: INTRO_DRAFT_POLL_TIMEOUT_MESSAGE,
+              ...(lastTraceId && { details: { traceId: lastTraceId } }),
+            });
+          }
 
           let job: IntroDraftJob;
           try {
@@ -144,6 +162,7 @@ export function useIntroDraft(api: IntroDraftApi) {
           }
           if (isStale()) return null;
           consecutiveFailures = 0;
+          if (job.traceId) lastTraceId = job.traceId;
 
           if (job.status === 'COMPLETED' && job.result) {
             const result: IntroDraftResult = {
