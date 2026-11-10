@@ -85,7 +85,7 @@ export function formatRatioNumber(ratio: number): string {
   return ratio.toFixed(2);
 }
 
-/** 0.094 → "+9.4%" */
+/** 0.083 → "+8.3%" */
 export function formatSignedPercent(rate: Ratio): string {
   const permille = toPermille(rate);
   return signed(permille, `${permilleText(permille)}%`);
@@ -95,12 +95,12 @@ export function formatCount(count: number, unit = '명'): string {
   return `${NUMBER.format(count)}${unit}`;
 }
 
-/** 가격 범위 "3,900 ~ 5,200원"(25~75% 구간 등) */
+/** 가격 범위 "760 ~ 1,010원"(25~75% 구간 등) */
 export function formatPriceRange(low: number, high: number): string {
   return `${NUMBER.format(low)} ~ ${formatPrice(high)}`;
 }
 
-/** 모바일 가격 범위 "3,900~5,200"(Figma 123:2442) */
+/** 모바일 가격 범위 "760~1,010"(Figma 123:2442) */
 export function formatPriceRangeShort(low: number, high: number): string {
   return `${NUMBER.format(low)}~${NUMBER.format(high)}`;
 }

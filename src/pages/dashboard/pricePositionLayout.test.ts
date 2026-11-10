@@ -10,7 +10,7 @@ import {
 } from './pricePositionLayout';
 
 /*
- * ROC-200 테스트 가격 위치 좌표. 기준 값은 Figma 117:2189(25% 3,900 · 중앙값 4,480 · 75% 5,200 · 테스트 4,900, 그림 너비 526).
+ * ROC-200 테스트 가격 위치 좌표. 기준 값은 Figma 117:2189(25% 760 · 중앙값 870 · 75% 1,010 · 테스트 942, 그림 너비 526).
  * TC 시나리오 없음: ROC-200 — 25~75% 띠 위 테스트 가격·중앙값 위치와 띠 밖 처리
  */
 
@@ -25,9 +25,9 @@ describe('ROC-200 rangeFraction·plotLeft', () => {
     expect(pxOf(RANGE_WIDTH_PERCENT)).toBeCloseTo(408, 1);
   });
 
-  it('중앙값 4,480은 세로선 왼쪽 끝 242.03px, 테스트 4,900은 점 가운데 373.85px에 놓인다', () => {
-    expect(pxOf(plotLeft(rangeFraction(4480, 3900, 5200)))).toBeCloseTo(242.03, 1);
-    expect(pxOf(plotLeft(rangeFraction(4900, 3900, 5200)))).toBeCloseTo(373.85, 1);
+  it('중앙값 870은 세로선 왼쪽 끝 239.52px(Figma 239), 테스트 942는 점 가운데 357.02px(Figma 350 + 7)에 놓인다', () => {
+    expect(pxOf(plotLeft(rangeFraction(870, 760, 1010)))).toBeCloseTo(239.52, 1);
+    expect(pxOf(plotLeft(rangeFraction(942, 760, 1010)))).toBeCloseTo(357.02, 1);
   });
 
   it('25% 값은 0, 75% 값은 1이다', () => {

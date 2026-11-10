@@ -1,9 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
-import { MOCK_COMPANY_PRODUCTS, MOCK_DASHBOARD_PERIODS } from '../dashboard/dashboardMocks';
+import {
+  MOCK_COMPANY_PRODUCTS,
+  MOCK_DASHBOARD_PERIODS,
+  mockProductMetrics,
+} from '../dashboard/dashboardMocks';
 import { ADR_061_NORMAL_RESULT, ADR_061_SMALL_SAMPLE_RESULT } from './insightExamples';
-import { MOCK_INSIGHT_RESULT, mockInsightMetrics } from './insightMocks';
+import { MOCK_INSIGHT_RESULT } from './insightMocks';
 import { InsightReportPanel, type InsightReportPanelProps } from './InsightReportPanel';
 import type { InsightPanelState, InsightResult } from './insightTypes';
 
@@ -12,7 +16,7 @@ import type { InsightPanelState, InsightResult } from './insightTypes';
  */
 
 const REPORT_META: InsightReportPanelProps['reportMeta'] = { uniqueViewers: 300, price: 4900 };
-const METRICS = mockInsightMetrics(MOCK_COMPANY_PRODUCTS[0].id, MOCK_DASHBOARD_PERIODS[0], 'week')!;
+const METRICS = mockProductMetrics(MOCK_COMPANY_PRODUCTS[0].id, MOCK_DASHBOARD_PERIODS[0], 'week')!;
 const FALLBACK = '이 항목을 불러오지 못했어요.';
 
 function renderResult(
