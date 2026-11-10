@@ -1166,6 +1166,32 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     ),
   },
   {
+    id: 'biz-signup-checking',
+    screenId: 'SCR-015',
+    title: '기업 회원가입 · 1단계 번호 확인 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <BizSignupPage
+        step="company"
+        companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
+        isSubmitting
+      />
+    ),
+  },
+  {
+    id: 'biz-signup-check-failed',
+    screenId: 'SCR-015',
+    title: '기업 회원가입 · 1단계 번호 확인 통신 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <BizSignupPage
+        step="company"
+        companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
+        errorMessage="잠시 후 다시 시도해 주세요."
+      />
+    ),
+  },
+  {
     id: 'biz-signup-account',
     screenId: 'SCR-015',
     title: '기업 회원가입 · 2단계 로그인 계정',
