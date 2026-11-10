@@ -95,14 +95,14 @@ export function BizSignupContainer() {
   }
 
   function handleSubmitCompany(values: BizCompanyValues) {
+    // 요청 중 다시 누르거나 Enter로 보내도 한 번만 보낸다. 입력값(companyInput)도 서버가 확인한 값 그대로 둔다.
+    if (bizNoCheck.isPending) return;
     setCompanyInput(values);
     const errors = validateCompanyValues(values);
     if (hasFieldErrors(errors)) {
       showErrors(errors);
       return;
     }
-    // 요청 중 다시 누르거나 Enter로 보내도 한 번만 보낸다.
-    if (bizNoCheck.isPending) return;
     showErrors({});
     bizNoCheck.mutate({
       name: values.name.trim(),

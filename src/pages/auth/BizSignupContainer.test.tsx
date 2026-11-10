@@ -161,6 +161,37 @@ describe('기업 회원가입(SCR-015) 연동 (ROC-27)', () => {
     expect(server?.calls).toHaveLength(1);
   });
 
+  it('ROC-245: 확인 요청 중 번호를 고쳐 Enter를 눌러도 가입 요청에는 서버가 확인한 번호가 실린다', async () => {
+    replyWith(
+      {
+        status: 201,
+        data: { accessToken: 'access-c', tokenType: 'Bearer', company: COMPANY },
+      },
+      { ...BIZNO_CHECK_OK, delayMs: 20 },
+    );
+    renderWithRouteSource(SIGNUP_PATH, sessionAuthSource);
+    submitCompany('가온식품', '123-45-67890');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: COMPANY_STEP_SUBMIT_LABEL })).toBeDisabled(),
+    );
+
+    // 요청이 끝나기 전에 입력칸을 고치고 Enter(submit)를 누른다. 무시되어야 하고 확인한 값이 바뀌면 안 된다.
+    typeInto('회사명', '다른회사');
+    typeInto('사업자등록번호', '987-65-43210');
+    fireEvent.submit(
+      screen
+        .getByRole('button', { name: COMPANY_STEP_SUBMIT_LABEL })
+        .closest('form') as HTMLFormElement,
+    );
+    await screen.findByRole('heading', { level: 1, name: ACCOUNT_HEADING });
+    submitAccount();
+
+    await screen.findByRole('heading', { level: 1, name: '가입이 끝났어요' });
+    expect(server?.calls.map((call) => call.url)).toEqual([BIZNO_CHECK_PATH, '/companies']);
+    expect(server?.calls[0].body).toMatchObject({ name: '가온식품', bizRegNo: '1234567890' });
+    expect(server?.calls[1].body).toMatchObject({ name: '가온식품', bizRegNo: '1234567890' });
+  });
+
   it('ROC-245: 오류 뒤 번호를 고쳐 다시 확인하면 오류 안내가 사라지고 2단계로 간다', async () => {
     let attempts = 0;
     server = mockApi((call: MockApiCall) => {
