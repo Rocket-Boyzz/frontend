@@ -54,11 +54,23 @@ function formatBannerIndex(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+/**
+ * 배너(자리표시 포함)를 감싸는 자리. 모바일(1280 미만)은 본문 상자(CONSUMER_CONTAINER_CLASS)처럼 좌우 16px 안쪽에서
+ * 배너가 최대 1152로 가운데에 놓이고(배너의 mx-auto·max-w-288), 데스크톱은 좌우 여백 없이 전체 너비를 쓴다.
+ */
+const BANNER_SLOT_CLASS = 'mb-5 px-4 xl:mb-10 xl:px-0';
+
+/** 데스크톱 배너 양쪽 화살표(96:62·96:65). 모바일에는 없다(102:967). */
 const ARROW_BUTTON_CLASS = cx(
-  'flex size-10 items-center justify-center rounded-full border border-line bg-surface text-fg hover:bg-sunk',
+  'flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg hover:bg-sunk max-xl:hidden',
   FOCUS_RING,
 );
 
+/**
+ * 홈 상단 배너(데스크톱 96:52, 모바일 102:967).
+ * 데스크톱은 화면 전체 너비·높이 360 고정에 가로로 [이전][문구 1152][다음]을 놓고, 문구 블록은 가운데에 둬 아래 섹션과 같은 내용 열(1152)에 맞춘다.
+ * 순서 표시는 배너 아래에서 24px 띄워 가운데에 겹친다. 모바일은 기존 모양 그대로다.
+ */
 function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
   const [index, setIndex] = useState(0);
   const current = banners[index % banners.length];
@@ -70,62 +82,70 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
   }
 
   return (
-    <section
-      aria-roledescription="carousel"
-      aria-label="오늘의 장보기"
-      className="flex flex-col gap-2 rounded-md bg-navy-tint p-5 xl:flex-row xl:items-center xl:gap-6 xl:px-12 xl:py-10"
-    >
-      <div className="flex min-w-0 flex-1 flex-col gap-2 xl:gap-3">
-        <p className="text-caption text-sub xl:hidden">{current.kicker}</p>
-        <p className="hidden self-start rounded-full bg-sunk2 px-2 py-0.5 text-badge text-sub xl:block">
-          {current.kicker}
-        </p>
-        <p className="text-h2 whitespace-pre-line text-fg xl:text-h1">{current.title}</p>
-        <p className="hidden text-body-lg text-fg2 xl:block">{current.description}</p>
-        <div className="flex items-center justify-between">
-          <Link
-            to={current.to}
-            className={buttonClassName({ variant: 'primary', size: 'sm', className: 'xl:hidden' })}
-          >
-            {current.mobileActionLabel}
-          </Link>
-          <Link
-            to={current.to}
-            className={buttonClassName({ variant: 'primary', className: 'max-xl:hidden' })}
-          >
-            {current.actionLabel}
-          </Link>
-          <p aria-live="polite" className="text-body-sm-strong text-fg2 xl:hidden">
-            {counter}
-          </p>
-        </div>
-      </div>
-      <div className="hidden shrink-0 flex-col items-end gap-3 xl:flex">
+    <div className={BANNER_SLOT_CLASS}>
+      <section
+        aria-roledescription="carousel"
+        aria-label="오늘의 장보기"
+        className="mx-auto flex max-w-288 flex-col gap-2 rounded-md bg-navy-tint p-5 xl:relative xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10"
+      >
         {hasMany && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-label="이전 배너"
-              onClick={() => move(-1)}
-              className={ARROW_BUTTON_CLASS}
-            >
-              <Icon name="back" />
-            </button>
-            <button
-              type="button"
-              aria-label="다음 배너"
-              onClick={() => move(1)}
-              className={ARROW_BUTTON_CLASS}
-            >
-              <Icon name="next" />
-            </button>
-          </div>
+          <button
+            type="button"
+            aria-label="이전 배너"
+            onClick={() => move(-1)}
+            className={ARROW_BUTTON_CLASS}
+          >
+            <Icon name="back" />
+          </button>
         )}
-        <p aria-live="polite" className="text-body-sm-strong text-fg2">
+        {/* 가운데 정렬(xl:mx-auto): 화살표가 없는 한 장짜리 배너도 내용 열에 맞는다. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-2 xl:mx-auto xl:w-288 xl:flex-initial xl:gap-3">
+          <p className="text-caption text-sub xl:hidden">{current.kicker}</p>
+          <p className="hidden self-start rounded-full bg-sunk2 px-2 py-0.5 text-badge text-sub xl:block">
+            {current.kicker}
+          </p>
+          <p className="text-h2 whitespace-pre-line text-fg xl:text-h1">{current.title}</p>
+          <p className="hidden text-body-lg text-fg2 xl:block">{current.description}</p>
+          <div className="flex items-center justify-between">
+            <Link
+              to={current.to}
+              className={buttonClassName({
+                variant: 'primary',
+                size: 'sm',
+                className: 'xl:hidden',
+              })}
+            >
+              {current.mobileActionLabel}
+            </Link>
+            <Link
+              to={current.to}
+              className={buttonClassName({ variant: 'primary', className: 'max-xl:hidden' })}
+            >
+              {current.actionLabel}
+            </Link>
+            <p aria-live="polite" className="text-body-sm-strong text-fg2 xl:hidden">
+              {counter}
+            </p>
+          </div>
+        </div>
+        {hasMany && (
+          <button
+            type="button"
+            aria-label="다음 배너"
+            onClick={() => move(1)}
+            className={ARROW_BUTTON_CLASS}
+          >
+            <Icon name="next" />
+          </button>
+        )}
+        <p
+          aria-live="polite"
+          className="text-body-sm-strong text-fg2 max-xl:hidden xl:absolute xl:bottom-6 xl:left-1/2 xl:-translate-x-1/2"
+        >
           {counter}
         </p>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }
 
@@ -213,50 +233,53 @@ function HomeSectionPlaceholder() {
   );
 }
 
-/** 불러오는 중(199:2817 데스크톱, 199:3103 모바일). 배너·섹션 머리·카드·월드컵 자리를 자리표시로 그린다. */
+/**
+ * 불러오는 중(199:2817 데스크톱, 199:3103 모바일). 배너·섹션 머리·카드·월드컵 자리를 자리표시로 그린다.
+ * 배너 자리표시는 실제 배너처럼 데스크톱에서 화면 전체 너비라 본문 너비 상자 밖에 두고, 나머지만 상자 안에 둔다.
+ */
 function HomeSkeleton() {
   return (
-    <SkeletonGroup label="홈 상품을 불러오는 중" className="flex flex-col gap-5 xl:gap-10">
+    <SkeletonGroup label="홈 상품을 불러오는 중">
       {/* 배너: 바탕이 자리표시 색(sunk2)이라 안의 막대는 보이지 않고 높이만 맞춘다. */}
-      <div className="flex flex-col gap-2 rounded-md bg-sunk2 p-5 xl:flex-row xl:items-center xl:gap-6 xl:px-12 xl:py-10">
-        <div className="flex flex-col gap-2 xl:hidden">
-          <Skeleton className="h-3 w-36.25" />
-          <Skeleton className="h-4 w-32.5" />
-          <div className="flex items-center justify-between">
-            <div className="flex h-9 items-center px-3.5">
-              <Skeleton className="h-3.5 w-12" />
+      <div className={BANNER_SLOT_CLASS}>
+        <div className="mx-auto flex max-w-288 flex-col gap-2 rounded-md bg-sunk2 p-5 xl:relative xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10">
+          <div className="size-10 shrink-0 rounded-full border border-line bg-surface max-xl:hidden" />
+          <div className="flex flex-col gap-2 xl:hidden">
+            <Skeleton className="h-3 w-36.25" />
+            <Skeleton className="h-4 w-32.5" />
+            <div className="flex items-center justify-between">
+              <div className="flex h-9 items-center px-3.5">
+                <Skeleton className="h-3.5 w-12" />
+              </div>
+              <Skeleton className="h-3.5 w-10.25" />
             </div>
-            <Skeleton className="h-3.5 w-10.25" />
           </div>
-        </div>
-        <div className="hidden min-w-0 flex-1 flex-col items-start gap-3 xl:flex">
-          <div className="px-2 py-0.5">
-            <Skeleton className="h-2.5 w-33.25" />
+          <div className="hidden min-w-0 flex-col items-start gap-3 xl:mx-auto xl:flex xl:w-288">
+            <div className="px-2 py-0.5">
+              <Skeleton className="h-2.5 w-33.25" />
+            </div>
+            <Skeleton className="h-4 w-38.5" />
+            <Skeleton className="h-4 w-96" />
+            <div className="flex h-12 items-center px-5">
+              <Skeleton className="h-4 w-35" />
+            </div>
           </div>
-          <Skeleton className="h-4 w-38.5" />
-          <Skeleton className="h-4 w-96" />
-          <div className="flex h-12 items-center px-5">
-            <Skeleton className="h-4 w-35" />
-          </div>
-        </div>
-        <div className="hidden shrink-0 flex-col items-end gap-3 xl:flex">
-          <div className="flex gap-2">
-            <div className="size-10 rounded-full border border-line bg-surface" />
-            <div className="size-10 rounded-full border border-line bg-surface" />
-          </div>
-          <Skeleton className="h-3.5 w-10.25" />
+          <div className="size-10 shrink-0 rounded-full border border-line bg-surface max-xl:hidden" />
+          <Skeleton className="h-3.5 w-10.25 max-xl:hidden xl:absolute xl:bottom-6 xl:left-1/2 xl:-translate-x-1/2" />
         </div>
       </div>
-      {[0, 1].map((section) => (
-        <HomeSectionPlaceholder key={section} />
-      ))}
-      <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-4 xl:px-7 xl:py-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
-          <Skeleton className="h-3.5 w-16.75 xl:h-4 xl:w-47" />
-          <Skeleton className="h-3 w-41.75 xl:h-3.5 xl:w-74.25" />
-        </div>
-        <div className="flex h-9 items-center rounded-sm border border-line2 bg-surface px-3.5 xl:h-12 xl:px-5">
-          <Skeleton className="h-3.5 w-6 xl:h-4 xl:w-13.75" />
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex flex-col gap-5 xl:gap-10')}>
+        {[0, 1].map((section) => (
+          <HomeSectionPlaceholder key={section} />
+        ))}
+        <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-4 xl:px-7 xl:py-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
+            <Skeleton className="h-3.5 w-16.75 xl:h-4 xl:w-47" />
+            <Skeleton className="h-3 w-41.75 xl:h-3.5 xl:w-74.25" />
+          </div>
+          <div className="flex h-9 items-center rounded-sm border border-line2 bg-surface px-3.5 xl:h-12 xl:px-5">
+            <Skeleton className="h-3.5 w-6 xl:h-4 xl:w-13.75" />
+          </div>
         </div>
       </div>
     </SkeletonGroup>
@@ -283,13 +306,11 @@ export function ConsumerHomePage({
   const isEmpty = sections.every((section) => !section.isLoading && section.products.length === 0);
 
   function renderContent() {
-    if (isLoading) return <HomeSkeleton />;
     if (error) {
       return <LoadErrorNotice error={error} onRetry={onRetry} />;
     }
     return (
       <>
-        {banners.length > 0 && <HomeBannerCarousel banners={banners} />}
         {isEmpty && (
           // Figma에 없는 상태. 장보기 검색 결과 없음(97:307) 상자 모양으로 만들었다.
           <EmptyState
@@ -315,17 +336,26 @@ export function ConsumerHomePage({
     );
   }
 
+  // 배너(자리표시 포함)는 데스크톱에서 화면 전체 너비라 본문 너비 상자(CONSUMER_CONTAINER_CLASS) 밖, main의 직계 자식으로 둔다.
+  // main은 너비를 제한하지 않는 블록이고, 나머지 내용만 상자 안에서 1152 열에 맞춘다.
+  const showBanner = !isLoading && !error && banners.length > 0;
+
   return (
     <main
       data-screen-id={SCREEN_ID}
-      className={cx(
-        CONSUMER_CONTAINER_CLASS,
-        'flex flex-col gap-5 pt-4 pb-6 xl:gap-10 xl:pt-8 xl:pb-16',
-      )}
+      // 데스크톱은 어느 상태든 위 여백이 0이다(96:51·199:2819). 배너(자리표시)가 헤더 바로 아래에 붙는다.
+      className="pt-4 pb-6 xl:pt-0 xl:pb-16"
     >
       {/* Figma 홈에는 화면 제목 글자가 없어 화면 읽기 프로그램에만 알린다. */}
       <h1 className="sr-only">홈</h1>
-      {renderContent()}
+      {showBanner && <HomeBannerCarousel banners={banners} />}
+      {isLoading ? (
+        <HomeSkeleton />
+      ) : (
+        <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex flex-col gap-5 xl:gap-10')}>
+          {renderContent()}
+        </div>
+      )}
     </main>
   );
 }
