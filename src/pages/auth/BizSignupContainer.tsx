@@ -52,10 +52,10 @@ export function BizSignupContainer() {
 
   const bizNoCheck = useMutation<CompanyBizNoCheckResponse, ApiError, CompanyBizNoCheckRequest>({
     mutationFn: checkCompanyBizNo,
-    onSuccess: ({ bizRegNo }, { name }) => {
+    onSuccess: ({ maskedBizRegNo }, { name }) => {
       showErrors({});
       // 2단계 표시는 서버가 가려 준 번호를 쓴다.
-      setVerifiedCompany({ name, maskedBizRegNo: bizRegNo });
+      setVerifiedCompany({ name, maskedBizRegNo });
       setStep('account');
     },
     onError: (error) => {

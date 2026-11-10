@@ -71,7 +71,10 @@ describe('가입·로그인 API (ROC-27)', () => {
   });
 
   it('ROC-245: 기업 번호 확인은 POST /companies/bizno-check 로 회사명·번호를 보내 가린 번호를 받는다', async () => {
-    server = mockApi(() => ({ status: 200, data: { available: true, bizRegNo: '123-45-*****' } }));
+    server = mockApi(() => ({
+      status: 200,
+      data: { available: true, maskedBizRegNo: '123-45-*****' },
+    }));
 
     const response = await checkCompanyBizNo({ name: '가온식품', bizRegNo: '1234567890' });
 
@@ -80,7 +83,7 @@ describe('가입·로그인 API (ROC-27)', () => {
       url: '/companies/bizno-check',
       body: { name: '가온식품', bizRegNo: '1234567890' },
     });
-    expect(response).toEqual({ available: true, bizRegNo: '123-45-*****' });
+    expect(response).toEqual({ available: true, maskedBizRegNo: '123-45-*****' });
   });
 
   it('ROC-245: 이미 가입된 번호는 409 BIZ_REG_NO_TAKEN ApiError로 던진다', async () => {
@@ -99,8 +102,9 @@ describe('가입·로그인 API (ROC-27)', () => {
   });
 
   it.each([
-    ['available이 true가 아닌', { available: false, bizRegNo: '123-45-*****' }],
-    ['bizRegNo가 없는', { available: true }],
+    ['available이 true가 아닌', { available: false, maskedBizRegNo: '123-45-*****' }],
+    ['maskedBizRegNo가 없는', { available: true }],
+    ['bizRegNo(이전 이름)만 있는', { available: true, bizRegNo: '123-45-*****' }],
   ])('ROC-245: %s 200 응답은 UNEXPECTED_RESPONSE로 실패한다', async (_name, data) => {
     server = mockApi(() => ({ status: 200, data }));
 
