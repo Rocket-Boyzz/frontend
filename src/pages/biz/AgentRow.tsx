@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { cx } from '../../components/ui/classNames';
+import { Spinner } from '../../components/ui/Spinner';
 import type { AnalysisAgentStatus } from './ideaAnalysisTypes';
 
 /** Figma Agent Row(29:153) status 칩. */
@@ -29,10 +30,12 @@ export function AgentRow({ name, description, status }: AgentRowProps) {
       aria-labelledby={nameId}
       className="flex items-start gap-2.5 rounded-md border border-line bg-surface p-3"
     >
-      <span className="flex w-16 shrink-0 items-start">
+      <span className="flex w-16 shrink-0 items-center gap-1">
         <span className={cx('rounded-xs px-1.5 py-0.5 text-badge', style.className)}>
           {style.label}
         </span>
+        {/* 진행 중에만 칩 옆에 회전 표시(Figma Spinner 642:140, 14px). 상태는 칩 글자가 알린다. */}
+        {status === 'running' && <Spinner size={14} />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span id={nameId} className="text-body-sm-strong text-fg">
