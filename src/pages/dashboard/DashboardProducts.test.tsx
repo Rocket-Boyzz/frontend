@@ -348,7 +348,12 @@ describe('ROC-54 기간 선택지는 오늘(Asia/Seoul)과 진열일·내린 날
 describe('ROC-54 받아 둔 목록은 다시 받기에 실패해도 남는다', () => {
   function wrapper(client: QueryClient) {
     return function Wrapper({ children }: { children: ReactNode }) {
-      return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+      // 상품·기간 선택을 주소에 두므로(ROC-64) 라우터가 필요하다.
+      return (
+        <QueryClientProvider client={client}>
+          <MemoryRouter>{children}</MemoryRouter>
+        </QueryClientProvider>
+      );
     };
   }
 

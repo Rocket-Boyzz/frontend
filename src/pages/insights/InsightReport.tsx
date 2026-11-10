@@ -29,6 +29,7 @@ import {
   type WeeklyTrendPoint,
 } from './insightReportData';
 import type { InsightHistoryItem, InsightResult } from './insightTypes';
+import { useRetryWaitLink } from './useRetryWaitLink';
 
 /*
  * SCR-023 AI 인사이트 리포트 완료(ROC-229, Figma v2 507:4691 · 모바일 512:4787).
@@ -98,6 +99,7 @@ export function InsightReport({
   now: fixedNow,
 }: InsightReportProps) {
   const titleId = useId();
+  const retryWait = useRetryWaitLink(failure, history?.canCreateToday ?? true);
   const content = readInsightContent(result);
   const hasChart = (key: ChartKey) => metrics !== undefined && isChartAllowed(content.charts, key);
   const generatedAt = result.generatedAt && formatGeneratedAt(result.generatedAt);
@@ -116,8 +118,9 @@ export function InsightReport({
           now={fixedNow}
           onCreate={onCreate}
           traceId={result.traceId}
+          {...retryWait.head}
         />
-        {failure && <FailureBlock failure={failure} history={history} />}
+        {retryWait.failure && <FailureBlock failure={retryWait.failure} history={history} />}
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
           <Notice>{REPORT_NOTICE}</Notice>
           {smallSampleNotice}
@@ -187,6 +190,8 @@ export function ReportHead({
   now: fixedNow,
   onCreate,
   traceId,
+  isRetryWaiting = false,
+  sharedHintId,
 }: {
   titleId: string;
   history?: InsightReportHistory;
@@ -195,12 +200,25 @@ export function ReportHead({
   onCreate: () => void;
   /** 고른 기록의 실행 ID. 결과를 못 불러왔으면 기록 목록의 값을 쓴다. */
   traceId?: string;
+  /**
+   * 새로 만들기가 실패한 지 30초가 안 돼 막는 중(ROC-64, useRetryWaitLink). 하루 한 번 제한은 이미 걸러진 값이다.
+   * 막는 동안 자기 안내 자리는 비우고, 실패 안내의 "잠시 후 다시 시도해 주세요." 문장(sharedHintId)을 설명으로 쓴다.
+   */
+  isRetryWaiting?: boolean;
+  /**
+   * 머리와 실패 안내(안내 아래 다시 시도)가 같이 쓰는 안내 문장의 id(useRetryWaitLink). 한 번에 한 문장만 있다:
+   * 대기 중이면 실패 안내의 대기 문장이, 하루 한 번 제한이면 이 머리의 제한 안내가 이 id를 가진다.
+   */
+  sharedHintId?: string;
 }) {
-  const hintId = useId();
+  const ownHintId = useId();
+  const hintId = sharedHintId ?? ownHintId;
   const now = fixedNow ?? new Date();
   // 서버가 오늘 더 만들 수 없다고 한 경우만 막는다. 기록이 오늘 것인지는 브라우저 시각으로 따지지 않는다(표시용 "· 오늘"만 쓴다).
   const isLocked = history ? !history.canCreateToday : false;
-  const hint = history && (isLocked ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
+  const hint = isRetryWaiting
+    ? undefined
+    : history && (isLocked ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
   return (
     <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
       <h3 id={titleId} className="text-h3 text-fg">
@@ -228,8 +246,8 @@ export function ReportHead({
             variant="primary"
             size="sm"
             className="shrink-0"
-            disabled={isLocked}
-            aria-describedby={hint ? hintId : undefined}
+            disabled={isLocked || isRetryWaiting}
+            aria-describedby={isRetryWaiting || hint ? hintId : undefined}
             onClick={onCreate}
           >
             새로 만들기

@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_COMPANY_PRODUCTS, MOCK_HELD_PRODUCT } from '../dashboard/dashboardMocks';
 import { AI_JOB_POLL_INTERVAL_MS } from '../insights/useInsightJob';
 import { metricsWireBody, serveDashboardMetrics } from '../../test/dashboardMetricsApi';
-import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
+import { errorBody } from '../../test/mockApi';
+import {
+  LOCATION_SEARCH_TEST_ID,
+  renderWithRoute,
+  TEST_AUTH_STATES,
+} from '../../test/renderWithRoute';
 
 function tabs() {
   return within(screen.getByRole('group', { name: '기업 관리자 메뉴' }));
@@ -223,5 +228,125 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['2026-10-12 ~ 2026-10-25', '2026-10-19 ~ 2026-10-25']);
+  });
+});
+
+describe('ROC-64 대시보드·AI 인사이트 탭의 상품·기간 선택은 주소(?product=&period=)에 싣는다', () => {
+  // TC 시나리오 없음: ROC-64 — AI 인사이트의 "대시보드에서 지표 보기"를 누르면 보던 상품·기간으로 대시보드 탭이 열린다(qa 시나리오 추가 요청).
+  const SECOND = MOCK_COMPANY_PRODUCTS[1];
+  let server: ReturnType<typeof serveDashboardMetrics>;
+  beforeEach(() => {
+    server = serveDashboardMetrics(undefined, {
+      // 리포트 만들기 접수가 서버 오류로 실패하게 해 실패 안내(대시보드 링크)를 띄운다.
+      insights: (call) =>
+        call.method === 'POST'
+          ? { status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') }
+          : undefined,
+    });
+  });
+  afterEach(() => {
+    server.restore();
+  });
+
+  const search = () => screen.getByTestId(LOCATION_SEARCH_TEST_ID).textContent;
+
+  it('주소의 상품·기간으로 대시보드를 연다', async () => {
+    renderWithRoute(
+      `/biz/admin?tab=dashboard&product=${SECOND.id}&period=last-week`,
+      TEST_AUTH_STATES.company,
+    );
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+    expect(screen.getByRole('heading', { name: SECOND.name })).toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLSelectElement>('상품').value).toBe(SECOND.id);
+    expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('last-week');
+  });
+
+  it('주소의 상품·기간으로 AI 인사이트 탭도 연다', async () => {
+    renderWithRoute(
+      `/biz/admin?tab=insights&product=${SECOND.id}&period=last-week`,
+      TEST_AUTH_STATES.company,
+    );
+    await screen.findByRole('list', { name: '서버 판정' });
+    expect(screen.getByLabelText<HTMLSelectElement>('상품').value).toBe(SECOND.id);
+    expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('last-week');
+  });
+
+  it('목록에 없는 상품·기간이 오면 기본값(첫 상품·운영 기간 전체)으로 연다', async () => {
+    renderWithRoute(
+      '/biz/admin?tab=dashboard&product=없는-상품&period=last-year',
+      TEST_AUTH_STATES.company,
+    );
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+    expect(screen.getByLabelText<HTMLSelectElement>('상품').value).toBe(
+      MOCK_COMPANY_PRODUCTS[0].id,
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('all');
+  });
+
+  it('상품 안에 없는 기간(상품의 운영 기간보다 긴 최근 2주)이 오면 그 상품의 기본 기간으로 연다', async () => {
+    renderWithRoute(
+      `/biz/admin?tab=dashboard&product=${SECOND.id}&period=last-2-weeks`,
+      TEST_AUTH_STATES.company,
+    );
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+    expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('all');
+  });
+
+  it('상품·기간을 고르면 주소에 반영하고(탭은 그대로), 상품을 바꾸면 기간은 기본값으로 돌아가 주소에서 뺀다', async () => {
+    renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+
+    fireEvent.change(screen.getByLabelText('기간'), { target: { value: 'last-week' } });
+    expect(search()).toBe('?tab=dashboard&period=last-week');
+
+    fireEvent.change(screen.getByLabelText('상품'), { target: { value: SECOND.id } });
+    expect(search()).toBe(`?tab=dashboard&product=${SECOND.id}`);
+    expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('all');
+  });
+
+  it('인사이트의 "대시보드에서 지표 보기"를 누르면 보던 상품·기간으로 대시보드 탭이 열린다', async () => {
+    renderWithRoute('/biz/admin?tab=insights', TEST_AUTH_STATES.company);
+    await screen.findByRole('list', { name: '서버 판정' });
+    fireEvent.change(screen.getByLabelText('상품'), { target: { value: SECOND.id } });
+    fireEvent.change(screen.getByLabelText('기간'), { target: { value: 'last-week' } });
+    fireEvent.click(
+      await within(await screen.findByRole('region', { name: 'AI 인사이트 리포트' })).findByRole(
+        'button',
+        { name: '리포트 만들기' },
+      ),
+    );
+
+    const link = await screen.findByRole('link', { name: '대시보드에서 지표 보기' });
+    expect(link).toHaveAttribute(
+      'href',
+      `/biz/admin?tab=dashboard&product=${SECOND.id}&period=last-week`,
+    );
+    fireEvent.click(link);
+
+    expect(search()).toBe(`?tab=dashboard&product=${SECOND.id}&period=last-week`);
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+    expect(tabs().getByRole('button', { name: '수요 검증 대시보드' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('heading', { name: SECOND.name })).toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('last-week');
+  });
+
+  it('대시보드 ↔ AI 인사이트 탭 버튼은 고른 상품·기간을 가져가고, 상품·진열 요청 탭은 비운다', async () => {
+    renderWithRoute(
+      `/biz/admin?tab=dashboard&product=${SECOND.id}&period=last-week`,
+      TEST_AUTH_STATES.company,
+    );
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+
+    fireEvent.click(tabs().getByRole('button', { name: 'AI 인사이트' }));
+    expect(search()).toBe(`?tab=insights&product=${SECOND.id}&period=last-week`);
+    await screen.findByRole('list', { name: '서버 판정' });
+    expect(screen.getByLabelText<HTMLSelectElement>('상품').value).toBe(SECOND.id);
+    expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('last-week');
+
+    fireEvent.click(tabs().getByRole('button', { name: '상품·진열 요청' }));
+    expect(search()).toBe('');
   });
 });

@@ -472,3 +472,60 @@ describe('ROC-222 접수 응답을 받자마자 알린다(같은 날 재요청�
     expect(onAccepted).not.toHaveBeenCalled();
   });
 });
+
+describe('ROC-64 끝난 작업을 onSettled로 알린다(실패 후 다시 시도 대기를 걸려고)', () => {
+  // TC 시나리오 없음: ROC-64 — 실패한 생성 뒤 다시 시도는 30초 동안 막힌다(qa 시나리오 추가 요청).
+  const TARGET = { productId: 'p1', period: ALL };
+
+  function renderSettled(api: InsightJobApi) {
+    const onSettled = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useInsightJob(api, 'p1', ALL, undefined, undefined, onSettled),
+    );
+    return { result, onSettled, unmount };
+  }
+
+  it('작업이 FAILED로 끝나면 그 상품·기간과 실패 상태를 알린다. 진행 중에는 알리지 않는다', async () => {
+    const api = fakeApi([RUNNING, FAILED]);
+    const { result, onSettled } = renderSettled(api);
+    await startJob(result.current);
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
+    expect(onSettled).not.toHaveBeenCalled();
+
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
+    expect(onSettled).toHaveBeenCalledOnce();
+    expect(onSettled).toHaveBeenCalledWith(TARGET, expect.objectContaining({ kind: 'job' }));
+    expect(onSettled.mock.calls[0][1]).toEqual(result.current.state);
+  });
+
+  it('접수가 거절돼도(429·5xx·연결 실패) 알린다', async () => {
+    const api = fakeApi([RUNNING]);
+    api.submit = vi.fn(async () => {
+      throw new ApiError({ status: 429, code: 'RATE_LIMITED', message: '요청이 많아요.' });
+    });
+    const { result, onSettled } = renderSettled(api);
+    await startJob(result.current);
+    expect(onSettled).toHaveBeenCalledWith(TARGET, expect.objectContaining({ kind: 'rejected' }));
+  });
+
+  it('폴링 상한(5분)으로 멈출 때도 알린다', async () => {
+    const api = fakeApi([RUNNING]);
+    const { result, onSettled } = renderSettled(api);
+    await startJob(result.current);
+    await act(() => vi.advanceTimersByTimeAsync(INSIGHT_POLL_TIMEOUT_MS + AI_JOB_POLL_INTERVAL_MS));
+    expect(onSettled).toHaveBeenCalledOnce();
+    expect(onSettled.mock.calls[0][1]).toMatchObject({
+      kind: 'job',
+      job: { status: 'FAILED', error: { code: INSIGHT_POLL_TIMEOUT_CODE } },
+    });
+  });
+
+  it('화면을 떠난 뒤 늦게 온 결과는 알리지 않는다', async () => {
+    const api = fakeApi([RUNNING, FAILED]);
+    const { result, onSettled, unmount } = renderSettled(api);
+    await startJob(result.current);
+    unmount();
+    await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 3));
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+});

@@ -2068,6 +2068,22 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     ),
   },
   {
+    id: 'biz-insights-failed-retry-wait',
+    screenId: 'SCR-023',
+    title:
+      'AI 인사이트 · 실패 직후 30초 동안 다시 시도 막힘(ROC-64, 하루 한 번 제한으로 막힐 때와 같은 비활성 모양, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizInsightsScreen({
+        isRetryWaiting: true,
+        insight: insightJob({
+          status: 'FAILED',
+          traceId: MOCK_RUNNING_TRACE_ID,
+          error: MOCK_VALIDATION_FAILED,
+        }),
+      }),
+  },
+  {
     id: 'biz-insights-history-loading',
     screenId: 'SCR-023',
     title: 'AI 인사이트 · 생성 기록 불러오는 중(Figma에 없음)',
