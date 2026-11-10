@@ -2,7 +2,12 @@ import { ApiError } from '../api/apiError';
 import { MOCK_COMPANY_PRODUCTS, MOCK_TODAY } from '../pages/dashboard/dashboardMocks';
 import { productPeriodOptions } from '../pages/dashboard/dashboardPeriods';
 import type { DashboardPeriod } from '../pages/dashboard/dashboardTypes';
-import { createMockInsightApi, createMockInsightHistoryApi } from '../pages/insights/insightMocks';
+import {
+  createMockInsightApi,
+  createMockInsightHistoryApi,
+  createMockInsightRecords,
+  type MockInsightRecords,
+} from '../pages/insights/insightMocks';
 import { errorBody, type MockApiCall, type MockApiReply } from './mockApi';
 
 const SUBMIT_URL = /^\/company\/products\/([^/?]+)\/insights$/;
@@ -29,10 +34,15 @@ function errorReply(error: unknown): MockApiReply {
  * 인사이트 가짜 서버(ROC-62). 목 API(createMockInsightApi·createMockInsightHistoryApi)의 동작을 서버 응답 모양으로 돌려줘서
  * 실제 API 함수(api/insights.ts)와 화면을 함께 거치게 한다. 인사이트 요청이 아니면 undefined를 돌려준다.
  * 호출마다 새 목 API를 만들므로 작업 상태는 가짜 서버마다 따로다.
+ * 서버처럼(ROC-222) 오늘 행이 있는지로 목록의 canCreateToday·regenerableAt을 계산하고, 같은 날 같은 상품·기간을 다시 접수하면
+ * 새로 만들지 않고 202 COMPLETED + regenerableAt으로 그 결과를 돌려준다. "오늘"은 records.now(서버 시계)로 정하므로,
+ * 테스트가 브라우저 시계와 다른 서버 시계를 넘겨 PC 시계가 틀린 상황을 만들 수 있다.
  */
-export function createInsightApiReply() {
-  const jobApi = createMockInsightApi();
-  const historyApi = createMockInsightHistoryApi();
+export function createInsightApiReply({
+  records = createMockInsightRecords(),
+}: { records?: MockInsightRecords } = {}) {
+  const jobApi = createMockInsightApi({ records });
+  const historyApi = createMockInsightHistoryApi({ records });
 
   return async function insightApiReply(call: MockApiCall): Promise<MockApiReply | undefined> {
     const decode = decodeURIComponent;
@@ -53,11 +63,14 @@ export function createInsightApiReply() {
         const from = params.get('from') ?? '';
         const to = params.get('to') ?? '';
         const productId = decode(list[1]);
-        const { items, canCreateToday } = await historyApi.list({
+        const { items, canCreateToday, regenerableAt } = await historyApi.list({
           productId,
           period: periodOf(productId, from, to),
         });
-        return { status: 200, data: { from, to, items, canCreateToday } };
+        return {
+          status: 200,
+          data: { from, to, items, canCreateToday, ...(regenerableAt && { regenerableAt }) },
+        };
       }
       const detail = HISTORY_DETAIL_URL.exec(call.url);
       if (detail) {

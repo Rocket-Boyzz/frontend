@@ -10,9 +10,14 @@ import {
 import { periodOptions } from '../dashboard/dashboardPeriods';
 import {
   createMockInsightApi,
+  createMockInsightHistoryApi,
+  createMockInsightRecords,
+  MOCK_INSIGHT_HISTORY,
+  MOCK_INSIGHT_NOW,
   MOCK_INSIGHT_RESULT,
   mockInsightMetrics,
   mockSmallSampleInsightResult,
+  nextSeoulMidnight,
 } from './insightMocks';
 
 const [FIRST, SECOND, THIRD] = MOCK_COMPANY_PRODUCTS;
@@ -186,6 +191,7 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
           medianPrice: 4480,
           p25Price: 3900,
           p75Price: 5200,
+          unitPrice: 3580,
         },
       },
     };
@@ -255,5 +261,120 @@ describe('ROC-57 목 상품과 맞물림(병합 후)', () => {
       '중앙값 대비 +9.4% · 가격 평가 응답 적음',
     );
     expect(cards?.find((card) => card.key === 'trend')?.basis).toBe('수집 6일째 · 표본 부족');
+  });
+});
+
+describe('ROC-222 목 서버: 오늘 행 여부로 canCreateToday·regenerableAt을 계산하고 같은 날 재요청은 202 COMPLETED로 다시 쓴다', () => {
+  /** 2026-10-26 12:00 KST. 첫 상품 전체 기간에 오늘 만든 기록(09:12)이 있다. */
+  const TODAY_NOW = () => new Date(MOCK_INSIGHT_NOW);
+  /** 다음 날 12:00 KST. 기록은 모두 지난날이다. */
+  const NEXT_DAY_NOW = () => new Date('2026-10-27T03:00:00Z');
+
+  it('nextSeoulMidnight: 접수일(한국 시간)의 다음 자정을 ISO UTC로 준다', () => {
+    expect(nextSeoulMidnight(new Date('2026-10-26T03:00:00Z'))).toBe('2026-10-26T15:00:00Z');
+    // 한국 시간 10-27 00:00:00 정각은 이미 다음 날이다.
+    expect(nextSeoulMidnight(new Date('2026-10-26T15:00:00Z'))).toBe('2026-10-27T15:00:00Z');
+    expect(nextSeoulMidnight(new Date('2026-10-26T14:59:59Z'))).toBe('2026-10-26T15:00:00Z');
+  });
+
+  it('오늘 만든 기록이 있으면 canCreateToday false + 다음 자정의 regenerableAt, 없으면 true이고 regenerableAt 키가 없다', async () => {
+    const locked = createMockInsightHistoryApi({
+      records: createMockInsightRecords({ now: TODAY_NOW }),
+    });
+    expect(await locked.list({ productId: FIRST.id, period: ALL })).toMatchObject({
+      canCreateToday: false,
+      regenerableAt: '2026-10-26T15:00:00Z',
+    });
+
+    const open = createMockInsightHistoryApi({
+      records: createMockInsightRecords({ now: NEXT_DAY_NOW }),
+    });
+    const list = await open.list({ productId: FIRST.id, period: ALL });
+    expect(list.canCreateToday).toBe(true);
+    expect('regenerableAt' in list).toBe(false);
+    expect(list.items).toHaveLength(3);
+  });
+
+  it('하루 한 번은 상품+기간 단위다: 다른 기간·다른 상품은 오늘 기록이 없어 true', async () => {
+    const api = createMockInsightHistoryApi({
+      records: createMockInsightRecords({ now: TODAY_NOW }),
+    });
+    expect((await api.list({ productId: FIRST.id, period: LAST_WEEK })).canCreateToday).toBe(true);
+    expect((await api.list({ productId: SECOND.id, period: ALL })).canCreateToday).toBe(true);
+  });
+
+  it('오늘 기록이 있는 기간에 접수하면 새로 만들지 않고 202 COMPLETED + regenerableAt이며, 첫 조회에서 바로 그 기록의 결과를 준다', async () => {
+    const records = createMockInsightRecords({ now: TODAY_NOW });
+    const api = createMockInsightApi({ records });
+    const accepted = await api.submit({ productId: FIRST.id, period: ALL });
+    expect(accepted).toMatchObject({ type: 'insight', status: 'COMPLETED' });
+    expect(accepted.regenerableAt).toBe('2026-10-26T15:00:00Z');
+
+    const job = await api.getJob(accepted.jobId);
+    expect(job).toMatchObject({
+      status: 'COMPLETED',
+      insightId: MOCK_INSIGHT_HISTORY[0].id,
+      generatedAt: MOCK_INSIGHT_HISTORY[0].generatedAt,
+      regenerableAt: '2026-10-26T15:00:00Z',
+    });
+    expect(job.result?.insight.summary).toBe(MOCK_INSIGHT_RESULT.insight.summary);
+    // 새 기록이 생기지 않는다.
+    expect(records.list(FIRST.id, ALL)).toHaveLength(3);
+  });
+
+  it('새로 만든 완료 결과는 기록으로 저장되어 목록이 잠기고, 같은 날 다시 접수하면 재사용(COMPLETED)으로 같은 기록을 준다', async () => {
+    const records = createMockInsightRecords({ now: NEXT_DAY_NOW });
+    const jobApi = createMockInsightApi({ records });
+    const historyApi = createMockInsightHistoryApi({ records });
+    expect((await historyApi.list({ productId: FIRST.id, period: ALL })).canCreateToday).toBe(true);
+
+    const accepted = await jobApi.submit({ productId: FIRST.id, period: ALL });
+    expect(accepted.status).toBe('CREATED');
+    expect('regenerableAt' in accepted).toBe(false);
+    let job = await jobApi.getJob(accepted.jobId);
+    while (job.status === 'RUNNING') job = await jobApi.getJob(accepted.jobId);
+    expect(job).toMatchObject({
+      status: 'COMPLETED',
+      generatedAt: '2026-10-27T03:00:00.000Z',
+      regenerableAt: '2026-10-27T15:00:00Z',
+    });
+    expect(job.insightId).toBeTruthy();
+    // 한 번 끝난 작업을 다시 조회해도 기록이 늘지 않는다.
+    expect(await jobApi.getJob(accepted.jobId)).toBe(job);
+
+    const list = await historyApi.list({ productId: FIRST.id, period: ALL });
+    expect(list).toMatchObject({ canCreateToday: false, regenerableAt: '2026-10-27T15:00:00Z' });
+    expect(list.items[0]).toMatchObject({ id: job.insightId, generatedAt: job.generatedAt });
+    expect(await historyApi.get({ productId: FIRST.id, insightId: job.insightId! })).toEqual(
+      job.result,
+    );
+
+    const again = await jobApi.submit({ productId: FIRST.id, period: ALL });
+    expect(again).toMatchObject({ status: 'COMPLETED', regenerableAt: '2026-10-27T15:00:00Z' });
+    expect(await jobApi.getJob(again.jobId)).toMatchObject({
+      status: 'COMPLETED',
+      insightId: job.insightId,
+    });
+    expect(records.list(FIRST.id, ALL)).toHaveLength(4);
+  });
+
+  it('실패한 작업은 저장하지 않아 목록은 계속 true다', async () => {
+    const records = createMockInsightRecords({ now: NEXT_DAY_NOW });
+    const jobApi = createMockInsightApi({ records });
+    const historyApi = createMockInsightHistoryApi({ records });
+    // 첫 상품의 다른 기간은 검사 실패로 끝난다.
+    const { jobs } = await (async () => {
+      const accepted = await jobApi.submit({ productId: FIRST.id, period: LAST_WEEK });
+      const polled = [];
+      for (let i = 0; i < 10; i += 1) {
+        const job = await jobApi.getJob(accepted.jobId);
+        polled.push(job);
+        if (job.status === 'COMPLETED' || job.status === 'FAILED') break;
+      }
+      return { jobs: polled };
+    })();
+    expect(jobs.at(-1)?.status).toBe('FAILED');
+    const list = await historyApi.list({ productId: FIRST.id, period: LAST_WEEK });
+    expect(list).toEqual({ items: [], canCreateToday: true });
   });
 });

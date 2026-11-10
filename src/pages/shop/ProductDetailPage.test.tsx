@@ -12,7 +12,7 @@ const PRODUCT: ProductDetail = {
   price: 4900,
   unitLabel: '200g · 1봉',
   imageUrl: '',
-  categoryId: 2,
+  categoryId: 3,
   description: '버터 향을 입힌 오징어채예요.\n맥주 안주로 좋아요.',
 };
 
@@ -20,8 +20,8 @@ function renderDetail(props: Partial<Parameters<typeof ProductDetailPage>[0]> = 
   return renderInRouter(
     <ProductDetailPage
       product={PRODUCT}
-      categoryName="과자/떡/베이커리"
-      categoryPath={['가공식품', '과자/떡/베이커리', '스낵']}
+      categoryName="스낵/과자"
+      categoryPath={['식품', '스낵/과자', '스낵']}
       {...props}
     />,
   );
@@ -42,7 +42,7 @@ describe('ProductDetailPage(SCR-007)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: PRODUCT.name })).toBeInTheDocument();
     expect(screen.getAllByText('4,900원').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('가공식품 > 과자/떡/베이커리 > 스낵').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('식품 > 스낵/과자 > 스낵').length).toBeGreaterThan(0);
     expect(screen.getAllByText(VIRTUAL_DELIVERY_TEXT).length).toBeGreaterThan(0);
 
     const breadcrumb = screen.getByRole('navigation', { name: '경로' });
@@ -50,7 +50,7 @@ describe('ProductDetailPage(SCR-007)', () => {
       'href',
       '/shop?category=2',
     );
-    expect(within(breadcrumb).getByText('과자/떡/베이커리')).toBeInTheDocument();
+    expect(within(breadcrumb).getByText('스낵/과자')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← 이전 목록으로' })).toHaveAttribute(
       'href',
       '/shop?category=2',
@@ -59,6 +59,26 @@ describe('ProductDetailPage(SCR-007)', () => {
       'href',
       '/shop?category=2',
     );
+  });
+
+  it('ROC-241: 분류 이름이 없으면(조회 전·실패·찾지 못함) 분류 줄을 숨기고 나머지 정보는 그대로 보인다', () => {
+    renderDetail({ categoryName: undefined, categoryPath: undefined });
+
+    expect(screen.getByRole('heading', { level: 1, name: PRODUCT.name })).toBeInTheDocument();
+    expect(screen.queryByText('분류')).not.toBeInTheDocument();
+    expect(screen.getAllByText('배송').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(VIRTUAL_DELIVERY_TEXT).length).toBeGreaterThan(0);
+    // 경로는 '장보기 › 상품명'만 남는다.
+    const breadcrumb = screen.getByRole('navigation', { name: '경로' });
+    expect(within(breadcrumb).getAllByText('›')).toHaveLength(1);
+  });
+
+  it('ROC-241: 숨기는 것은 분류 줄뿐이다. 용량·구성이 빈 문자열이어도 그 줄은 그대로 둔다', () => {
+    renderDetail({ product: { ...PRODUCT, unitLabel: '' } });
+
+    expect(screen.getAllByText('용량·구성').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('분류').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('배송').length).toBeGreaterThan(0);
   });
 
   it('수량을 바꾸면 합계가 바뀌고, 담기·바로 구매는 상품 id와 수량을 넘긴다', () => {

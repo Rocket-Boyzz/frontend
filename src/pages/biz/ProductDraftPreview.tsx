@@ -3,9 +3,6 @@ import { formatPrice } from '../../components/shop/formatPrice';
 import { ProductPagePreview } from '../../components/shop/ProductPagePreview';
 import { Notice } from '../../components/ui';
 
-/** 대분류는 '가공식품' 고정(SCR-019). */
-const TOP_CATEGORY_LABEL = '가공식품';
-
 /*
  * 자리표시 문구. Figma 193:3440(빈 상태)·50:537(일부 입력, 가격 미입력) 그대로다.
  * 가격은 모두 비었으면 "테스트 가격", 다른 칸을 채웠는데 가격이 없으면 "테스트 가격 미입력"이다.
@@ -26,6 +23,8 @@ const PRIVATE_NOTICE =
 export interface ProductDraftPreviewProps {
   /** 대표 이미지 주소(로컬 미리보기 또는 업로드 응답 url). 없으면 자리표시. */
   imageUrl?: string;
+  /** 대분류 이름. GET /categories 응답의 depth 1이다(SCR-019, 하나로 고정). 목록이 없으면 비운다. */
+  topCategoryName?: string;
   midCategoryName?: string;
   subCategoryName?: string;
   name: string;
@@ -46,6 +45,7 @@ export interface ProductDraftPreviewProps {
  */
 export function ProductDraftPreview({
   imageUrl,
+  topCategoryName,
   midCategoryName,
   subCategoryName,
   name,
@@ -57,10 +57,12 @@ export function ProductDraftPreview({
 }: ProductDraftPreviewProps) {
   const headingId = useId();
   const categoryPath = [
-    TOP_CATEGORY_LABEL,
+    topCategoryName,
     midCategoryName || PLACEHOLDER.midCategory,
     subCategoryName || PLACEHOLDER.subCategory,
-  ].join(' > ');
+  ]
+    .filter(Boolean)
+    .join(' > ');
   const priceText =
     price !== null ? formatPrice(price) : isEmpty ? PLACEHOLDER.price : PLACEHOLDER.priceMissing;
 

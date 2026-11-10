@@ -56,7 +56,7 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
 
     const menu = within(panel());
     expect(menu.getByText('전체 카테고리')).toBeInTheDocument();
-    expect(menu.getByText('지금은 가공식품을 운영해요')).toBeInTheDocument();
+    expect(menu.getByText('지금은 식품을 운영해요')).toBeInTheDocument();
     expect(menu.getByRole('button', { name: /식품/ })).toHaveAttribute('aria-pressed', 'true');
     for (const name of ['신선식품', '건강식품']) {
       expect(menu.getByText(name)).toBeInTheDocument();
@@ -65,6 +65,28 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     expect(menu.getAllByText('준비 중')).toHaveLength(2);
     expect(menu.queryByText('준비 중 중분류')).not.toBeInTheDocument();
     expect(within(menu.getByRole('list', { name: '중분류' })).getAllByRole('link')).toHaveLength(5);
+  });
+
+  it('ROC-242: 안내 문구의 대분류 이름은 응답의 운영 중인 첫 대분류를 따라가고 받침에 맞는 조사를 쓴다', () => {
+    const renamed = (name: string) =>
+      CATEGORIES.map((item) => (item.depth === 1 ? { ...item, name } : item));
+
+    const { unmount } = renderMenu({ categories: renamed('신선식품') });
+    fireEvent.mouseEnter(button());
+    expect(within(panel()).getByText('지금은 신선식품을 운영해요')).toBeInTheDocument();
+    unmount();
+
+    renderMenu({ categories: renamed('과일') });
+    fireEvent.mouseEnter(button());
+    expect(within(panel()).getByText('지금은 과일을 운영해요')).toBeInTheDocument();
+  });
+
+  it('ROC-242: 운영 중인 대분류가 없으면 안내 문구를 그리지 않는다', () => {
+    renderMenu({ categories: [] });
+    fireEvent.mouseEnter(button());
+
+    expect(within(panel()).getByText('전체 카테고리')).toBeInTheDocument();
+    expect(within(panel()).queryByText(/지금은 .* 운영해요/)).not.toBeInTheDocument();
   });
 
   it('ROC-36: 중분류 5개를 시드 순서의 링크로 보여 주고 처음에는 소분류가 있는 첫 중분류(스낵/과자)를 고른 상태다', () => {

@@ -1,4 +1,5 @@
 import { failureKind, isInsightVerified, traceIdOf, withResultMeta } from './insightFormat';
+import { INSIGHT_POLL_TIMEOUT_CODE } from './useInsightJob';
 import type {
   AiError,
   AiJobStatus,
@@ -13,13 +14,16 @@ import type {
  * AI 인사이트 탭이 그릴 상태(ROC-61, ROC-229). 리포트 칸뿐 아니라 탭(한 줄 결론 카드·서버 판정 카드 표시 여부)도 같은 상태로 정한다.
  */
 
-/** 완료 응답인데 검사를 통과하지 못했을 때. 서버 문구가 없어 화면에서 정했다. */
-const UNVERIFIED_MESSAGE = '검사를 통과하지 못한 리포트라 표시하지 않았습니다.';
-/** 실패 응답에 error가 없을 때 */
+/**
+ * 리포트 생성 중 오류(그 외 실패, ROC-220)의 일반 안내. 작업이 FAILED로 끝나면 error.code가 INSIGHT_FAILED(그 외 전부)든
+ * 이전 코드든 모르는 코드든, 검사를 통과하지 못한 완료든 서버 문구를 쓰지 않고 이 문구로 보인다.
+ * 서버 문구에는 상세 원인이 섞일 수 있고(이전 코드), 화면에는 내부 오류 코드·상세 원인을 보이지 않는다.
+ */
+const GENERATION_FAILED_MESSAGE = '생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.';
+/** 접수 응답·조회 요청이 문구 없이 실패했을 때 */
 const UNKNOWN_FAILURE_MESSAGE = '잠시 후 다시 시도해 주세요.';
 
-/** hasOperatorAlert: 작업이 FAILED이고 시도 횟수가 있을 때만(백엔드가 3번 실패 후 운영자 알림을 남긴다) */
-type FailedView = { kind: 'failed'; message: string; traceId?: string; hasOperatorAlert: boolean };
+type FailedView = { kind: 'failed'; message: string; traceId?: string };
 type PausedView = { kind: 'paused'; message: string };
 
 /** 새로 만들기 실패 안내를 그리는 상태(실패·예산 상한) */
@@ -32,7 +36,11 @@ export type InsightView =
   | { kind: 'report'; result: InsightResult; failure?: InsightFailureView }
   | FailedView
   | PausedView
-  | { kind: 'noData' }
+  /**
+   * 표본 부족(NO_DATA): 고유 조회자 0명. 요청 전부터 반응이 없으면 다시 만들 것이 없어 canRetry가 없고,
+   * 요청이 NO_DATA로 끝났으면(접수 거절·작업 실패) 다시 만들 수 있다(ROC-220).
+   */
+  | { kind: 'noData'; canRetry?: boolean }
   /** 생성 기록·고른 기록의 결과를 불러오는 중(ROC-229) */
   | { kind: 'loading'; failure?: InsightFailureView }
   /** 생성 기록 목록을 불러오지 못함(ROC-229) */
@@ -47,17 +55,23 @@ function errorView(
 ): InsightView {
   const kind = failureKind(error.code);
   if (kind === 'paused') return { kind, message: error.message };
-  if (kind === 'noData') return { kind };
-  return {
-    kind,
-    message: error.message || UNKNOWN_FAILURE_MESSAGE,
-    traceId,
-    hasOperatorAlert: isJobFailure && error.details?.attempts !== undefined,
-  };
+  if (kind === 'noData') return { kind, canRetry: true };
+  return { kind, message: failureMessage(error, isJobFailure), traceId };
 }
 
-function failedView(message: string, traceId: string | undefined): InsightView {
-  return { kind: 'failed', message, traceId, hasOperatorAlert: false };
+/**
+ * 작업이 FAILED로 끝난 경우는 일반 안내다. 폴링 상한만 화면이 정한 자체 문구(오래 걸림)를 쓴다.
+ * 접수 거절·조회 요청 실패(429·5xx·연결 실패)는 요청 단계의 문구(getApiErrorMessage 규칙)를 그대로 쓴다.
+ */
+function failureMessage(error: AiError, isJobFailure: boolean): string {
+  if (!isJobFailure) return error.message || UNKNOWN_FAILURE_MESSAGE;
+  return error.code === INSIGHT_POLL_TIMEOUT_CODE && error.message
+    ? error.message
+    : GENERATION_FAILED_MESSAGE;
+}
+
+function failedView(traceId: string | undefined): InsightView {
+  return { kind: 'failed', message: GENERATION_FAILED_MESSAGE, traceId };
 }
 
 function isFailureView(view: InsightView): view is InsightFailureView {
@@ -107,14 +121,12 @@ export function insightViewOf(state: InsightPanelState, hasCollectedData: boolea
     case 'COMPLETED':
       return job.result && isInsightVerified(job.result)
         ? { kind: 'report', result: withResultMeta(job.result, job) }
-        : failedView(UNVERIFIED_MESSAGE, traceId);
+        : failedView(traceId);
     case 'FAILED':
-      return job.error
-        ? errorView(job.error, traceId, true)
-        : failedView(UNKNOWN_FAILURE_MESSAGE, traceId);
+      return job.error ? errorView(job.error, traceId, true) : failedView(traceId);
     default:
       // 명세에 없는 상태가 오면 화면이 깨지지 않게 실패로 보인다.
-      return failedView(UNKNOWN_FAILURE_MESSAGE, traceId);
+      return failedView(traceId);
   }
 }
 

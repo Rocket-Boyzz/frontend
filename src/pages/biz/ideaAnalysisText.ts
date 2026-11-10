@@ -20,7 +20,7 @@ function formatWon(value: number): string {
   return `${NUMBER_FORMATTER.format(value)}원`;
 }
 
-/** 대분류(가공식품 고정)를 뺀 분류. SCR-019 불러온 결과 안내에 쓴다(Figma 50:400 "과자/떡/베이커리 > 스낵"). */
+/** 대분류(식품 고정)를 뺀 분류. SCR-019 불러온 결과 안내에 쓴다(Figma 50:400 "과자/떡/베이커리 > 스낵"). */
 function categoryWithoutTop(path: readonly string[]): string {
   return categoryPathText(path.length > 1 ? path.slice(1) : path);
 }
@@ -103,7 +103,7 @@ export const FORBIDDEN_COMPANY_MESSAGE =
 
 /** 분류 불가 문구(Figma 171:3343). */
 export const CATEGORY_UNMAPPED_MESSAGE =
-  '분류할 수 없어요. 가공식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.';
+  '분류할 수 없어요. 식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.';
 /** 네이버 조회 결과를 받기로 한 시간 안에 받지 못해 작업이 끝났을 때(WAIT_EXPIRED). Figma에 없는 상태라 기존 말투로 정했다. */
 export const WAIT_EXPIRED_MESSAGE =
   '네이버 조회 결과를 제때 받지 못해 분석을 끝내지 못했어요. 다시 시도하거나, 분석 없이 상품 페이지를 바로 만들 수 있어요.';

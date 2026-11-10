@@ -36,7 +36,7 @@ function productItem(id: string, draftId: string, overrides: Record<string, unkn
     listedAt: '2026-10-24T01:00:00Z',
     hiddenAt: null,
     productDraftId: draftId,
-    categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
+    categoryPath: '식품 > 과자/떡/베이커리 > 스낵',
     mainImageUrl: null,
     ...overrides,
   };
@@ -114,7 +114,7 @@ describe('ROC-48 기업 상품 관리 목록 불러오기', () => {
       status: 'approved',
       display: 'listed',
       productId: 'p-1',
-      categoryPath: '가공식품 > 과자/떡/베이커리 > 스낵',
+      categoryPath: '식품 > 과자/떡/베이커리 > 스낵',
     });
     expect(rows[1]).toMatchObject({ status: 'draft', name: '이름 없는 상품', requestedAt: null });
   });

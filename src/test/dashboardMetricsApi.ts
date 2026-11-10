@@ -14,6 +14,7 @@ import type {
   TrendUnit,
 } from '../pages/dashboard/dashboardTypes';
 import { createInsightApiReply } from './insightApi';
+import type { MockInsightRecords } from '../pages/insights/insightMocks';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from './mockApi';
 
 const METRICS_URL = /^\/company\/products\/([^/]+)\/metrics\?(.*)$/;
@@ -168,7 +169,10 @@ function wireProposed(metrics: ProductMetrics): unknown {
       lower: groupInterval(cell.group)?.lower ?? null,
       upper: groupInterval(cell.group)?.upper ?? null,
     })),
+    // 서버는 17칸 배수를 늘 주고, 후보가 2개 미만이면 keyTargetGap은 null이다(backend ROC-212).
+    segmentRatios: proposed.segmentRatios ?? [],
     keyTargetGroups: proposed.keyTargetGroups ?? [],
+    keyTargetGap: proposed.keyTargetGap ?? null,
     judgements: wireJudgements(metrics, proposed),
   };
 }
@@ -210,6 +214,8 @@ export interface DashboardApiOptions {
   ) => MockApiReply | undefined;
   /** AI 인사이트 요청(접수·작업 조회·생성 기록)에 답한다. undefined를 돌려주면 기본 목 응답(createInsightApiReply). */
   insights?: (call: MockApiCall) => MockApiReply | undefined;
+  /** AI 인사이트 가짜 서버의 생성 기록과 서버 시계(createMockInsightRecords). 없으면 목 기본 기록과 브라우저 시계다. */
+  insightRecords?: MockInsightRecords;
 }
 
 /**
@@ -226,7 +232,7 @@ export function serveDashboardMetrics(
 ) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${MOCK_TODAY}T03:00:00Z`));
-  const insightApiReply = createInsightApiReply();
+  const insightApiReply = createInsightApiReply({ records: options.insightRecords });
   const api = mockApi(async (call) => {
     // AI 인사이트 탭(접수·작업 조회·생성 기록)도 같은 가짜 서버가 답한다(ROC-62).
     const insightReply = options.insights?.(call) ?? (await insightApiReply(call));

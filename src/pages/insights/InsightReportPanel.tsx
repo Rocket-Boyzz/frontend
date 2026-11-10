@@ -7,6 +7,7 @@ import { formatCount } from '../dashboard/dashboardFormat';
 import type { ProductMetrics } from '../dashboard/dashboardTypes';
 import { InsightFailureNotice, type InsightFailureNoticeProps } from './InsightFailureNotice';
 import {
+  CREATED_TODAY_HINT,
   FailureBlock,
   InsightReport,
   type InsightReportHistory,
@@ -19,11 +20,12 @@ import { type InsightView, insightViewOf } from './insightView';
  * SCR-023 AI 인사이트 리포트 칸(ROC-61, FR-041·042, AC-12). 요청 전 · 생성 중 · 완료 · 실패를 그린다.
  * - 생성 중(ROC-229, Figma v2 511:4702): "생성 중" 표시·회전 표시·안내 문구. 다시 만드는 중에도 같은 화면이다.
  * - 완료(ROC-229, Figma v2 507:4691): 리포트 카드 + 근거 지표 칸(InsightReport). 검사를 모두 통과한 인사이트만 그린다(AIR-006).
- * - 데이터 없음(ROC-229, Figma v2 511:4970): 안내만 두고 버튼은 두지 않는다.
+ * - 데이터 없음(표본 부족 NO_DATA, ROC-229, Figma v2 511:4970): 안내만 두고, 요청이 NO_DATA로 끝났을 때만 보조 버튼 "다시 만들기"를 둔다(ROC-220).
  * - 실패(122:2965)·요청 전·예산 상한(기록 없음): v1 구성 그대로 리포트 칸 전체에 그린다(LegacyPanel).
  * - 생성 기록이 있는데 새로 만들기가 실패·예산 상한(ROC-63, Figma에 프레임 없음): 지난 리포트·기록 고르기·버튼은 그대로 두고
  *   122:2965의 Notice·목록·버튼(InsightFailureNotice)을 리포트 머리 아래에 둔다.
  * 요청 전 상태와 예산 상한 안내는 Figma에 프레임이 없어 같은 칸 구성과 공통 Notice·Button으로 만들었다.
+ * 새로 만들기·리포트 만들기·실패 안내의 다시 시도는 서버가 정한 오늘 생성 가능 여부(history.canCreateToday, ROC-222)를 함께 따른다.
  */
 
 export interface InsightReportPanelProps {
@@ -51,13 +53,13 @@ export interface InsightReportPanelProps {
    * 데이터 없음 안내(NO_DATA 화면과 같다)를 보이고 리포트 만들기 버튼을 두지 않는다.
    */
   hasCollectedData?: boolean;
-  /** 생성 기록 고르기(ROC-229). 없으면(연결 전) 고르기를 그리지 않는다. */
+  /** 생성 기록 고르기(ROC-229)와 오늘 생성 가능 여부(ROC-222). 없으면(연결 전) 고르기를 그리지 않고 막지 않는다. */
   history?: InsightReportHistory;
   /** 생성 기록을 다시 불러오기(목록 조회 실패 후) */
   onReloadHistory?: () => void;
   /** 고른 기록의 결과를 다시 불러오기(결과 조회 실패 후) */
   onRetryHistoryDetail?: () => void;
-  /** 오늘 판단 기준 시각(테스트·상태 미리보기) */
+  /** 기록 고르기의 "· 오늘" 표시 기준 시각(테스트·상태 미리보기). 버튼 잠금에는 쓰지 않는다. */
   now?: Date;
 }
 
@@ -123,7 +125,6 @@ export function InsightReportPanel({
               lead="newReport"
               failure={{ view: view.failure, onRetry, hasJudgements }}
               history={history}
-              now={now}
             />
           </div>
           {skeleton}
@@ -195,7 +196,16 @@ export function InsightReportPanel({
       );
     case 'noData':
       return (
-        <StatePanel>
+        <StatePanel
+          // 요청이 표본 부족으로 끝난 경우만. 강조하지 않는 보조 버튼이다(ROC-220, 결과가 같다는 안내 아래에서 누를 수 있게만 둔다).
+          action={
+            view.canRetry && (
+              <Button size="sm" onClick={onRetry}>
+                다시 만들기
+              </Button>
+            )
+          }
+        >
           <JudgementPill judgement={{ tone: 'caution', label: '데이터 없음' }} />
           <StateText
             title="아직 이 기간에 조회한 소비자가 없어요"
@@ -211,6 +221,7 @@ export function InsightReportPanel({
           onRetry={onRetry}
           hasJudgements={hasJudgements}
           smallSampleNotice={smallSampleNotice}
+          canCreate={history?.canCreateToday ?? true}
         />
       );
   }
@@ -254,7 +265,7 @@ function DetailErrorPanel({
       />
       {failure && (
         // 고른 기록의 결과를 못 불러와 아래에 지난 리포트가 없다.
-        <FailureBlock lead="newReport" failure={failure} history={history} now={now} />
+        <FailureBlock lead="newReport" failure={failure} history={history} />
       )}
       <div className="px-4 pt-1 pb-4 xl:px-6">
         <Notice
@@ -319,14 +330,18 @@ function LegacyPanel({
   onRetry,
   hasJudgements,
   smallSampleNotice,
+  canCreate,
 }: {
   view: Extract<InsightView, { kind: 'idle' | 'failed' | 'paused' }>;
   onCreate: () => void;
   onRetry: () => void;
   hasJudgements: boolean;
   smallSampleNotice: ReactNode;
+  /** 서버가 정한 오늘 생성 가능 여부(ROC-222). false면 리포트 만들기·다시 시도를 막는다. */
+  canCreate: boolean;
 }) {
   const titleId = useId();
+  const hintId = useId();
   return (
     <section
       aria-labelledby={titleId}
@@ -336,10 +351,22 @@ function LegacyPanel({
         <h3 id={titleId} className="text-panel text-fg">
           AI 인사이트 리포트
         </h3>
-        <HeadAction view={view} onCreate={onCreate} onRetry={onRetry} />
+        <HeadAction
+          view={view}
+          onCreate={onCreate}
+          onRetry={onRetry}
+          canCreate={canCreate}
+          hintId={hintId}
+        />
       </div>
       {smallSampleNotice}
-      <LegacyBody view={view} onRetry={onRetry} hasJudgements={hasJudgements} />
+      <LegacyBody
+        view={view}
+        onRetry={onRetry}
+        hasJudgements={hasJudgements}
+        canCreate={canCreate}
+        hintId={hintId}
+      />
     </section>
   );
 }
@@ -348,21 +375,37 @@ function HeadAction({
   view,
   onCreate,
   onRetry,
+  canCreate,
+  hintId,
 }: {
   view: InsightView;
   onCreate: () => void;
   onRetry: () => void;
+  canCreate: boolean;
+  hintId: string;
 }) {
   switch (view.kind) {
     case 'idle':
       return (
-        <Button variant="primary" size="sm" onClick={onCreate}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!canCreate}
+          aria-describedby={canCreate ? undefined : hintId}
+          onClick={onCreate}
+        >
           리포트 만들기
         </Button>
       );
     case 'failed':
       return (
-        <Button variant="primary" size="sm" onClick={onRetry}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!canCreate}
+          aria-describedby={canCreate ? undefined : hintId}
+          onClick={onRetry}
+        >
           다시 시도
         </Button>
       );
@@ -375,11 +418,23 @@ function LegacyBody({
   view,
   onRetry,
   hasJudgements,
+  canCreate,
+  hintId,
 }: {
   view: Extract<InsightView, { kind: 'idle' | 'failed' | 'paused' }>;
   onRetry: () => void;
   hasJudgements: boolean;
+  canCreate: boolean;
+  hintId: string;
 }) {
+  if (view.kind === 'idle' && !canCreate) {
+    // 기록이 목록에 없는데 서버가 오늘 만들었다고 한 경우(기록을 읽지 못했거나 목록과 서버가 어긋남)
+    return (
+      <p id={hintId} className="text-caption break-keep text-cap">
+        {CREATED_TODAY_HINT}
+      </p>
+    );
+  }
   if (view.kind === 'idle') {
     return (
       // Figma 382:3942. 소표본이 아닌 요청 전에도 같은 안내를 쓴다.
@@ -388,5 +443,22 @@ function LegacyBody({
       </p>
     );
   }
-  return <InsightFailureNotice view={view} onRetry={onRetry} hasJudgements={hasJudgements} />;
+  // 다시 시도가 있는 실패(paused는 없다)가 서버 때문에 막혔으면 이유를 안내 위에 보인다. 머리의 다시 시도와 안내 안의 다시 시도가 이 문장을 설명으로 쓴다.
+  const isRetryLocked = view.kind === 'failed' && !canCreate;
+  return (
+    <>
+      {isRetryLocked && (
+        <p id={hintId} className="text-caption break-keep text-cap">
+          {CREATED_TODAY_HINT}
+        </p>
+      )}
+      <InsightFailureNotice
+        view={view}
+        onRetry={onRetry}
+        hasJudgements={hasJudgements}
+        canRetry={canCreate}
+        retryHintId={isRetryLocked ? hintId : undefined}
+      />
+    </>
+  );
 }

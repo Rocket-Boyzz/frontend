@@ -6,7 +6,7 @@ import { InsightsContainer } from '../insights/InsightsContainer';
 import { metricsWireBody, serveDashboardMetrics } from '../../test/dashboardMetricsApi';
 import { renderDashboard } from '../../test/renderDashboard';
 import { createTestQueryClient } from '../../test/renderWithRoute';
-import { IMPRESSION_BASIS_HINT } from './DemandDashboard';
+import { IMPRESSION_BASIS_HINT } from './CoreFunnelPanel';
 import { MOCK_COMPANY_PRODUCTS } from './dashboardMocks';
 import type { ProductMetrics, TrendUnit } from './dashboardTypes';
 
@@ -415,5 +415,63 @@ describe('ROC-54 실제 값으로 그렸을 때 긴 값·큰 수·음수·null',
     expect(card('조회한 사람 (표본 수)').getByText('1,234,567명')).toBeInTheDocument();
     expect(card('가상 구매자').getByText('345,678명')).toBeInTheDocument();
     expect(card('노출 대비 조회율').getByText('노출된 사람 9,876,543명')).toBeInTheDocument();
+  });
+});
+
+/*
+ * ROC-200 핵심 퍼널·테스트 가격 위치 패널을 실제 응답 모양으로 연 대시보드에서 본다.
+ * TC 시나리오 없음: ROC-200 — 대시보드가 응답의 노출·가격 위치 값으로 두 패널을 그리고 값이 없으면 안내한다
+ */
+describe('ROC-200 핵심 퍼널·테스트 가격 위치 패널', () => {
+  it('ROC-200: 응답 값으로 두 패널을 그리고 핵심 카드의 가격 위치 카드도 그대로 둔다', async () => {
+    server = serveDashboardMetrics();
+    renderDashboard();
+    await screen.findByRole('group', { name: '가상 구매 전환율' });
+
+    const funnel = within(screen.getByRole('region', { name: /핵심 퍼널/ }));
+    expect(funnel.getByText('780명')).toBeInTheDocument();
+    expect(funnel.getByText('전환 27.4% · 이탈 566명')).toBeInTheDocument();
+    expect(funnel.getByText('전환 33.2% · 이탈 143명')).toBeInTheDocument();
+    const price = within(screen.getByRole('region', { name: '테스트 가격의 카테고리 안 위치' }));
+    expect(price.getByText('테스트 100g당 4,900원 (+9.4%)')).toBeInTheDocument();
+    expect(price.getByText('25% 3,900원')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '가격 위치 (중앙값 대비)' })).toBeInTheDocument();
+  });
+
+  it('ROC-200: impression이 null이면 노출 카드는 빠지고 퍼널 패널은 "-"와 안내로 그린다', async () => {
+    await openWith((proposed) => {
+      proposed.impression = null;
+    });
+
+    expect(screen.queryByRole('group', { name: '노출 대비 조회율' })).not.toBeInTheDocument();
+    const funnel = within(screen.getByRole('region', { name: /핵심 퍼널/ }));
+    expect(funnel.getByText('아직 노출 데이터가 없어요')).toBeInTheDocument();
+    expect(funnel.getByText('214명')).toBeInTheDocument();
+    expect(funnel.getByText('전환 33.2% · 이탈 143명')).toBeInTheDocument();
+  });
+
+  it('ROC-200: pricePosition에 테스트 가격(unitPrice)이 없으면 블록을 버리고 가격 위치 카드·그림 없이 이유 안내를 보인다', async () => {
+    await openWith((proposed) => {
+      const position = { ...(proposed.pricePosition as Record<string, unknown>) };
+      delete position.unitPrice;
+      proposed.pricePosition = position;
+    });
+
+    expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('price-plot')).not.toBeInTheDocument();
+    expect(screen.getByText(/가격 위치를 계산하지 못했어요/)).toBeInTheDocument();
+    // 나머지 블록은 그대로다.
+    expect(screen.getByRole('group', { name: '노출 대비 조회율' })).toBeInTheDocument();
+  });
+
+  it('ROC-200: pricePosition이 null이면 가격 위치 카드는 빠지고 패널은 이유 안내를 보인다', async () => {
+    await openWith((proposed) => {
+      proposed.pricePosition = null;
+    });
+
+    expect(screen.queryByRole('group', { name: /가격 위치/ })).not.toBeInTheDocument();
+    const panel = within(screen.getByRole('region', { name: '테스트 가격의 카테고리 안 위치' }));
+    expect(panel.getByText(/가격 위치를 계산하지 못했어요/)).toBeInTheDocument();
+    expect(screen.queryByTestId('price-plot')).not.toBeInTheDocument();
   });
 });

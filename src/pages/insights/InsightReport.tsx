@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useId, useState } from 'react';
+import { type CSSProperties, type ReactNode, useId } from 'react';
 import { Button, Notice, SelectField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { trendRateAxis } from '../dashboard/chartScale';
@@ -32,8 +32,11 @@ import type { InsightHistoryItem, InsightResult } from './insightTypes';
 const REPORT_NOTICE =
   '서버 판정을 근거로 쓴 리포트입니다. 문장 속 수치는 모두 대시보드 데이터에서 가져왔고, AI는 수치를 계산하지 않습니다. 가상 구매 결과라 실제 구매보다 높게 나올 수 있습니다.';
 
-/** 하루 한 번 만들 수 있다(2026-11-05 회의, Jira ROC-222와 겹침). 오늘(한국 시간) 만든 기록이 있으면 막는다. */
-const CREATED_TODAY_HINT = '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.';
+/**
+ * 하루 한 번 만들 수 있다(2026-11-05 회의). 오늘 만들 수 있는지는 서버가 정한다(생성 기록 목록의 canCreateToday, ROC-222).
+ * 브라우저 시각으로 오늘 만든 기록이 있는지 따지지 않는다.
+ */
+export const CREATED_TODAY_HINT = '오늘 이미 만들었어요. 자정(00:00) 이후 다시 만들 수 있어요.';
 const CAN_CREATE_HINT = '최신 데이터로 새 리포트를 만들 수 있어요. 하루에 한 번 만들 수 있어요.';
 
 /** 생성 기록 고르기(ROC-229). 고른 기간의 기록만, 최신순 */
@@ -41,15 +44,12 @@ export interface InsightReportHistory {
   items: readonly InsightHistoryItem[];
   selectedId?: string;
   onSelect: (insightId: string) => void;
+  /** 오늘 새로 만들 수 있는지(서버 응답, ROC-222). false면 새로 만들기와 실패 안내의 다시 시도를 함께 막는다. */
+  canCreateToday: boolean;
 }
 
 function isToday(iso: string, now: Date): boolean {
   return toSeoulDate(iso) === toSeoulDate(now.toISOString());
-}
-
-/** 어느 기록을 보고 있든 오늘 만든 기록이 하나라도 있으면 새로 만들기를 막는다. */
-function hasCreatedToday(history: InsightReportHistory | undefined, now: Date): boolean {
-  return history?.items.some((item) => isToday(item.generatedAt, now)) ?? false;
 }
 
 /** "2026-10-26 09:12 생성 · 오늘"(Figma Insight/History Option 515:142) */
@@ -74,7 +74,7 @@ export interface InsightReportProps {
   failure?: Omit<InsightFailureNoticeProps, 'canRetry' | 'lead'>;
   /** 생성 기록. 없으면(연결 전) 기록 고르기·하루 한 번 안내 없이 새로 만들기만 둔다. */
   history?: InsightReportHistory;
-  /** 오늘 판단 기준 시각. 테스트·상태 미리보기가 넘긴다. */
+  /** 기록 고르기의 "· 오늘" 표시 기준 시각. 테스트·상태 미리보기가 넘긴다. 버튼 잠금에는 쓰지 않는다. */
   now?: Date;
 }
 
@@ -89,7 +89,6 @@ export function InsightReport({
   now: fixedNow,
 }: InsightReportProps) {
   const titleId = useId();
-  const now = useSeoulNow(fixedNow);
   const { insight } = result;
   const generatedAt = result.generatedAt && formatGeneratedAt(result.generatedAt);
   const trendLabel = metrics?.proposed?.judgements?.find((item) => item.key === 'trend')?.judgement
@@ -104,11 +103,11 @@ export function InsightReport({
         <ReportHead
           titleId={titleId}
           history={history}
-          now={now}
+          now={fixedNow}
           onCreate={onCreate}
           traceId={result.traceId}
         />
-        {failure && <FailureBlock failure={failure} history={history} now={now} />}
+        {failure && <FailureBlock failure={failure} history={history} />}
         <div className="flex flex-col gap-2 px-4 pt-1 pb-2 xl:px-6">
           <Notice>{REPORT_NOTICE}</Notice>
           {smallSampleNotice}
@@ -165,46 +164,18 @@ export function FailureBlock({
   failure,
   lead = 'overReport',
   history,
-  now: fixedNow,
 }: {
   failure: Omit<InsightFailureNoticeProps, 'canRetry' | 'lead'>;
   /** 앞말. 지난 리포트가 아래에 보이면 기본(overReport), 아직 안 보이면(불러오는 중·조회 실패) newReport */
   lead?: Extract<InsightFailureNoticeProps['lead'], 'newReport' | 'overReport'>;
   history?: InsightReportHistory;
-  now?: Date;
 }) {
-  const now = useSeoulNow(fixedNow);
   return (
     // 실패 안내(Figma 122:2965 구성). Figma에 이 상태의 프레임은 없다.
     <div className="flex flex-col gap-3 px-4 pt-1 pb-2 xl:px-6">
-      <InsightFailureNotice {...failure} lead={lead} canRetry={!hasCreatedToday(history, now)} />
+      <InsightFailureNotice {...failure} lead={lead} canRetry={history?.canCreateToday ?? true} />
     </div>
   );
-}
-
-const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** 자정 바로 뒤에 깨도록 조금 늦춘다(타이머가 몇 ms 일찍 깨어 아직 전날로 계산하는 것을 막는다). */
-const MIDNIGHT_MARGIN_MS = 50;
-
-/** 지금부터 다음 한국 시간 자정까지(ms) */
-function msUntilNextSeoulMidnight(nowMs: number): number {
-  const seoulDayStart = Math.floor((nowMs + SEOUL_OFFSET_MS) / DAY_MS) * DAY_MS;
-  return seoulDayStart + DAY_MS - SEOUL_OFFSET_MS - nowMs + MIDNIGHT_MARGIN_MS;
-}
-
-/**
- * 오늘 판단 기준 시각. 정한 시각(fixed, 테스트·상태 미리보기)이 없으면 지금 시각을 쓰고,
- * 다음 한국 시간 자정에 다시 그려 하루 한 번 제한이 새로고침 없이 풀리게 한다(화면을 떠나면 타이머를 지운다).
- */
-function useSeoulNow(fixed: Date | undefined): Date {
-  const [tick, setTick] = useState(() => Date.now());
-  useEffect(() => {
-    if (fixed) return;
-    const timer = setTimeout(() => setTick(Date.now()), msUntilNextSeoulMidnight(Date.now()));
-    return () => clearTimeout(timer);
-  }, [fixed, tick]);
-  return fixed ?? new Date(tick);
 }
 
 /**
@@ -220,15 +191,17 @@ export function ReportHead({
 }: {
   titleId: string;
   history?: InsightReportHistory;
+  /** "· 오늘" 표시 기준 시각. 없으면 지금 시각 */
   now?: Date;
   onCreate: () => void;
   /** 고른 기록의 실행 ID. 결과를 못 불러왔으면 기록 목록의 값을 쓴다. */
   traceId?: string;
 }) {
   const hintId = useId();
-  const now = useSeoulNow(fixedNow);
-  const hasToday = hasCreatedToday(history, now);
-  const hint = history && (hasToday ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
+  const now = fixedNow ?? new Date();
+  // 서버가 오늘 더 만들 수 없다고 한 경우만 막는다. 기록이 오늘 것인지는 브라우저 시각으로 따지지 않는다(표시용 "· 오늘"만 쓴다).
+  const isLocked = history ? !history.canCreateToday : false;
+  const hint = history && (isLocked ? CREATED_TODAY_HINT : CAN_CREATE_HINT);
   return (
     <div className="flex flex-col gap-3 px-4 pt-4 pb-3 xl:px-6">
       <h3 id={titleId} className="text-h3 text-fg">
@@ -256,7 +229,7 @@ export function ReportHead({
             variant="primary"
             size="sm"
             className="shrink-0"
-            disabled={hasToday}
+            disabled={isLocked}
             aria-describedby={hint ? hintId : undefined}
             onClick={onCreate}
           >

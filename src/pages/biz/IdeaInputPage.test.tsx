@@ -113,7 +113,7 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      '분류할 수 없어요. 가공식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.',
+      '분류할 수 없어요. 식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.',
     );
     expect(agentRow('카테고리 분류')).toHaveTextContent('오류');
     expect(agentRow('키워드 트렌드')).toHaveTextContent('건너뜀');

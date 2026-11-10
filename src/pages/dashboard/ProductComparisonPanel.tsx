@@ -95,11 +95,11 @@ function mobileValue(row: ComparisonRow): string {
 }
 
 const PANEL_CLASS =
-  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:col-start-2 xl:gap-3 xl:p-5';
+  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
 
 /**
  * 상품 간 비교 패널. 응답에 categoryBaseline이 없으면(카테고리 없음·세부 카테고리 아님·기간이 운영 기간 밖) 그리지 않는다.
- * 데스크톱은 퍼널과 한 줄 2열(Figma 117:2023, 간격 16)의 오른쪽 칸 자리다. 퍼널 패널은 이 작업 범위가 아니라 왼쪽 칸은 비어 있다.
+ * 데스크톱은 퍼널(CoreFunnelPanel)과 한 줄 2열(Figma 117:2023, 간격 16)의 오른쪽 칸이다. 두 칸 배치는 DemandDashboard가 한다.
  */
 export function ProductComparisonPanel({ metrics }: { metrics: ProductMetrics }) {
   const titleId = useId();
@@ -108,22 +108,20 @@ export function ProductComparisonPanel({ metrics }: { metrics: ProductMetrics })
   const axisMax = comparisonRateMax(Math.max(0, ...rows.map((row) => row.rate ?? 0)));
 
   return (
-    <div className="xl:grid xl:grid-cols-2 xl:gap-4">
-      <section aria-labelledby={titleId} className={PANEL_CLASS}>
-        <h3 id={titleId} className="text-panel text-fg">
-          <Responsive long="상품 간 비교 · 같은 카테고리" short="상품 간 비교" />
-        </h3>
-        <p className="text-caption text-sub max-xl:hidden">
-          가상 구매 전환율(조회자 중 가상 구매자). 평균은 전체 구매자 ÷ 전체 조회자입니다.
-        </p>
-        {/* 데스크톱은 세 줄이 같은 열(레이블 150 · 트랙 · 값 글자 폭)을 나눠 써서 트랙 길이가 줄마다 같다(subgrid). */}
-        <ul className="flex flex-col gap-2.5 xl:grid xl:grid-cols-[150px_minmax(0,1fr)_auto] xl:gap-x-2.5 xl:gap-y-3">
-          {rows.map((row) => (
-            <ComparisonBarRow key={row.key} row={row} axisMax={axisMax} />
-          ))}
-        </ul>
-      </section>
-    </div>
+    <section aria-labelledby={titleId} className={PANEL_CLASS}>
+      <h3 id={titleId} className="text-panel text-fg">
+        <Responsive long="상품 간 비교 · 같은 카테고리" short="상품 간 비교" />
+      </h3>
+      <p className="text-caption text-sub max-xl:hidden">
+        가상 구매 전환율(조회자 중 가상 구매자). 평균은 전체 구매자 ÷ 전체 조회자입니다.
+      </p>
+      {/* 데스크톱은 세 줄이 같은 열(레이블 150 · 트랙 · 값 글자 폭)을 나눠 써서 트랙 길이가 줄마다 같다(subgrid). */}
+      <ul className="flex flex-col gap-2.5 xl:grid xl:grid-cols-[150px_minmax(0,1fr)_auto] xl:gap-x-2.5 xl:gap-y-3">
+        {rows.map((row) => (
+          <ComparisonBarRow key={row.key} row={row} axisMax={axisMax} />
+        ))}
+      </ul>
+    </section>
   );
 }
 

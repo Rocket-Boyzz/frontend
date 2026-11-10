@@ -55,7 +55,7 @@ export function periodSummary(period: TrendPeriod): string {
   return `최근 ${weekCount(period)}주 (${formatMonthDay(period.startDate)}~${formatMonthDay(period.endDate)} 주 단위)`;
 }
 
-/** "가공식품 > 간편조리식품 > 컵밥" */
+/** "식품 > 간편조리식품 > 컵밥" */
 export function categoryPathText(path: readonly string[]): string {
   return path.join(' > ');
 }

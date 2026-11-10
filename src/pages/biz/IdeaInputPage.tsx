@@ -19,7 +19,7 @@ const AGENTS: ReadonlyArray<{ key: AnalysisAgentKey; name: string; description: 
   {
     key: 'category',
     name: '카테고리 분류',
-    description: '네이버 쇼핑 가공식품 분류 안에서 소분류까지 고름',
+    description: '네이버 쇼핑 식품 분류 안에서 소분류까지 고름',
   },
   {
     key: 'price',

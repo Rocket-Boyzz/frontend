@@ -33,6 +33,20 @@ describe('화면 상태 미리보기 목록', () => {
     expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
   });
 
+  it('ROC-220 biz-insights-generation-failed·no-data-job-failed 상태는 두 갈래 안내를 서로 다르게 그린다', () => {
+    const find = (id: string) => SCREEN_STATES.find((item) => item.id === id);
+    const failed = renderInRouter(<>{find('biz-insights-generation-failed')?.render()}</>);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '리포트를 만들지 못했어요. 생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
+    );
+    expect(screen.getByText('운영자가 실행 ID로 원인을 확인할 수 있어요.')).toBeInTheDocument();
+    failed.unmount();
+    renderInRouter(<>{find('biz-insights-no-data-job-failed')?.render()}</>);
+    expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 만들기' })).toBeEnabled();
+  });
+
   it('ROC-63 biz-insights-history-failed 상태는 지난 리포트·기록 고르기를 두고 머리 아래에 실패 안내를 그린다', () => {
     const state = SCREEN_STATES.find((item) => item.id === 'biz-insights-history-failed');
     renderInRouter(<>{state?.render()}</>);
