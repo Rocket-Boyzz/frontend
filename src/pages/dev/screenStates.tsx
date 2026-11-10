@@ -135,8 +135,7 @@ export interface ScreenState {
  */
 const FIGMA_LOGIN_FAILED = '아이디 또는 비밀번호가 맞지 않아요. 다시 입력해 주세요.';
 const FIGMA_ADMIN_LOGIN_FAILED = '운영자 ID 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.';
-const FIGMA_BIZ_REG_NO_TAKEN =
-  '이미 가입된 사업자등록번호예요. 기업 로그인을 이용하거나 운영자에게 문의해 주세요.';
+const FIGMA_BIZ_REG_NO_TAKEN = '이미 가입된 사업자등록번호입니다.';
 const VERIFIED_COMPANY = { name: '가온식품', maskedBizRegNo: '123-45-*****' };
 
 /**
@@ -1162,6 +1161,32 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         step="company"
         companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
         fieldErrors={{ bizRegNo: FIGMA_BIZ_REG_NO_TAKEN }}
+      />
+    ),
+  },
+  {
+    id: 'biz-signup-checking',
+    screenId: 'SCR-015',
+    title: '기업 회원가입 · 1단계 번호 확인 중(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <BizSignupPage
+        step="company"
+        companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
+        isSubmitting
+      />
+    ),
+  },
+  {
+    id: 'biz-signup-check-failed',
+    screenId: 'SCR-015',
+    title: '기업 회원가입 · 1단계 번호 확인 통신 오류(Figma에 없음)',
+    figmaNodes: [],
+    render: () => (
+      <BizSignupPage
+        step="company"
+        companyDefaults={{ name: '가온식품', bizRegNo: '123-45-67890' }}
+        errorMessage="잠시 후 다시 시도해 주세요."
       />
     ),
   },

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { BizSignupPage, COMPANY_STEP_SUBMIT_LABEL } from './BizSignupPage';
 
-const TAKEN = '이미 가입된 사업자등록번호예요. 기업 로그인을 이용하거나 운영자에게 문의해 주세요.';
+const TAKEN = '이미 가입된 사업자등록번호입니다.';
 const VERIFIED = { name: '가온식품', maskedBizRegNo: '123-45-*****' };
 
 describe('BizSignupPage(SCR-015)', () => {

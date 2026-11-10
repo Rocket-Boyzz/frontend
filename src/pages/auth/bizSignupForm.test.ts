@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, CLIENT_ERROR_CODES, RETRY_LATER_MESSAGE } from '../../api/apiError';
 import {
-  maskBizRegNo,
+  mapBizNoCheckError,
   mapSignupError,
   normalizeBizRegNo,
   SIGNUP_VALIDATION_MESSAGES,
@@ -30,10 +30,6 @@ describe('기업 가입 1단계 검사 (ROC-27)', () => {
   it('ROC-27: 하이픈이 있어도 숫자 10자리면 통과', () => {
     expect(validateCompanyValues({ name: '가온식품', bizRegNo: '123-45-67890' })).toEqual({});
     expect(normalizeBizRegNo(' 123-45-67890 ')).toBe('1234567890');
-  });
-
-  it('ROC-27: 2단계 확인 표시용으로 뒤 5자리를 가린다', () => {
-    expect(maskBizRegNo('1234567890')).toBe('123-45-*****');
   });
 });
 
@@ -139,5 +135,46 @@ describe('기업 가입 서버 오류 → 필드 (ROC-27)', () => {
     const error = new ApiError({ status: null, code: CLIENT_ERROR_CODES.network, message: '' });
 
     expect(mapSignupError(error)).toEqual({ step: 'account', errorMessage: RETRY_LATER_MESSAGE });
+  });
+});
+
+describe('기업 가입 번호 확인 오류 → 1단계 표시 (ROC-245)', () => {
+  it.each([
+    ['COMPANY_NAME_REQUIRED', 400, 'name'],
+    ['INVALID_BIZ_REG_NO', 400, 'bizRegNo'],
+    ['BIZ_REG_NO_TAKEN', 409, 'bizRegNo'],
+  ] as const)(
+    'ROC-245: %s(%i) → %s 칸에 서버 문구(가입 API와 같은 대응)',
+    (code, status, field) => {
+      const error = new ApiError({ status, code, message: `${code} 문구` });
+
+      expect(mapBizNoCheckError(error)).toEqual({ fieldErrors: { [field]: `${code} 문구` } });
+    },
+  );
+
+  it('ROC-245: 번호 확인이 돌려줄 수 없는 2단계 칸 오류(LOGIN_ID_TAKEN)는 칸이 아니라 폼 위 문구로 보인다', () => {
+    const error = new ApiError({
+      status: 409,
+      code: 'LOGIN_ID_TAKEN',
+      message: '이미 쓰는 아이디',
+    });
+
+    expect(mapBizNoCheckError(error)).toEqual({ errorMessage: '이미 쓰는 아이디' });
+  });
+
+  it('ROC-245: 칸에 속하지 않는 오류(429)는 폼 위 문구', () => {
+    const error = new ApiError({
+      status: 429,
+      code: 'TOO_MANY_REQUESTS',
+      message: '요청이 너무 많아요.',
+    });
+
+    expect(mapBizNoCheckError(error)).toEqual({ errorMessage: '요청이 너무 많아요.' });
+  });
+
+  it('ROC-245: 연결 실패는 다시 시도 문구', () => {
+    const error = new ApiError({ status: null, code: CLIENT_ERROR_CODES.network, message: '' });
+
+    expect(mapBizNoCheckError(error)).toEqual({ errorMessage: RETRY_LATER_MESSAGE });
   });
 });

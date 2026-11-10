@@ -1,9 +1,11 @@
 import { describeFeature, loadFeature, type StepTest } from '@amiceli/vitest-cucumber';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { expect } from 'vitest';
 import type { AuthState } from '../auth/types';
 import { ACCESS_DENIED_SCREEN_ID, ROUTES, type ScreenRoute } from '../routes/paths';
+import { COMPANY_STEP_SUBMIT_LABEL } from '../pages/auth/BizSignupPage';
 import { createMutableAuthSource } from '../test/createMutableAuthSource';
+import { errorBody, mockApi } from '../test/mockApi';
 import { renderWithRouteSource, TEST_AUTH_STATES } from '../test/renderWithRoute';
 
 const feature = await loadFeature('./auth.feature');
@@ -35,11 +37,23 @@ function findAccessDeniedScreen() {
   return document.querySelector(`[data-screen-id="${ACCESS_DENIED_SCREEN_ID}"]`);
 }
 
-describeFeature(feature, ({ AfterEachScenario, ScenarioOutline }) => {
+/** 서버가 이미 가입된 번호에 돌려주는 409 문구(백엔드 BIZ_REG_NO_TAKEN). */
+const BIZ_REG_NO_TAKEN_MESSAGE = '이미 가입된 사업자등록번호입니다.';
+const ACCOUNT_STEP_HEADING = '로그인 계정을 만들어 주세요';
+
+/** 필수 칸은 이름 뒤에 '*' 표시가 붙는다. */
+function typeInto(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(new RegExp(`^${label}\\*?$`)), { target: { value } });
+}
+
+describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   let auth = createMutableAuthSource(TEST_AUTH_STATES.anonymous);
+  let server: ReturnType<typeof mockApi> | undefined;
 
   AfterEachScenario(() => {
     cleanup();
+    server?.restore();
+    server = undefined;
     auth = createMutableAuthSource(TEST_AUTH_STATES.anonymous);
   });
 
@@ -78,6 +92,44 @@ describeFeature(feature, ({ AfterEachScenario, ScenarioOutline }) => {
         const { screenName } = lookup(SCREENS, variables['화면']);
         expect(screen.getByRole('heading', { level: 1, name: screenName })).toBeInTheDocument();
         expect(findAccessDeniedScreen()).toBeNull();
+      });
+    },
+  );
+
+  Scenario(
+    '이미 가입된 사업자등록번호면 기업 가입 화면의 사업자등록번호 칸에 중복 안내가 보인다',
+    ({ Given, And, When, Then }) => {
+      Given('로그인하지 않은 사용자이고', () => {
+        auth.setState(TEST_AUTH_STATES.anonymous);
+      });
+
+      And('기업 가입 화면에서 회사명과 이미 가입된 사업자등록번호를 넣었고', () => {
+        server = mockApi(() => ({
+          status: 409,
+          data: errorBody('BIZ_REG_NO_TAKEN', BIZ_REG_NO_TAKEN_MESSAGE),
+        }));
+        renderWithRouteSource(ROUTES.bizSignup.path, auth.source);
+        typeInto('회사명', '가온식품');
+        typeInto('사업자등록번호', '123-45-67890');
+      });
+
+      When('사업자등록번호 확인 버튼을 누르면', () => {
+        fireEvent.click(screen.getByRole('button', { name: COMPANY_STEP_SUBMIT_LABEL }));
+      });
+
+      Then('사업자등록번호 칸 아래에 "이미 가입된 사업자등록번호입니다."가 보이고', async () => {
+        expect(await screen.findByText(BIZ_REG_NO_TAKEN_MESSAGE)).toBeInTheDocument();
+        expect(server?.calls[0]).toMatchObject({
+          method: 'POST',
+          url: '/companies/bizno-check',
+          body: { name: '가온식품', bizRegNo: '1234567890' },
+        });
+      });
+
+      And('로그인 계정 입력 단계로 넘어가지 않는다', () => {
+        expect(
+          screen.queryByRole('heading', { level: 1, name: ACCOUNT_STEP_HEADING }),
+        ).not.toBeInTheDocument();
       });
     },
   );
