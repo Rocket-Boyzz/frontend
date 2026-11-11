@@ -6,7 +6,9 @@ import backIcon16 from './icons/16/back.svg';
 import checkIcon16 from './icons/16/check.svg';
 import closeIcon16 from './icons/16/close.svg';
 import dashIcon16 from './icons/16/dash.svg';
+import chevDownIcon16 from './icons/16/chev-down.svg';
 import menuIcon16 from './icons/16/menu.svg';
+import nextIcon16 from './icons/16/next.svg';
 import bulbIcon from './icons/22/bulb.svg';
 import chartIcon from './icons/22/chart.svg';
 import trophyTabIcon from './icons/22/trophy.svg';
@@ -14,6 +16,7 @@ import backIcon from './icons/24/back.svg';
 import cartEmptyIcon from './icons/24/cart-empty.svg';
 import cartFilledIcon from './icons/24/cart-filled.svg';
 import cartIcon from './icons/24/cart.svg';
+import checkIcon24 from './icons/24/check.svg';
 import closeIcon from './icons/24/close.svg';
 import homeIcon from './icons/24/home.svg';
 import menuIcon from './icons/24/menu.svg';
@@ -23,7 +26,7 @@ import trashIcon from './icons/24/trash.svg';
 import trophyIcon from './icons/24/trophy.svg';
 import userIcon from './icons/24/user.svg';
 
-/** Figma Icon/*(92:55~92:83, Trash 634:138, Cart-empty·Cart-filled ROC-280) 원본 SVG */
+/** Figma Icon/*(92:55~92:83, Trash 634:138, Cart-empty·Cart-filled ROC-280, Check ROC-276) 원본 SVG */
 export const ICON_SOURCES = {
   search: searchIcon,
   cart: cartIcon,
@@ -34,6 +37,7 @@ export const ICON_SOURCES = {
   back: backIcon,
   next: nextIcon,
   close: closeIcon,
+  check: checkIcon24,
   trash: trashIcon,
   // 헤더 장바구니 버튼 전용. 담긴 상품 0개는 빈 바구니, 1개 이상은 물건이 담겨 바구니가 찬 모양이다.
   cartEmpty: cartEmptyIcon,
@@ -59,7 +63,7 @@ export type TabIconName = keyof typeof TAB_ICON_SOURCES;
 
 /**
  * 24px 세트가 아닌 크기의 원본 SVG. Figma가 크기마다 선 굵기와 모양을 따로 그려 둔 것이라, 24px 원본을 줄여 쓰지 않고 그 크기 원본을 쓴다.
- * - back 16: Breadcrumb 93:182(선 1.8) / menu 16: SCR-006 icon/menu 246:2762(선 1.33)
+ * - back 16: Breadcrumb 93:182 / menu 16: SCR-006 icon/menu 246:2762 / next 16·chevDown 16: 글자 기호 ›·▾를 바꾼 아이콘. 16px 아이콘은 선 1.8로 통일(ROC-276)
  * - close 20: Modal/Confirm 30:125(선 2.2) / close 16·check 16·dash 16: Notice 아이콘(선 2.4)
  * - check 14: Step 29:54·Checkbox(선 2.4) / chevDown 18: Field Select(선 2)
  * - disclosure 10: SCR-018 "이 결과를 읽을 때" 접기 표시(채운 삼각형)
@@ -67,11 +71,12 @@ export type TabIconName = keyof typeof TAB_ICON_SOURCES;
  */
 export const SIZED_ICON_SOURCES = {
   back: { 16: backIcon16 },
+  next: { 16: nextIcon16 },
   menu: { 16: menuIcon16 },
   close: { 16: closeIcon16, 20: closeIcon20 },
   check: { 14: checkIcon14, 16: checkIcon16 },
   dash: { 16: dashIcon16 },
-  chevDown: { 18: chevDownIcon18 },
+  chevDown: { 16: chevDownIcon16, 18: chevDownIcon18 },
   disclosure: { 10: disclosureIcon10 },
 } as const;
 

@@ -265,7 +265,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 | props       | 설명                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------- |
-| `name`      | `search` · `cart` · `user` · `home` · `menu` · `trophy` · `back` · `next` · `close` · `trash` |
+| `name`      | `search` · `cart` · `user` · `home` · `menu` · `trophy` · `back` · `next` · `close` · `check` · `trash` |
 | `size`      | 24px가 아닌 크기를 고를 때. 이름마다 가능한 크기가 정해져 있습니다(아래 표). 생략하면 24px |
 | `label`     | 의미가 있는 아이콘이면 읽어 줄 이름(`role="img"`). 없으면 장식으로 숨김(`aria-hidden`) |
 | `className` | 배치용 클래스                                                                          |
@@ -280,7 +280,8 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | `close` 16 · `check` 16 · `dash` 16 | Notice·검사 결과 아이콘(선 2.4)              |
 | `check` 14                  | Step 완료·Checkbox 체크(선 2.4)                      |
 | `back` 16                   | Breadcrumb(`93:182`, 선 1.8)                         |
-| `menu` 16                   | SCR-006 카테고리 칩(`246:2762`, 선 1.33)             |
+| `menu` 16                   | SCR-006 카테고리 칩(`246:2762`, 선 1.8로 통일)       |
+| `next` 16 · `chevDown` 16   | 글자 기호 `›`·`▾`를 바꾼 아이콘(선 1.8). `▴`는 `chevDown`을 180도 돌려 쓴다 |
 | `chevDown` 18               | Select 화살표(선 2)                                  |
 | `disclosure` 10             | SCR-018 접기 표시(채운 삼각형)                       |
 

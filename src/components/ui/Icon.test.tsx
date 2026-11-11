@@ -55,7 +55,7 @@ describe('Icon', () => {
     expect(tabTrophy.querySelector('[data-icon="trophyTab"]')).toHaveClass('size-5.5');
   });
 
-  it('Figma Icon 12종(Icon/Cart-empty·Cart-filled 포함)을 모두 제공한다', () => {
+  it('Figma Icon 13종(Icon/Cart-empty·Cart-filled·Check 포함)을 모두 제공한다', () => {
     expect(ICON_NAMES).toEqual([
       'search',
       'cart',
@@ -66,6 +66,7 @@ describe('Icon', () => {
       'back',
       'next',
       'close',
+      'check',
       'trash',
       'cartEmpty',
       'cartFilled',
@@ -80,6 +81,8 @@ describe('Icon', () => {
     ['check', 14, 'size-3.5'],
     ['check', 16, 'size-4'],
     ['dash', 16, 'size-4'],
+    ['next', 16, 'size-4'],
+    ['chevDown', 16, 'size-4'],
     ['chevDown', 18, 'size-4.5'],
     ['disclosure', 10, 'size-2.5'],
   ] as const)(
@@ -105,8 +108,14 @@ describe('Icon', () => {
     expect(icon).not.toHaveClass('size-5');
   });
 
-  it('ROC-276: 24px 세트(ICON_NAMES)는 크기별 원본 이름(check·dash·chevDown)과 섞이지 않는다', () => {
-    expect(ICON_NAMES).not.toContain('check');
+  it('ROC-276: 24px 체크(Icon/Check)는 크기를 생략해 그리고, 14·16px 체크와 같은 이름을 쓴다', () => {
+    const { container } = render(<Icon name="check" />);
+
+    expect(container.querySelector('[data-icon="check"]')).toHaveClass('size-6');
+    expect(ICON_NAMES).toContain('check');
+  });
+
+  it('ROC-276: 24px 세트(ICON_NAMES)는 크기별 원본 이름(dash·chevDown·disclosure)과 섞이지 않는다', () => {
     expect(ICON_NAMES).not.toContain('dash');
     expect(ICON_NAMES).not.toContain('chevDown');
     expect(ICON_NAMES).not.toContain('disclosure');
