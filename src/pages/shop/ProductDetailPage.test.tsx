@@ -281,6 +281,40 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.getByRole('tabpanel', { name: '상품 정보' })).toHaveTextContent('용량·구성');
   });
 
+  // TC 시나리오 없음: ROC-273 — 탭이 보이지 않는 모바일에서는 tabpanel 역할을 빼고, 탭은 Home·End로도 옮긴다(WAI-ARIA tabs)
+  it('ROC-273: 탭 목록이 보이는 데스크톱 너비에서만 설명·정보 칸이 tabpanel이고, 모바일에서는 역할 없는 본문이다', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      renderDetail();
+      expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+      // 모바일에서도 설명 본문은 그대로 보인다.
+      expect(screen.getByText(/버터 향을 입힌 오징어채예요\./)).toBeInTheDocument();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('ROC-273: 탭에서 Home은 첫 탭, End는 마지막 탭으로 옮기고 포커스도 따라간다', () => {
+    renderDetail();
+
+    const description = screen.getByRole('tab', { name: '상품 설명' });
+    const info = screen.getByRole('tab', { name: '상품 정보' });
+    description.focus();
+    fireEvent.keyDown(description, { key: 'End' });
+    expect(info).toHaveAttribute('aria-selected', 'true');
+    expect(info).toHaveFocus();
+
+    fireEvent.keyDown(info, { key: 'Home' });
+    expect(description).toHaveAttribute('aria-selected', 'true');
+    expect(description).toHaveFocus();
+  });
+
   it('볼 수 없는 상품이면 판매 종료 안내와 장보기 링크를 보여 준다', () => {
     renderInRouter(<ProductDetailPage isUnavailable />);
 

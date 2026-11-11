@@ -19,6 +19,7 @@ import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import iconCheck from '../../components/ui/icons/notice-check.svg';
 import iconX from '../../components/ui/icons/notice-x.svg';
 import { ROUTES } from '../../routes/paths';
+import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import { PRICE_MIN } from '../biz/productCreateForm';
 import {
   formatImageInfo,
@@ -310,7 +311,7 @@ function DecisionPanel({
         <Button
           variant="point"
           className="min-w-0 flex-1"
-          disabled={isSubmitting}
+          aria-disabled={isSubmitting}
           aria-busy={isSubmitting || undefined}
           onClick={() => setIsConfirmOpen(true)}
         >
@@ -420,6 +421,9 @@ export function ReviewDetailPage({
   initialShowRequiredError = false,
   initialIsConfirmOpen = false,
 }: ReviewDetailPageProps) {
+  // 탭 제목은 검토 중인 상품 이름. 불러오는 중·오류에는 라우트 기본 제목(진열 요청 상세)을 쓴다.
+  useDocumentTitle(isNotFound ? '진열 요청을 찾을 수 없어요' : detail?.revision.name);
+
   if (isNotFound) {
     // Figma에 없는 상태. 기존 안내 화면(PageMessage)으로 보인다.
     return (

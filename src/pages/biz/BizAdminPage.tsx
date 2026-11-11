@@ -1,14 +1,20 @@
 import type { ReactNode } from 'react';
-import { TabChip } from '../../components/ui';
+import { Link } from 'react-router';
+import { tabChipClassName } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
+import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import { withParticle } from '../../utils/koreanParticle';
-import { BIZ_ADMIN_TABS, type BizAdminTab } from './bizAdminTabs';
+import { BIZ_ADMIN_TABS, type BizAdminTab, bizAdminTabPath } from './bizAdminTabs';
 
 export interface BizAdminPageProps {
   /** 로그인한 기업 이름. 새로고침 복원처럼 이름이 없으면 "우리 회사"로 쓴다. */
   companyName?: string;
   tab: BizAdminTab;
-  onTabChange: (tab: BizAdminTab) => void;
+  /**
+   * 탭 링크의 주소. 탭을 고르면 주소(?tab=)가 바뀌므로 버튼이 아니라 링크다(WCAG 4.1.2).
+   * 대시보드·AI 인사이트 사이에서 상품·기간 선택을 가져가는 주소는 쓰는 쪽이 만든다. 없으면 선택 없는 탭 주소다.
+   */
+  getTabPath?: (tab: BizAdminTab) => string;
   /** 고른 탭의 내용. */
   children: ReactNode;
 }
@@ -17,8 +23,16 @@ export interface BizAdminPageProps {
  * 기업 관리자 페이지 틀(SCR-016·023, Figma 116:1935). 제목·안내 문구와 탭을 두고 탭 내용을 아래에 그린다.
  * 모바일(123:2363)은 제목을 H2로 줄이고 안내 문구를 숨긴다.
  */
-export function BizAdminPage({ companyName, tab, onTabChange, children }: BizAdminPageProps) {
-  const screenId = BIZ_ADMIN_TABS.find((item) => item.tab === tab)?.screenId;
+export function BizAdminPage({
+  companyName,
+  tab,
+  getTabPath = bizAdminTabPath,
+  children,
+}: BizAdminPageProps) {
+  const currentTab = BIZ_ADMIN_TABS.find((item) => item.tab === tab);
+  const screenId = currentTab?.screenId;
+  // 탭마다 SCR-ID가 다른 화면이라 탭 이름을 제목에 붙인다.
+  useDocumentTitle(currentTab && `${currentTab.label} · ${ROUTES.bizAdmin.screenName}`);
   const owner = withParticle(companyName || '우리 회사', '이', '가');
 
   return (
@@ -32,15 +46,21 @@ export function BizAdminPage({ companyName, tab, onTabChange, children }: BizAdm
           {owner} 등록한 상품과 그 데이터만 보입니다. 다른 기업의 정보는 볼 수 없습니다.
         </p>
       </div>
+      {/* 탭을 고르면 주소가 바뀌어 링크다. 지금 탭은 aria-current="page"로 알린다. 모양은 Tab Chip과 같다. 헤더 메뉴(nav)와 겹치지 않게 landmark 대신 group이다. */}
       <div
         role="group"
         aria-label="기업 관리자 메뉴"
         className="scrollbar-none flex gap-2 overflow-x-auto xl:flex-wrap xl:overflow-visible"
       >
         {BIZ_ADMIN_TABS.map((item) => (
-          <TabChip key={item.tab} selected={item.tab === tab} onClick={() => onTabChange(item.tab)}>
+          <Link
+            key={item.tab}
+            to={getTabPath(item.tab)}
+            aria-current={item.tab === tab ? 'page' : undefined}
+            className={tabChipClassName({ selected: item.tab === tab })}
+          >
             {item.label}
-          </TabChip>
+          </Link>
         ))}
       </div>
       {children}

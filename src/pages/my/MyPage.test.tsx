@@ -207,7 +207,7 @@ describe('MyPage(SCR-011, ROC-39) 주문 더 보기(Figma 452:4048, 규칙 메�
     expect(
       lastCard.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(button);
     expect(onLoadMore).toHaveBeenCalledTimes(1);
   });
@@ -245,7 +245,7 @@ describe('MyPage(SCR-011, ROC-39) 주문 더 보기(Figma 452:4048, 규칙 메�
     );
 
     const button = screen.getByRole('button', { name: '주문 더 보기' });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('aria-busy', 'true');
     fireEvent.click(button);
     expect(onLoadMore).not.toHaveBeenCalled();

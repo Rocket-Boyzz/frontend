@@ -82,6 +82,31 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(screen.getByText('둘째')).toBeInTheDocument();
   });
 
+  // TC 시나리오 없음: ROC-273·ROC-278 — 배너를 넘기면 바뀐 슬라이드 내용을 화면 읽기 프로그램이 읽는다(aria-live, 중첩 알림 없음). 자동으로 도는 동안은 끈다
+  it('ROC-273: 배너 슬라이드 내용이 하나의 알림 영역이고(안에 알림 영역이 중첩되지 않고), 멈춰 있으면 polite로 읽는다', () => {
+    renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
+
+    const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+    const slide = screen.getByText('첫째').closest('[aria-live]') as HTMLElement;
+    expect(carousel).toContainElement(slide);
+    expect(slide.querySelector('[aria-live]')).toBeNull();
+    // ROC-278: 슬라이드 안에 있는 머리말·제목·설명·버튼이 한 영역으로 읽히고, 순서 칩 숫자에는 알림을 두지 않는다.
+    expect(slide).toHaveTextContent('첫째');
+    expect(slide).toHaveTextContent('설명');
+    const counter = within(carousel).getByText('01 / 02');
+    expect(slide).not.toContainElement(counter);
+    expect(counter).not.toHaveAttribute('aria-live');
+    expect(counter.closest('[aria-live]')).toBeNull();
+
+    // 자동 넘김이 도는 중에는 끄고, 멈추면(마우스를 올림) 직접 넘긴 내용을 읽도록 polite로 둔다.
+    expect(slide).toHaveAttribute('aria-live', 'off');
+    fireEvent.pointerEnter(carousel, { pointerType: 'mouse' });
+    expect(slide).toHaveAttribute('aria-live', 'polite');
+    fireEvent.click(screen.getByRole('button', { name: '다음 배너' }));
+    expect(screen.getByText('둘째').closest('[aria-live]')).toBe(slide);
+    expect(slide).toHaveAttribute('aria-live', 'polite');
+  });
+
   it('ROC-263: 데스크톱 배너는 [이전 버튼][문구][다음 버튼]이 가로로 놓이고 순서 표시는 버튼 묶음 밖에 따로 있다', () => {
     renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
 
@@ -139,7 +164,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
   it('ROC-263: 불러오는 중 배너 자리표시도 본문 너비 상자 밖에서 데스크톱 전체 너비·높이 360 고정으로 그린다', () => {
     renderInRouter(<ConsumerHomePage isLoading />);
 
-    const group = screen.getByRole('status');
+    const group = screen.getByRole('status').parentElement as HTMLElement;
     const slot = group.children[1] as HTMLElement;
     const banner = slot.firstElementChild as HTMLElement;
     expect(banner).toHaveClass(
@@ -557,22 +582,30 @@ describe('ConsumerHomePage(SCR-005)', () => {
       expect(within(carousel).queryByRole('button', { name: /자동 넘김/ })).toBeNull();
     });
 
-    it('자동으로 넘기는 동안은 순서 알림(aria-live)을 끄고, 멈추면(마우스·키보드 포커스·멈춤 버튼) polite로 켠다', () => {
+    it('자동으로 넘기는 동안은 슬라이드 내용 알림(aria-live)을 끄고, 멈추면(마우스·키보드 포커스·멈춤 버튼·동작 줄이기) polite로 켠다', () => {
       const carousel = renderCarousel();
-      const counter = screen.getByText('01 / 02');
+      const slide = screen.getByText('첫째').closest('[aria-live]') as HTMLElement;
       const next = screen.getByRole('button', { name: '다음 배너' });
 
-      expect(counter).toHaveAttribute('aria-live', 'off');
+      expect(slide).toHaveAttribute('aria-live', 'off');
       hoverWith(carousel, 'mouse');
-      expect(counter).toHaveAttribute('aria-live', 'polite');
+      expect(slide).toHaveAttribute('aria-live', 'polite');
       leaveWith(carousel, 'mouse');
-      expect(counter).toHaveAttribute('aria-live', 'off');
+      expect(slide).toHaveAttribute('aria-live', 'off');
       focusByKeyboard(next);
-      expect(counter).toHaveAttribute('aria-live', 'polite');
+      expect(slide).toHaveAttribute('aria-live', 'polite');
       blurByKeyboard(next);
-      expect(counter).toHaveAttribute('aria-live', 'off');
+      expect(slide).toHaveAttribute('aria-live', 'off');
       fireEvent.click(screen.getByRole('button', { name: '자동 넘김 멈추기' }));
-      expect(counter).toHaveAttribute('aria-live', 'polite');
+      expect(slide).toHaveAttribute('aria-live', 'polite');
+    });
+
+    it('동작 줄이기(자동 넘김 꺼짐)이면 슬라이드 내용 알림은 처음부터 polite라 직접 넘긴 내용을 읽는다', () => {
+      mockMatchMedia(['prefers-reduced-motion']);
+      renderCarousel();
+
+      const slide = screen.getByText('첫째').closest('[aria-live]');
+      expect(slide).toHaveAttribute('aria-live', 'polite');
     });
   });
 

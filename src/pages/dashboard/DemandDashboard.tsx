@@ -3,7 +3,7 @@ import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadError
 import { formatPrice } from '../../components/shop/formatPrice';
 import { Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
-import { CoreFunnelPanel, IMPRESSION_BASIS_HINT } from './CoreFunnelPanel';
+import { CoreFunnelPanel, HintForAssistiveTech, IMPRESSION_BASIS_HINT } from './CoreFunnelPanel';
 import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
 import { hasCollectedData, isSmallSample } from './dashboardGroups';
 import { DEFAULT_PERIOD_ID, formatCollectionSpan } from './dashboardPeriods';
@@ -317,6 +317,7 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
             )}
           >
             <Responsive long={card.label} short={card.shortLabel} />
+            <HintForAssistiveTech hint={card.hint} />
           </p>
           <p className="text-kpi text-fg">{card.value}</p>
           {card.line1 && (

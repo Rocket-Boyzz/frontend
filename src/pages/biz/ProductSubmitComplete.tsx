@@ -64,17 +64,21 @@ export function ProductSubmitComplete({ summary, onNewProduct }: ProductSubmitCo
         <ReviewStatusBadge status="pending" />
       </div>
 
-      {/* 모바일(171:3525)은 새 상품 만들기가 위, 데스크톱(171:3476)은 상태 보기가 왼쪽이다. */}
-      <div className="flex w-full flex-col gap-3 xl:w-auto xl:flex-row-reverse xl:gap-2">
-        <Button variant="point" className="w-full xl:w-auto" onClick={onNewProduct}>
-          새 상품 만들기
-        </Button>
+      {/*
+        모바일(171:3525)은 새 상품 만들기가 위, 데스크톱(171:3476)은 상태 보기가 왼쪽이다.
+        DOM(포커스) 순서는 데스크톱에서 보이는 순서(상태 보기 → 새 상품 만들기)로 두고, 모바일은 세로를 거꾸로 쌓아 모양을 맞춘다.
+        모바일에서는 보이는 순서와 포커스 순서가 반대다(데스크톱·모바일 DOM을 하나로 맞출 수 없어 데스크톱을 택했다, ROC-273).
+      */}
+      <div className="flex w-full flex-col-reverse gap-3 xl:w-auto xl:flex-row xl:gap-2">
         <Link
           to={ROUTES.bizAdmin.path}
           className={buttonClassName({ variant: 'default', className: 'w-full xl:w-auto' })}
         >
           관리자 페이지에서 상태 보기
         </Link>
+        <Button variant="point" className="w-full xl:w-auto" onClick={onNewProduct}>
+          새 상품 만들기
+        </Button>
       </div>
     </section>
   );

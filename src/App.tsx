@@ -28,6 +28,7 @@ import { GuestOnlyGuard } from './routes/GuestOnlyGuard';
 import { JoinGuard } from './routes/JoinGuard';
 import { ROUTES } from './routes/paths';
 import { RoleGuard } from './routes/RoleGuard';
+import { RouteDocumentTitle } from './routes/RouteDocumentTitle';
 
 const CONSUMER_ONLY: readonly Role[] = ['consumer'];
 // 운영자는 장보기 상품을 조회할 수 있다(백엔드 API 명세 초안). 가상 주문·이벤트는 해당 화면에서 막는다.
@@ -40,7 +41,17 @@ interface AppProps {
   devRoutes?: ReactNode;
 }
 
-export default function App({ devRoutes }: AppProps) {
+export default function App(props: AppProps) {
+  return (
+    <>
+      {/* <Routes>보다 앞에 둔다: 화면이 useDocumentTitle로 정하는 구체적인 제목이 이 기본 제목에 덮이지 않게. */}
+      <RouteDocumentTitle />
+      <AppRoutes {...props} />
+    </>
+  );
+}
+
+function AppRoutes({ devRoutes }: AppProps) {
   return (
     <Routes>
       {/*

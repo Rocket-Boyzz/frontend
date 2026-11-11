@@ -102,7 +102,7 @@ const ARROW_BUTTON_CLASS = cx(
  * 데스크톱은 화면 전체 너비·높이 360 고정에 가로로 [이전][문구 1152][다음]을 놓고, 문구 블록은 가운데에 둬 아래 섹션과 같은 내용 열(1152)에 맞춘다.
  * 순서 표시는 어두운 반투명 칩(ink/70 + 흰 글자, 대비 6.6:1 이상) 안에 두어 이미지 위에서도 읽힌다. 데스크톱은 배너 아래에서 24px 띄워 가운데에,
  * 모바일은 오른쪽 아래(버튼 줄 오른쪽 끝)에 놓는다. 칩 안에 자동 넘김 멈추기·시작 버튼이 있고, DOM에서는 캐러셀 맨 앞에 둔다.
- * 자동 넘김(5초, 마우스·포커스 시 멈춤, 동작 줄이기면 시작 안 함)은 useBannerAutoplay가 맡고, 도는 동안은 순서 알림(aria-live)을 끈다.
+ * 자동 넘김(5초, 마우스·포커스 시 멈춤, 동작 줄이기면 시작 안 함)은 useBannerAutoplay가 맡고, 도는 동안은 슬라이드 내용의 알림(aria-live)을 끈다.
  * 배경 이미지(ROC-278)는 꾸밈용이라 빈 alt로 읽히지 않게 하고, 글·버튼 뒤(-z-10)에 깔아 클릭을 가로채지 않는다.
  * 보이는 배너의 이미지만 내려받는다(picture의 media로 데스크톱·모바일 파일 중 하나). 첫 배너만 바로, 나머지는 지연 로딩하되
  * 다음 배너의 이미지는 현재 배너가 보이는 동안 미리 받아 넘길 때 바탕색만 보이지 않게 한다. 넘길 때는 짧은 페이드(동작 줄이기면 없음).
@@ -176,10 +176,7 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
               <AutoplayIcon isStopped={autoplay.isStopped} />
             </button>
           )}
-          {/* 자동으로 넘기는 동안은 5초마다 읽히지 않도록 알림을 끄고, 멈춘 동안(직접 넘길 때)만 읽는다. */}
-          <p aria-live={autoplay.isRotating ? 'off' : 'polite'} className="text-body-sm-strong">
-            {counter}
-          </p>
+          <p className="text-body-sm-strong">{counter}</p>
         </div>
         {current.image && !failedImageIds.includes(current.id) && (
           // key: 배너를 넘길 때 이전 이미지가 새 이미지를 받는 동안 남지 않게 새로 그린다.
@@ -210,7 +207,15 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
           </button>
         )}
         {/* 가운데 정렬(xl:mx-auto): 화살표가 없는 한 장짜리 배너도 내용 열에 맞는다. */}
-        <div className="flex min-w-0 flex-1 flex-col gap-2 xl:mx-auto xl:w-288 xl:flex-initial xl:gap-3">
+        {/*
+          슬라이드 내용 전체가 알림 영역이다(ROC-273). 바뀐 내용(머리말·제목·설명·버튼)을 읽게 하되, 안쪽에 알림 영역을 또 두지 않는다.
+          자동으로 넘기는 동안(isRotating)은 5초마다 읽히지 않도록 off, 멈춘 동안(마우스 hover·키보드 포커스·사용자 정지·동작 줄이기)에는
+          직접 이전·다음으로 넘기면 읽도록 polite로 둔다(WAI-ARIA carousel 패턴). 순서 칩 숫자에는 알림을 두지 않는다.
+        */}
+        <div
+          aria-live={autoplay.isRotating ? 'off' : 'polite'}
+          className="flex min-w-0 flex-1 flex-col gap-2 xl:mx-auto xl:w-288 xl:flex-initial xl:gap-3"
+        >
           <p className="text-caption text-sub xl:hidden">{current.kicker}</p>
           <p className="hidden self-start rounded-full bg-surface px-2 py-0.5 text-badge text-primary-d xl:block">
             {current.kicker}

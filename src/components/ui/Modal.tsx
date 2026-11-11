@@ -10,6 +10,7 @@ import {
 import { Button } from './Button';
 import { cx, FOCUS_RING } from './classNames';
 import closeIcon from './icons/modal-x.svg';
+import { MODAL_INITIAL_FOCUS_ATTRIBUTE, MODAL_INITIAL_FOCUS_PROPS } from './modalInitialFocus';
 
 export interface ModalProps {
   /** true일 때만 그린다. 닫으면 내용 상태가 초기화된다. */
@@ -58,6 +59,7 @@ export interface ModalFrameProps {
  * 닫히면 열기 전에 포커스가 있던 요소로 포커스를 돌려준다. 열려 있는 동안 배경 스크롤을 막는다.
  * 그리는 동안 열려 있다. 닫을 때는 부모가 이 요소를 빼서 안쪽 상태를 초기화한다.
  * 패널 모양이 Modal과 다른 화면(SCR-009 가상 주문·결제, SCR-010 가상 주문 완료)이 이 틀을 쓴다.
+ * 첫 포커스는 브라우저 기본(첫 포커스 요소)이다. 다른 요소를 첫 포커스로 하려면 그 요소에 MODAL_INITIAL_FOCUS_PROPS를 붙인다.
  */
 export function ModalFrame({
   onClose,
@@ -82,6 +84,8 @@ export function ModalFrame({
     const previousOverflow = root.style.overflow;
     root.style.overflow = 'hidden';
     if (!dialog.open) dialog.showModal();
+    // showModal()은 처음 포커스할 수 있는 요소(보통 닫기 X)에 포커스한다. 첫 포커스 지정(MODAL_INITIAL_FOCUS_PROPS)이 있으면 그쪽으로 옮긴다.
+    dialog.querySelector<HTMLElement>(`[${MODAL_INITIAL_FOCUS_ATTRIBUTE}]`)?.focus();
 
     return () => {
       root.style.overflow = previousOverflow;
@@ -211,7 +215,8 @@ export function ConfirmModal({
       description={description}
       actions={
         <>
-          <Button variant="default" onClick={onCancel}>
+          {/* 되돌리기 어려운 동작의 확인이라 첫 포커스는 닫기(X)가 아니라 취소 버튼이다. */}
+          <Button variant="default" onClick={onCancel} {...MODAL_INITIAL_FOCUS_PROPS}>
             {cancelLabel}
           </Button>
           <Button variant="point" onClick={onConfirm}>

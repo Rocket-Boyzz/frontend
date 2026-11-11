@@ -36,6 +36,20 @@ describe('ROC-174 SCR-021 진열 요청 완료', () => {
     expect(screen.getByText('승인 대기')).toBeInTheDocument();
   });
 
+  // TC 시나리오 없음: ROC-273 — 보이는 모양(데스크톱 [상태 보기][새 상품 만들기], 모바일 새 상품 만들기가 위)은 그대로 두고,
+  // DOM(포커스) 순서를 데스크톱 보이는 순서(상태 보기 → 새 상품 만들기)에 맞춘다(WCAG 1.3.2·2.4.3)
+  it('ROC-273: DOM 순서는 데스크톱에서 보이는 순서(상태 보기 → 새 상품 만들기)이고, 모양은 CSS가 맞춘다', () => {
+    renderComplete();
+
+    const status = screen.getByRole('link', { name: '관리자 페이지에서 상태 보기' });
+    const create = screen.getByRole('button', { name: '새 상품 만들기' });
+    expect(status.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 데스크톱은 가로 정방향, 모바일(Figma 171:3525)은 세로로 거꾸로 쌓아 새 상품 만들기가 위에 온다.
+    const group = status.parentElement;
+    expect(group).toHaveClass('flex-col-reverse', 'xl:flex-row');
+    expect(group).not.toHaveClass('xl:flex-row-reverse');
+  });
+
   it('상태 보기는 기업 관리자 페이지로, 새 상품 만들기는 알린다', () => {
     const onNewProduct = vi.fn();
     renderComplete({ onNewProduct });

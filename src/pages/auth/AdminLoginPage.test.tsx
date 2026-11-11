@@ -52,4 +52,17 @@ describe('AdminLoginPage(SCR-024)', () => {
     // 오른쪽 폼 영역 가운데(왼쪽 패널 620 다음)에 띄운다.
     expect(status).toHaveClass('lg:left-155');
   });
+
+  // TC 시나리오 없음: ROC-273 — 로그인 화면에 처음부터 있던 안내 오류는 alert로 끼어들지 않는다(WCAG 4.1.3)
+  it('ROC-273: 들어올 때부터 있던 오류(isErrorOnArrival)는 alert 없이, 제출 뒤 오류는 alert로 알린다', () => {
+    const { unmount } = renderInRouter(
+      <AdminLoginPage errorMessage="계정이 정지됐어요." isErrorOnArrival />,
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('계정이 정지됐어요.')).toBeInTheDocument();
+    unmount();
+
+    renderInRouter(<AdminLoginPage errorMessage="아이디 또는 비밀번호가 맞지 않아요." />);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
 });

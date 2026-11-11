@@ -279,6 +279,38 @@
   --shadow-float: 0 18px 36px 0 rgb(26 26 77 / 0.16); /* 소비자 패널 가상 카드·영수증 */
   --shadow-sticker: 0 8px 16px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 칩·스탬프 */
   --shadow-sticker-sm: 0 6px 12px 0 rgb(26 26 77 / 0.12); /* 모바일 소비자 상단 스티커 */
+
+  /*
+   * 헤더 장바구니 담기 애니메이션(ROC-280). 개수가 늘 때만 쓴다. 아이콘은 살짝 튀며 흔들리고, 배지는 커졌다 돌아온다.
+   * 동작 줄이기 설정이면 motion-reduce:animate-none으로 끈다.
+   */
+  --animate-cart-pop: cart-pop 0.5s ease-out;
+  --animate-cart-badge-pop: cart-badge-pop 0.5s ease-out;
+  @keyframes cart-pop {
+    0% {
+      transform: translateY(0) rotate(0) scale(1);
+    }
+    30% {
+      transform: translateY(-5px) rotate(-8deg) scale(1.15);
+    }
+    60% {
+      transform: translateY(0) rotate(5deg) scale(0.95);
+    }
+    100% {
+      transform: translateY(0) rotate(0) scale(1);
+    }
+  }
+  @keyframes cart-badge-pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.4);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
 }
 
 /*
@@ -353,6 +385,21 @@
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
     letter-spacing: var(--text-body--letter-spacing);
+  }
+
+  /*
+   * 소비자 모바일(1280px 미만)의 하단 고정 바(하단 탭, 상품 상세 행동 바) 뒤로 키보드 포커스 요소가 가려지지 않게
+   * 스크롤 영역(문서)에 아래 여백을 둔다(WCAG 2.4.11). 소비자 레이아웃(data-consumer-layout)이 있는 문서에만 건다.
+   * 하단 탭 높이 61(h-15.25) + 여유 16, 상품 상세 행동 바 73(h-18.25) + 여유 16.
+   * 값은 consumerTabBar의 CONSUMER_TAB_BAR_SPACER_CLASS·ProductDetailPage의 ACTION_BAR_SPACER_CLASS와 같이 바꾼다.
+   */
+  @media (max-width: 79.99rem) {
+    html:has([data-consumer-layout]) {
+      scroll-padding-bottom: 4.8125rem;
+    }
+    html:has([data-consumer-layout] [data-own-mobile-chrome]) {
+      scroll-padding-bottom: 5.5625rem;
+    }
   }
 }
 

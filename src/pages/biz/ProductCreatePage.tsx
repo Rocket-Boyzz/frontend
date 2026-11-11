@@ -389,6 +389,7 @@ export function ProductCreatePage({
   const imageHeadingId = `${baseId}-image-heading`;
   const imageFieldId = `${baseId}-image`;
   const previewButtonId = `${baseId}-preview-button`;
+  const previewHintId = `${baseId}-preview-hint`;
   /*
    * 상품 정보 입력(SCR-019)으로 돌아온 뒤 포커스를 옮길 곳.
    * '← 수정'(SCR-020)은 누른 곳인 최종 미리보기 버튼, '새 상품 만들기'(SCR-021)는 첫 칸인 상품명.
@@ -1134,7 +1135,12 @@ export function ProductCreatePage({
               />
             </section>
 
-            {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
+            {/*
+              모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다.
+              DOM 순서는 데스크톱 보이는 순서(입력 카드 안 입력칸 → 버튼, 그다음 오른쪽 미리보기)다. 미리보기에는 포커스를 받는 요소가 없어
+              모바일에서도 Tab 순서는 보이는 순서와 같고, 화면 읽기 프로그램만 모바일에서 버튼 → 미리보기 순으로 읽는다(ROC-273).
+              버튼을 미리보기 뒤로 옮기면 데스크톱에서 버튼이 입력 카드 밖으로 나가므로 모양(Figma)을 지키려고 옮기지 않았다.
+            */}
             {resubmit ? (
               <div className="flex gap-2 max-xl:order-1">
                 <Link
@@ -1148,7 +1154,7 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  disabled={isBusy}
+                  aria-disabled={isBusy}
                   aria-busy={isBusy || undefined}
                 >
                   {isSaving ? '저장하는 중…' : isSubmitting ? '재요청하는 중…' : '수정하고 재요청'}
@@ -1165,7 +1171,8 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  disabled={isFormEmpty || isSaving}
+                  aria-disabled={isFormEmpty || isSaving}
+                  aria-describedby={isFormEmpty ? previewHintId : undefined}
                   aria-busy={isSaving || undefined}
                 >
                   {isSaving ? (
@@ -1176,6 +1183,12 @@ export function ProductCreatePage({
                     </span>
                   )}
                 </Button>
+                {/* 입력 전에는 Figma대로 막아 두되(aria-disabled라 포커스는 받는다) 이유를 버튼 설명으로 알린다. 보이는 문구는 늘리지 않는다. */}
+                {isFormEmpty && (
+                  <span id={previewHintId} className="sr-only">
+                    상품 정보를 하나라도 입력하면 최종 미리보기로 넘어갈 수 있어요.
+                  </span>
+                )}
               </div>
             )}
           </form>

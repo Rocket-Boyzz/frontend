@@ -46,7 +46,12 @@ export function MobileSearchSheet({ keyword, onSubmit, onClose }: MobileSearchSh
           >
             <Icon name="back" className="text-fg" />
           </button>
-          <SearchField keyword={keyword} onSubmit={onSubmit} inputRef={inputRef} />
+          <SearchField
+            keyword={keyword}
+            onSubmit={onSubmit}
+            inputRef={inputRef}
+            className="flex-1"
+          />
         </div>
         <p className="p-4 text-body-sm text-cap">상품 이름이나 키워드로 찾아 보세요.</p>
       </div>

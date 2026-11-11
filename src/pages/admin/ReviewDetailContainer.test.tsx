@@ -265,7 +265,7 @@ describe('ROC-51 진열 승인', () => {
     confirmApprove();
 
     const approveButton = screen.getByRole('button', { name: '진열 승인' });
-    await waitFor(() => expect(approveButton).toBeDisabled());
+    await waitFor(() => expect(approveButton).toHaveAttribute('aria-disabled', 'true'));
     expect(screen.getByRole('button', { name: '반려' })).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(approveButton);
 
@@ -322,7 +322,10 @@ describe('ROC-51 진열 승인', () => {
       confirmApprove();
 
       expect(await screen.findByText(message)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: '진열 승인' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: '진열 승인' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
 
       confirmApprove();
 

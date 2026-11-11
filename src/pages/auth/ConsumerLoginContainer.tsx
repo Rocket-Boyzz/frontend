@@ -19,9 +19,8 @@ export function ConsumerLoginContainer() {
   const [isRedirecting, setIsRedirecting] = useState(false);
   // 라우터 상태의 문구는 처음 그릴 때 한 번 읽어 화면 상태로 옮긴다(history 상태는 useLoginNotice가 지운다).
   const notice = useLoginNotice();
-  const [errorMessage, setErrorMessage] = useState(
-    () => notice.socialLoginError ?? notice.signOutMessage,
-  );
+  const [arrivalMessage] = useState(() => notice.socialLoginError ?? notice.signOutMessage);
+  const [errorMessage, setErrorMessage] = useState(arrivalMessage);
 
   useEffect(() => {
     // 제공자 화면에서 뒤로 가기로 돌아오면 브라우저가 이 화면을 그대로 되살릴 수 있다(bfcache). 버튼 잠금을 푼다.
@@ -57,6 +56,7 @@ export function ConsumerLoginContainer() {
       onSelectProvider={handleSelectProvider}
       isPending={isRedirecting}
       errorMessage={errorMessage}
+      isErrorOnArrival={errorMessage !== undefined && errorMessage === arrivalMessage}
     />
   );
 }

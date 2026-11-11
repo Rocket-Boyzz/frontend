@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { cx } from '../../components/ui/classNames';
 import { Spinner } from '../../components/ui/Spinner';
+import { type AgentProgressItem, agentProgressMessage } from './agentProgress';
 import type { AnalysisAgentStatus } from './ideaAnalysisTypes';
 
 /** Figma Agent Row(29:153) status 칩. */
@@ -44,5 +45,23 @@ export function AgentRow({ name, description, status }: AgentRowProps) {
         <span className="text-caption text-cap">{description}</span>
       </span>
     </li>
+  );
+}
+
+export interface AgentProgressStatusProps {
+  /** 문구 앞에 붙는 작업 이름. 예: "1차 분석" */
+  label: string;
+  agents: readonly AgentProgressItem[];
+}
+
+/**
+ * 에이전트 진행 요약 알림 영역(화면에는 보이지 않는다). 영역은 처음부터 그려 두고 문구만 바꿔야
+ * 화면 읽기 프로그램이 새 문구를 읽는다(WCAG 4.1.3). 숨겨질 수 있는 카드 안에 두지 말고 늘 보이는 곳에 둔다.
+ */
+export function AgentProgressStatus({ label, agents }: AgentProgressStatusProps) {
+  return (
+    <div role="status" className="sr-only">
+      {agentProgressMessage(label, agents)}
+    </div>
   );
 }
