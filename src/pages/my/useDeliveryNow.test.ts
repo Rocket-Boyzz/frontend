@@ -1,8 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DELIVERY_STAGE_AFTER_MS } from './deliveryStatus';
 import { useDeliveryNow } from './useDeliveryNow';
 
 const T0 = Date.parse('2026-10-28T05:22:00.000Z');
+const { packing, departed, shipping, arrived } = DELIVERY_STAGE_AFTER_MS;
 
 function createdSecondsAgo(seconds: number): string {
   return new Date(T0 - seconds * 1000).toISOString();
@@ -17,38 +19,47 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('useDeliveryNow(ROC-39, 공통 ADR-051 결정 3: 도착하지 않은 주문이 있는 동안 1초마다 갱신)', () => {
-  it('도착하지 않은 주문이 있으면 1초마다 현재 시각을 갱신한다', () => {
+describe('useDeliveryNow(ROC-39·ROC-293, 공통 ADR-051 결정 3: 도착하지 않은 주문이 있는 동안 갱신하고 모두 도착하면 멈춘다)', () => {
+  it('다음 단계 전환 시각에 맞춰 현재 시각을 갱신한다(전환 사이에는 갱신하지 않는다)', () => {
     const { result } = renderHook(() => useDeliveryNow([createdSecondsAgo(0)]));
     expect(result.current).toBe(T0);
 
+    // 전환(3.5초) 전에는 그대로이고, 전환 시각에 정확히 한 번 갱신된다(1초 주기였다면 최대 1초 늦는다).
     act(() => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(packing - 1);
     });
-    expect(result.current).toBe(T0 + 1000);
+    expect(result.current).toBe(T0);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current).toBe(T0 + packing);
 
     act(() => {
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(departed - packing);
     });
-    expect(result.current).toBe(T0 + 3000);
+    expect(result.current).toBe(T0 + departed);
+    act(() => {
+      vi.advanceTimersByTime(shipping - departed);
+    });
+    expect(result.current).toBe(T0 + shipping);
   });
 
   it('모든 주문이 도착하면 타이머를 멈춘다', () => {
-    // 36초 지난 주문: 2초 뒤(38초) 도착한다.
-    const { result } = renderHook(() => useDeliveryNow([createdSecondsAgo(36)]));
+    // 36초 지난 주문은 이미 도착했으니, 도착 직전인 주문(13초 지남)으로 확인한다.
+    const { result } = renderHook(() => useDeliveryNow([createdSecondsAgo(13)]));
     expect(vi.getTimerCount()).toBe(1);
 
     act(() => {
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(arrived - 13_000);
     });
-    expect(result.current).toBe(T0 + 2000);
+    expect(result.current).toBe(T0 + arrived - 13_000);
     expect(vi.getTimerCount()).toBe(0);
 
     act(() => {
       vi.advanceTimersByTime(10_000);
     });
     // 멈춘 뒤에는 시각이 더 바뀌지 않는다.
-    expect(result.current).toBe(T0 + 2000);
+    expect(result.current).toBe(T0 + arrived - 13_000);
   });
 
   it('처음부터 모두 도착한 주문이거나 주문이 없으면 타이머를 만들지 않는다', () => {
@@ -61,6 +72,42 @@ describe('useDeliveryNow(ROC-39, 공통 ADR-051 결정 3: 도착하지 않은 �
   it('도착한 주문 사이에 도착하지 않은 주문이 하나라도 있으면 계속 갱신한다', () => {
     renderHook(() => useDeliveryNow([createdSecondsAgo(3600), createdSecondsAgo(5)]));
 
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('주문이 여럿이면 그중 가장 이른 다음 전환 시각에 갱신한다', () => {
+    // 5초 지난 주문은 2초 뒤(7초) 배송 출발, 0초 주문은 3.5초 뒤 상품 담는 중이다.
+    const { result } = renderHook(() =>
+      useDeliveryNow([createdSecondsAgo(0), createdSecondsAgo(5), createdSecondsAgo(3600)]),
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(departed - 5000 - 1);
+    });
+    expect(result.current).toBe(T0);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current).toBe(T0 + departed - 5000);
+  });
+
+  it('목록이 늦게 채워져 시각이 오래된 채여도 타이머가 돌기 시작하면 바로 바로잡는다', () => {
+    const { result, rerender } = renderHook(({ createdAts }) => useDeliveryNow(createdAts), {
+      initialProps: { createdAts: [] as string[] },
+    });
+    act(() => {
+      vi.setSystemTime(T0 + 12_000);
+    });
+    expect(result.current).toBe(T0);
+
+    // 12초 전에 주문한(지금은 배송 중) 주문이 들어온다.
+    rerender({ createdAts: [new Date(T0).toISOString()] });
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    // 지난 전환은 기다리지 않고 바로 현재 시각으로 바로잡고, 남은 전환(14초)을 기다린다.
+    expect(result.current).toBe(T0 + 12_000);
     expect(vi.getTimerCount()).toBe(1);
   });
 

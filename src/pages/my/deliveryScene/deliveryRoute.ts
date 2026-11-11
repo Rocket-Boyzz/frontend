@@ -102,17 +102,17 @@ const PROGRESS_AT_ARRIVAL = 0.95;
 const SHIPPING_SPAN_MS = DELIVERY_STAGE_AFTER_MS.arrived - DELIVERY_STAGE_AFTER_MS.shipping;
 const SECOND_MS = 1000;
 
-/** 주문 후 경과 시간에 맞는 트럭 위치(경로 길이 비율). 배송 중 단계(24~38초) 동안 일정한 속도로 움직인다. */
+/** 주문 후 경과 시간에 맞는 트럭 위치(경로 길이 비율). 배송 중 단계(DELIVERY_STAGE_AFTER_MS의 shipping~arrived) 동안 일정한 속도로 움직인다. */
 export function routeProgressAt(elapsedMs: number): number {
   const ratio = clampRatio((elapsedMs - DELIVERY_STAGE_AFTER_MS.shipping) / SHIPPING_SPAN_MS);
   return PROGRESS_AT_SHIPPING + ratio * (PROGRESS_AT_ARRIVAL - PROGRESS_AT_SHIPPING);
 }
 
 /**
- * 남은 시간 칩의 초("약 N초 뒤 도착"). 도착(38초)까지 남은 초를 올림하고 1초 아래로 내려가지 않는다(프로토타입과 같다).
- * 경과 시간을 알 수 없으면 배송 중 단계 전체 길이(14초)로 본다.
+ * 남은 시간 칩의 초("약 N초 뒤 도착"). 도착(DELIVERY_STAGE_AFTER_MS.arrived)까지 남은 초를 올림하고 1초 아래로 내려가지 않는다(프로토타입과 같다).
+ * 경과 시간을 알 수 없으면 배송 중 단계 전체 길이로 본다(3.5초 구간이면 "약 4초").
  */
 export function arrivalEtaSecondsAt(elapsedMs: number): number {
-  if (Number.isNaN(elapsedMs)) return SHIPPING_SPAN_MS / SECOND_MS;
+  if (Number.isNaN(elapsedMs)) return Math.ceil(SHIPPING_SPAN_MS / SECOND_MS);
   return Math.max(1, Math.ceil((DELIVERY_STAGE_AFTER_MS.arrived - elapsedMs) / SECOND_MS));
 }

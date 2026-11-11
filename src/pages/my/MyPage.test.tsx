@@ -166,20 +166,29 @@ describe('MyPage(SCR-011, ROC-39·ROC-293) 가상 배송 진행(공통 ADR-051, 
     expect(within(second).getByText('8,300원')).toBeInTheDocument();
   });
 
-  it('now를 넘기지 않으면 화면을 연 채로 1초마다 단계가 바뀌고, 연 채로 도착하면 도착 장면을 보인 뒤 타이머가 멈춘다', () => {
+  it('now를 넘기지 않으면 화면을 연 채로 전환 시각에 맞춰 단계가 바뀌고, 연 채로 도착하면 도착 장면을 보인 뒤 타이머가 멈춘다', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(FIRST_CREATED_MS + 4000);
+    vi.setSystemTime(FIRST_CREATED_MS + 1500);
     const order: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0] };
     renderInRouter(<MyPage profile={PROFILE} orders={[order]} />);
     expect(stageTitle(orderCards()[0])).toBe('주문 완료');
 
+    // 전환(주문 후 3.5초)보다 1ms 이르면 그대로이고, 전환 시각에 바로 바뀐다(1초 주기였다면 최대 1초 늦는다).
     act(() => {
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(DELIVERY_STAGE_AFTER_MS.packing - 1500 - 1);
+    });
+    expect(stageTitle(orderCards()[0])).toBe('주문 완료');
+    act(() => {
+      vi.advanceTimersByTime(1);
     });
     expect(stageTitle(orderCards()[0])).toBe('상품 담는 중');
 
-    act(() => {
-      vi.advanceTimersByTime(DELIVERY_STAGE_AFTER_MS.arrived);
+    // 전환마다 새 타이머가 걸리므로(React가 갱신을 반영한 뒤) 전환 시각까지 한 칸씩 진행한다.
+    const { packing, departed, shipping, arrived } = DELIVERY_STAGE_AFTER_MS;
+    [departed - packing, shipping - departed, arrived - shipping].forEach((step) => {
+      act(() => {
+        vi.advanceTimersByTime(step);
+      });
     });
     const [card] = orderCards();
     expect(stageTitle(card)).toBe('도착');

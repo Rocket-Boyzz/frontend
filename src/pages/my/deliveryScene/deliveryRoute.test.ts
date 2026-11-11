@@ -36,7 +36,7 @@ describe('ROC-293 배송 중 가상 지도 경로(프로토타입 조합안 ROUT
 });
 
 describe('ROC-293 트럭 위치와 남은 시간은 주문 후 경과 시간으로 계산한다', () => {
-  it('배송 중 단계(24~38초) 동안 경로의 10%에서 95%까지 일정하게 움직인다', () => {
+  it('배송 중 단계(10.5~14초) 동안 경로의 10%에서 95%까지 일정하게 움직인다', () => {
     expect(routeProgressAt(SHIPPING)).toBeCloseTo(0.1, 10);
     expect(routeProgressAt((SHIPPING + ARRIVED) / 2)).toBeCloseTo(0.525, 10);
     expect(routeProgressAt(ARRIVED)).toBeCloseTo(0.95, 10);
@@ -48,12 +48,14 @@ describe('ROC-293 트럭 위치와 남은 시간은 주문 후 경과 시간으�
     expect(routeProgressAt(Number.NaN)).toBeCloseTo(0.1, 10);
   });
 
-  it('남은 시간은 도착(38초)까지 남은 초를 올림하고, 1초 아래로 내려가지 않는다', () => {
-    expect(arrivalEtaSecondsAt(SHIPPING)).toBe(14);
-    expect(arrivalEtaSecondsAt(30 * SECOND)).toBe(8);
-    expect(arrivalEtaSecondsAt(30 * SECOND + 1)).toBe(8);
+  it('남은 시간은 도착(14초)까지 남은 초를 올림하고, 1초 아래로 내려가지 않는다', () => {
+    // 배송 중이 시작될 때 3.5초 남아 "약 4초"에서 시작한다.
+    expect(arrivalEtaSecondsAt(SHIPPING)).toBe(4);
+    expect(arrivalEtaSecondsAt(SHIPPING + 500)).toBe(3);
+    expect(arrivalEtaSecondsAt(SHIPPING + 500 + 1)).toBe(3);
+    expect(arrivalEtaSecondsAt(SHIPPING + 1500)).toBe(2);
     expect(arrivalEtaSecondsAt(ARRIVED - 200)).toBe(1);
     expect(arrivalEtaSecondsAt(ARRIVED + SECOND)).toBe(1);
-    expect(arrivalEtaSecondsAt(Number.NaN)).toBe(14);
+    expect(arrivalEtaSecondsAt(Number.NaN)).toBe(4);
   });
 });

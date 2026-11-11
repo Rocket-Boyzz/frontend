@@ -4,9 +4,10 @@ import type { VirtualOrder } from '../../api/virtualOrders';
 import { renderInRouter } from '../../test/renderInRouter';
 import { MyPage } from './MyPage';
 import { MOCK_VIRTUAL_ORDERS } from './myOrderMocks';
+import { DELIVERY_STAGE_AFTER_MS } from './deliveryStatus';
 
 /*
- * 1초 갱신(공통 ADR-051 결정 3) 때 프로필 카드까지 다시 그려지지 않는지 확인한다.
+ * 단계 전환 때 갱신(공통 ADR-051 결정 3, 전환 시각에 맞춘 갱신은 ROC-293) 프로필 카드까지 다시 그려지지 않는지 확인한다.
  * 렌더 횟수를 직접 셀 수 없어서, 프로필 카드가 쓰는 공통 Button(로그아웃)과 카드 안 DeliveryProgress를 감싸
  * 함수가 불린 횟수를 센다. 프로필 카드가 다시 그려지면 로그아웃 Button 함수가 다시 불린다.
  */
@@ -64,8 +65,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39·ROC-293)', () => {
-  it('단계가 바뀌지 않는 1초 갱신에는 프로필 카드와 주문 카드가 다시 그려지지 않는다', () => {
+describe('MyPage 단계 갱신 때 다시 그리는 범위(ROC-39·ROC-293)', () => {
+  it('단계가 바뀌지 않는 동안에는 프로필 카드와 주문 카드가 다시 그려지지 않는다', () => {
     // 첫 주문은 방금 주문(주문 완료), 둘째 주문은 한참 전이라 이미 도착해서 배송 진행을 그리지 않는다.
     renderInRouter(
       <MyPage profile={{ nickname: '장보는곰' }} orders={[order('a', 0), order('b', 3600)]} />,
@@ -75,8 +76,8 @@ describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39·ROC-293)', () =
     const progressRenders = renderCounts.deliveryProgress;
     expect(progressRenders).toBe(1);
 
-    // 1초씩 5번: 첫 주문은 아직 6초 전이라 단계가 그대로다.
-    for (let second = 1; second <= 5; second += 1) {
+    // 1초씩 3번: 첫 주문은 아직 상품 담는 중(3.5초) 전이라 단계가 그대로다.
+    for (let second = 1; second <= 3; second += 1) {
       act(() => {
         vi.advanceTimersByTime(SECOND);
       });
@@ -95,7 +96,7 @@ describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39·ROC-293)', () =
     const progressRenders = renderCounts.deliveryProgress;
 
     act(() => {
-      vi.advanceTimersByTime(6 * SECOND);
+      vi.advanceTimersByTime(DELIVERY_STAGE_AFTER_MS.packing);
     });
 
     expect(cardTitles()).toEqual(['상품 담는 중', '']);
@@ -106,7 +107,7 @@ describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39·ROC-293)', () =
 
   it('ROC-293: 배송 중 지도의 트럭이 움직이는 동안에도 카드(DeliveryProgress)는 다시 그려지지 않는다', () => {
     renderInRouter(
-      <MyPage profile={{ nickname: '장보는곰' }} orders={[order('a', 25), order('b', 26)]} />,
+      <MyPage profile={{ nickname: '장보는곰' }} orders={[order('a', 11), order('b', 11.5)]} />,
     );
     expect(cardTitles()).toEqual(['배송 중', '배송 중']);
     const progressRenders = renderCounts.deliveryProgress;
@@ -118,10 +119,10 @@ describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39·ROC-293)', () =
     const before = marker();
 
     act(() => {
-      vi.advanceTimersByTime(3 * SECOND);
+      vi.advanceTimersByTime(SECOND);
     });
 
-    // 트럭은 장면 안에서만 옮긴다.
+    // 1초 사이에 단계는 그대로(배송 중, 도착은 14초)이고, 트럭은 장면 안에서만 옮긴다.
     expect(marker()).not.toBe(before);
     expect(renderCounts.deliveryProgress).toBe(progressRenders);
   });

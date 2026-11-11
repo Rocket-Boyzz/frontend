@@ -17,12 +17,12 @@ function nowAfter(elapsedMs: number): number {
 const SECOND = 1000;
 
 describe('가상 배송 단계(ROC-39, 공통 ADR-051: 주문 시각과 현재 시각의 차이로 계산)', () => {
-  it('단계 전환 시각은 주문 후 6·14·24·38초다', () => {
+  it('단계 전환 시각은 주문 후 3.5·7·10.5·14초다(ROC-293 사용자 결정, 단계당 3.5초)', () => {
     expect(DELIVERY_STAGE_AFTER_MS).toEqual({
-      packing: 6 * SECOND,
-      departed: 14 * SECOND,
-      shipping: 24 * SECOND,
-      arrived: 38 * SECOND,
+      packing: 3.5 * SECOND,
+      departed: 7 * SECOND,
+      shipping: 10.5 * SECOND,
+      arrived: 14 * SECOND,
     });
   });
 
@@ -38,14 +38,14 @@ describe('가상 배송 단계(ROC-39, 공통 ADR-051: 주문 시각과 현재 �
 
   it.each([
     ['방금 주문', 0, 'ordered'],
-    ['6초 되기 1ms 전', 6 * SECOND - 1, 'ordered'],
-    ['정확히 6초', 6 * SECOND, 'packing'],
-    ['14초 되기 1ms 전', 14 * SECOND - 1, 'packing'],
-    ['정확히 14초', 14 * SECOND, 'departed'],
-    ['24초 되기 1ms 전', 24 * SECOND - 1, 'departed'],
-    ['정확히 24초', 24 * SECOND, 'shipping'],
-    ['38초 되기 1ms 전', 38 * SECOND - 1, 'shipping'],
-    ['정확히 38초', 38 * SECOND, 'arrived'],
+    ['3.5초 되기 1ms 전', 3.5 * SECOND - 1, 'ordered'],
+    ['정확히 3.5초', 3.5 * SECOND, 'packing'],
+    ['7초 되기 1ms 전', 7 * SECOND - 1, 'packing'],
+    ['정확히 7초', 7 * SECOND, 'departed'],
+    ['10.5초 되기 1ms 전', 10.5 * SECOND - 1, 'departed'],
+    ['정확히 10.5초', 10.5 * SECOND, 'shipping'],
+    ['14초 되기 1ms 전', 14 * SECOND - 1, 'shipping'],
+    ['정확히 14초', 14 * SECOND, 'arrived'],
     ['3일 뒤', 3 * 24 * 60 * 60 * SECOND, 'arrived'],
   ] as const)('%s이면 %s 단계다', (_name, elapsedMs, stage) => {
     expect(deliveryStageOf(CREATED_AT, nowAfter(elapsedMs))).toBe(stage);
@@ -61,11 +61,11 @@ describe('가상 배송 단계(ROC-39, 공통 ADR-051: 주문 시각과 현재 �
   });
 
   it('현재 시각은 Date로도 넘길 수 있다', () => {
-    expect(deliveryStageOf(CREATED_AT, new Date(nowAfter(14 * SECOND)))).toBe('departed');
+    expect(deliveryStageOf(CREATED_AT, new Date(nowAfter(7 * SECOND)))).toBe('departed');
   });
 
-  it('도착 여부(SCR-012 도착 상품 반응 질문이 재사용)는 38초부터 true다', () => {
-    expect(isDelivered(CREATED_AT, nowAfter(38 * SECOND - 1))).toBe(false);
-    expect(isDelivered(CREATED_AT, nowAfter(38 * SECOND))).toBe(true);
+  it('도착 여부(SCR-012 도착 상품 반응 질문이 재사용)는 14초부터 true다', () => {
+    expect(isDelivered(CREATED_AT, nowAfter(14 * SECOND - 1))).toBe(false);
+    expect(isDelivered(CREATED_AT, nowAfter(14 * SECOND))).toBe(true);
   });
 });

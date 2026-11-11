@@ -77,6 +77,7 @@ import type {
 import { ADR_061_NORMAL_RESULT, ADR_061_SMALL_SAMPLE_RESULT } from '../insights/insightExamples';
 import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
+import { DELIVERY_STAGE_AFTER_MS } from '../my/deliveryStatus';
 import { MyPage, type MyPageProps } from '../my/MyPage';
 import { MOCK_VIRTUAL_ORDERS } from '../my/myOrderMocks';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
@@ -171,27 +172,33 @@ const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
 
 /**
  * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
- * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문 후 8초).
+ * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문이 상품 담는 중에 들어선 지 2초 뒤).
  */
 const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
   orders: MOCK_VIRTUAL_ORDERS,
-  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + 8_000,
+  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.packing + 2_000,
 };
 
 /**
- * SCR-011 가상 배송 장면 단계별 정지 예시(ROC-293). 같은 고정 시각에 주문 후 2·8·16·30초인 주문 4건이라
- * 주문 완료·상품 담는 중·배송 출발·배송 중(지도, 약 8초 뒤 도착) 장면이 한 화면에 나온다.
+ * SCR-011 가상 배송 장면 단계별 정지 예시(ROC-293). 같은 고정 시각에 각 단계 안(주문 완료 1초, 상품 담는 중·배송 출발은 시작 1초 뒤,
+ * 배송 중은 시작 1.5초 뒤)인 주문 4건이라 주문 완료·상품 담는 중·배송 출발·배송 중(지도, 약 2초 뒤 도착) 장면이 한 화면에 나온다.
+ * 경과 시간은 단계 전환 시각(DELIVERY_STAGE_AFTER_MS)에서 끌어와 전환 시각이 바뀌어도 단계가 어긋나지 않는다.
  * 도착 장면은 처음 그릴 때 이미 도착한 주문이면 숨기므로 실시간 미리보기(my-page-delivery-live)에서 본다.
  */
 const DELIVERY_STAGE_BASE_MS = Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt);
 const MY_PAGE_DELIVERY_STAGES: MyPageProps = {
   ...MY_PAGE_DEFAULT,
-  orders: [2, 8, 16, 30].map((elapsedSeconds, index) => ({
+  orders: [
+    1000,
+    DELIVERY_STAGE_AFTER_MS.packing + 1000,
+    DELIVERY_STAGE_AFTER_MS.departed + 1000,
+    DELIVERY_STAGE_AFTER_MS.shipping + 1500,
+  ].map((elapsedMs, index) => ({
     ...MOCK_VIRTUAL_ORDERS[index % MOCK_VIRTUAL_ORDERS.length],
     id: `stage-order-${index}`,
     orderNo: `20261028-00000${4 - index}`,
-    createdAt: new Date(DELIVERY_STAGE_BASE_MS - elapsedSeconds * 1000).toISOString(),
+    createdAt: new Date(DELIVERY_STAGE_BASE_MS - elapsedMs).toISOString(),
   })),
   now: DELIVERY_STAGE_BASE_MS,
 };

@@ -1,19 +1,23 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DELIVERY_STAGES, type DeliveryStage } from './deliveryStatus';
+import { DELIVERY_STAGE_AFTER_MS, DELIVERY_STAGES, type DeliveryStage } from './deliveryStatus';
 import { DeliveryProgress } from './DeliveryProgress';
 
 const CREATED_AT = '2026-10-28T05:22:00.000Z';
 const CREATED_MS = Date.parse(CREATED_AT);
 const SECOND = 1000;
 
-/** 단계마다 그 단계 안의 고정 시각(주문 후 경과). 배송 중은 30초라 남은 시간이 8초다. */
+const { shipping: SHIPPING_MS, arrived: ARRIVED_MS } = DELIVERY_STAGE_AFTER_MS;
+/** 배송 중 단계 길이(3.5초). 지도 트럭이 이 동안 경로의 10%에서 95%까지 간다. */
+const SHIPPING_SPAN_MS = ARRIVED_MS - SHIPPING_MS;
+
+/** 단계마다 그 단계 안의 고정 시각(주문 후 경과). 배송 중은 시작 1.5초 뒤라 남은 시간이 2초다. */
 const FIXED_NOW: Record<DeliveryStage, number> = {
-  ordered: CREATED_MS + 2 * SECOND,
-  packing: CREATED_MS + 8 * SECOND,
-  departed: CREATED_MS + 16 * SECOND,
-  shipping: CREATED_MS + 30 * SECOND,
-  arrived: CREATED_MS + 40 * SECOND,
+  ordered: CREATED_MS + 1 * SECOND,
+  packing: CREATED_MS + 5 * SECOND,
+  departed: CREATED_MS + 8 * SECOND,
+  shipping: CREATED_MS + SHIPPING_MS + 1.5 * SECOND,
+  arrived: CREATED_MS + ARRIVED_MS + SECOND,
 };
 
 function renderStage(stage: DeliveryStage) {
@@ -156,7 +160,7 @@ describe('DeliveryProgress 단계별 장면 내용(ROC-293)', () => {
     renderStage('shipping');
 
     expect(within(scene()).getByText('가상 지도')).toHaveClass('top-1/20', 'left-1/36');
-    const eta = within(scene()).getByText('약 8초 뒤 도착');
+    const eta = within(scene()).getByText('약 2초 뒤 도착');
     expect(eta).toHaveClass('right-1/36', 'bottom-1/20');
     // 집 핀은 지도 오른쪽 위(304,50)에 있다.
     expect(scene().querySelector('[data-map-home]')).toHaveAttribute(
@@ -168,8 +172,8 @@ describe('DeliveryProgress 단계별 장면 내용(ROC-293)', () => {
   it('배송 중 트럭 마커와 지나온 길은 주문 후 경과 시간 위치에 그린다', () => {
     renderStage('shipping');
 
-    // 30초 = 배송 중 단계(24~38초)의 3/7 → 경로의 0.1 + 0.85 × 3/7.
-    const progress = 0.1 + (0.85 * 6) / 14;
+    // 배송 중 단계(3.5초)의 1.5초 지점 → 경로의 0.1 + 0.85 × 1.5/3.5.
+    const progress = 0.1 + (0.85 * 1500) / SHIPPING_SPAN_MS;
     const traveled = scene().querySelector('[data-map-traveled]');
     expect(Number(traveled?.getAttribute('stroke-dashoffset'))).toBeCloseTo(1 - progress, 5);
     expect(scene().querySelector('[data-map-marker]')?.getAttribute('transform')).toMatch(
@@ -252,31 +256,33 @@ describe('DeliveryProgress 단계 전환과 동작 줄이기(ROC-293)', () => {
 
   it('지도는 시각이 고정이 아니면 장면 안에서만 매 프레임 트럭을 옮기고, 동작 줄이기면 1초마다 옮긴다', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(CREATED_MS + 24 * SECOND);
+    vi.setSystemTime(CREATED_MS + SHIPPING_MS);
     const { unmount } = render(<DeliveryProgress stage="shipping" createdAt={CREATED_AT} />);
     const traveled = () =>
       Number(scene().querySelector('[data-map-traveled]')?.getAttribute('stroke-dashoffset'));
     expect(traveled()).toBeCloseTo(0.9, 5);
-    expect(within(scene()).getByText('약 14초 뒤 도착')).toBeInTheDocument();
+    // 배송 중이 시작될 때 3.5초 남아 "약 4초"다.
+    expect(within(scene()).getByText('약 4초 뒤 도착')).toBeInTheDocument();
 
-    // 7.5초 뒤(주문 후 31.5초): 배송 중 단계의 7.5/14 지점. 프레임(16ms) 단위라 소수 둘째 자리까지 본다.
+    // 2초 뒤: 배송 중 단계의 2/3.5 지점, 1.5초 남아 "약 2초". 프레임(16ms) 단위라 소수 둘째 자리까지 본다.
     act(() => {
-      vi.advanceTimersByTime(7.5 * SECOND);
+      vi.advanceTimersByTime(2 * SECOND);
     });
-    expect(traveled()).toBeCloseTo(1 - (0.1 + (0.85 * 7.5) / 14), 2);
-    expect(within(scene()).getByText('약 7초 뒤 도착')).toBeInTheDocument();
+    expect(traveled()).toBeCloseTo(1 - (0.1 + (0.85 * 2000) / SHIPPING_SPAN_MS), 2);
+    expect(within(scene()).getByText('약 2초 뒤 도착')).toBeInTheDocument();
     unmount();
     expect(vi.getTimerCount()).toBe(0);
 
     stubReducedMotion(true);
-    vi.setSystemTime(CREATED_MS + 24 * SECOND);
+    vi.setSystemTime(CREATED_MS + SHIPPING_MS);
     render(<DeliveryProgress stage="shipping" createdAt={CREATED_AT} />);
     const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
     act(() => {
       vi.advanceTimersByTime(SECOND);
     });
     expect(rafSpy).not.toHaveBeenCalled();
-    expect(within(scene()).getByText('약 13초 뒤 도착')).toBeInTheDocument();
+    // 1초 뒤 2.5초 남아 "약 3초".
+    expect(within(scene()).getByText('약 3초 뒤 도착')).toBeInTheDocument();
   });
 
   it('시각을 고정하면(미리보기·테스트) 지도 타이머를 돌리지 않는다', () => {
