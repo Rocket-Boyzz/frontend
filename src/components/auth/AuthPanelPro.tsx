@@ -179,7 +179,7 @@ export function AuthPanelPro({ role, title, sub }: AuthPanelProProps) {
           </ol>
         </div>
 
-        <p className="text-caption text-on-ink opacity-45">{content.footnote}</p>
+        <p className="text-caption text-on-ink opacity-50">{content.footnote}</p>
       </div>
     </aside>
   );

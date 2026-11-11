@@ -273,7 +273,7 @@ function BusinessBand() {
               </li>
             ))}
           </ul>
-          <p className="text-caption text-on-ink opacity-45">예시 데이터</p>
+          <p className="text-caption text-on-ink opacity-50">예시 데이터</p>
           <Link
             to={ROUTES.bizLogin.path}
             className={buttonClassName({ variant: 'primary', className: 'w-full' })}
