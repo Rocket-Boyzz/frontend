@@ -96,6 +96,27 @@
   /* delivery/horizon: 밤·새벽 하늘 아래 지평선. Figma white 변수 */
   --color-delivery-horizon: var(--color-on-ink);
 
+  /*
+   * SCR-011 주문 카드 가상 배송 장면(ROC-293, Figma Delivery Progress 조합안 681:427) 일러스트 색. Foundations 변수가 없는 그림 값이다.
+   * 브랜드 색(primary·point·tint·tint2·ink·point-ink·surface·line2)과 같은 값은 그 토큰을 쓰고 여기 두지 않는다.
+   * 시안의 보라 #6366f1은 primary 이전 값이라(color-token-contrast ADR 결정 1) primary를 쓴다.
+   */
+  --color-scene-orange: #ff8a4c; /* 트럭 로고·과일 */
+  --color-scene-cream: #fff3e6; /* 상품 담는 중 바탕·가게 차양 줄 */
+  --color-scene-peach: #ffd9a8; /* 트럭 전조등·가게·집 창 */
+  --color-scene-amber: #e89a4a; /* 바구니 안쪽·띠 */
+  --color-scene-leaf: #3fae63; /* 채소 */
+  --color-scene-leaf-light: #7fd49a; /* 채소 하이라이트 */
+  --color-scene-green: #0e8a3a; /* 과일 꼭지·도착 체크 */
+  --color-scene-sand: #ffe9cf; /* 도착 바탕 */
+  --color-scene-ground: #f6c48c; /* 도착 땅 */
+  --color-scene-navy: #26306a; /* 집 문 */
+  /* 배송 중 가상 지도. 길은 surface(흰색)다. */
+  --color-map-land: #eceef7;
+  --color-map-block: #dde1f0;
+  --color-map-park: #d3ecd9;
+  --color-map-water: #cfe0fb;
+
   /* 모달 딤. Foundations 변수가 없어 SCR-008 장바구니 모달 프레임의 scrim(100:367) 값을 옮겼다. */
   --color-scrim: rgb(18 23 38 / 0.45);
 
@@ -249,7 +270,7 @@
   --text-display-title--letter-spacing: -0.14px;
   --text-display-title--font-weight: 700;
 
-  /* 가상 배송 하늘 배너 설명·진행 막대 칸 이름(Delivery Progress 450:242). Foundations 글자 스타일에 없는 프레임 값이다. */
+  /* 가상 배송 장면 아래 설명·진행 막대 칸 이름(Delivery Progress 조합안 681:427). Foundations 글자 스타일에 없는 프레임 값이다. */
   --text-delivery-desc: 0.78125rem; /* 12.5px Regular */
   --text-delivery-desc--line-height: 1.5;
   --text-delivery-step: 0.71875rem; /* 11.5px Regular, 현재 단계는 Bold */
@@ -332,6 +353,158 @@
       transform: scale(1);
     }
   }
+
+  /*
+   * 주문 카드 가상 배송 장면(ROC-293, Figma 조합안 681:427·모션 메모 681:428). 길이·지연·곡선·위치는 확정 프로토타입(조합안) 값이다.
+   * 그림은 viewBox 360×200 SVG라 SVG 요소의 transform px는 시안 좌표로 읽혀 장면과 함께 커진다.
+   * 요소의 기본 모습(애니메이션이 없을 때)은 Figma 정지 화면이고, 동작 줄이기 설정이면 장면 전체의 애니메이션을 끈다(DeliveryScene).
+   * 그래서 대부분 시작 모습만 keyframe에 두고 both로 끝 모습(= 기본 모습)에 머문다.
+   */
+  --animate-scene-fade: scene-fade 0.35s both; /* 그림 장면·지도가 들어올 때 */
+  --animate-scene-wipe: scene-wipe 0.7s cubic-bezier(0.7, 0, 0.2, 1) both; /* 모션 그래픽이 들어올 때 */
+  --animate-scene-rise: scene-rise 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; /* 주문 완료 제목 글자 */
+  --animate-scene-slant: scene-slant 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; /* 배송 출발 제목 글자 */
+  --animate-scene-draw-ring: scene-draw 0.7s 0.35s both; /* 주문 완료 원 */
+  --animate-scene-draw-tick: scene-draw 0.35s 0.95s both; /* 주문 완료 체크 */
+  --animate-scene-drop: scene-drop 2.7s infinite backwards; /* 바구니에 떨어지는 상품 */
+  --animate-scene-pass: scene-pass 1.5s cubic-bezier(0.6, 0, 0.4, 1) 2 both; /* 배송 출발 트럭, 두 번만 */
+  --animate-scene-lines-out: scene-lines-out 0.6s 2.8s forwards; /* 트럭이 지나간 뒤 속도선 */
+  --animate-scene-fly: scene-fly linear infinite; /* 속도선. 길이·지연은 선마다 다르다 */
+  --animate-scene-wheel-pass: scene-spin 0.5s linear 6; /* 배송 출발 바퀴(두 번 지나가는 3초) */
+  --animate-scene-wheel-stop: scene-spin 0.5s linear 2; /* 도착 바퀴(들어와 멈추는 1초) */
+  --animate-scene-halo: scene-halo 1.6s ease-out infinite; /* 지도 트럭 마커 */
+  --animate-scene-ring: scene-halo 2s ease-out infinite; /* 지도 집 핀 */
+  --animate-scene-arrive: scene-arrive 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; /* 도착 트럭 */
+  --animate-scene-hop: scene-hop 0.8s 1s both; /* 문 앞으로 튀어 가는 상자 */
+  --animate-scene-pop: scene-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; /* 도착 체크 */
+  @keyframes scene-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes scene-wipe {
+    from {
+      clip-path: circle(0% at 10% 90%);
+    }
+    to {
+      clip-path: circle(150% at 10% 90%);
+    }
+  }
+  @keyframes scene-rise {
+    from {
+      transform: translateY(110%);
+    }
+  }
+  @keyframes scene-slant {
+    from {
+      transform: translateX(-10cqw) skewX(-18deg);
+      opacity: 0;
+    }
+  }
+  /* 선 길이(--scene-dash)만큼 밀어 두었다가 그린다. */
+  @keyframes scene-draw {
+    from {
+      stroke-dashoffset: var(--scene-dash);
+    }
+  }
+  @keyframes scene-drop {
+    0% {
+      transform: translateY(-160px);
+      opacity: 0;
+      animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+    }
+    6% {
+      opacity: 1;
+    }
+    24% {
+      transform: translateY(0);
+    }
+    30% {
+      transform: translateY(-9px);
+    }
+    36% {
+      transform: translateY(0);
+    }
+    88% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+  }
+  /* 왼쪽 밖(-50%)에서 들어와 가운데쯤 잠깐 멈췄다가 오른쪽 밖(140%)으로 나간다. 들어오고 나갈 때 가로로 늘어난다. */
+  @keyframes scene-pass {
+    0% {
+      transform: translateX(-180px) scaleX(1.5);
+    }
+    45% {
+      transform: translateX(122.4px) scaleX(1);
+    }
+    60% {
+      transform: translateX(136.8px) scaleX(1);
+    }
+    100% {
+      transform: translateX(504px) scaleX(1.6);
+    }
+  }
+  @keyframes scene-lines-out {
+    to {
+      opacity: 0;
+    }
+  }
+  /* 장면 오른쪽 밖(x 360)에서 왼쪽 밖(x -324)까지. 선마다 기본 위치가 달라 시작·끝 이동량을 변수로 받는다. */
+  @keyframes scene-fly {
+    from {
+      transform: translateX(var(--fly-from));
+    }
+    to {
+      transform: translateX(var(--fly-to));
+    }
+  }
+  @keyframes scene-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes scene-halo {
+    from {
+      transform: scale(0.6);
+      opacity: 0.5;
+    }
+    to {
+      transform: scale(1.9);
+      opacity: 0;
+    }
+  }
+  @keyframes scene-arrive {
+    from {
+      transform: translateX(-270px);
+    }
+  }
+  /* 트럭 짐칸 앞에서 작게 나와 포물선을 그리며 문 앞(기본 위치)에 내려앉는다. */
+  @keyframes scene-hop {
+    0% {
+      transform: translate(-154px, -8px) scale(0.5);
+      opacity: 0;
+    }
+    10% {
+      opacity: 1;
+    }
+    55% {
+      transform: translate(-64px, -52px) scale(1);
+      animation-timing-function: ease-in;
+    }
+    100% {
+      transform: translate(0, 0);
+    }
+  }
+  @keyframes scene-pop {
+    from {
+      transform: scale(0);
+      opacity: 0;
+    }
+  }
 }
 
 /*
@@ -392,6 +565,42 @@
     transparent 1px
   );
   background-size: 100% 48px;
+}
+
+/*
+ * 가상 배송 장면(ROC-293) 안의 HTML 글자. 장면은 360×200 시안을 카드 안쪽 폭만큼 키우므로(데스크톱 686이면 686×381)
+ * 시안 1px을 장면 폭의 1/360(100cqw / 360)로 두고 Figma 값(시안 px)에 곱한다. 장면 상자가 @container다.
+ * SVG 그림은 viewBox로 같이 커진다. 색은 쓰는 곳에서 테마 토큰 클래스로 준다.
+ */
+@utility scene-title {
+  /* 주문 완료·배송 출발 큰 제목(Figma 682:149·681:240, Noto Sans KR Black 43, 행간 1.1, 자간 -0.86). 위치는 프로토타입(.mg .big) 값이다. */
+  --scene-px: calc(100cqw / 360);
+  position: absolute;
+  left: calc(var(--scene-px) * 18);
+  bottom: calc(var(--scene-px) * 16.2);
+  margin: 0;
+  display: flex;
+  overflow: hidden;
+  white-space: pre;
+  font-size: calc(var(--scene-px) * 43);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+@utility scene-chip {
+  /* 지도 칩(Figma 681:352·681:354, Label/Badge 11 Bold, 안쪽 여백 4·9, 그림자 0 2 8). 위치는 쓰는 곳에서 비율(left-1/36 등)로 준다. */
+  --scene-px: calc(100cqw / 360);
+  position: absolute;
+  padding: calc(var(--scene-px) * 4) calc(var(--scene-px) * 9);
+  border-radius: 999px;
+  font-size: calc(var(--scene-px) * 11);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: calc(var(--scene-px) * -0.2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 calc(var(--scene-px) * 2) calc(var(--scene-px) * 8) rgb(14 20 48 / 0.16);
 }
 
 /*

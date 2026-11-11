@@ -45,10 +45,11 @@ function order(id: string, secondsAgo: number): VirtualOrder {
   };
 }
 
+/** 카드마다 배송 진행 제목(지금 단계). 처음부터 도착한 카드는 배송 진행이 없어 빈 문자열이다(ROC-293). */
 function cardTitles(): string[] {
   return screen.getAllByRole('article').map((card) => {
-    const sky = within(card).getByTestId('delivery-sky');
-    return within(sky).getAllByText(/.+/)[0].textContent ?? '';
+    const copy = within(card).queryByTestId('delivery-copy');
+    return copy ? (within(copy).getAllByText(/.+/)[0].textContent ?? '') : '';
   });
 }
 
@@ -63,16 +64,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39)', () => {
+describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39·ROC-293)', () => {
   it('단계가 바뀌지 않는 1초 갱신에는 프로필 카드와 주문 카드가 다시 그려지지 않는다', () => {
-    // 첫 주문은 방금 주문(주문 완료), 둘째 주문은 한참 전이라 이미 도착했다.
+    // 첫 주문은 방금 주문(주문 완료), 둘째 주문은 한참 전이라 이미 도착해서 배송 진행을 그리지 않는다.
     renderInRouter(
       <MyPage profile={{ nickname: '장보는곰' }} orders={[order('a', 0), order('b', 3600)]} />,
     );
-    expect(cardTitles()).toEqual(['주문 완료', '도착']);
+    expect(cardTitles()).toEqual(['주문 완료', '']);
     const profileRenders = renderCounts.logoutButton;
     const progressRenders = renderCounts.deliveryProgress;
-    expect(progressRenders).toBe(2);
+    expect(progressRenders).toBe(1);
 
     // 1초씩 5번: 첫 주문은 아직 6초 전이라 단계가 그대로다.
     for (let second = 1; second <= 5; second += 1) {
@@ -81,7 +82,7 @@ describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39)', () => {
       });
     }
 
-    expect(cardTitles()).toEqual(['주문 완료', '도착']);
+    expect(cardTitles()).toEqual(['주문 완료', '']);
     expect(renderCounts.logoutButton).toBe(profileRenders);
     expect(renderCounts.deliveryProgress).toBe(progressRenders);
   });
@@ -97,9 +98,31 @@ describe('MyPage 1초 갱신 때 다시 그리는 범위(ROC-39)', () => {
       vi.advanceTimersByTime(6 * SECOND);
     });
 
-    expect(cardTitles()).toEqual(['상품 담는 중', '도착']);
+    expect(cardTitles()).toEqual(['상품 담는 중', '']);
     // 단계가 바뀐 첫 주문 카드의 DeliveryProgress만 한 번 더 그려진다.
     expect(renderCounts.deliveryProgress).toBe(progressRenders + 1);
     expect(renderCounts.logoutButton).toBe(profileRenders);
+  });
+
+  it('ROC-293: 배송 중 지도의 트럭이 움직이는 동안에도 카드(DeliveryProgress)는 다시 그려지지 않는다', () => {
+    renderInRouter(
+      <MyPage profile={{ nickname: '장보는곰' }} orders={[order('a', 25), order('b', 26)]} />,
+    );
+    expect(cardTitles()).toEqual(['배송 중', '배송 중']);
+    const progressRenders = renderCounts.deliveryProgress;
+    const marker = () =>
+      screen
+        .getAllByRole('article')[0]
+        .querySelector('[data-map-marker]')
+        ?.getAttribute('transform');
+    const before = marker();
+
+    act(() => {
+      vi.advanceTimersByTime(3 * SECOND);
+    });
+
+    // 트럭은 장면 안에서만 옮긴다.
+    expect(marker()).not.toBe(before);
+    expect(renderCounts.deliveryProgress).toBe(progressRenders);
   });
 });

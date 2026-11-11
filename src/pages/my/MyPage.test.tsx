@@ -109,14 +109,14 @@ describe('MyPage(SCR-011, ROC-39) 주문 목록', () => {
   });
 });
 
-describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Delivery Progress 450:242)', () => {
+describe('MyPage(SCR-011, ROC-39·ROC-293) 가상 배송 진행(공통 ADR-051, Figma 조합안 681:427)', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  /** 카드의 하늘 배너 제목(지금 단계). */
-  function skyTitle(card: HTMLElement) {
-    return within(within(card).getByTestId('delivery-sky')).getAllByText(/.+/)[0].textContent;
+  /** 카드 배송 진행의 제목(지금 단계). 장면 아래 문구의 첫 줄이다. */
+  function stageTitle(card: HTMLElement) {
+    return within(within(card).getByTestId('delivery-copy')).getAllByText(/.+/)[0].textContent;
   }
 
   it.each([
@@ -124,9 +124,8 @@ describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Del
     ['6초 이상', DELIVERY_STAGE_AFTER_MS.packing, '상품 담는 중'],
     ['14초 이상', DELIVERY_STAGE_AFTER_MS.departed, '배송 출발'],
     ['24초 이상', DELIVERY_STAGE_AFTER_MS.shipping, '배송 중'],
-    ['38초 이상', DELIVERY_STAGE_AFTER_MS.arrived, '도착'],
   ])(
-    '주문 후 %s이면 카드가 %s 단계이고 진행 막대의 지금 단계에 aria-current가 붙는다',
+    '주문 후 %s이면 카드가 %s 단계 장면이고 진행 막대의 지금 단계에 aria-current가 붙는다',
     (_name, elapsed, label) => {
       renderInRouter(
         <MyPage
@@ -137,7 +136,8 @@ describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Del
       );
 
       const [card] = orderCards();
-      expect(skyTitle(card)).toBe(label);
+      expect(stageTitle(card)).toBe(label);
+      expect(within(card).getByTestId('delivery-scene')).toBeInTheDocument();
       const progress = within(card).getByRole('list', { name: '배송 진행' });
       const current = progress.querySelector('[aria-current="step"]');
       expect(current).toHaveTextContent(label);
@@ -147,41 +147,61 @@ describe('MyPage(SCR-011, ROC-39) 가상 배송 진행(공통 ADR-051, Figma Del
     },
   );
 
-  it('주문마다 자기 주문 시각으로 단계를 정한다(Figma 예시: 첫 카드 상품 담는 중, 둘째 카드 도착)', () => {
+  it('ROC-293: 처음 그릴 때 이미 도착한 주문 카드는 배송 진행 없이 주문 내역만 보인다', () => {
     const now = FIRST_CREATED_MS + DELIVERY_STAGE_AFTER_MS.packing + 2000;
     renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={now} />);
 
     const [first, second] = orderCards();
-    expect(skyTitle(first)).toBe('상품 담는 중');
-    expect(skyTitle(second)).toBe('도착');
+    expect(stageTitle(first)).toBe('상품 담는 중');
+    // 둘째 주문(1시간 넘게 전)은 이미 도착했다.
+    expect(within(second).queryByTestId('delivery-scene')).not.toBeInTheDocument();
+    expect(within(second).queryByTestId('delivery-copy')).not.toBeInTheDocument();
+    expect(within(second).queryByRole('list', { name: '배송 진행' })).not.toBeInTheDocument();
     expect(
-      within(second).getByText('문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.'),
-    ).toBeInTheDocument();
+      within(second).queryByText('문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.'),
+    ).not.toBeInTheDocument();
+    // 머리 줄·품목 줄·금액은 그대로다(FR-049).
+    expect(second).toHaveTextContent('주문번호 20261028-000001');
+    expect(within(second).getByText('버터꿀 감자칩 × 2 · 3,400원')).toBeInTheDocument();
+    expect(within(second).getByText('8,300원')).toBeInTheDocument();
   });
 
-  it('now를 넘기지 않으면 화면을 연 채로 1초마다 단계가 바뀌고, 모두 도착하면 타이머가 멈춘다', () => {
+  it('now를 넘기지 않으면 화면을 연 채로 1초마다 단계가 바뀌고, 연 채로 도착하면 도착 장면을 보인 뒤 타이머가 멈춘다', () => {
     vi.useFakeTimers();
     vi.setSystemTime(FIRST_CREATED_MS + 4000);
     const order: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0] };
     renderInRouter(<MyPage profile={PROFILE} orders={[order]} />);
-    expect(skyTitle(orderCards()[0])).toBe('주문 완료');
+    expect(stageTitle(orderCards()[0])).toBe('주문 완료');
 
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    expect(skyTitle(orderCards()[0])).toBe('상품 담는 중');
+    expect(stageTitle(orderCards()[0])).toBe('상품 담는 중');
 
     act(() => {
       vi.advanceTimersByTime(DELIVERY_STAGE_AFTER_MS.arrived);
     });
-    expect(skyTitle(orderCards()[0])).toBe('도착');
+    const [card] = orderCards();
+    expect(stageTitle(card)).toBe('도착');
+    expect(within(card).getByTestId('delivery-scene')).toHaveAttribute('data-stage', 'arrived');
+    expect(
+      within(card).getByText('문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.'),
+    ).toBeInTheDocument();
+    // 장면 전환(이전 장면 치우기, 0.72초)이 끝나면 남는 타이머가 없다.
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it('now를 넘기면 타이머를 돌리지 않는다', () => {
     vi.useFakeTimers();
     renderInRouter(
-      <MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={FIRST_CREATED_MS} />,
+      <MyPage
+        profile={PROFILE}
+        orders={MOCK_VIRTUAL_ORDERS}
+        now={FIRST_CREATED_MS + DELIVERY_STAGE_AFTER_MS.shipping}
+      />,
     );
 
     expect(vi.getTimerCount()).toBe(0);
