@@ -146,18 +146,23 @@ interface OrderListProps {
 /**
  * 주문 카드 목록. 가상 배송 단계를 계산할 현재 시각(useDeliveryNow)을 여기서 들고 있어서, 도착하지 않은 주문이 있는 동안
  * 1초마다 이 목록만 다시 그려지고 MyPage(프로필 카드 등)는 그대로다(공통 ADR-051 결정 3).
- * 카드는 memo라 단계가 바뀐 카드만 다시 그려진다. now를 넘기면 시각이 고정되고 타이머는 없다.
+ * 카드는 memo라 단계가 바뀐 카드만 다시 그려진다. now를 넘기면 시각이 고정되고 타이머는 없다(배송 중 지도도 그 시각에 멈춘다).
  */
 function OrderList({ orders, now }: OrderListProps) {
   const currentTime = useDeliveryNow(
     orders.map((order) => order.createdAt),
     now,
   );
+  const fixedNow = now === undefined ? undefined : new Date(now).getTime();
   return (
     <ul className="flex flex-col gap-4 xl:gap-6">
       {orders.map((order) => (
         <li key={order.id}>
-          <OrderCard order={order} stage={deliveryStageOf(order.createdAt, currentTime)} />
+          <OrderCard
+            order={order}
+            stage={deliveryStageOf(order.createdAt, currentTime)}
+            fixedNow={fixedNow}
+          />
         </li>
       ))}
     </ul>
@@ -189,7 +194,7 @@ function OrdersSkeleton() {
  * SCR-011 마이페이지·주문 내역(Figma 기본 108:1264, 주문 없음 108:1340, 모바일 108:1396). 소비자 헤더·하단 탭은 레이아웃이 그린다.
  * 내 정보 카드와 가상 주문 목록을 보여 준다. 주문 상세 화면은 따로 없고 카드 안 품목 줄이 FR-049의 "주문 당시 상품명·가격·수량"이다.
  * 로딩·오류 상태는 Figma에 없어 기존 소비자 화면(장보기)의 자리표시·오류 안내 컴포넌트로 만들었다.
- * 가상 배송 진행(하늘 배너·진행 막대)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
+ * 가상 배송 진행(단계별 장면·진행 막대, ROC-293)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
  * 미응답 가격 평가 카드(SCR-012)·후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
  */
 export function MyPage({

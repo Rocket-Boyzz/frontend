@@ -1,7 +1,8 @@
 /*
  * 가상 배송 단계(ROC-39, 공통 ADR-051 결정 2·3). 배송은 화면에만 있는 가짜 상태다.
  * 서버 필드·API가 없고, 주문 시각(createdAt)과 현재 시각의 차이로 브라우저가 계산한다.
- * 단계 전환 시각은 PoC 배포본과 같은 값(6·14·24·38초)이고, 바꿀 때는 아래 상수 한 곳만 고친다.
+ * 단계 전환 시각은 ROC-293 사용자 결정으로 3.5초 간격(3.5·7·10.5·14초)으로 줄였다(공통 ADR-069에 반영 예정). 바꿀 때는 아래 상수 한 곳만 고친다.
+ * 지도 트럭 위치·남은 시간(deliveryScene/deliveryRoute.ts), 갱신 타이머(useDeliveryNow.ts), 개발 미리보기는 이 상수에서 값을 끌어온다.
  * SCR-012 도착 상품 반응 질문은 isDelivered로 같은 '도착' 판정을 쓴다(ADR-051 결정 6).
  */
 
@@ -11,10 +12,10 @@ export type DeliveryStage = 'ordered' | 'packing' | 'departed' | 'shipping' | 'a
 
 /** 단계가 시작되는 주문 후 경과 시간(ms). 'ordered'는 주문 직후부터라 없다. */
 export const DELIVERY_STAGE_AFTER_MS = {
-  packing: 6 * SECOND_MS,
-  departed: 14 * SECOND_MS,
-  shipping: 24 * SECOND_MS,
-  arrived: 38 * SECOND_MS,
+  packing: 3.5 * SECOND_MS,
+  departed: 7 * SECOND_MS,
+  shipping: 10.5 * SECOND_MS,
+  arrived: 14 * SECOND_MS,
 } as const;
 
 export interface DeliveryStageInfo {
