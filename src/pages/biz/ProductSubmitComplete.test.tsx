@@ -36,6 +36,25 @@ describe('ROC-174 SCR-021 진열 요청 완료', () => {
     expect(screen.getByText('승인 대기')).toBeInTheDocument();
   });
 
+  // TC 시나리오 없음: ROC-274 — 요청 상품명이 길면 두 줄까지 보이고 전체 이름은 title로 볼 수 있다(한 줄 말줄임이라 전체를 볼 방법이 없었다)
+  it('ROC-274: 긴 상품명은 두 줄까지 보이고 전체 이름이 title에 있다', () => {
+    const longName =
+      '버터풍미 오징어채 대용량 가족 나눔 세트 (오징어 90% 부드러운 식감 간편 간식 200g 5봉)';
+    renderComplete({ summary: { ...PROPS.summary, name: longName } });
+
+    const name = screen.getByText(longName);
+    expect(name).toHaveClass('line-clamp-2', 'wrap-anywhere');
+    expect(name).not.toHaveClass('truncate');
+    expect(name).toHaveAttribute('title', longName);
+  });
+
+  it('ROC-274: 320처럼 글 칸이 좁아지면 상태 배지가 아래 줄로 내려간다(글 칸 최소 폭 112)', () => {
+    renderComplete();
+    const row = screen.getByText('승인 대기').closest('div.bg-sunk');
+    expect(row).toHaveClass('flex-wrap');
+    expect(screen.getByText('버터풍미 오징어채').parentElement).toHaveClass('min-w-28', 'flex-1');
+  });
+
   // TC 시나리오 없음: ROC-273 — 보이는 모양(데스크톱 [상태 보기][새 상품 만들기], 모바일 새 상품 만들기가 위)은 그대로 두고,
   // DOM(포커스) 순서를 데스크톱 보이는 순서(상태 보기 → 새 상품 만들기)에 맞춘다(WCAG 1.3.2·2.4.3)
   it('ROC-273: DOM 순서는 데스크톱에서 보이는 순서(상태 보기 → 새 상품 만들기)이고, 모양은 CSS가 맞춘다', () => {

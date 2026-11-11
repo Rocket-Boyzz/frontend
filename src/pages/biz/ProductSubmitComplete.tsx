@@ -54,11 +54,17 @@ export function ProductSubmitComplete({ summary, onNewProduct }: ProductSubmitCo
         <span className="max-xl:hidden">{RESULT_NOTICE}</span>
       </p>
 
-      {/* 요청 상품 요약(Figma 171:3468). 대표 이미지는 공통 ProductImage S(64px), 상태는 공통 배지. */}
-      <div className="flex w-full items-center gap-3.5 rounded-md bg-sunk p-4 text-left xl:w-140">
+      {/*
+        요청 상품 요약(Figma 171:3468). 대표 이미지는 공통 ProductImage S(64px), 상태는 공통 배지.
+        글 칸이 112px(min-w-28)보다 좁아지는 320에서는 배지가 아래 줄로 내려가 이름이 글자 몇 개만 남지 않게 한다(ROC-274). 390 이상은 Figma처럼 한 줄이다.
+      */}
+      <div className="flex w-full flex-wrap items-center gap-3.5 rounded-md bg-sunk p-4 text-left xl:w-140">
         <ProductImage imageUrl={summary.imageUrl} alt="" size="S" className="w-16 shrink-0" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="truncate text-body-strong text-fg">{summary.name}</p>
+        <div className="flex min-w-28 flex-1 flex-col gap-0.5">
+          {/* 긴 이름은 두 줄까지 보이고, 그보다 길면 말줄임이다. 전체 이름은 title로 볼 수 있다(ROC-274). */}
+          <p title={summary.name} className="line-clamp-2 text-body-strong wrap-anywhere text-fg">
+            {summary.name}
+          </p>
           <p className="truncate text-caption text-sub">{summary.metaText}</p>
         </div>
         <ReviewStatusBadge status="pending" />
