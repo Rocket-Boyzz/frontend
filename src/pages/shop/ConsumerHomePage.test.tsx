@@ -81,6 +81,22 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(screen.getByText('둘째')).toBeInTheDocument();
   });
 
+  // TC 시나리오 없음: ROC-273 — 배너를 넘기면 바뀐 슬라이드 내용을 화면 읽기 프로그램이 읽는다(aria-live, 중첩 알림 없음)
+  it('ROC-273: 배너 슬라이드 내용이 aria-live="polite" 영역이고, 그 안에 알림 영역이 중첩되지 않는다', () => {
+    renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
+
+    const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+    const slide = screen.getByText('첫째').closest('[aria-live]');
+    expect(slide).toHaveAttribute('aria-live', 'polite');
+    expect(carousel).toContainElement(slide as HTMLElement);
+    expect(slide?.querySelector('[aria-live]')).toBeNull();
+    // 순서 표시(01 / 02)가 슬라이드 영역 안에 있어 넘기면 함께 읽힌다.
+    expect(slide).toHaveTextContent('01 / 02');
+
+    fireEvent.click(screen.getByRole('button', { name: '다음 배너' }));
+    expect(screen.getByText('둘째').closest('[aria-live]')).toBe(slide);
+  });
+
   it('ROC-263: 데스크톱 배너는 [이전 버튼][문구][다음 버튼]이 가로로 놓이고 순서 표시는 버튼 묶음 밖에 따로 있다', () => {
     renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[makeSection(4, '가분류', 1)]} />);
 
@@ -139,7 +155,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
   it('ROC-263: 불러오는 중 배너 자리표시도 본문 너비 상자 밖에서 데스크톱 전체 너비·높이 360 고정으로 그린다', () => {
     renderInRouter(<ConsumerHomePage isLoading />);
 
-    const group = screen.getByRole('status');
+    const group = screen.getByRole('status').parentElement as HTMLElement;
     const slot = group.children[1] as HTMLElement;
     const banner = slot.firstElementChild as HTMLElement;
     expect(banner).toHaveClass(
