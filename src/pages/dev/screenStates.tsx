@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CartModal } from '../../components/cart/CartModal';
 import { CartCountPreview } from './CartCountPreview';
+import { DeliveryLivePreview } from './DeliveryLivePreview';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
 import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
@@ -176,6 +177,23 @@ const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
   orders: MOCK_VIRTUAL_ORDERS,
   now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + 8_000,
+};
+
+/**
+ * SCR-011 가상 배송 장면 단계별 정지 예시(ROC-293). 같은 고정 시각에 주문 후 2·8·16·30초인 주문 4건이라
+ * 주문 완료·상품 담는 중·배송 출발·배송 중(지도, 약 8초 뒤 도착) 장면이 한 화면에 나온다.
+ * 도착 장면은 처음 그릴 때 이미 도착한 주문이면 숨기므로 실시간 미리보기(my-page-delivery-live)에서 본다.
+ */
+const DELIVERY_STAGE_BASE_MS = Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt);
+const MY_PAGE_DELIVERY_STAGES: MyPageProps = {
+  ...MY_PAGE_DEFAULT,
+  orders: [2, 8, 16, 30].map((elapsedSeconds, index) => ({
+    ...MOCK_VIRTUAL_ORDERS[index % MOCK_VIRTUAL_ORDERS.length],
+    id: `stage-order-${index}`,
+    orderNo: `20261028-00000${4 - index}`,
+    createdAt: new Date(DELIVERY_STAGE_BASE_MS - elapsedSeconds * 1000).toISOString(),
+  })),
+  now: DELIVERY_STAGE_BASE_MS,
 };
 
 const SHOP_DEFAULT: ShopPageProps = {
@@ -733,6 +751,20 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '마이페이지·주문 내역 · 기본',
     figmaNodes: ['108:1264', '108:1396'],
     render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} />),
+  },
+  {
+    id: 'my-page-delivery-stages',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 가상 배송 장면 단계별(정지)',
+    figmaNodes: ['681:145', '681:182', '681:216', '681:260'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DELIVERY_STAGES} />),
+  },
+  {
+    id: 'my-page-delivery-live',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 가상 배송 장면 실시간(연 채 도착까지)',
+    figmaNodes: ['681:427'],
+    render: () => myScreen(<DeliveryLivePreview />),
   },
   {
     id: 'my-page-has-more',
