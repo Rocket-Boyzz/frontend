@@ -52,7 +52,8 @@ describe('ConsumerLoginPage', () => {
     it('요청 중이면 소셜 버튼을 막고, 오류는 오류 Notice로 보인다(Figma에 없음)', () => {
       renderInRouter(<ConsumerLoginPage isPending errorMessage="탈퇴한 계정이에요." />);
 
-      for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
+      for (const button of screen.getAllByRole('button'))
+        expect(button).toHaveAttribute('aria-disabled', 'true');
       expect(screen.getByRole('alert')).toHaveTextContent('탈퇴한 계정이에요.');
     });
   });
@@ -118,7 +119,10 @@ describe('ConsumerLoginPage', () => {
         />,
       );
 
-      expect(screen.getByRole('button', { name: '동의하고 계속하기' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: '동의하고 계속하기' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
   });
 });

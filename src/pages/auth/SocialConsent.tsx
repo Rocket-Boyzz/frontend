@@ -136,7 +136,7 @@ export function SocialConsent({
             <Button
               variant="point"
               className="flex-1"
-              disabled={isSubmitting}
+              aria-disabled={isSubmitting}
               aria-busy={isSubmitting}
               onClick={onConsent}
             >

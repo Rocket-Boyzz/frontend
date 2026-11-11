@@ -104,7 +104,7 @@ export function AdminLoginPage({
         <Button
           type="submit"
           variant="primary"
-          disabled={isSubmitting}
+          aria-disabled={isSubmitting}
           aria-busy={isSubmitting}
           className="w-full"
         >

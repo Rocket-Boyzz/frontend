@@ -59,7 +59,7 @@ function SocialSelect({ onSelectProvider, isPending, errorMessage }: SocialSelec
           <li key={provider} className="max-lg:contents">
             <SocialButton
               provider={provider}
-              disabled={isPending}
+              aria-disabled={isPending}
               aria-busy={isPending}
               onClick={() => onSelectProvider?.(provider)}
             />

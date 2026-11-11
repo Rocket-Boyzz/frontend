@@ -173,7 +173,7 @@ function CompanyStep({
         <Button
           type="submit"
           variant="primary"
-          disabled={isSubmitting}
+          aria-disabled={isSubmitting}
           aria-busy={isSubmitting}
           className="w-full"
         >
@@ -268,7 +268,7 @@ function AccountStep({
           <Button
             type="submit"
             variant="primary"
-            disabled={isSubmitting}
+            aria-disabled={isSubmitting}
             aria-busy={isSubmitting}
             className="flex-1"
           >

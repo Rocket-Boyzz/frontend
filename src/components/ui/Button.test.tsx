@@ -71,4 +71,39 @@ describe('Button', () => {
     expect(button).toHaveClass('aria-disabled:opacity-50', 'aria-disabled:cursor-not-allowed');
     expect(button).toHaveClass('not-disabled:not-aria-disabled:hover:bg-sunk');
   });
+
+  // TC 시나리오 없음: ROC-273 — 처리 중 제출 버튼에 aria-disabled를 써도 포커스가 남고 중복 제출·실행이 막힌다(WCAG 2.4.3)
+  it('ROC-273: aria-disabled인 제출 버튼은 눌러도 폼을 제출하지 않고 포커스를 잃지 않는다', () => {
+    const handleSubmit = vi.fn();
+    render(
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSubmit();
+        }}
+      >
+        <Button type="submit" aria-disabled>
+          저장
+        </Button>
+      </form>,
+    );
+
+    const button = screen.getByRole('button', { name: '저장' });
+    button.focus();
+    fireEvent.click(button);
+    expect(handleSubmit).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
+  });
+
+  it('ROC-273: aria-disabled={false}면 평소처럼 누를 수 있다', () => {
+    const handleClick = vi.fn();
+    render(
+      <Button aria-disabled={false} onClick={handleClick}>
+        저장
+      </Button>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
 });

@@ -393,13 +393,13 @@ function HideConfirmModal({
       description="장보기·검색·상품 상세에서 바로 빠지고, 이후 소비자 반응은 수집하지 않아요. 이미 모은 데이터는 대시보드에서 계속 볼 수 있어요. 운영자 승인 없이 바로 적용됩니다."
       actions={
         <>
-          <Button onClick={onCancel} disabled={isHiding}>
+          <Button onClick={onCancel} aria-disabled={isHiding}>
             취소
           </Button>
           <Button
             variant="point"
             onClick={onConfirm}
-            disabled={isHiding}
+            aria-disabled={isHiding}
             aria-busy={isHiding || undefined}
           >
             {isHiding ? '중단하는 중…' : '진열 중단'}

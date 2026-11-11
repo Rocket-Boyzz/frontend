@@ -389,6 +389,7 @@ export function ProductCreatePage({
   const imageHeadingId = `${baseId}-image-heading`;
   const imageFieldId = `${baseId}-image`;
   const previewButtonId = `${baseId}-preview-button`;
+  const previewHintId = `${baseId}-preview-hint`;
   /*
    * 상품 정보 입력(SCR-019)으로 돌아온 뒤 포커스를 옮길 곳.
    * '← 수정'(SCR-020)은 누른 곳인 최종 미리보기 버튼, '새 상품 만들기'(SCR-021)는 첫 칸인 상품명.
@@ -1148,7 +1149,7 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  disabled={isBusy}
+                  aria-disabled={isBusy}
                   aria-busy={isBusy || undefined}
                 >
                   {isSaving ? '저장하는 중…' : isSubmitting ? '재요청하는 중…' : '수정하고 재요청'}
@@ -1165,7 +1166,8 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  disabled={isFormEmpty || isSaving}
+                  aria-disabled={isFormEmpty || isSaving}
+                  aria-describedby={isFormEmpty ? previewHintId : undefined}
                   aria-busy={isSaving || undefined}
                 >
                   {isSaving ? (
@@ -1176,6 +1178,12 @@ export function ProductCreatePage({
                     </span>
                   )}
                 </Button>
+                {/* 입력 전에는 Figma대로 막아 두되(aria-disabled라 포커스는 받는다) 이유를 버튼 설명으로 알린다. 보이는 문구는 늘리지 않는다. */}
+                {isFormEmpty && (
+                  <span id={previewHintId} className="sr-only">
+                    상품 정보를 하나라도 입력하면 최종 미리보기로 넘어갈 수 있어요.
+                  </span>
+                )}
               </div>
             )}
           </form>

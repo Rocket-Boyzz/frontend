@@ -791,7 +791,10 @@ describe('ROC-44 등록 건 생성·수정본 저장(POST /product-drafts, …/r
     await fillDirectForm();
 
     clickPreview();
-    expect(await screen.findByRole('button', { name: /저장하는 중/ })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: /저장하는 중/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await waitFor(() =>
       expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument(),
     );
@@ -916,7 +919,10 @@ describe('ROC-44 등록 건 생성·수정본 저장(POST /product-drafts, …/r
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/전체 중량/)).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText(/전체 중량/)).toHaveFocus();
-    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it.each([
@@ -1493,7 +1499,7 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(0);
 
     const button = screen.getByRole('button', { name: '분석 중…' });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     fireEvent.submit(screen.getByRole('form', { name: '아이디어 입력' }));
     await advance(0);
 
@@ -1583,7 +1589,10 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     expect(server.calls.some((call) => call.url === '/idea-analyses')).toBe(false);
     expect(server.calls.filter((call) => call.url === '/ai-jobs/job-1')).toHaveLength(1);
     expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue('이어 가는 소개');
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     await advance(AI_JOB_POLL_INTERVAL_MS);
 
@@ -1660,7 +1669,10 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(0);
     await advance(AI_JOB_POLL_INTERVAL_MS);
 
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(container.querySelector('[data-screen-id="SCR-017"]')).toBeInTheDocument();
 
     await advance(AI_JOB_POLL_INTERVAL_MS);
@@ -1708,6 +1720,9 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(0);
 
     expect(server.calls).toHaveLength(callsAfterLeave + 1);
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

@@ -93,7 +93,10 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(agentRow('카테고리 분류')).toHaveTextContent('완료');
     expect(agentRow('가격 참고 정보')).toHaveTextContent('진행 중');
     expect(agentRow('키워드 트렌드')).toHaveTextContent('대기');

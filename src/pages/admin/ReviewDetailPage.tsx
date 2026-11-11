@@ -311,7 +311,7 @@ function DecisionPanel({
         <Button
           variant="point"
           className="min-w-0 flex-1"
-          disabled={isSubmitting}
+          aria-disabled={isSubmitting}
           aria-busy={isSubmitting || undefined}
           onClick={() => setIsConfirmOpen(true)}
         >

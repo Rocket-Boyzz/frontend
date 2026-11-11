@@ -170,7 +170,7 @@ export function IdeaInputPage({
               type="submit"
               variant="point"
               className="min-w-0 xl:flex-1"
-              disabled={isRunning}
+              aria-disabled={isRunning}
             >
               {isRunning ? (
                 '분석 중…'

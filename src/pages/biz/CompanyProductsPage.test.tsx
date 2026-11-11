@@ -211,7 +211,7 @@ describe('ROC-47 SCR-016 진열 중단 확인 모달', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '진열 중단' }));
 
     const busyButton = within(dialog).getByRole('button', { name: '중단하는 중…' });
-    expect(busyButton).toBeDisabled();
+    expect(busyButton).toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(busyButton);
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(onHide).toHaveBeenCalledTimes(1);
@@ -242,7 +242,7 @@ describe('ROC-47 SCR-016 진열 중단 확인 모달', () => {
     expect(alert).toHaveTextContent('req_7f3c21');
     expect(
       within(screen.getByRole('dialog')).getByRole('button', { name: '진열 중단' }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('서버 문구가 없는 실패는 기본 안내를 보인다', async () => {
