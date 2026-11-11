@@ -78,11 +78,17 @@ describe('CartModal(SCR-008) — ROC-37', () => {
 
   it('ROC-37 수량 상한(99)에서는 늘리기 버튼이 비활성이고, 9에서는 더 늘릴 수 있다', () => {
     const { unmount } = renderCart({ items: [{ ...ITEMS[0], quantity: 9 }] });
-    expect(screen.getByRole('button', { name: '콜라향 제로 탄산수 수량 늘리기' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: '콜라향 제로 탄산수 수량 늘리기' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
     unmount();
 
     renderCart({ items: [{ ...ITEMS[0], quantity: 99 }] });
-    expect(screen.getByRole('button', { name: '콜라향 제로 탄산수 수량 늘리기' })).toBeDisabled();
+    // 상한에서도 포커스를 잃지 않게 disabled 대신 aria-disabled로 막는다(ROC-273).
+    expect(screen.getByRole('button', { name: '콜라향 제로 탄산수 수량 늘리기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('ROC-37 수량이 1인 상품을 줄이면 상품 이름이 든 빼기 버튼으로 삭제를 넘긴다', () => {
