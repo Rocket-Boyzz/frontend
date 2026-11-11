@@ -247,7 +247,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
 
       const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
       expect(carousel).toHaveClass('bg-banner-test-0', 'isolate', 'overflow-hidden');
-      expect(carousel).not.toHaveClass('bg-navy-tint');
+      expect(carousel).not.toHaveClass('bg-tint');
       expect(getBannerPicture()).toHaveClass('pointer-events-none', '-z-10');
     });
 
@@ -281,12 +281,12 @@ describe('ConsumerHomePage(SCR-005)', () => {
       );
     });
 
-    it('이미지가 없는 배너는 picture 없이 기존 배경색(navy-tint)을 쓴다', () => {
+    it('이미지가 없는 배너는 picture 없이 기존 배경색(tint)을 쓴다', () => {
       renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[]} />);
 
       const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
       expect(carousel.querySelector('picture')).toBeNull();
-      expect(carousel).toHaveClass('bg-navy-tint');
+      expect(carousel).toHaveClass('bg-tint');
     });
   });
 

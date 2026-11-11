@@ -15,12 +15,9 @@
   --color-surface: #ffffff; /* bg/surface */
   --color-sunk: #f1f3f9; /* bg/sunken */
   --color-sunk2: #e7eaf5; /* bg/sunken-2 */
-  --color-thumb: #edf0f8; /* bg/thumb */
   --color-foot: #f5f6fa; /* bg/footer */
   --color-tint: #e9e9ff; /* bg/tint */
   --color-tint2: #c7c9ff; /* bg/tint-2 */
-  --color-navy-tint: #e8e9ff; /* bg/navy-tint */
-  --color-navy-tint2: #d4d6fc; /* bg/navy-tint-2 */
 
   /* Color · text */
   --color-fg: #111827; /* text/primary */
@@ -43,7 +40,7 @@
   /* Color · action */
   --color-primary: #6163ee; /* action/primary */
   --color-primary-d: #4e44e3; /* action/primary-hover */
-  /* 연보라(tint·navy-tint·sunk) 바탕 위 남보라 글자. primary는 tint 위에서 3.7:1이라 글자에 못 쓴다. 값은 primary-d와 같지만 hover가 아닌 글자 역할이라 따로 둔다. */
+  /* 연보라(tint)·회색(sunk·sunk2) 바탕 위 남보라 글자. primary는 tint 위에서 3.7:1이라 글자에 못 쓴다. 값은 primary-d와 같지만 hover가 아닌 글자 역할이라 따로 둔다. */
   --color-primary-ink: var(--color-primary-d); /* text/primary-ink */
   --color-point: #ffb86b; /* action/point */
   --color-ink: #111827; /* action/ink */
@@ -55,7 +52,6 @@
   /* 주의·약함·하락 판정. 부정(err)과 긍정(ok) 사이의 단계라 point(브랜드 보조색)와 따로 둔다. 바탕 위 글자 4.92:1, 흰 바탕 5.45:1. */
   --color-warn-tint: #fff1e3; /* status/warn-tint */
   --color-warn-ink: #a5531a; /* status/warn-ink */
-  --color-star: #f5a623; /* status/star */
 
   /*
    * Color · chart. 그래프(막대·선·범위·눈금) 전용 색. 지금 화면과 같은 값을 역할 이름으로 나눠, 테두리·글자 토큰(line2·cap·sub 등)이나 브랜드 색을 채움으로 빌려 쓰지 않게 한다.
@@ -135,7 +131,7 @@
 
   /*
    * 랜딩(SCR-001 v3 208:2835·209:2866)과 인증 화면 브랜드 영역 전용 색. Foundations 변수가 없어 프레임 값을 옮겼다.
-   * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·navy-tint·tint2·point와 값이 같아 그것을 쓴다.
+   * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·tint2·point와 값이 같아 그것을 쓴다(indigo/75였던 navy-tint는 tint와 값 차이가 눈에 띄지 않아 tint로 합쳤다).
    */
   --color-hero-from: #0f1430; /* hero 그라데이션 시작 */
   --color-hero-via: #2a2a7a; /* hero 그라데이션 중간 */

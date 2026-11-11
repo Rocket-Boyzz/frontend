@@ -61,7 +61,7 @@ const OPERATOR_QUEUE: readonly QueueRow[] = [
     name: '매콤 닭가슴살 컵밥',
     meta: '가온식품 · 신규',
     status: '승인 대기',
-    pillClass: 'bg-navy-tint text-primary-ink',
+    pillClass: 'bg-tint text-primary-ink',
   },
   {
     name: '마라 두부면 볶음',

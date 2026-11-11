@@ -115,7 +115,7 @@ export function ProductImageField({
           onDrop={handleDrop}
           className="flex items-center gap-1.5 rounded-md border border-line-control bg-surface p-4"
         >
-          <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-thumb">
+          <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-sunk">
             {previewUrl ? <img src={previewUrl} alt="" className="size-full object-cover" /> : null}
           </div>
           <div

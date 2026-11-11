@@ -38,7 +38,7 @@ export interface HomeBanner {
   to: string;
   /** 꾸밈용 배경 이미지(ROC-278). 데스크톱(1280 이상)·모바일 파일을 나눠 내려받는다. 없으면 배경색만 쓴다. */
   image?: { desktop: string; mobile: string };
-  /** 배경색 클래스. 이미지를 불러오지 못할 때 남는다. 없으면 bg-navy-tint. */
+  /** 배경색 클래스. 이미지를 불러오지 못할 때 남는다. 없으면 bg-tint. */
   backgroundClassName?: string;
 }
 
@@ -150,7 +150,7 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
         aria-label="오늘의 장보기"
         className={cx(
           'relative isolate mx-auto flex touch-pan-y touch-pinch-zoom max-w-288 flex-col gap-2 overflow-hidden rounded-md p-5 transition-colors duration-300 motion-reduce:transition-none xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10',
-          current.backgroundClassName ?? 'bg-navy-tint',
+          current.backgroundClassName ?? 'bg-tint',
         )}
         {...autoplay.containerProps}
         {...swipe.swipeProps}
