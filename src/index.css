@@ -25,8 +25,8 @@
   /* Color · text */
   --color-fg: #111827; /* text/primary */
   --color-fg2: #29334b; /* text/secondary */
-  --color-sub: #56617a; /* text/sub */
-  --color-cap: #68748a; /* text/caption */
+  --color-sub: #4d5870; /* text/sub */
+  --color-cap: #5e6a80; /* text/caption */
   --color-on-primary: #ffffff; /* text/on-primary */
   --color-on-point: #111827; /* text/on-point */
   --color-point-ink: #b75c1f; /* text/point */
@@ -39,15 +39,15 @@
   --color-line3: #f0f1f7; /* border/subtle */
 
   /* Color · action */
-  --color-primary: #6366f1; /* action/primary */
-  --color-primary-d: #4f46e5; /* action/primary-hover */
+  --color-primary: #6163ee; /* action/primary */
+  --color-primary-d: #4e44e3; /* action/primary-hover */
   /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
   --color-primary-soft: #a5a8f5;
   --color-point: #ffb86b; /* action/point */
   --color-ink: #111827; /* action/ink */
 
   /* Color · status */
-  --color-ok: #0e8a3a; /* status/ok */
+  --color-ok: #087e33; /* status/ok */
   --color-ok-tint: #e6f5eb; /* status/ok-tint */
   --color-err: #d13b3b; /* status/err */
   --color-star: #f5a623; /* status/star */
@@ -130,7 +130,7 @@
    */
   --color-vcard-dawn-from: #1b2340;
   --color-vcard-dawn-to: #3a3466;
-  --color-vcard-sunset-from: #e0703a;
+  --color-vcard-sunset-from: #bf5420;
   --color-vcard-sunset-to: #9c4318;
   --color-vcard-bite-from: #2b2b2b;
   --color-vcard-bite-to: #5a5a5a;

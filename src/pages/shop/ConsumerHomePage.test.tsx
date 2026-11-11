@@ -291,7 +291,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
   });
 
   describe('ROC-278: 머리말·순서 칩', () => {
-    it('데스크톱 머리말 칩은 흰 바탕에 보라(primary-d, 흰 바탕 대비 6.3:1) 글자이고, 모바일 머리말은 칩 없이 글자만이다', () => {
+    it('데스크톱 머리말 칩은 흰 바탕에 보라(primary-d, 흰 바탕 대비 6.4:1) 글자이고, 모바일 머리말은 칩 없이 글자만이다', () => {
       renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[]} />);
 
       const carousel = screen.getByRole('region', { name: '오늘의 장보기' });

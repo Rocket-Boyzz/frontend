@@ -5,7 +5,7 @@ export function cx(...classNames: Array<string | false | null | undefined>): str
 
 /**
  * 키보드 포커스 표시. Figma에 포커스 변형이 없어 action/primary 색 2px 외곽선으로 보완했다.
- * 흰 배경 대비 4.47:1로 비텍스트 대비 기준(3:1)을 넘는다.
+ * 흰 배경 대비 4.64:1로 비텍스트 대비 기준(3:1)을 넘는다.
  */
 export const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
