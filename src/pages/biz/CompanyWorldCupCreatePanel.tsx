@@ -18,7 +18,7 @@ import type { CreateWorldCup } from './companyWorldCupTypes';
 
 /** 패널 틀(Figma panel · 월드컵 만들기 174:4943): 흰 바탕, border/subtle, radius/md, 안쪽 20, 간격 14. */
 const PANEL_CLASS =
-  'flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-5 xl:w-150 xl:shrink-0';
+  'flex flex-col gap-3.5 rounded-md border border-line bg-surface p-5 xl:w-150 xl:shrink-0';
 
 const CREATE_FAILED_MESSAGE = '월드컵을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.';
 

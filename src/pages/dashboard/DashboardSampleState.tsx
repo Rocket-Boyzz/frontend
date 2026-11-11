@@ -40,7 +40,7 @@ export function NoCollectedData({
     ? formatCollectionSpan(listedAt, range)
     : `${statusLabel} · 수집 시작 ${toSeoulDate(listedAt)}`;
   return (
-    <section className="flex flex-col items-center gap-3 rounded-md border border-line3 bg-surface px-10 py-12 text-center break-keep">
+    <section className="flex flex-col items-center gap-3 rounded-md border border-line bg-surface px-10 py-12 text-center break-keep">
       <h3 className="text-h3 text-fg">
         {isPartial ? '고른 기간에 수집된 반응이 없습니다.' : '아직 수집된 반응이 없습니다.'}
       </h3>

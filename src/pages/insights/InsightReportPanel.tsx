@@ -114,7 +114,7 @@ export function InsightReportPanel({
       const skeleton = (
         <SkeletonGroup
           label="생성 기록을 불러오는 중"
-          className="flex flex-col gap-3 rounded-md border border-line3 bg-surface px-4 py-4 xl:px-6"
+          className="flex flex-col gap-3 rounded-md border border-line bg-surface px-4 py-4 xl:px-6"
         >
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-11 w-full xl:w-75" />
@@ -126,7 +126,7 @@ export function InsightReportPanel({
       // 실패한 뒤 다른 기록을 고르는 동안(ROC-63): 실패 안내는 그대로 두고 아래에 자리표시를 둔다.
       return (
         <div className="flex flex-col gap-3.5">
-          <div className="rounded-md border border-line3 bg-surface py-2">
+          <div className="rounded-md border border-line bg-surface py-2">
             <FailureBlock
               lead="newReport"
               failure={{ view: view.failure, onRetry, hasJudgements, isRetryWaiting }}
@@ -256,7 +256,7 @@ function DetailErrorPanel({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col rounded-md border border-line3 bg-surface py-2"
+      className="flex flex-col rounded-md border border-line bg-surface py-2"
     >
       <ReportHead
         titleId={titleId}
@@ -303,7 +303,7 @@ function StatePanel({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-4 rounded-md border border-line3 bg-surface px-4 pt-4 pb-5 xl:px-6 xl:pt-5 xl:pb-6"
+      className="flex flex-col gap-4 rounded-md border border-line bg-surface px-4 pt-4 pb-5 xl:px-6 xl:pt-5 xl:pb-6"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id={titleId} className="text-h3 text-fg">
@@ -351,7 +351,7 @@ function LegacyPanel({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5"
+      className="flex flex-col gap-3.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id={titleId} className="text-panel text-fg">

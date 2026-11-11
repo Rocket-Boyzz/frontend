@@ -231,7 +231,7 @@ function CardFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface p-4"
+      className="flex min-w-0 flex-col rounded-md border border-line bg-surface p-4"
     >
       <div className="flex flex-col gap-3">{children}</div>
       <div className="mt-auto pt-3">

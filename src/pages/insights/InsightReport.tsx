@@ -110,7 +110,7 @@ export function InsightReport({
     <div className="flex flex-col gap-3.5 xl:flex-row xl:items-start xl:gap-5">
       <section
         aria-labelledby={titleId}
-        className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface py-2 xl:flex-1"
+        className="flex min-w-0 flex-col rounded-md border border-line bg-surface py-2 xl:flex-1"
       >
         <ReportHead
           titleId={titleId}
@@ -678,7 +678,7 @@ function EvidenceAside({
   return (
     <aside
       aria-labelledby={titleId}
-      className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-4 xl:sticky xl:top-6 xl:w-85 xl:shrink-0 xl:p-5"
+      className="flex flex-col gap-3.5 rounded-md border border-line bg-surface p-4 xl:sticky xl:top-6 xl:w-85 xl:shrink-0 xl:p-5"
     >
       <div className="flex flex-col gap-0.5">
         <h3 id={titleId} className="text-panel text-fg">

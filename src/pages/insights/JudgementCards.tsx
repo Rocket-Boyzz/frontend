@@ -12,7 +12,7 @@ export function JudgementCards({ judgements }: { judgements: readonly ServerJudg
       {judgements.map((item) => (
         <li
           key={item.key}
-          className="flex min-w-0 flex-col gap-1.5 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
+          className="flex min-w-0 flex-col gap-1.5 rounded-md border border-line bg-surface p-4 xl:flex-1"
         >
           <p className="text-caption text-sub">{item.label}</p>
           <div className="flex">

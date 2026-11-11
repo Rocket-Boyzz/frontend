@@ -171,7 +171,7 @@ export function IdeaMetricsTable({
   return (
     <section
       aria-labelledby={headingId}
-      className="overflow-hidden rounded-md border border-line3 bg-surface"
+      className="overflow-hidden rounded-md border border-line bg-surface"
     >
       <div className="flex flex-col gap-1 px-5 pt-5 pb-2">
         <h2 id={headingId} className="text-panel text-fg">

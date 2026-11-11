@@ -309,7 +309,7 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
           key={card.key}
           role="group"
           aria-label={card.label}
-          className="flex min-w-0 flex-col gap-1 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
+          className="flex min-w-0 flex-col gap-1 rounded-md border border-line bg-surface p-4 xl:flex-1"
         >
           <p
             title={card.hint}
@@ -376,7 +376,7 @@ function MetricsSkeletonBody() {
         {Array.from({ length: 6 }, (_, index) => (
           <div
             key={index}
-            className="flex min-w-0 flex-col gap-2 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
+            className="flex min-w-0 flex-col gap-2 rounded-md border border-line bg-surface p-4 xl:flex-1"
           >
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-4 w-1/2" />
@@ -398,7 +398,7 @@ function MetricsSkeletonBody() {
 }
 
 const PANEL_SKELETON_CLASS =
-  'flex flex-col gap-3 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5';
+  'flex flex-col gap-3 rounded-md border border-line bg-surface px-3.5 py-4 xl:p-5';
 
 /** 기간별 추이 자리(Figma 200:4267). 제목·설명·범례 막대와 주별 막대 3개 */
 function TrendPanelSkeleton() {

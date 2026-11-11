@@ -40,7 +40,7 @@ function ReadingNote({ trend }: { trend: IdeaTrend | undefined }) {
   // 보여 줄 한계·출처가 trend에만 있다. 조회하지 않았으면 빈 펼침 영역을 만들지 않는다.
   if (!trend) return null;
   return (
-    <details className="group rounded-md border border-line3 bg-surface">
+    <details className="group rounded-md border border-line bg-surface">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-5 py-4 text-panel text-fg [&::-webkit-details-marker]:hidden">
         {/* 펼치면 90도 돌아간다. 동작 줄이기 설정이면 돌아가는 움직임 없이 바로 바뀐다. */}
         <Icon
@@ -135,7 +135,7 @@ export function IdeaResultPage({
 
       <section
         aria-labelledby={nextHeadingId}
-        className="flex flex-col gap-2.5 rounded-md border border-line3 bg-surface p-5"
+        className="flex flex-col gap-2.5 rounded-md border border-line bg-surface p-5"
       >
         <h2 id={nextHeadingId} className="text-panel text-fg">
           다음 단계를 선택해 주세요

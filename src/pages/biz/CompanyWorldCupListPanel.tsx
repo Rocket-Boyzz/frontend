@@ -9,7 +9,7 @@ import type { CloseWorldCup } from './companyWorldCupTypes';
 
 /** 패널 틀(Figma panel · 등록된 월드컵 174:4975): 흰 바탕, border/subtle, radius/md, 안쪽 20, 간격 12. 남는 너비를 채운다. */
 const PANEL_CLASS =
-  'flex min-w-0 flex-col gap-3 rounded-md border border-line3 bg-surface p-5 xl:flex-1';
+  'flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-5 xl:flex-1';
 
 const CLOSE_FAILED_MESSAGE = '월드컵을 내리지 못했어요. 잠시 후 다시 시도해 주세요.';
 

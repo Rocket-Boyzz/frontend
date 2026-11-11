@@ -69,7 +69,7 @@ export function SegmentPanels({ metrics }: SegmentPanelsProps) {
 }
 
 const PANEL_CLASS =
-  'flex flex-col gap-3 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5';
+  'flex flex-col gap-3 rounded-md border border-line bg-surface px-3.5 py-4 xl:p-5';
 
 /** "45.1% · 82명", 조회자 0명은 "- · 0명"(뜻은 화면 읽기 프로그램에 "조회자 없음") */
 function RateAndCount({ item }: { item: SegmentMetric }) {

@@ -33,7 +33,7 @@ export function OverallInterpretation({ trend }: { trend: IdeaTrend }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded-md border border-line3 bg-surface p-5"
+      className="flex flex-col gap-4 rounded-md border border-line bg-surface p-5"
     >
       <div className="flex flex-col gap-1.5">
         <h2 id={headingId} className="text-panel text-fg">
@@ -93,7 +93,7 @@ function Column({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-3.5 rounded-md border border-line3 bg-surface p-5"
+      className="flex min-w-0 flex-col gap-3.5 rounded-md border border-line bg-surface p-5"
     >
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', DOT_TONE[dot])} />

@@ -95,7 +95,7 @@ function mobileValue(row: ComparisonRow): string {
 }
 
 const PANEL_CLASS =
-  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
+  'flex flex-col gap-2.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
 
 /**
  * 상품 간 비교 패널. 응답에 categoryBaseline이 없으면(카테고리 없음·세부 카테고리 아님·기간이 운영 기간 밖) 그리지 않는다.

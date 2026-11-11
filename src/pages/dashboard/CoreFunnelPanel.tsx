@@ -36,7 +36,7 @@ const DROP_LABEL: Record<FunnelDrop['key'], string> = {
 };
 
 const PANEL_CLASS =
-  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
+  'flex flex-col gap-2.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
 
 export function CoreFunnelPanel({ metrics }: { metrics: ProductMetrics }) {
   const titleId = useId();

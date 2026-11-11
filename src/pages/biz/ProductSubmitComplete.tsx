@@ -39,7 +39,7 @@ export function ProductSubmitComplete({ summary, onNewProduct }: ProductSubmitCo
   }, []);
 
   return (
-    <section className="flex flex-col items-center gap-3 rounded-md border border-line3 bg-surface px-5 py-8 text-center xl:gap-3.5 xl:px-10 xl:py-12">
+    <section className="flex flex-col items-center gap-3 rounded-md border border-line bg-surface px-5 py-8 text-center xl:gap-3.5 xl:px-10 xl:py-12">
       <span
         aria-hidden="true"
         className="flex size-12 items-center justify-center rounded-full bg-ok-tint text-h3 text-ok xl:size-14 xl:text-h2"

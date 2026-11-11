@@ -186,7 +186,7 @@ function InsightsBodySkeleton() {
         {Array.from({ length: 5 }, (_, index) => (
           <div
             key={index}
-            className="flex min-w-0 flex-col gap-2 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
+            className="flex min-w-0 flex-col gap-2 rounded-md border border-line bg-surface p-4 xl:flex-1"
           >
             <Skeleton className="h-3 w-1/2" />
             <Skeleton className="h-4 w-14" />
@@ -194,7 +194,7 @@ function InsightsBodySkeleton() {
           </div>
         ))}
       </div>
-      <div className="flex flex-col gap-3 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5">
+      <div className="flex flex-col gap-3 rounded-md border border-line bg-surface px-3.5 py-4 xl:p-5">
         <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-9 w-24" />
