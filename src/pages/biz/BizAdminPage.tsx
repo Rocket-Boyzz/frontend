@@ -46,8 +46,9 @@ export function BizAdminPage({
           {owner} 등록한 상품과 그 데이터만 보입니다. 다른 기업의 정보는 볼 수 없습니다.
         </p>
       </div>
-      {/* 탭을 고르면 주소가 바뀌어 링크다. 지금 탭은 aria-current="page"로 알린다. 모양은 Tab Chip과 같다. */}
-      <nav
+      {/* 탭을 고르면 주소가 바뀌어 링크다. 지금 탭은 aria-current="page"로 알린다. 모양은 Tab Chip과 같다. 헤더 메뉴(nav)와 겹치지 않게 landmark 대신 group이다. */}
+      <div
+        role="group"
         aria-label="기업 관리자 메뉴"
         className="scrollbar-none flex gap-2 overflow-x-auto xl:flex-wrap xl:overflow-visible"
       >
@@ -61,7 +62,7 @@ export function BizAdminPage({
             {item.label}
           </Link>
         ))}
-      </nav>
+      </div>
       {children}
     </main>
   );

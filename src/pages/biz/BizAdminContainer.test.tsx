@@ -11,7 +11,7 @@ import {
 } from '../../test/renderWithRoute';
 
 function tabs() {
-  return within(screen.getByRole('navigation', { name: '기업 관리자 메뉴' }));
+  return within(screen.getByRole('group', { name: '기업 관리자 메뉴' }));
 }
 
 /**
@@ -75,7 +75,7 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
   it('모바일은 위쪽 여백 16·요소 간격 14, 탭 줄은 줄바꿈 대신 가로 스크롤(Figma 123:2363)', () => {
     renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
     expect(screen.getByRole('main')).toHaveClass('pt-4', 'gap-3.5', 'xl:pt-8', 'xl:gap-5');
-    expect(screen.getByRole('navigation', { name: '기업 관리자 메뉴' })).toHaveClass(
+    expect(screen.getByRole('group', { name: '기업 관리자 메뉴' })).toHaveClass(
       'overflow-x-auto',
       'scrollbar-none',
       'xl:flex-wrap',
