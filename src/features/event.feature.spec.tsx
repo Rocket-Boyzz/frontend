@@ -180,9 +180,14 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
 
       defineViewDetailWhen({ When });
 
-      Then('상세 조회 이벤트 전송은 처음 1번과 재시도 3번, 모두 4번 시도된다', () => {
-        expect(productViewAttempts()).toBe(1 + RETRY_DELAYS_MS.length);
-      });
+      // 시도 횟수는 시나리오 문장의 숫자로 확인한다. 재시도 대기는 runPastRetries가 상수대로 모두 지나간다.
+      Then(
+        '상세 조회 이벤트 전송은 처음 {int}번과 재시도 {int}번, 모두 {int}번 시도된다',
+        (_, firstAttempts: number, retries: number, totalAttempts: number) => {
+          expect(firstAttempts + retries).toBe(totalAttempts);
+          expect(productViewAttempts()).toBe(totalAttempts);
+        },
+      );
 
       And('상품 A 상세 화면은 그대로 보인다', () => {
         expect(screen.getByRole('heading', { level: 1, name: '상품 A' })).toBeInTheDocument();
