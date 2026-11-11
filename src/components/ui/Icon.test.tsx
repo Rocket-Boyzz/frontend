@@ -27,6 +27,21 @@ describe('Icon', () => {
     expect(icon).not.toHaveClass('size-6');
   });
 
+  it.each([
+    ['text-fg size-8', 'size-8'],
+    ['text-fg size-4', 'size-4'],
+    ['mr-1 text-fg size-5', 'size-5'],
+  ])(
+    'ROC-280: 크기 클래스가 다른 클래스 뒤에 있어도("%s") 기본 size-6이 빠진다',
+    (className, size) => {
+      const { container } = render(<Icon name="cartFilled" className={className} />);
+
+      const icon = container.querySelector('[data-icon="cartFilled"]');
+      expect(icon).toHaveClass(size);
+      expect(icon).not.toHaveClass('size-6');
+    },
+  );
+
   it('ROC-272: 하단 탭 아이콘(chart·bulb)은 Tab Bar/Business 크기인 22px로 그리고, Icon 10종 목록에는 넣지 않는다', () => {
     const { container } = render(<Icon name="bulb" />);
 

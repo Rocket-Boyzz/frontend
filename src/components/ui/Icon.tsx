@@ -24,7 +24,7 @@ export interface IconProps {
 export function Icon({ name, label, className }: IconProps) {
   const isTabIcon = name in TAB_ICON_SOURCES;
   const source = isTabIcon ? TAB_ICON_SOURCES[name as TabIconName] : ICON_SOURCES[name as IconName];
-  const hasOwnSize = className !== undefined && /(^|s)size-/.test(className);
+  const hasOwnSize = className !== undefined && /(^|\s)size-/.test(className);
   const maskImage = `url("${source}")`;
   const style: CSSProperties = {
     maskImage,
