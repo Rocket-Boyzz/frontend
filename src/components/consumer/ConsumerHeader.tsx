@@ -34,7 +34,10 @@ export interface ConsumerHeaderProps {
   isMobileSearchPreview?: boolean;
 }
 
-/** 데스크톱 검색창 고정 너비 480(Header/Consumer search 93:64). 헤더 내용 열(1152) 안에서 로고와 장바구니 사이에 놓는다. */
+/**
+ * 데스크톱 검색창 고정 너비 480(Header/Consumer search 93:64). 로고·검색·장바구니 줄은 [1fr · 검색창 · 1fr] 세 칸이라
+ * 검색창이 열(1152)의 정가운데에 놓이고, 장바구니 배지 유무·자릿수와 상관없이 움직이지 않는다.
+ */
 const DESKTOP_SEARCH_WIDTH_CLASS = 'w-120 shrink-0';
 
 interface NavItemProps {
@@ -116,8 +119,16 @@ function DesktopHeader({
           로그아웃
         </button>
       </div>
-      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center justify-between gap-6 py-3')}>
-        <Link to={ROUTES.consumerHome.path} className={cx('shrink-0 rounded-xs', FOCUS_RING)}>
+      <div
+        className={cx(
+          CONSUMER_CONTAINER_CLASS,
+          'grid grid-cols-[1fr_auto_1fr] items-center gap-6 py-3',
+        )}
+      >
+        <Link
+          to={ROUTES.consumerHome.path}
+          className={cx('shrink-0 justify-self-start rounded-xs', FOCUS_RING)}
+        >
           <Logo variant="horizontal" className="h-10 w-36.5" />
         </Link>
         {/* 검색어가 바뀌면 입력칸을 새로 만들어 입력 중이던 글자 대신 지금 검색어를 보여 준다. */}
@@ -127,7 +138,11 @@ function DesktopHeader({
           onSubmit={onSearchSubmit}
           className={DESKTOP_SEARCH_WIDTH_CLASS}
         />
-        <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-1" />
+        <CartButton
+          cartCount={cartCount}
+          onOpenCart={onOpenCart}
+          className="justify-self-end gap-1"
+        />
       </div>
       <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center gap-7')}>
         <CategoryMenu

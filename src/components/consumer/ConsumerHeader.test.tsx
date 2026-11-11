@@ -176,3 +176,33 @@ describe('ConsumerHeader 본문 폭 정렬 (ROC-280, Figma Header/Consumer 93:52
     expect(mobileSearch).not.toHaveClass('w-120');
   });
 });
+
+describe('ConsumerHeader 검색창 가운데 고정 (ROC-280, Figma Header/Consumer main 93:59)', () => {
+  // 장바구니 배지가 없거나 숫자가 한 자리·두 자리로 바뀌어도 검색창이 좌우로 움직이면 안 된다.
+  // 줄을 [1fr · 480 · 1fr] 세 칸으로 나눠 로고 쪽과 장바구니 쪽을 같은 폭으로 두면 검색창 자리가 장바구니 폭과 무관해진다.
+  // jsdom은 레이아웃을 계산하지 않아 구조(클래스·순서)로 확인하고, 실제 x 좌표는 브라우저에서 잰다.
+  it.each([
+    ['배지 없음', 0, '장바구니'],
+    ['한 자리', 3, '장바구니, 3개 담김'],
+    ['두 자리', 12, '장바구니, 12개 담김'],
+    ['99 초과', 120, '장바구니, 120개 담김'],
+  ])(
+    'ROC-280: 장바구니 %s(%i)여도 줄이 같은 폭 양쪽 칸 + 가운데 검색창 구조다',
+    (_label, cartCount, cartName) => {
+      renderHeader({ cartCount });
+
+      const search = screen.getByRole('search');
+      const row = search.parentElement;
+      const cart = screen.getAllByRole('button', { name: cartName })[0];
+      const logo = within(row as HTMLElement).getByRole('link');
+
+      expect(row).toHaveClass('grid', 'grid-cols-[1fr_auto_1fr]');
+      expect(row).not.toHaveClass('justify-between');
+      expect(logo).toHaveClass('justify-self-start');
+      expect(cart).toHaveClass('justify-self-end');
+      expect(search).toHaveClass('w-120');
+      // 키보드 탭 순서는 로고, 검색, 장바구니 그대로다.
+      expect([...(row as HTMLElement).children]).toEqual([logo, search, cart]);
+    },
+  );
+});
