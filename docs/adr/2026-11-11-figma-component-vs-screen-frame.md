@@ -46,7 +46,7 @@ Figma를 확인해 보니, 공통 컴포넌트와 그 요소를 실제로 쓰는
 - 바뀌는 것: `src/components/ui/Icon.tsx`(`size` 옵션, 크기별 원본), `classNames.ts`(`ICON_BUTTON_CLASS`), 모달·시트 닫기 버튼, `src/components/ui/README.md`.
 - 수정해야 할 문서: 없음. `CLAUDE.md`의 "Figma 디자인 기준"은 그대로 둔다. Figma 내부 불일치는 이 ADR을 따른다.
 - 후속 작업
-  - Figma 반영: ROC-276에서 코드로 정리한 내용을 Figma에도 맞춘다.
+  - Figma 반영(ROC-276 안에서 함께 처리, 2026-11-11 완료): ROC-276에서 코드로 정리한 내용을 Figma에도 맞췄다. 크기별 Icon `704:147`~`704:171`, Icon Button `704:10155`를 추가했다. 컴포넌트·화면의 낱개 아이콘 벡터를 Icon 인스턴스로 바꿨다. 바꾸기 전후 스크린샷은 픽셀 차이가 없었다.
     - `🧩 Components` Icon에 크기별 변형을 둔다(10·14·16·18·20·24).
     - 아이콘 버튼 hover 영역(아이콘 + 8px)을 반영한다.
     - 결제 처리 중 모달과 상품 생성 도우미 머리의 단계 표시가 StepList를 쓰도록 맞춘다.
