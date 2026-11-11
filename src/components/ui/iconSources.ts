@@ -1,6 +1,8 @@
 import bulbIcon from './icons/22/bulb.svg';
 import chartIcon from './icons/22/chart.svg';
 import backIcon from './icons/24/back.svg';
+import cartEmptyIcon from './icons/24/cart-empty.svg';
+import cartFilledIcon from './icons/24/cart-filled.svg';
 import cartIcon from './icons/24/cart.svg';
 import closeIcon from './icons/24/close.svg';
 import homeIcon from './icons/24/home.svg';
@@ -11,7 +13,7 @@ import trashIcon from './icons/24/trash.svg';
 import trophyIcon from './icons/24/trophy.svg';
 import userIcon from './icons/24/user.svg';
 
-/** Figma Icon/*(92:55~92:83, Trash 634:138) 원본 SVG */
+/** Figma Icon/*(92:55~92:83, Trash 634:138, Cart-empty·Cart-filled ROC-280) 원본 SVG */
 export const ICON_SOURCES = {
   search: searchIcon,
   cart: cartIcon,
@@ -23,6 +25,9 @@ export const ICON_SOURCES = {
   next: nextIcon,
   close: closeIcon,
   trash: trashIcon,
+  // 헤더 장바구니 버튼 전용. 담긴 상품 0개는 빈 바구니, 1개 이상은 물건이 담겨 바구니가 찬 모양이다.
+  cartEmpty: cartEmptyIcon,
+  cartFilled: cartFilledIcon,
 } as const;
 
 export type IconName = keyof typeof ICON_SOURCES;

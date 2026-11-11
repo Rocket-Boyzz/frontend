@@ -252,6 +252,38 @@
   --shadow-float: 0 18px 36px 0 rgb(26 26 77 / 0.16); /* 소비자 패널 가상 카드·영수증 */
   --shadow-sticker: 0 8px 16px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 칩·스탬프 */
   --shadow-sticker-sm: 0 6px 12px 0 rgb(26 26 77 / 0.12); /* 모바일 소비자 상단 스티커 */
+
+  /*
+   * 헤더 장바구니 담기 애니메이션(ROC-280). 개수가 늘 때만 쓴다. 아이콘은 살짝 튀며 흔들리고, 배지는 커졌다 돌아온다.
+   * 동작 줄이기 설정이면 motion-reduce:animate-none으로 끈다.
+   */
+  --animate-cart-pop: cart-pop 0.5s ease-out;
+  --animate-cart-badge-pop: cart-badge-pop 0.5s ease-out;
+  @keyframes cart-pop {
+    0% {
+      transform: translateY(0) rotate(0) scale(1);
+    }
+    30% {
+      transform: translateY(-5px) rotate(-8deg) scale(1.15);
+    }
+    60% {
+      transform: translateY(0) rotate(5deg) scale(0.95);
+    }
+    100% {
+      transform: translateY(0) rotate(0) scale(1);
+    }
+  }
+  @keyframes cart-badge-pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.4);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
 }
 
 /*

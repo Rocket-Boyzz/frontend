@@ -35,10 +35,10 @@ export interface ConsumerHeaderProps {
 }
 
 /**
- * 데스크톱 검색창 고정 너비 480(Header/Consumer search 93:64). 로고·검색·장바구니 줄은 [1fr · 검색창 · 1fr] 세 칸이라
+ * 데스크톱 검색창 고정 너비 560(Header/Consumer search 93:64). 로고·검색·장바구니 줄은 [1fr · 검색창 · 1fr] 세 칸이라
  * 검색창이 열(1152)의 정가운데에 놓이고, 장바구니 배지 유무·자릿수와 상관없이 움직이지 않는다.
  */
-const DESKTOP_SEARCH_WIDTH_CLASS = 'w-120 shrink-0';
+const DESKTOP_SEARCH_WIDTH_CLASS = 'w-140 shrink-0';
 
 interface NavItemProps {
   to: string;
@@ -59,27 +59,74 @@ function NavItem({ to, currentPath, label }: NavItemProps) {
   );
 }
 
+/**
+ * 장바구니 버튼 크기. 아이콘은 데스크톱 32, 모바일 28이고, 안쪽 여백으로 눌리는 영역을 44×44로 키운다.
+ * 같은 크기의 음수 바깥 여백을 줘서 배치에 쓰는 자리는 아이콘 크기 그대로 둔다(아이콘 오른쪽 끝이 열 끝에 맞는다).
+ */
+const CART_BUTTON_SIZE_CLASS = {
+  desktop: { button: 'p-1.5 -m-1.5', icon: 'size-8' },
+  mobile: { button: 'p-2 -m-2', icon: 'size-7' },
+} as const;
+
 interface CartButtonProps {
   cartCount?: number;
   onOpenCart?: () => void;
   className?: string;
+  size: keyof typeof CART_BUTTON_SIZE_CLASS;
 }
 
-function CartButton({ cartCount = 0, onOpenCart, className }: CartButtonProps) {
+/** 이전 개수와 지금 개수를 렌더 중에 비교한 기록. pop은 늘어난 횟수(애니메이션 요소의 key)이고 0이면 애니메이션이 없다. */
+interface CartCountChange {
+  count: number;
+  pop: number;
+}
+
+/**
+ * 헤더 장바구니 버튼. 0개면 빈 바구니, 1개 이상이면 물건이 담긴 바구니 아이콘이다.
+ * 개수가 이전보다 늘어난 렌더에서만 아이콘이 튀고 배지가 커졌다 돌아온다(첫 렌더·줄어듦·그대로는 없음).
+ * 연속으로 늘어도 다시 시작하도록 pop을 key로 쓴다. 개수 알림은 버튼 이름(aria-label)이 맡고, 아이콘·배지는 읽지 않는다.
+ */
+function CartButton({ cartCount = 0, onOpenCart, className, size }: CartButtonProps) {
   const hasItems = cartCount > 0;
+  const [change, setChange] = useState<CartCountChange>({ count: cartCount, pop: 0 });
+  if (change.count !== cartCount) {
+    setChange({ count: cartCount, pop: cartCount > change.count ? change.pop + 1 : 0 });
+  }
+  const isPopping = change.pop > 0;
+  const sizeClass = CART_BUTTON_SIZE_CLASS[size];
   return (
     <button
       type="button"
       aria-label={hasItems ? `장바구니, ${cartCount}개 담김` : '장바구니'}
       onClick={onOpenCart}
       // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken).
-      className={cx('flex shrink-0 items-center rounded-xs hover:bg-sunk', FOCUS_RING, className)}
+      className={cx(
+        'relative flex shrink-0 items-center rounded-xs hover:bg-sunk',
+        sizeClass.button,
+        FOCUS_RING,
+        className,
+      )}
     >
-      <Icon name="cart" className="text-fg" />
+      <span
+        key={`icon-${change.pop}`}
+        className={cx(
+          'flex origin-bottom',
+          isPopping && 'animate-cart-pop motion-reduce:animate-none',
+        )}
+      >
+        <Icon
+          name={hasItems ? 'cartFilled' : 'cartEmpty'}
+          className={cx('text-fg', sizeClass.icon)}
+        />
+      </span>
       {hasItems && (
         <span
+          key={`badge-${change.pop}`}
           aria-hidden="true"
-          className="rounded-full bg-point px-1.5 py-0.5 text-badge text-on-point"
+          className={cx(
+            'absolute -top-0.5 -right-1.5 rounded-full bg-point px-1.5 py-0.5 text-badge text-on-point',
+            isPopping && 'animate-cart-badge-pop motion-reduce:animate-none',
+          )}
         >
           {cartCount}
         </span>
@@ -141,7 +188,8 @@ function DesktopHeader({
         <CartButton
           cartCount={cartCount}
           onOpenCart={onOpenCart}
-          className="justify-self-end gap-1"
+          className="justify-self-end"
+          size="desktop"
         />
       </div>
       <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center gap-7')}>
@@ -206,7 +254,7 @@ export function ConsumerMobileHeader({
         >
           <Icon name="search" className="text-fg" />
         </button>
-        <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-0.5" />
+        <CartButton cartCount={cartCount} onOpenCart={onOpenCart} size="mobile" />
       </div>
       {isSearchOpen && (
         <MobileSearchSheet

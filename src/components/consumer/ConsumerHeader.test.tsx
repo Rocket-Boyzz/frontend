@@ -155,12 +155,12 @@ describe('ConsumerHeader 본문 폭 정렬 (ROC-280, Figma Header/Consumer 93:52
     expect(header).not.toHaveClass('flex-col');
   });
 
-  it('ROC-280: 데스크톱 검색창은 480 고정 너비이고 검색 이름은 그대로다', () => {
+  it('ROC-280: 데스크톱 검색창은 560 고정 너비이고 검색 이름은 그대로다', () => {
     renderHeader();
 
     const search = screen.getByRole('search');
 
-    expect(search).toHaveClass('w-120', 'shrink-0');
+    expect(search).toHaveClass('w-140', 'shrink-0');
     expect(search).not.toHaveClass('flex-1');
     expect(searchInput()).toBeInTheDocument();
     expect(within(search).getByRole('button', { name: '검색' })).toBeInTheDocument();
@@ -173,13 +173,13 @@ describe('ConsumerHeader 본문 폭 정렬 (ROC-280, Figma Header/Consumer 93:52
 
     const [, mobileSearch] = screen.getAllByRole('search');
     expect(mobileSearch).toHaveClass('flex-1');
-    expect(mobileSearch).not.toHaveClass('w-120');
+    expect(mobileSearch).not.toHaveClass('w-140');
   });
 });
 
 describe('ConsumerHeader 검색창 가운데 고정 (ROC-280, Figma Header/Consumer main 93:59)', () => {
   // 장바구니 배지가 없거나 숫자가 한 자리·두 자리로 바뀌어도 검색창이 좌우로 움직이면 안 된다.
-  // 줄을 [1fr · 480 · 1fr] 세 칸으로 나눠 로고 쪽과 장바구니 쪽을 같은 폭으로 두면 검색창 자리가 장바구니 폭과 무관해진다.
+  // 줄을 [1fr · 560 · 1fr] 세 칸으로 나눠 로고 쪽과 장바구니 쪽을 같은 폭으로 두면 검색창 자리가 장바구니 폭과 무관해진다.
   // jsdom은 레이아웃을 계산하지 않아 구조(클래스·순서)로 확인하고, 실제 x 좌표는 브라우저에서 잰다.
   it.each([
     ['배지 없음', 0, '장바구니'],
@@ -200,9 +200,138 @@ describe('ConsumerHeader 검색창 가운데 고정 (ROC-280, Figma Header/Consu
       expect(row).not.toHaveClass('justify-between');
       expect(logo).toHaveClass('justify-self-start');
       expect(cart).toHaveClass('justify-self-end');
-      expect(search).toHaveClass('w-120');
+      expect(search).toHaveClass('w-140');
       // 키보드 탭 순서는 로고, 검색, 장바구니 그대로다.
       expect([...(row as HTMLElement).children]).toEqual([logo, search, cart]);
     },
   );
+});
+
+describe('ConsumerHeader 장바구니 아이콘·담기 애니메이션 (ROC-280, Icon/Cart-empty·Cart-filled)', () => {
+  function cartButtons() {
+    // 데스크톱·모바일 헤더가 모두 그려진다(jsdom은 CSS를 계산하지 않는다).
+    return screen.getAllByRole('button', { name: /^장바구니/ });
+  }
+
+  function popTargets(container: HTMLElement) {
+    return container.querySelectorAll('.animate-cart-pop, .animate-cart-badge-pop');
+  }
+
+  function renderWithCount(cartCount: number) {
+    return render(
+      <MemoryRouter>
+        <ConsumerHeader cartCount={cartCount} />
+      </MemoryRouter>,
+    );
+  }
+
+  function rerenderWithCount(rerender: ReturnType<typeof render>['rerender'], cartCount: number) {
+    rerender(
+      <MemoryRouter>
+        <ConsumerHeader cartCount={cartCount} />
+      </MemoryRouter>,
+    );
+  }
+
+  it('ROC-280: 담긴 상품이 0개면 빈 장바구니 아이콘, 1개 이상이면 채워진 장바구니 아이콘을 보인다(데스크톱·모바일 모두)', () => {
+    const { rerender } = renderWithCount(0);
+    for (const button of cartButtons()) {
+      expect(button.querySelector('[data-icon="cartEmpty"]')).toBeInTheDocument();
+      expect(button.querySelector('[data-icon="cartFilled"]')).not.toBeInTheDocument();
+    }
+
+    rerenderWithCount(rerender, 1);
+    for (const button of screen.getAllByRole('button', { name: /^장바구니/ })) {
+      expect(button.querySelector('[data-icon="cartFilled"]')).toBeInTheDocument();
+      expect(button.querySelector('[data-icon="cartEmpty"]')).not.toBeInTheDocument();
+    }
+  });
+
+  it('ROC-280: 아이콘은 꾸밈이고 버튼 이름은 개수를 포함한 그대로이며 배지는 읽지 않는다', () => {
+    renderWithCount(12);
+
+    for (const button of screen.getAllByRole('button', { name: '장바구니, 12개 담김' })) {
+      expect(button.querySelector('[data-icon]')).toHaveAttribute('aria-hidden', 'true');
+      expect(button.querySelector('[aria-hidden="true"].rounded-full')).toHaveTextContent('12');
+    }
+  });
+
+  it('ROC-280: 데스크톱 아이콘은 32px, 모바일 아이콘은 28px이고 터치 영역은 44px 이상이다', () => {
+    renderWithCount(3);
+
+    const [desktop, mobile] = cartButtons();
+    expect(desktop.querySelector('[data-icon]')).toHaveClass('size-8');
+    expect(desktop).toHaveClass('p-1.5', '-m-1.5');
+    expect(mobile.querySelector('[data-icon]')).toHaveClass('size-7');
+    expect(mobile).toHaveClass('p-2', '-m-2');
+  });
+
+  it('ROC-280: 첫 렌더에는 애니메이션이 없다(0개·여러 개 모두)', () => {
+    const { container } = renderWithCount(3);
+    expect(popTargets(container)).toHaveLength(0);
+
+    const { container: emptyContainer } = renderWithCount(0);
+    expect(popTargets(emptyContainer)).toHaveLength(0);
+  });
+
+  it('ROC-280: 개수가 늘어날 때만 아이콘이 튀고 배지가 커졌다 돌아온다(0개에서 1개가 돼도 같다)', () => {
+    const { container, rerender } = renderWithCount(0);
+
+    rerenderWithCount(rerender, 1);
+    // 데스크톱·모바일 헤더 각각 아이콘 1 + 배지 1
+    expect(container.querySelectorAll('.animate-cart-pop')).toHaveLength(2);
+    expect(container.querySelectorAll('.animate-cart-badge-pop')).toHaveLength(2);
+
+    rerenderWithCount(rerender, 2);
+    expect(container.querySelectorAll('.animate-cart-pop')).toHaveLength(2);
+    expect(container.querySelectorAll('.animate-cart-badge-pop')).toHaveLength(2);
+  });
+
+  it('ROC-280: 연속으로 늘면 아이콘 요소를 새로 만들어 애니메이션을 다시 시작한다', () => {
+    const { container, rerender } = renderWithCount(1);
+    rerenderWithCount(rerender, 2);
+    const first = container.querySelector('.animate-cart-pop');
+
+    rerenderWithCount(rerender, 3);
+
+    expect(container.querySelector('.animate-cart-pop')).not.toBe(first);
+  });
+
+  it('ROC-280: 개수가 줄거나 그대로면(다른 값만 바뀌어도) 애니메이션이 없다', () => {
+    const { container, rerender } = renderWithCount(3);
+
+    rerenderWithCount(rerender, 2);
+    expect(popTargets(container)).toHaveLength(0);
+
+    rerender(
+      <MemoryRouter>
+        <ConsumerHeader cartCount={2} nickname="장보는곰" />
+      </MemoryRouter>,
+    );
+    expect(popTargets(container)).toHaveLength(0);
+
+    rerenderWithCount(rerender, 3);
+    expect(container.querySelectorAll('.animate-cart-pop')).toHaveLength(2);
+    rerenderWithCount(rerender, 1);
+    expect(popTargets(container)).toHaveLength(0);
+  });
+
+  it('ROC-280: 동작 줄이기 설정이면 애니메이션을 끄는 클래스가 같이 붙는다', () => {
+    const { container, rerender } = renderWithCount(0);
+
+    rerenderWithCount(rerender, 1);
+
+    expect(popTargets(container).length).toBeGreaterThan(0);
+    for (const target of popTargets(container)) {
+      expect(target).toHaveClass('motion-reduce:animate-none');
+    }
+  });
+
+  it('ROC-280: 애니메이션 때문에 개수를 알리는 읽기 내용이 늘지 않는다(live region 없음)', () => {
+    const { container, rerender } = renderWithCount(0);
+
+    rerenderWithCount(rerender, 1);
+
+    expect(container.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+  });
 });
