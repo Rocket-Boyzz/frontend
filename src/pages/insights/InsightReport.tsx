@@ -377,18 +377,18 @@ function CompareChart({ bars }: { bars: RateBar[] }) {
       title="가상 구매 전환율 비교"
       foot={`${barEndText(max)} '다른 테스트 상품 평균'은 이 비교 영역에서만 보여 줍니다(다른 판정에는 쓰지 않음).`}
     >
-      <RateBars bars={bars} max={max} restClassName="bg-cap" />
+      <RateBars bars={bars} max={max} restClassName="bg-chart-reference" />
     </ChartBox>
   );
 }
 
-/** 2. 고객군별 가상 구매 전환율(Figma 508:4694). 가장 높은 고객군은 point, 나머지는 primary */
+/** 2. 고객군별 가상 구매 전환율(Figma 508:4694). 가장 높은 고객군은 point, 나머지는 chart-main */
 function TargetChart({ bars }: { bars: RateBar[] }) {
   if (bars.length === 0) return null;
   const max = rateBarMax(bars.map((bar) => bar.rate));
   return (
     <ChartBox title="고객군별 가상 구매 전환율" foot={barEndText(max)}>
-      <RateBars bars={bars} max={max} restClassName="bg-primary" />
+      <RateBars bars={bars} max={max} restClassName="bg-chart-main" />
     </ChartBox>
   );
 }
@@ -470,7 +470,7 @@ function SampleMeter({ meter }: { meter: ReturnType<typeof sampleMeter> }) {
             key={index}
             className={cx(
               'h-3 min-w-0 flex-1 rounded-xs',
-              index < meter.passed ? 'bg-primary' : 'border border-line bg-sunk',
+              index < meter.passed ? 'bg-chart-main' : 'border border-line bg-sunk',
             )}
           />
         ))}
@@ -564,7 +564,7 @@ function TrendChart({
             <span
               key={`ci-${point.period}`}
               // 둥근 끝(선 두께 8의 절반)만큼 위아래로 늘린다(Figma stroke-linecap round).
-              className="absolute w-2 -translate-x-1/2 rounded-full bg-tint2"
+              className="absolute w-2 -translate-x-1/2 rounded-full bg-chart-range"
               style={{
                 left: trendX(pointFraction(index, points.length)),
                 top: top - 4,
@@ -581,7 +581,7 @@ function TrendChart({
         >
           {points.length > 1 && (
             <polyline
-              className="stroke-primary"
+              className="stroke-chart-main"
               fill="none"
               strokeWidth={2.5}
               vectorEffect="non-scaling-stroke"
@@ -640,7 +640,7 @@ function TrendPoint({ point, left, top }: { point: WeeklyTrendPoint; left: strin
   return (
     <>
       <span
-        className="absolute size-3 -translate-1/2 rounded-full border-2 border-primary bg-surface"
+        className="absolute size-3 -translate-1/2 rounded-full border-2 border-chart-main bg-surface"
         style={{ left, top }}
       />
       <span

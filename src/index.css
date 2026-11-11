@@ -45,11 +45,7 @@
   --color-primary-d: #4e44e3; /* action/primary-hover */
   /* 연보라(tint·navy-tint·sunk) 바탕 위 남보라 글자. primary는 tint 위에서 3.7:1이라 글자에 못 쓴다. 값은 primary-d와 같지만 hover가 아닌 글자 역할이라 따로 둔다. */
   --color-primary-ink: var(--color-primary-d); /* text/primary-ink */
-  /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
-  --color-primary-soft: #a5a8f5;
   --color-point: #ffb86b; /* action/point */
-  /* 그래프에서 이 상품·핵심 타깃·1위를 강조하는 색. 값은 point와 같지만 역할이 달라, 강조색을 바꿔도 Point 버튼이 따라 바뀌지 않게 따로 둔다. */
-  --color-chart-highlight: var(--color-point); /* chart/highlight */
   --color-ink: #111827; /* action/ink */
 
   /* Color · status */
@@ -60,6 +56,24 @@
   --color-warn-tint: #fff1e3; /* status/warn-tint */
   --color-warn-ink: #a5531a; /* status/warn-ink */
   --color-star: #f5a623; /* status/star */
+
+  /*
+   * Color · chart. 그래프(막대·선·범위·눈금) 전용 색. 지금 화면과 같은 값을 역할 이름으로 나눠, 테두리·글자 토큰(line2·cap·sub 등)이나 브랜드 색을 채움으로 빌려 쓰지 않게 한다.
+   * 흰 바탕 3:1 미만인 채움(highlight 1.70, muted 1.41, band 1.20, range 1.59, main-soft 2.21)은 막대 옆에 수치 글자가 함께 나오는 곳에서만 쓴다.
+   */
+  --color-chart-main: var(--color-primary); /* chart/main: 기본 막대·선 */
+  /* chart/main-strong: 가장 높은 막대·남성 칸·가격 표시 */
+  --color-chart-main-strong: var(--color-primary-d);
+  /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
+  --color-chart-main-soft: #a5a8f5; /* chart/main-soft */
+  --color-chart-range: #c7c9ff; /* chart/range: 가격 범위·나머지 막대·95% 구간 점 */
+  --color-chart-band: #e8e9ff; /* chart/band: 조회자 막대·95% 구간 */
+  /* chart/highlight: 이 상품·핵심 타깃·1위 강조. 값은 point와 같지만 역할이 달라, 강조색을 바꿔도 Point 버튼이 따라 바뀌지 않게 따로 둔다. */
+  --color-chart-highlight: var(--color-point);
+  --color-chart-muted: #d5d9ea; /* chart/muted: 표본 적은 막대 */
+  --color-chart-reference: var(--color-cap); /* chart/reference: 비교 평균 막대·평균선 */
+  --color-chart-compare: var(--color-sub); /* chart/compare: 검색 수 막대 */
+  --color-chart-marker: var(--color-fg2); /* chart/marker: 가격 위치·기준 눈금선 */
 
   /* Color · strip(상단 가상 체험 안내 띠) */
   --color-strip-bg: #111827; /* strip/bg */

@@ -53,7 +53,7 @@ function Bar({
       />
       {hasBaseline && (
         <span
-          className="absolute -top-0.75 block h-3.5 w-px bg-fg2"
+          className="absolute -top-0.75 block h-3.5 w-px bg-chart-marker"
           style={{ left: `${SHARE_BASELINE_PERCENT}%` }}
         />
       )}
@@ -106,7 +106,7 @@ function Row({ row }: { row: MetricRow }) {
         {row.shareFill !== null && (
           <Bar
             fill={row.shareFill}
-            fillClassName={row.isProduct ? 'bg-primary-soft' : 'bg-primary'}
+            fillClassName={row.isProduct ? 'bg-chart-main-soft' : 'bg-chart-main'}
             hasBaseline
           />
         )}
@@ -132,7 +132,7 @@ function Row({ row }: { row: MetricRow }) {
       </Cell>
 
       <Cell label="월 검색 수">
-        {row.searchFill !== null && <Bar fill={row.searchFill} fillClassName="bg-sub" />}
+        {row.searchFill !== null && <Bar fill={row.searchFill} fillClassName="bg-chart-compare" />}
         <span className="text-body-sm text-fg">{row.searchLabel}</span>
       </Cell>
 

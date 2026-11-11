@@ -185,11 +185,11 @@ function TrendChartPanel({ rows, unit, baseline }: PanelBodyProps) {
       </div>
       <p className="text-caption text-sub">{caption(unit, rows.length)}</p>
       <div className="flex flex-wrap items-center gap-x-4 text-caption text-sub">
-        <LegendKey swatch="size-2.5 bg-navy-tint">조회자</LegendKey>
-        <LegendKey swatch="size-2.5 bg-primary">구매 전환자</LegendKey>
-        <LegendKey swatch="size-2.5 bg-navy-tint">95% 구간</LegendKey>
+        <LegendKey swatch="size-2.5 bg-chart-band">조회자</LegendKey>
+        <LegendKey swatch="size-2.5 bg-chart-main">구매 전환자</LegendKey>
+        <LegendKey swatch="size-2.5 bg-chart-band">95% 구간</LegendKey>
         {baseline !== undefined && (
-          <LegendKey swatch="h-0.5 w-4 bg-cap">기존 상품 평균 전환율</LegendKey>
+          <LegendKey swatch="h-0.5 w-4 bg-chart-reference">기존 상품 평균 전환율</LegendKey>
         )}
         <span className="whitespace-nowrap">빈 원 = 조회자 30명 미만</span>
       </div>
@@ -284,11 +284,11 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
         return (
           <div key={`bar-${row.point.period}`}>
             <div
-              className="absolute bg-navy-tint"
+              className="absolute bg-chart-band"
               style={{ left, width, top: viewersTop, height: layout.barBase - viewersTop }}
             />
             <div
-              className="absolute bg-primary"
+              className="absolute bg-chart-main"
               style={{ left, width, top: buyersTop, height: layout.barBase - buyersTop }}
             />
             {unit === 'week' && showLabel(index) && (
@@ -330,7 +330,7 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
             .map((run) => (
               <polygon
                 key={`band-${run[0].cx}`}
-                className="fill-navy-tint"
+                className="fill-chart-band"
                 opacity={0.7}
                 points={[
                   ...run.map((p) => `${p.cx},${p.upper}`),
@@ -343,7 +343,7 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
           .map((run) => (
             <polyline
               key={`line-${run[0].cx}`}
-              className="stroke-primary"
+              className="stroke-chart-main"
               fill="none"
               strokeWidth={2}
               vectorEffect="non-scaling-stroke"
@@ -355,7 +355,7 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
       {baseline !== undefined && (
         <>
           <div
-            className="absolute h-[1.5px] bg-[repeating-linear-gradient(90deg,var(--color-cap)_0_6px,transparent_6px_10px)]"
+            className="absolute h-[1.5px] bg-[repeating-linear-gradient(90deg,var(--color-chart-reference)_0_6px,transparent_6px_10px)]"
             style={hLine(rateY(baseline) - 0.75, layout.right)}
           />
           <span
@@ -389,7 +389,7 @@ function TrendPlot({ rows, unit, baseline }: PanelBodyProps) {
                 data-small-sample={row.isSmall}
                 className={cx(
                   'absolute -translate-x-1/2 rounded-full border-2',
-                  row.isSmall ? 'border-primary bg-surface' : 'border-surface bg-primary',
+                  row.isSmall ? 'border-chart-main bg-surface' : 'border-surface bg-chart-main',
                 )}
                 style={{
                   left: x(center),
@@ -438,15 +438,15 @@ function IntervalBar({ center, top, bottom }: { center: number; top: number; bot
   return (
     <>
       <span
-        className="absolute w-0.5 -translate-x-1/2 bg-primary"
+        className="absolute w-0.5 -translate-x-1/2 bg-chart-main"
         style={{ left: x(center), top, height: bottom - top }}
       />
       <span
-        className="absolute h-0.5 w-3 -translate-x-1/2 bg-primary"
+        className="absolute h-0.5 w-3 -translate-x-1/2 bg-chart-main"
         style={{ left: x(center), top }}
       />
       <span
-        className="absolute h-0.5 w-3 -translate-x-1/2 bg-primary"
+        className="absolute h-0.5 w-3 -translate-x-1/2 bg-chart-main"
         style={{ left: x(center), top: bottom }}
       />
     </>
@@ -528,7 +528,7 @@ function TrendListPanel({ rows, unit, baseline }: PanelBodyProps) {
                   <div
                     className={cx(
                       'absolute inset-y-0 left-0 rounded-[4px]',
-                      row.isSmall ? 'bg-line2' : 'bg-primary',
+                      row.isSmall ? 'bg-chart-muted' : 'bg-chart-main',
                     )}
                     style={{ width: percentOf(Math.min(rate, range), range) }}
                   />

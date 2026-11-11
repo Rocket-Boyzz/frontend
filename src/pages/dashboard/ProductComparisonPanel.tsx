@@ -66,10 +66,10 @@ function buildRows(metrics: ProductMetrics): ComparisonRow[] | undefined {
   ];
 }
 
-/** 막대 색: 이 상품은 chart-highlight, 평균은 primary, 소표본은 흐리게(추이 모바일 목록의 소표본 막대와 같은 line2). 값이 없으면 막대가 없다. */
+/** 막대 색: 이 상품은 chart-highlight, 평균은 chart-main, 소표본은 흐리게(추이 모바일 목록의 소표본 막대와 같은 chart-muted). 값이 없으면 막대가 없다. */
 function fillClass(row: ComparisonRow): string {
-  if (row.isSmall) return 'bg-line2';
-  return row.key === 'self' ? 'bg-chart-highlight' : 'bg-primary';
+  if (row.isSmall) return 'bg-chart-muted';
+  return row.key === 'self' ? 'bg-chart-highlight' : 'bg-chart-main';
 }
 
 /**

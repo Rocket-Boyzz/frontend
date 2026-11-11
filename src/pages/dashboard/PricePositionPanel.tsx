@@ -100,7 +100,7 @@ function PricePlot({ price }: { price: PricePosition }) {
         />
         <div
           data-testid="price-median"
-          className="absolute top-8 h-7.5 w-0.5 bg-fg"
+          className="absolute top-8 h-7.5 w-0.5 bg-chart-marker"
           style={{ left: plotLeft(medianFraction) }}
         />
         <img

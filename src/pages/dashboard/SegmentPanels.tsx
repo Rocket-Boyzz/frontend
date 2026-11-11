@@ -98,8 +98,8 @@ const fx = (value: number) => percentOf(value, FOREST_WIDTH);
 
 const TONE_MARK: Record<Tone, string> = {
   key: 'bg-chart-highlight',
-  normal: 'bg-primary',
-  small: 'bg-line2',
+  normal: 'bg-chart-main',
+  small: 'bg-chart-muted',
 };
 const TONE_LABEL: Record<Tone, string> = {
   key: 'text-body-sm-strong text-fg',

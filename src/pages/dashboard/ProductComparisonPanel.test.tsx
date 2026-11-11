@@ -108,8 +108,8 @@ describe('ROC-59 상품 간 비교 패널: 정상', () => {
     expect(fillOf('test')).toHaveStyle({ width: '59.75%' });
     expect(fillOf('existing')).toHaveStyle({ width: '55%' });
     expect(fillOf('self')).toHaveClass('bg-chart-highlight');
-    expect(fillOf('test')).toHaveClass('bg-primary');
-    expect(fillOf('existing')).toHaveClass('bg-primary');
+    expect(fillOf('test')).toHaveClass('bg-chart-main');
+    expect(fillOf('existing')).toHaveClass('bg-chart-main');
   });
 });
 
@@ -164,7 +164,7 @@ describe('ROC-59 상품 간 비교 패널: 값이 없거나 적은 상태', () =
     expect(row('existing').getByText('50.0%')).toBeInTheDocument();
     expect(row('existing').getByText('조회자 12명 · 19.0~25.4% · 표본 적음')).toBeInTheDocument();
     expect(row('existing').getByText('50.0% · 12명 · 표본 적음')).toBeInTheDocument();
-    expect(fillOf('existing')).toHaveClass('bg-line2');
+    expect(fillOf('existing')).toHaveClass('bg-chart-muted');
     expect(fillOf('self')).toHaveClass('bg-chart-highlight');
   });
 
@@ -176,7 +176,7 @@ describe('ROC-59 상품 간 비교 패널: 값이 없거나 적은 상태', () =
     );
 
     expect(row('self').getByText('조회자 23명 · 표본 적음')).toBeInTheDocument();
-    expect(fillOf('self')).toHaveClass('bg-line2');
+    expect(fillOf('self')).toHaveClass('bg-chart-muted');
     expect(panel().queryByText(/27\.2~39\.7%/)).not.toBeInTheDocument();
   });
 
@@ -253,8 +253,8 @@ describe('ROC-59 상품 간 비교 패널: 평균 줄 95% 구간(ROC-205)', () =
     expect(row('test').getByText('조회자 8명 · 10.0~60.0% · 표본 적음')).toBeInTheDocument();
     // 모바일 머리글은 Figma에 구간이 없어 그대로다.
     expect(row('existing').getByText('50.0% · 12명 · 표본 적음')).toBeInTheDocument();
-    expect(fillOf('existing')).toHaveClass('bg-line2');
-    expect(fillOf('test')).toHaveClass('bg-line2');
+    expect(fillOf('existing')).toHaveClass('bg-chart-muted');
+    expect(fillOf('test')).toHaveClass('bg-chart-muted');
   });
 
   it('소표본 평균 줄의 구간이 없으면(null) 구간만 빠진 "조회자 8명 · 표본 적음"이다', () => {
