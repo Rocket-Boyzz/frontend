@@ -78,6 +78,16 @@
   /* 모달 딤. Foundations 변수가 없어 SCR-008 장바구니 모달 프레임의 scrim(100:367) 값을 옮겼다. */
   --color-scrim: rgb(18 23 38 / 0.45);
 
+  /*
+   * SCR-005 홈 배너 배경 이미지(ROC-278)의 바탕색. 이미지를 불러오지 못해도 글·버튼이 같은 색 위에 보이게 한다.
+   * Foundations 변수가 없어 배너 이미지(데스크톱 파일의 왼쪽 빈 배경)에서 값을 옮겼다. 배너 id와 이름을 맞춘다.
+   */
+  --color-banner-frozen-meal: #fde9c9; /* 냉동/간편조리식품 · 크림 */
+  --color-banner-snack: #fdf5d8; /* 스낵/과자 · 버터 노랑 */
+  --color-banner-noodle: #fce8ce; /* 라면/면류 · 피치 베이지 */
+  --color-banner-meal-kit: #e3e6ce; /* 밀키트 · 세이지 그린 */
+  --color-banner-ice-cream: #dceff0; /* 아이스크림/빙수 · 민트 하늘 */
+
   /* 카테고리 메뉴를 펼쳤을 때 아래 화면을 덮는 딤. Foundations 변수가 없어 프레임(187:2085)의 dim 값을 옮겼다. */
   --color-menu-dim: rgb(18 23 38 / 0.2);
 

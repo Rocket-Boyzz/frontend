@@ -169,6 +169,90 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(mobileLink.parentElement?.querySelector('p')).toHaveTextContent('01 / 01');
   });
 
+  describe('ROC-278: 배너 배경 이미지', () => {
+    const IMAGE_BANNERS: HomeBanner[] = BANNERS.map((banner, index) => ({
+      ...banner,
+      image: { desktop: `/img/b-${index}-desktop.webp`, mobile: `/img/b-${index}-mobile.webp` },
+      backgroundClassName: `bg-banner-test-${index}`,
+    }));
+
+    function getBannerPicture(): HTMLPictureElement {
+      const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+      const picture = carousel.querySelector('picture');
+      expect(picture).not.toBeNull();
+      return picture as HTMLPictureElement;
+    }
+
+    it('데스크톱(1280 이상)은 데스크톱 파일, 그 미만은 모바일 파일을 picture로 나눠 내려받는다', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      const picture = getBannerPicture();
+      const source = picture.querySelector('source');
+      expect(source).toHaveAttribute('media', '(min-width: 80rem)');
+      expect(source).toHaveAttribute('srcset', '/img/b-0-desktop.webp');
+      expect(picture.querySelector('img')).toHaveAttribute('src', '/img/b-0-mobile.webp');
+    });
+
+    it('이미지는 꾸밈용이라 빈 alt로 읽히지 않고, 화살표·버튼의 접근성 이름은 그대로다', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      const image = getBannerPicture().querySelector('img');
+      expect(image).toHaveAttribute('alt', '');
+      const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+      expect(within(carousel).queryAllByRole('img')).toHaveLength(0);
+      expect(within(carousel).getByRole('button', { name: '이전 배너' })).toBeInTheDocument();
+      expect(within(carousel).getByRole('button', { name: '다음 배너' })).toBeInTheDocument();
+      expect(within(carousel).getByRole('link', { name: '둘러보기' })).toBeInTheDocument();
+    });
+
+    it('이미지는 글·버튼 뒤에 깔리고(클릭을 가로채지 않음), 불러오지 못해도 배너마다 정한 배경색이 남는다', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+      expect(carousel).toHaveClass('bg-banner-test-0', 'isolate', 'overflow-hidden');
+      expect(carousel).not.toHaveClass('bg-navy-tint');
+      expect(getBannerPicture()).toHaveClass('pointer-events-none', '-z-10');
+    });
+
+    it('첫 배너 이미지는 바로 내려받고, 넘긴 뒤 보이는 배너는 그 배너 이미지로 바뀌며 지연 로딩한다', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      expect(getBannerPicture().querySelector('img')).toHaveAttribute('loading', 'eager');
+      fireEvent.click(screen.getByRole('button', { name: '다음 배너' }));
+      const picture = getBannerPicture();
+      expect(picture.querySelector('source')).toHaveAttribute('srcset', '/img/b-1-desktop.webp');
+      expect(picture.querySelector('img')).toHaveAttribute('src', '/img/b-1-mobile.webp');
+      expect(picture.querySelector('img')).toHaveAttribute('loading', 'lazy');
+      expect(screen.getByRole('region', { name: '오늘의 장보기' })).toHaveClass('bg-banner-test-1');
+    });
+
+    it('이미지를 불러오지 못하면 그 배너는 이미지를 빼고 글·버튼과 배경색만 남긴다', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      fireEvent.error(getBannerPicture().querySelector('img') as HTMLImageElement);
+
+      const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+      expect(carousel.querySelector('picture')).toBeNull();
+      expect(carousel).toHaveClass('bg-banner-test-0');
+      expect(within(carousel).getByText('첫째')).toBeInTheDocument();
+      expect(within(carousel).getByRole('link', { name: '둘러보기' })).toBeInTheDocument();
+      // 다른 배너의 이미지는 그대로 그린다.
+      fireEvent.click(screen.getByRole('button', { name: '다음 배너' }));
+      expect(getBannerPicture().querySelector('img')).toHaveAttribute(
+        'src',
+        '/img/b-1-mobile.webp',
+      );
+    });
+
+    it('이미지가 없는 배너는 picture 없이 기존 배경색(navy-tint)을 쓴다', () => {
+      renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[]} />);
+
+      const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+      expect(carousel.querySelector('picture')).toBeNull();
+      expect(carousel).toHaveClass('bg-navy-tint');
+    });
+  });
+
   it('ROC-271: 월드컵 참여 버튼은 상품 월드컵 목록으로 가는 링크다', () => {
     renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 1)]} />);
 

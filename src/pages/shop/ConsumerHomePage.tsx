@@ -34,6 +34,10 @@ export interface HomeBanner {
   mobileActionLabel: string;
   /** 버튼이 가는 주소. */
   to: string;
+  /** 꾸밈용 배경 이미지(ROC-278). 데스크톱(1280 이상)·모바일 파일을 나눠 내려받는다. 없으면 배경색만 쓴다. */
+  image?: { desktop: string; mobile: string };
+  /** 배경색 클래스. 이미지를 불러오지 못할 때 남는다. 없으면 bg-navy-tint. */
+  backgroundClassName?: string;
 }
 
 export interface ConsumerHomePageProps {
@@ -69,9 +73,14 @@ const ARROW_BUTTON_CLASS = cx(
  * 홈 상단 배너(데스크톱 96:52, 모바일 102:967).
  * 데스크톱은 화면 전체 너비·높이 360 고정에 가로로 [이전][문구 1152][다음]을 놓고, 문구 블록은 가운데에 둬 아래 섹션과 같은 내용 열(1152)에 맞춘다.
  * 순서 표시는 배너 아래에서 24px 띄워 가운데에 겹친다. 모바일은 기존 모양 그대로다.
+ * 배경 이미지(ROC-278)는 꾸밈용이라 빈 alt로 읽히지 않게 하고, 글·버튼 뒤(-z-10)에 깔아 클릭을 가로채지 않는다.
+ * 보이는 배너의 이미지만 내려받는다(picture의 media로 데스크톱·모바일 파일 중 하나). 첫 배너만 바로, 나머지는 지연 로딩한다.
+ * 이미지는 배너를 덮고(object-cover, 가운데 기준) 대상이 오른쪽에 있어 좁은 데스크톱(1280)에서 좌우가 잘려도 대상은 남는다.
  */
 function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
   const [index, setIndex] = useState(0);
+  // 불러오지 못한 이미지의 배너 id. 깨진 그림 아이콘이 배경색 위에 남지 않도록 그 배너는 이미지를 그리지 않는다.
+  const [failedImageIds, setFailedImageIds] = useState<readonly string[]>([]);
   const current = banners[index % banners.length];
   const counter = `${formatBannerIndex(index + 1)} / ${formatBannerIndex(banners.length)}`;
   const hasMany = banners.length > 1;
@@ -85,8 +94,26 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
       <section
         aria-roledescription="carousel"
         aria-label="오늘의 장보기"
-        className="mx-auto flex max-w-288 flex-col gap-2 rounded-md bg-navy-tint p-5 xl:relative xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10"
+        className={cx(
+          'relative isolate mx-auto flex max-w-288 flex-col gap-2 overflow-hidden rounded-md p-5 xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10',
+          current.backgroundClassName ?? 'bg-navy-tint',
+        )}
       >
+        {current.image && !failedImageIds.includes(current.id) && (
+          // key: 배너를 넘길 때 이전 이미지가 새 이미지를 받는 동안 남지 않게 새로 그린다.
+          <picture key={current.id} className="pointer-events-none absolute inset-0 -z-10">
+            <source media="(min-width: 80rem)" srcSet={current.image.desktop} />
+            <img
+              src={current.image.mobile}
+              alt=""
+              loading={index === 0 ? 'eager' : 'lazy'}
+              fetchPriority={index === 0 ? 'high' : 'auto'}
+              decoding="async"
+              onError={() => setFailedImageIds((ids) => [...ids, current.id])}
+              className="size-full object-cover"
+            />
+          </picture>
+        )}
         {hasMany && (
           <button
             type="button"
