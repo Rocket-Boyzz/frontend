@@ -1,6 +1,6 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, vi } from 'vitest';
+import { expect, type MockInstance, vi } from 'vitest';
 import { clearSession, signIn } from '../auth/session';
 import { formatPrice } from '../components/shop/formatPrice';
 import { resetEventTrackerForTest } from '../events/trackEvent';
@@ -17,6 +17,7 @@ import { serveCompanyProductsApi } from '../test/companyProductsApi';
 import type { MockApiCall, MockApiReply } from '../test/mockApi';
 import { renderInRouter } from '../test/renderInRouter';
 import { renderWithRoute, TEST_AUTH_STATES } from '../test/renderWithRoute';
+import { shortenPollInterval } from '../test/shortenPollInterval';
 import { PRODUCT_CREATE_MESSAGES } from '../pages/biz/productCreateForm';
 import { ProductCreatePage } from '../pages/biz/ProductCreatePage';
 import type {
@@ -409,17 +410,17 @@ async function openRejectedDraftEdit() {
 /** 테스트 가격 예시의 입력값. 비어 있음은 아무것도 넣지 않는다. */
 const PRICE_INPUTS: Record<string, string> = { '비어 있음': '', '1500원': '1500' };
 
-/** 1차 분석은 2초 간격으로 작업을 조회하므로 첫 결과까지 기다릴 시간. */
-const IDEA_ANALYSIS_WAIT_MS = 4000;
-
 describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOutline }) => {
   let server: ReturnType<typeof serveRegister> | undefined;
   let settings: RegisterSettings = {};
+  let timerSpy: MockInstance<typeof setTimeout> | undefined;
 
   AfterEachScenario(() => {
     cleanup();
     server?.restore();
     server = undefined;
+    timerSpy?.mockRestore();
+    timerSpy = undefined;
     settings = {};
     vi.restoreAllMocks();
     clearSession();
@@ -751,16 +752,13 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       Given('기업 {word}가 "<진입 경로>"로 상품 페이지를 작성했고', async () => {
         server = serveRegister(() => settings);
         if (variables['진입 경로'] === '아이디어 분석부터') {
+          // 작업 조회 간격(2초)만 줄여 첫 결과를 2초 넘게 기다리지 않는다.
+          timerSpy = shortenPollInterval();
           await openCreateStart();
           fill(screen.getByLabelText(/상품 한 줄 소개/), '버터 맛 오징어채');
           fireEvent.click(screen.getByRole('button', { name: /1차 분석 시작/ }));
-          // 작업 조회는 2초마다라 첫 결과까지 기다린다.
           fireEvent.click(
-            await screen.findByRole(
-              'button',
-              { name: '이 정보로 상품 페이지 만들기' },
-              { timeout: IDEA_ANALYSIS_WAIT_MS },
-            ),
+            await screen.findByRole('button', { name: '이 정보로 상품 페이지 만들기' }),
           );
           await screen.findByRole('option', { name: '과자/떡/베이커리' });
         } else if (variables['진입 경로'] === '상품 페이지 바로 만들기') {

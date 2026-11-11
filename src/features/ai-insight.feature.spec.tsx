@@ -1,7 +1,6 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, type MockInstance, vi } from 'vitest';
-import { AI_JOB_POLL_INTERVAL_MS } from '../api/aiJobs';
+import { expect, type MockInstance } from 'vitest';
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_DASHBOARD_PERIODS,
@@ -25,6 +24,7 @@ import { metricsWireBody, serveDashboardMetrics } from '../test/dashboardMetrics
 import { errorBody, type MockApiCall, type MockApiReply } from '../test/mockApi';
 import { renderInRouter } from '../test/renderInRouter';
 import { renderWithRoute, TEST_AUTH_STATES } from '../test/renderWithRoute';
+import { shortenPollInterval } from '../test/shortenPollInterval';
 
 const feature = await loadFeature('./ai-insight.feature');
 
@@ -193,22 +193,6 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     });
   });
 
-  /**
-   * 작업 조회 간격(2초)만 짧게 줄여 시나리오가 4초씩 기다리지 않게 한다.
-   * 간격이 2초인 것은 useInsightJob 단위 테스트가 확인한다(AI_JOB_POLL_INTERVAL_MS).
-   */
-  function shortenPollInterval() {
-    const realSetTimeout = globalThis.setTimeout;
-    timerSpy = vi
-      .spyOn(globalThis, 'setTimeout')
-      .mockImplementation(((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
-        realSetTimeout(
-          handler,
-          delay === AI_JOB_POLL_INTERVAL_MS ? 50 : delay,
-          ...args,
-        )) as typeof setTimeout);
-  }
-
   /** 지표는 상품 A의 전체 기간 목 값에 집계 결과(Background)를 덮어 쓴다. */
   function aggregatedMetricsReply(request: { from: string; to: string; unit: TrendUnit }) {
     const base = metricsWireBody(PRODUCT_A.id, ALL_PERIOD.from, ALL_PERIOD.to, request.unit);
@@ -229,7 +213,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
    * 지표는 집계 결과(Background)를 덮어 쓴 상품 A 값이고, hasAggregates가 false면 상품별 목 지표를 그대로 쓴다(상품·기간을 고르는 시나리오).
    */
   function serveInsight(script: InsightScript, { hasAggregates = true } = {}) {
-    shortenPollInterval();
+    timerSpy = shortenPollInterval();
     server = serveDashboardMetrics(hasAggregates ? aggregatedMetricsReply : undefined, {
       insights: scriptedInsightApi(script),
     });

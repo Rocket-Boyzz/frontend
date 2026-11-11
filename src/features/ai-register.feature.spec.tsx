@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { type ReactElement, useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { expect, type MockInstance, vi } from 'vitest';
-import { AI_JOB_POLL_INTERVAL_MS } from '../api/aiJobs';
 import { CATEGORIES_QUERY_KEY } from '../api/categories';
 import { MOCK_IDEA_ANALYSIS_RESULT } from '../pages/biz/ideaAnalysisMocks';
 import type {
@@ -21,6 +20,7 @@ import type { IdeaAnalysisApi } from '../pages/biz/useIdeaAnalysis';
 import { errorBody, mockApi } from '../test/mockApi';
 import { renderInRouter } from '../test/renderInRouter';
 import { createTestQueryClient } from '../test/renderWithRoute';
+import { shortenPollInterval } from '../test/shortenPollInterval';
 
 const feature = await loadFeature('./ai-register.feature');
 
@@ -248,24 +248,11 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     expect(screen.getByRole('region', { name: NAVER_SECTION })).toHaveTextContent(NOT_SALES_NOTICE);
   }
 
-  /** 작업 조회 간격(2초)만 짧게 줄여 1차 분석이 끝날 때까지 2초씩 기다리지 않게 한다. */
-  function shortenPollInterval() {
-    const realSetTimeout = globalThis.setTimeout;
-    timerSpy = vi
-      .spyOn(globalThis, 'setTimeout')
-      .mockImplementation(((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
-        realSetTimeout(
-          handler,
-          delay === AI_JOB_POLL_INTERVAL_MS ? 50 : delay,
-          ...args,
-        )) as typeof setTimeout);
-  }
-
   /** 상품 등록 도우미를 열어 한 줄 소개로 1차 분석을 끝내고 결과 화면까지 간다. */
   async function analyzeOneLiner(oneLiner: string) {
     // jsdom은 scrollTo를 구현하지 않는다. 화면이 바뀔 때 맨 위로 올리는 호출만 막는다.
     scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    shortenPollInterval();
+    timerSpy = shortenPollInterval();
     server = mockApi((call) => {
       if (call.method === 'GET' && call.url === '/categories') {
         return { status: 200, data: MOCK_CATEGORIES };
