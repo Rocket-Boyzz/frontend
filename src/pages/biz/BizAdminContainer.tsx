@@ -1,6 +1,5 @@
 import { useSearchParams } from 'react-router';
-import { useAuth } from '../../auth/useAuth';
-import { getSession } from '../../auth/session';
+import { useCompanyName } from '../../auth/useAccountName';
 import { DemandDashboardContainer } from '../dashboard/DemandDashboardContainer';
 import { InsightsContainer } from '../insights/InsightsContainer';
 import { BizAdminPage } from './BizAdminPage';
@@ -15,13 +14,6 @@ import {
 
 function readTab(value: string | null): BizAdminTab {
   return BIZ_ADMIN_TABS.find((item) => item.tab === value)?.tab ?? 'products';
-}
-
-function useCompanyName(): string | undefined {
-  const auth = useAuth();
-  if (auth.status !== 'authenticated') return undefined;
-  const session = getSession();
-  return session?.role === 'company' ? session.company.name : undefined;
 }
 
 /**
