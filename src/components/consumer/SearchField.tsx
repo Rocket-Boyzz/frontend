@@ -13,6 +13,8 @@ export interface SearchFieldProps {
   onSubmit?: (keyword: string) => void;
   /** 입력칸 접근(포커스 이동용). */
   inputRef?: Ref<HTMLInputElement>;
+  /** 너비를 정하는 클래스. 모바일 검색 전체 화면은 남는 너비를 채우고(flex-1), 데스크톱 헤더는 고정 너비를 준다. */
+  className?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface SearchFieldProps {
  * 오른쪽에 action/primary 36px 검색 버튼. 데스크톱 헤더와 모바일 검색 전체 화면이 같이 쓴다.
  * 빈 검색어(공백 포함)는 제출하지 않는다. 공백뿐이던 칸은 비우고 다시 입력하게 포커스를 둔다.
  */
-export function SearchField({ keyword, onSubmit, inputRef }: SearchFieldProps) {
+export function SearchField({ keyword, onSubmit, inputRef, className }: SearchFieldProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = event.currentTarget.elements.namedItem('keyword');
@@ -38,7 +40,10 @@ export function SearchField({ keyword, onSubmit, inputRef }: SearchFieldProps) {
     <form
       role="search"
       onSubmit={handleSubmit}
-      className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full border-2 border-point bg-surface pr-2 pl-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"
+      className={cx(
+        'flex h-12 min-w-0 items-center gap-2 rounded-full border-2 border-point bg-surface pr-2 pl-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary',
+        className,
+      )}
     >
       <input
         ref={inputRef}

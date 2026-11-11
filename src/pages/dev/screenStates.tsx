@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CartModal } from '../../components/cart/CartModal';
+import { CartCountPreview } from './CartCountPreview';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
 import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
@@ -785,6 +786,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       homeScreen(homeDefaultPage(), {
         categoryMenuPreview: { activeCategoryId: MIDDLE_CATEGORY_IDS.noodle },
       }),
+  },
+  {
+    id: 'consumer-header-cart-count',
+    screenId: 'SCR-005',
+    title: '소비자 헤더 · 장바구니 개수 바꿔 보기(애니메이션 확인, Figma에 없음)',
+    figmaNodes: [],
+    render: () => <CartCountPreview />,
   },
   {
     id: 'consumer-home-empty',

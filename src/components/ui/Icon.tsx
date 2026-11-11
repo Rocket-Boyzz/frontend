@@ -9,7 +9,10 @@ export interface IconProps {
    * 없으면 장식으로 보고 화면 읽기 프로그램에서 숨긴다. 버튼 안 아이콘은 보통 버튼에 aria-label을 주고 이 값은 비운다.
    */
   label?: string;
-  /** 바깥 여백 같은 배치용 클래스. 선 색은 글자색(currentColor)을 따르므로 text-* 클래스로 바꾼다. */
+  /**
+   * 바깥 여백 같은 배치용 클래스. 선 색은 글자색(currentColor)을 따르므로 text-* 클래스로 바꾼다.
+   * 크기 클래스(size-*)를 넘기면 기본 크기(24px, 하단 탭 22px) 클래스를 빼고 그 크기로 그린다(Tailwind 클래스는 겹치면 뒤에 정의된 쪽이 이긴다).
+   */
   className?: string;
 }
 
@@ -21,6 +24,7 @@ export interface IconProps {
 export function Icon({ name, label, className }: IconProps) {
   const isTabIcon = name in TAB_ICON_SOURCES;
   const source = isTabIcon ? TAB_ICON_SOURCES[name as TabIconName] : ICON_SOURCES[name as IconName];
+  const hasOwnSize = className !== undefined && /(^|\s)size-/.test(className);
   const maskImage = `url("${source}")`;
   const style: CSSProperties = {
     maskImage,
@@ -40,7 +44,7 @@ export function Icon({ name, label, className }: IconProps) {
       style={style}
       className={cx(
         'inline-block shrink-0 bg-current forced-colors:bg-[CanvasText]',
-        isTabIcon ? 'size-5.5' : 'size-6',
+        !hasOwnSize && (isTabIcon ? 'size-5.5' : 'size-6'),
         className,
       )}
     />
