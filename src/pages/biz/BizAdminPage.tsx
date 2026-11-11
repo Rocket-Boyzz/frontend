@@ -46,11 +46,14 @@ export function BizAdminPage({
           {owner} 등록한 상품과 그 데이터만 보입니다. 다른 기업의 정보는 볼 수 없습니다.
         </p>
       </div>
-      {/* 탭을 고르면 주소가 바뀌어 링크다. 지금 탭은 aria-current="page"로 알린다. 모양은 Tab Chip과 같다. 헤더 메뉴(nav)와 겹치지 않게 landmark 대신 group이다. */}
+      {/*
+        탭을 고르면 주소가 바뀌어 링크다. 지금 탭은 aria-current="page"로 알린다. 모양은 Tab Chip과 같다. 헤더 메뉴(nav)와 겹치지 않게 landmark 대신 group이다.
+        좁은 화면(320)에서 칩이 넘칠 때 마지막 칩이 화면 끝에서 잘려 보여 더 있다는 단서가 되도록, 줄이 화면 끝까지 닿게 하고(-mx-4) 안쪽 여백(px-4)을 둔다. 장보기 칩 줄과 같은 방식이다(ROC-274).
+      */}
       <div
         role="group"
         aria-label="기업 관리자 메뉴"
-        className="scrollbar-none flex gap-2 overflow-x-auto xl:flex-wrap xl:overflow-visible"
+        className="scrollbar-none flex gap-2 overflow-x-auto max-xl:-mx-4 max-xl:scroll-px-4 max-xl:px-4 xl:flex-wrap xl:overflow-visible"
       >
         {BIZ_ADMIN_TABS.map((item) => (
           <Link

@@ -82,6 +82,17 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     );
   });
 
+  // TC 시나리오 없음: ROC-274 — 320에서 탭 칩이 넘칠 때 마지막 칩이 화면 끝에서 잘려 더 있다는 단서가 되도록 줄을 화면 끝까지 닿게 한다
+  it('ROC-274: 모바일 탭 줄은 화면 끝까지 닿고 안쪽 여백·스크롤 여백을 둔다(장보기 칩 줄과 같은 방식), 데스크톱은 그대로', () => {
+    renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
+    expect(screen.getByRole('group', { name: '기업 관리자 메뉴' })).toHaveClass(
+      'max-xl:-mx-4',
+      'max-xl:px-4',
+      'max-xl:scroll-px-4',
+      'xl:overflow-visible',
+    );
+  });
+
   it('?tab=dashboard면 상품 목록을 불러온 뒤 수요 검증 대시보드(SCR-023)를 보인다', async () => {
     renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
     expect(screen.getByRole('main')).toHaveAttribute('data-screen-id', 'SCR-023');
