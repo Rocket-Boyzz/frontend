@@ -268,6 +268,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
   let server: ReturnType<typeof mockApi> | undefined;
   /** 상품 상세 화면을 이미 그렸는지. 장바구니·결제 시나리오는 한 화면을 이어서 쓴다. */
   let isDetailRendered = false;
+  /** 지금 화면에 그린 상품 상세의 상품. 새로 불러오기·다시 결제처럼 "그 상품"을 가리키는 단계가 앞 단계에서 정한 값을 쓴다. */
+  let shownProduct: TestProduct | undefined;
   /** 지금까지 장바구니에 담은 금액. 장바구니 가상 결제 버튼 이름에 쓴다. */
   let cartTotal = 0;
   /** 수량을 바꾸기 직전까지 만들어진 장바구니 담기 이벤트 수. */
@@ -281,6 +283,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     products = [];
     authState = TEST_AUTH_STATES.anonymous;
     isDetailRendered = false;
+    shownProduct = undefined;
     cartTotal = 0;
     cartAddCountBeforeChange = 0;
     orderHistoryReply = { orders: [] };
@@ -345,6 +348,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     ensureServer();
     renderWithRoute(`/shop/products/${product.id}`, authState);
     isDetailRendered = true;
+    shownProduct = product;
     await screen.findByRole('heading', { level: 1, name: product.name });
   }
 
@@ -397,13 +401,15 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
   }
 
   /** 페이지를 새로 불러온 것처럼 화면과 메모리 사본은 지우고, 로그인은 복원하며 저장소는 남긴다. */
-  async function reloadPage(name: string) {
+  async function reloadPage() {
+    const product = shownProduct;
+    if (!product) throw new Error('새로 불러올 상품 상세 화면이 없다');
     cleanup();
     resetCartStoreForTest();
     clearSession();
     signInSessionAsConsumer();
     isDetailRendered = false;
-    await showProductDetail(productNamed(name));
+    await showProductDetail(product);
   }
 
   /** `소비자 {word}이 로그인해 있고`. 소비자 이름(C1)은 시나리오 안에서 구분용이라 로그인 상태만 정한다. */
@@ -434,9 +440,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
   function defineSpentOnCompleteScreenThen(step: StepDefiner) {
     step('주문 완료 화면에 실제 지출 {int}원이 보인다', async (_, amount: number) => {
       const complete = await screen.findByRole('dialog', { name: ORDER_COMPLETE_DIALOG_NAME });
-      expect(within(complete).getByText('실제로 나간 돈').closest('div')).toHaveTextContent(
-        formatPrice(amount),
-      );
+      // 값 칸만 정확히 본다. 부분 일치면 0원이 6,000원에도 맞는다.
+      const spent = within(complete).getByText('실제로 나간 돈').nextElementSibling;
+      expect(spent?.textContent?.trim()).toBe(formatPrice(amount));
       expect(within(complete).getByText('실제로 결제되거나 배송되지 않아요.')).toBeInTheDocument();
     });
   }
@@ -707,7 +713,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
 
       // 장바구니는 브라우저(localStorage)에만 있고, 새로 불러오면 메모리 사본이 사라진다.
       When('{word}이 페이지를 새로 불러오면', async () => {
-        await reloadPage('A');
+        await reloadPage();
       });
 
       Then('장바구니에 상품 {word} 수량 {int}가 보인다', (_, name: string, quantity: number) => {
@@ -816,7 +822,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       );
 
       When('{word}이 결제 화면에서 다시 가상 결제하면', () => {
-        agreeAndPay(productNamed('A').price);
+        if (!shownProduct) throw new Error('다시 결제할 상품 상세 화면이 없다');
+        agreeAndPay(shownProduct.price);
       });
 
       Then('다시 보낸 주문 요청의 Idempotency-Key는 처음 요청과 같다', async () => {
