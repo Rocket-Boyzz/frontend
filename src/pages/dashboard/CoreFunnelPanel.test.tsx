@@ -1,6 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { CoreFunnelPanel, IMPRESSION_BASIS_HINT, NO_IMPRESSION_NOTICE } from './CoreFunnelPanel';
+import {
+  CoreFunnelPanel,
+  WORST_DROP_TEXT,
+  IMPRESSION_BASIS_HINT,
+  NO_IMPRESSION_NOTICE,
+} from './CoreFunnelPanel';
 import {
   MOCK_COMPANY_PRODUCTS,
   MOCK_DASHBOARD_PERIODS,
@@ -90,6 +95,24 @@ describe('ROC-200 핵심 퍼널 패널: 정상', () => {
         /빨간 글씨가 가장 많이 빠지는 구간입니다\. 노출은 목록에 그려진 상품 기준입니다\./,
       ),
     ).toBeInTheDocument();
+  });
+
+  // TC 시나리오 없음: ROC-273 — 가장 많이 빠지는 구간을 빨간 글씨뿐 아니라 보이는 문구로도 알린다(WCAG 1.4.1)
+  it('ROC-273: 가장 많이 빠지는 구간 줄에만 "· 가장 많이 빠지는 구간" 문구가 붙는다', () => {
+    render(<CoreFunnelPanel metrics={baseMetrics()} />);
+
+    const worst = document.querySelector('[data-worst]');
+    expect(worst).toHaveTextContent('전환 27.4% · 이탈 566명 · 가장 많이 빠지는 구간');
+    const other = document.querySelector('[data-drop="view-to-purchase"]');
+    expect(other).not.toHaveTextContent(WORST_DROP_TEXT);
+  });
+
+  // TC 시나리오 없음: ROC-273 — title 보충 설명은 마우스를 올려야만 보이므로 같은 설명을 화면 읽기 프로그램이 읽는 글로도 둔다
+  it('ROC-273: 노출 레이블 보충 설명을 숨은 글로도 읽을 수 있다', () => {
+    render(<CoreFunnelPanel metrics={baseMetrics()} />);
+
+    expect(stage('노출')).toHaveTextContent(IMPRESSION_BASIS_HINT);
+    expect(stage('노출').querySelector('.sr-only')).toHaveTextContent(IMPRESSION_BASIS_HINT);
   });
 
   it('모바일에도 노출 기준을 한 줄로 밝힌다(Figma 모바일에는 없는 추가, 사용자 결정 2026-11-10)', () => {

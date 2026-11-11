@@ -27,6 +27,9 @@ export const IMPRESSION_BASIS_HINT =
 
 export const NO_IMPRESSION_NOTICE = '아직 노출 데이터가 없어요';
 
+/** 가장 많이 빠지는 구간 표시 문구. 빨간 글씨만으로 알리지 않으려고 이탈 줄에 덧붙인다(Figma에 없음). */
+export const WORST_DROP_TEXT = '가장 많이 빠지는 구간';
+
 const DROP_LABEL: Record<FunnelDrop['key'], string> = {
   'impression-to-view': '노출에서 상세 조회로',
   'view-to-purchase': '상세 조회에서 가상 구매로',
@@ -106,6 +109,7 @@ function StageRow({ label, hint, count, scale, emptyText, sub, isOutcome }: Stag
         className={cx('text-body-sm text-fg', isOutcome && 'xl:text-body-sm-strong')}
       >
         {label}
+        <HintForAssistiveTech hint={hint} />
       </span>
       <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-bar bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5 xl:rounded-full">
         <span
@@ -134,7 +138,10 @@ function StageRow({ label, hint, count, scale, emptyText, sub, isOutcome }: Stag
   );
 }
 
-/** 단계 사이 이탈 줄 "↓ 전환 27.4% · 이탈 566명". 가장 많이 빠지는 구간은 빨간 글씨다(데스크톱은 굵게, 모바일은 굵기 없이). */
+/**
+ * 단계 사이 이탈 줄 "↓ 전환 27.4% · 이탈 566명". 가장 많이 빠지는 구간은 빨간 글씨(데스크톱은 굵게, 모바일은 굵기 없이)에
+ * "· 가장 많이 빠지는 구간" 문구를 더해, 색을 보지 못해도 알 수 있게 한다(WCAG 1.4.1). 문구는 Figma에 없어 보완했다.
+ */
 function DropRow({ drop }: { drop: FunnelDrop }) {
   return (
     <li
@@ -144,6 +151,16 @@ function DropRow({ drop }: { drop: FunnelDrop }) {
     >
       <span className="sr-only">{DROP_LABEL[drop.key]} </span>
       <span aria-hidden="true">↓ </span>전환 {formatRate(drop.rate)} · 이탈 {formatCount(drop.lost)}
+      {drop.isWorst && <span> · {WORST_DROP_TEXT}</span>}
     </li>
   );
+}
+
+/**
+ * 레이블 옆 보충 설명(title)은 마우스를 올려야만 보여 키보드·터치로는 닿지 않는다. 같은 설명을 화면 읽기 프로그램이
+ * 레이블과 함께 읽도록 숨은 글로 한 번 더 둔다(화면에는 보이지 않아 모양은 그대로다).
+ */
+export function HintForAssistiveTech({ hint }: { hint?: string }) {
+  if (!hint) return null;
+  return <span className="sr-only">. {hint}</span>;
 }
