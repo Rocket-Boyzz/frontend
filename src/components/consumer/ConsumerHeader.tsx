@@ -4,7 +4,13 @@ import type { CategoryItem } from '../../pages/biz/productCreateTypes';
 import type { CategoryLoadState } from '../shop/categoryLoadState';
 import { ROUTES } from '../../routes/paths';
 import { Icon, Logo } from '../ui';
-import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS, NAV_ITEM_CLASS } from '../ui/classNames';
+import {
+  cx,
+  FOCUS_RING,
+  HEADER_UTIL_LINK_CLASS,
+  ICON_BUTTON_CLASS,
+  NAV_ITEM_CLASS,
+} from '../ui/classNames';
 import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
 import { CONSUMER_CONTAINER_CLASS, CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
 import { MobileSearchSheet } from './MobileSearchSheet';
@@ -250,9 +256,9 @@ export function ConsumerMobileHeader({
           type="button"
           aria-label="상품 검색"
           onClick={() => setIsSearchOpen(true)}
-          className={cx('flex shrink-0 rounded-xs hover:bg-sunk', FOCUS_RING)}
+          className={cx(ICON_BUTTON_CLASS, 'text-fg')}
         >
-          <Icon name="search" className="text-fg" />
+          <Icon name="search" />
         </button>
         <CartButton cartCount={cartCount} onOpenCart={onOpenCart} size="mobile" />
       </div>

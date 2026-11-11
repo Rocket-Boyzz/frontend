@@ -23,7 +23,7 @@ import {
   SkeletonGroup,
   Toast,
 } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { cx, FOCUS_RING, ICON_BUTTON_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import { DESKTOP_MEDIA_QUERY, useMediaQuery } from '../../utils/useMediaQuery';
@@ -272,11 +272,7 @@ function ProductBody({
         data-own-mobile-chrome=""
         className="flex items-center gap-2 bg-surface py-3 pr-4 pl-3 xl:hidden"
       >
-        <Link
-          to={listPath}
-          aria-label="이전 목록으로"
-          className={cx('flex shrink-0 rounded-xs text-fg hover:bg-sunk', FOCUS_RING)}
-        >
+        <Link to={listPath} aria-label="이전 목록으로" className={cx(ICON_BUTTON_CLASS, 'text-fg')}>
           <Icon name="back" />
         </Link>
         <p className="min-w-0 flex-1 truncate text-body-strong text-fg">{categoryName}</p>
@@ -286,7 +282,7 @@ function ProductBody({
             type="button"
             aria-label="장바구니"
             onClick={onOpenCart}
-            className={cx('flex shrink-0 rounded-xs text-fg hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
             <Icon name="cart" />
           </button>
