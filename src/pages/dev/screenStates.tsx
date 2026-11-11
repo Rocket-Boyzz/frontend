@@ -230,10 +230,10 @@ const PROFILE_EDIT_DEFAULT: ProfileEditPageProps = {
 
 /*
  * SCR-019 상품 페이지 작성(바로 만들기, ROC-43). 기업 레이아웃 안에 그린다.
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다(헤더 퍼블리싱은 이 작업 범위 밖).
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <ProductCreatePage
       categories={MOCK_CATEGORIES.items}
       priceReference={{ status: 'idle' }}
@@ -244,11 +244,11 @@ const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
 
 /*
  * SCR-016 기업 상품·진열 요청 관리(ROC-47). 기업 레이아웃의 /biz/admin 상품·진열 요청 탭 안에 그린다. 값은 목데이터(Figma 예시 값)다.
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const DEV_LISTED_ROW = MOCK_COMPANY_PRODUCT_ROWS[2];
 const bizProductsScreen = (props: Partial<CompanyProductsPageProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <BizAdminPage companyName="가온식품" tab="products" onTabChange={noop}>
       <CompanyProductsPage
         rows={MOCK_COMPANY_PRODUCT_ROWS}
@@ -266,7 +266,7 @@ const bizProductsScreen = (props: Partial<CompanyProductsPageProps> = {}) => (
  */
 const [DEV_REJECTION_REVIEW] = MOCK_REJECTED_DRAFT_DETAIL.reviews;
 const bizResubmitScreen = (props: Partial<ProductCreatePageProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <ProductCreatePage
       categories={MOCK_CATEGORIES.items}
       priceReference={{ status: 'ok', stats: DEV_SNACK_STATS }}
@@ -287,12 +287,12 @@ const bizResubmitScreen = (props: Partial<ProductCreatePageProps> = {}) => (
 
 /*
  * SCR-017·018 아이디어 사전 분석(ROC-41). 기업 레이아웃 안에 그린다. 값은 목데이터(Figma 예시 값)다.
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const IDEA_ONE_LINER = MOCK_IDEA_ANALYSIS_RESULT.oneLiner;
 const IDEA_TRACE_ID = MOCK_IDEA_ANALYSIS_RESULT.traceId;
 const bizIdeaInputScreen = (props: Parameters<typeof IdeaInputPreview>[0] = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <IdeaInputPreview {...props} />
   </BusinessLayout>
 );
@@ -303,7 +303,7 @@ const bizIdeaFailedScreen = (error: AiJobError) =>
     onStartDirect: noop,
   });
 const bizIdeaResultScreen = (result: IdeaAnalysisResult) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <IdeaResultPage result={result} onEditInput={noop} onContinue={noop} />
   </BusinessLayout>
 );
@@ -361,7 +361,7 @@ const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
 
 /*
  * SCR-023 수요 검증 대시보드(ROC-53). 기업 레이아웃의 /biz/admin 대시보드 탭 안에 그린다. 숫자는 목데이터(Figma 예시 값).
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const [DEV_DASHBOARD_PRODUCT, DEV_DASHBOARD_PARTIAL_PRODUCT, DEV_DASHBOARD_SMALL_PRODUCT] =
   MOCK_COMPANY_PRODUCTS;
@@ -370,7 +370,7 @@ const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
   const productId = props.selectedProductId ?? DEV_DASHBOARD_PRODUCT.id;
   const unit = props.unit ?? 'week';
   return (
-    <BusinessLayout onLogout={noop}>
+    <BusinessLayout companyName="가온식품" onLogout={noop}>
       <BizAdminPage companyName="가온식품" tab="dashboard" onTabChange={noop}>
         <DemandDashboard
           products={MOCK_COMPANY_PRODUCTS}
@@ -444,7 +444,7 @@ const bizDashboardProductScreen = (product: CompanyProduct) => {
  * SCR-023 AI 인사이트 탭(ROC-61). 첫 상품 전체 기간 지표(Figma 예시 값) 위에 리포트 칸 상태만 바꿔 그린다.
  */
 const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <BizAdminPage companyName="가온식품" tab="insights" onTabChange={noop}>
       <InsightsTab
         products={MOCK_COMPANY_PRODUCTS}
@@ -512,10 +512,10 @@ const insightJob = (job: Omit<InsightJob, 'jobId' | 'type'>): InsightPanelState 
 
 /*
  * SCR-025·026 운영자 진열 심사(ROC-50). 운영자 레이아웃 안에 그린다. 데스크톱 전용(Guide D26).
- * 헤더는 기존 OperatorLayout(AppHeader 임시 구조)이라 Figma Header/Admin과 다르다(헤더 퍼블리싱은 이 작업 범위 밖).
+ * 헤더는 OperatorLayout(Header/Admin)이고, 운영자 아이디는 Figma 예시 값(ops)이다.
  */
 const adminListScreen = (props: Partial<ReviewListPageProps> = {}) => (
-  <OperatorLayout onLogout={noop}>
+  <OperatorLayout operatorName="ops" onLogout={noop}>
     <ReviewListPage
       counts={MOCK_REVIEW_COUNTS}
       items={MOCK_REVIEW_LIST}
@@ -529,7 +529,7 @@ const [DEV_REVIEW_PENDING, , DEV_REVIEW_BANNED_WORD, DEV_REVIEW_REJECTED] = MOCK
 const adminDetailScreen = (props: Partial<ReviewDetailPageProps> = {}) => {
   const detail = props.detail ?? DEV_REVIEW_PENDING;
   return (
-    <OperatorLayout onLogout={noop}>
+    <OperatorLayout operatorName="ops" onLogout={noop}>
       <ReviewDetailPage
         detail={detail}
         categoryPath={mockReviewCategoryPath(detail.revision.categoryId)}
