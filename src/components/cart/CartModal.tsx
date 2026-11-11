@@ -108,7 +108,7 @@ function CartDialog({
           <h2 id={titleId} className="text-h3 text-fg xl:text-h2">
             장바구니
           </h2>
-          {/* 닫기 아이콘은 Modal/Confirm(30:125)과 같은 20px·text/sub. 누르는 영역은 ICON_BUTTON_CLASS가 28px로 넓힌다. */}
+          {/* 닫기 아이콘은 Modal/Confirm(30:125)과 같은 20px·text/sub. 누르는 영역은 ICON_BUTTON_CLASS가 아이콘 크기 + 8px로 넓힌다. */}
           <button
             type="button"
             aria-label="닫기"
