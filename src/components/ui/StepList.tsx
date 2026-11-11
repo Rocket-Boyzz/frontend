@@ -17,13 +17,23 @@ const LABEL_CLASS: Record<StepState, string> = {
   todo: 'text-body-sm text-cap',
 };
 
+/** 목록을 쌓는 방향. 세로가 기본이고, 가로는 상품 생성 도우미 머리처럼 단계를 한 줄에 놓을 때 쓴다. */
+export type StepListDirection = 'vertical' | 'horizontal';
+
+const DIRECTION_CLASS: Record<StepListDirection, string> = {
+  vertical: 'flex-col',
+  horizontal: 'flex-row',
+};
+
 export interface StepListProps {
   /** 목록 이름(화면 읽기 프로그램용) */
   label: string;
   steps: readonly string[];
   /** 현재 단계(0부터). 앞 단계는 완료, 뒤 단계는 할 일로 보인다. steps.length면 모두 완료다. */
   currentIndex: number;
-  /** 목록(ol) 배치용 클래스. 기본은 세로로 쌓고 간격 8이다. 가로로 놓으려면 flex-row를 넘긴다. */
+  /** 쌓는 방향. 기본은 세로이고 단계 사이 간격은 방향과 관계없이 8이다. */
+  direction?: StepListDirection;
+  /** 목록(ol) 배치용 클래스. 방향 클래스(flex-col·flex-row)는 direction으로 정하므로 넘기지 않는다. */
   className?: string;
   /** 단계 항목(li)의 배치용 클래스. 가로 배치에서 너비를 나누거나 모바일에서 현재 단계만 보일 때 쓴다. */
   itemClassName?: (state: StepState) => string | undefined;
@@ -42,13 +52,14 @@ export function StepList({
   label,
   steps,
   currentIndex,
+  direction = 'vertical',
   className,
   itemClassName,
   labelClassName,
   renderCurrentPrefix,
 }: StepListProps) {
   return (
-    <ol aria-label={label} className={cx('flex flex-col gap-2', className)}>
+    <ol aria-label={label} className={cx('flex gap-2', DIRECTION_CLASS[direction], className)}>
       {steps.map((step, index) => {
         const state: StepState =
           index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'todo';

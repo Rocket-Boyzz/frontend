@@ -82,7 +82,8 @@ function CreateSteps({
       label="진행 단계"
       steps={steps}
       currentIndex={currentIndex}
-      className={cx('flex-row', className)}
+      direction="horizontal"
+      className={className}
       itemClassName={(state) => cx('xl:min-w-0 xl:flex-1', state !== 'current' && 'max-xl:hidden')}
       labelClassName="whitespace-nowrap"
       renderCurrentPrefix={(index) => (
