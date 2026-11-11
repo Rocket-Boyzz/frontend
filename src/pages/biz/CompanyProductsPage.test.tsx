@@ -192,6 +192,39 @@ describe('ROC-47 SCR-016 진열 중단 확인 모달', () => {
     );
   });
 
+  // TC 시나리오 없음: ROC-273 — 진열 중단 확인 모달의 첫 포커스는 취소 버튼이고, 처리·오류 뒤에도 포커스가 모달 안에 남는다
+  it('ROC-273: 진열 중단 확인 모달은 첫 포커스가 취소 버튼이고, 처리 중·실패 뒤에도 포커스를 잃지 않는다', async () => {
+    let finish: (outcome: HideProductOutcome) => void = () => {};
+    const onHide = vi.fn(
+      () =>
+        new Promise<HideProductOutcome>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderPage({ onHide });
+    fireEvent.click(
+      within(screen.getByRole('table', { name: '우리 회사 상품 목록' })).getByRole('button', {
+        name: `${LISTED.name} 진열 중단`,
+      }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: '취소' })).toHaveFocus();
+
+    const confirm = within(dialog).getByRole('button', { name: '진열 중단' });
+    confirm.focus();
+    fireEvent.click(confirm);
+    const busy = within(dialog).getByRole('button', { name: '중단하는 중…' });
+    expect(busy).toHaveFocus();
+
+    await act(async () =>
+      finish({ status: 'failed', error: { message: '다른 기업의 상품이에요.' } }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('다른 기업의 상품이에요.');
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: '진열 중단' }),
+    ).toHaveFocus();
+  });
+
   it('처리하는 동안 버튼을 막아 두 번 보내지 않고, 모달을 닫지 않는다', async () => {
     let finish: (outcome: HideProductOutcome) => void = () => {};
     const onHide = vi.fn(

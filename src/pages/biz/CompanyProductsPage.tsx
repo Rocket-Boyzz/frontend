@@ -10,6 +10,7 @@ import {
   Skeleton,
   SkeletonGroup,
   Toast,
+  MODAL_INITIAL_FOCUS_PROPS,
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
@@ -393,7 +394,8 @@ function HideConfirmModal({
       description="장보기·검색·상품 상세에서 바로 빠지고, 이후 소비자 반응은 수집하지 않아요. 이미 모은 데이터는 대시보드에서 계속 볼 수 있어요. 운영자 승인 없이 바로 적용됩니다."
       actions={
         <>
-          <Button onClick={onCancel} aria-disabled={isHiding}>
+          {/* 되돌리기 어려운 동작의 확인이라 첫 포커스는 닫기(X)가 아니라 취소 버튼이다. */}
+          <Button onClick={onCancel} aria-disabled={isHiding} {...MODAL_INITIAL_FOCUS_PROPS}>
             취소
           </Button>
           <Button
