@@ -65,12 +65,13 @@ export function Checkbox({
                 FOCUS_RING,
               )}
             />
-            {/* 체크 표시 14px을 18px 상자 가운데에 둔다. */}
-            <Icon
-              name="check"
-              size={14}
-              className="pointer-events-none absolute top-0.5 left-0.5 hidden text-on-primary peer-checked:block"
-            />
+            {/*
+              체크 표시 14px을 18px 상자 가운데에 둔다. 보일지는 래퍼가 맡는다. Icon은 기본으로 inline-block이라
+              Icon 자신에 hidden을 주면 Tailwind 클래스 순서에 따라 hidden을 이겨 체크하지 않아도 그려진다.
+            */}
+            <span className="pointer-events-none absolute top-0.5 left-0.5 hidden text-on-primary peer-checked:flex">
+              <Icon name="check" size={14} />
+            </span>
           </span>
         </span>
         <span>{label}</span>
