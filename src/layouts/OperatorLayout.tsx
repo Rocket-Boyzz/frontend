@@ -15,21 +15,18 @@ const OPERATOR_MENU: BackofficeMenu = {
 };
 
 interface OperatorLayoutProps {
-  /** 헤더에 보일 운영자 아이디. 없으면 이름 자리를 비운다. */
-  operatorName?: string;
   /** 로그아웃 버튼. 넘기면 헤더에 로그아웃 버튼을 둔다(ROC-30). */
   onLogout?: () => void;
   children?: ReactNode;
 }
 
 /** 운영자 화면 레이아웃: 운영자 헤더(Header/Admin 141:104). 운영자 화면은 데스크톱 전용이라 모바일 하단 탭은 없다. */
-export function OperatorLayout({ operatorName, onLogout, children }: OperatorLayoutProps) {
+export function OperatorLayout({ onLogout, children }: OperatorLayoutProps) {
   return (
     <div className="min-h-screen bg-bg text-fg">
       <BackofficeHeader
         homePath={ROUTES.adminHome.path}
         role={{ label: '운영자', tone: 'err' }}
-        userName={operatorName}
         menu={OPERATOR_MENU}
         onLogout={onLogout}
       />

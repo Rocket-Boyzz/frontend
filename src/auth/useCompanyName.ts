@@ -11,11 +11,3 @@ export function useCompanyName(): string | undefined {
   const session = getSession();
   return session?.role === 'company' ? session.company.name : undefined;
 }
-
-/** 운영자 헤더에 보일 운영자 아이디. 읽는 방식은 useCompanyName과 같다. */
-export function useOperatorName(): string | undefined {
-  const auth = useAuth();
-  if (auth.status !== 'authenticated') return undefined;
-  const session = getSession();
-  return session?.role === 'operator' ? session.operator.loginId : undefined;
-}

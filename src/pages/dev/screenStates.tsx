@@ -512,10 +512,10 @@ const insightJob = (job: Omit<InsightJob, 'jobId' | 'type'>): InsightPanelState 
 
 /*
  * SCR-025·026 운영자 진열 심사(ROC-50). 운영자 레이아웃 안에 그린다. 데스크톱 전용(Guide D26).
- * 헤더는 OperatorLayout(Header/Admin)이고, 운영자 아이디는 Figma 예시 값(ops)이다.
+ * 헤더는 OperatorLayout(Header/Admin)이다.
  */
 const adminListScreen = (props: Partial<ReviewListPageProps> = {}) => (
-  <OperatorLayout operatorName="ops" onLogout={noop}>
+  <OperatorLayout onLogout={noop}>
     <ReviewListPage
       counts={MOCK_REVIEW_COUNTS}
       items={MOCK_REVIEW_LIST}
@@ -529,7 +529,7 @@ const [DEV_REVIEW_PENDING, , DEV_REVIEW_BANNED_WORD, DEV_REVIEW_REJECTED] = MOCK
 const adminDetailScreen = (props: Partial<ReviewDetailPageProps> = {}) => {
   const detail = props.detail ?? DEV_REVIEW_PENDING;
   return (
-    <OperatorLayout operatorName="ops" onLogout={noop}>
+    <OperatorLayout onLogout={noop}>
       <ReviewDetailPage
         detail={detail}
         categoryPath={mockReviewCategoryPath(detail.revision.categoryId)}

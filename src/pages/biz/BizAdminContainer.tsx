@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router';
-import { useCompanyName } from '../../auth/useAccountName';
+import { useCompanyName } from '../../auth/useCompanyName';
 import { DemandDashboardContainer } from '../dashboard/DemandDashboardContainer';
 import { InsightsContainer } from '../insights/InsightsContainer';
 import { BizAdminPage } from './BizAdminPage';
