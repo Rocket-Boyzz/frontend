@@ -161,7 +161,10 @@ export function IdeaInputPage({
               {ideaErrorMessage(error)}
             </Notice>
           )}
-          {/* 모바일(171:3481)은 시작 버튼이 위, 임시 저장이 아래다. */}
+          {/*
+            모바일(171:3481)은 시작 버튼이 위, 임시 저장이 아래다. DOM(포커스) 순서는 데스크톱 보이는 순서(임시 저장 → 시작)이고,
+            모바일은 세로를 거꾸로 쌓아 모양을 맞춘다. 데스크톱·모바일 DOM을 하나로 맞출 수 없어 데스크톱을 택했다(ROC-273).
+          */}
           <div className="flex flex-col-reverse gap-3 xl:flex-row xl:gap-2">
             <Button className="min-w-0 xl:flex-1" onClick={onSaveDraft}>
               임시 저장

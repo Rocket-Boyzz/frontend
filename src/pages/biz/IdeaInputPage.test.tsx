@@ -184,6 +184,16 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
+  // TC 시나리오 없음: ROC-273 — 보이는 모양(모바일 시작이 위)은 그대로 두고 DOM(포커스) 순서는 데스크톱 보이는 순서(임시 저장 → 시작)다
+  it('ROC-273: 버튼 DOM 순서는 데스크톱 보이는 순서(임시 저장 → 시작)이고 모바일은 CSS로 거꾸로 쌓는다', () => {
+    renderPage({ oneLiner: '매콤 닭가슴살 컵밥' });
+
+    const draft = screen.getByRole('button', { name: '임시 저장' });
+    const start = screen.getByRole('button', { name: /1차 분석 시작/ });
+    expect(draft.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(draft.parentElement).toHaveClass('flex-col-reverse', 'xl:flex-row');
+  });
+
   it('분류할 수 없으면 오류를 알리고 다시 시도할 수 있다(임의 분류를 만들지 않음)', () => {
     const onStart = vi.fn();
     renderPage({
