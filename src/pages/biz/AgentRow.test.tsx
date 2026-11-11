@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { AgentProgressStatus, agentProgressMessage, AgentRow } from './AgentRow';
+import { agentProgressMessage } from './agentProgress';
+import { AgentProgressStatus, AgentRow } from './AgentRow';
 import type { AnalysisAgentStatus } from './ideaAnalysisTypes';
 
 function renderRow(status: AnalysisAgentStatus) {
