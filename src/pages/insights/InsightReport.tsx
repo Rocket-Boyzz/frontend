@@ -382,7 +382,7 @@ function CompareChart({ bars }: { bars: RateBar[] }) {
   );
 }
 
-/** 2. 고객군별 가상 구매 전환율(Figma 508:4694). 가장 높은 고객군은 point, 나머지는 chart-main */
+/** 2. 고객군별 가상 구매 전환율(Figma 508:4694). 가장 높은 고객군은 chart-highlight, 나머지는 chart-main */
 function TargetChart({ bars }: { bars: RateBar[] }) {
   if (bars.length === 0) return null;
   const max = rateBarMax(bars.map((bar) => bar.rate));
