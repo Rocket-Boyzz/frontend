@@ -42,13 +42,17 @@ describe('Icon', () => {
     },
   );
 
-  it('ROC-272: 하단 탭 아이콘(chart·bulb)은 Tab Bar/Business 크기인 22px로 그리고, Icon 10종 목록에는 넣지 않는다', () => {
+  it('ROC-272: 하단 탭 아이콘(chart·bulb·trophyTab)은 Tab Bar/Business 크기인 22px로 그리고, Icon 목록에는 넣지 않는다', () => {
     const { container } = render(<Icon name="bulb" />);
 
     expect(container.querySelector('[data-icon="bulb"]')).toHaveClass('size-5.5');
     expect(container.querySelector('[data-icon="bulb"]')).not.toHaveClass('size-6');
     expect(ICON_NAMES).not.toContain('bulb');
     expect(ICON_NAMES).not.toContain('chart');
+    // ROC-285: 월드컵 탭 아이콘은 24px trophy와 이름이 겹치지 않는 22px 전용 아이콘이다.
+    expect(ICON_NAMES).not.toContain('trophyTab');
+    const tabTrophy = render(<Icon name="trophyTab" />).container;
+    expect(tabTrophy.querySelector('[data-icon="trophyTab"]')).toHaveClass('size-5.5');
   });
 
   it('Figma Icon 12종(Icon/Cart-empty·Cart-filled 포함)을 모두 제공한다', () => {

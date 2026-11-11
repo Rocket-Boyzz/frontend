@@ -35,6 +35,7 @@ describe('documentTitleForPath', () => {
     ['/shop/products/abc', '상품 상세 · 내일의 장'],
     ['/worldcup', '상품 월드컵 · 내일의 장'],
     ['/worldcup/abc', '상품 월드컵 대결 · 내일의 장'],
+    ['/biz/worldcup', '상품 월드컵 · 내일의 장'],
     ['/admin/requests/1', '진열 요청 상세 · 내일의 장'],
     ['/없는/주소', '내일의 장'],
   ])('ROC-273: %s → %s', (pathname, expected) => {

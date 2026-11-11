@@ -4,8 +4,9 @@ import { ROUTES } from '../routes/paths';
 export const BUSINESS_MENU_LABEL = '기업 메뉴';
 
 /*
- * 메뉴는 관리자 페이지·상품 생성 도우미 둘뿐이다. Figma Header/Business·Tab Bar/Business의 "상품 월드컵"(월드컵)은
- * 확장 기능이라 넣지 않는다(ROC-272 결정). 하단 탭의 이름은 짧게 "관리자"다(Tab Bar/Business 48:288).
+ * 메뉴는 관리자 페이지·상품 생성 도우미·상품 월드컵 셋이다. ROC-272에서는 월드컵을 확장 기능이라 뺐지만,
+ * 기업 월드컵 만들기 화면(FR-044, ROC-285)이 생겨 Figma Header/Business 30:102·Tab Bar/Business 48:288대로 넣었다.
+ * 하단 탭의 이름은 짧게 "관리자"·"월드컵"이다.
  */
 export const BUSINESS_MENU_ITEMS = [
   { label: '관리자 페이지', tabLabel: '관리자', to: ROUTES.bizAdmin.path, tabIcon: 'chart' },
@@ -15,4 +16,5 @@ export const BUSINESS_MENU_ITEMS = [
     to: ROUTES.bizCreate.path,
     tabIcon: 'bulb',
   },
+  { label: '상품 월드컵', tabLabel: '월드컵', to: ROUTES.bizWorldCup.path, tabIcon: 'trophyTab' },
 ] as const;
