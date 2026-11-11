@@ -130,7 +130,7 @@ function SkeletonField({ className }: { className: string }) {
   return (
     <div className={cx('flex flex-col gap-1.5', className)}>
       <Skeleton className="h-3 w-8 max-xl:hidden" />
-      <div className="flex h-11 items-center rounded-sm border border-line2 bg-surface px-3">
+      <div className="flex h-11 items-center rounded-sm border border-line-control bg-surface px-3">
         <Skeleton className="h-3 w-4/5" />
       </div>
     </div>
@@ -155,7 +155,7 @@ export function DashboardProductBarSkeleton({ hasUnit = true }: { hasUnit?: bool
           <div className="flex flex-col gap-1.5">
             <Skeleton className="h-3 w-14 max-xl:hidden" />
             <div className="flex gap-1">
-              <div className="flex h-9 w-14 items-center justify-center rounded-pill border border-line2 bg-surface">
+              <div className="flex h-9 w-14 items-center justify-center rounded-pill border border-line-control bg-surface">
                 <Skeleton className="h-3 w-6" />
               </div>
               <Skeleton className="h-9 w-14 rounded-pill" />

@@ -44,11 +44,11 @@ export function IdeaPriceSection({ view }: { view: PriceView }) {
                 className="relative block h-3.5 w-full rounded-full bg-sunk2"
               >
                 <span
-                  className="absolute inset-y-0 block rounded-full bg-tint2"
+                  className="absolute inset-y-0 block rounded-full bg-chart-range"
                   style={{ left: `${view.rangeLeft}%`, width: `${view.rangeWidth}%` }}
                 />
                 <span
-                  className="absolute -top-0.75 block h-5 w-0.75 rounded-hair bg-primary-d"
+                  className="absolute -top-0.75 block h-5 w-0.75 rounded-hair bg-chart-main-strong"
                   style={{ left: `${view.medianLeft}%` }}
                 />
               </span>

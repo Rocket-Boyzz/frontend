@@ -79,8 +79,8 @@ describe('ROC-200 핵심 퍼널 패널: 정상', () => {
     expect(Number.parseFloat(fillWidth('상세 조회'))).toBeCloseTo(27.44, 1);
     expect(Number.parseFloat(fillWidth('가상 구매'))).toBeCloseTo(9.1, 1);
     const purchaseFill = stage('가상 구매').querySelector('[data-testid="funnel-fill"]');
-    expect(purchaseFill).toHaveClass('bg-point');
-    expect(stage('노출').querySelector('[data-testid="funnel-fill"]')).toHaveClass('bg-primary');
+    expect(purchaseFill).toHaveClass('bg-chart-highlight');
+    expect(stage('노출').querySelector('[data-testid="funnel-fill"]')).toHaveClass('bg-chart-main');
   });
 
   it('가장 많이 빠지는 구간(노출 → 조회)만 빨간 강조이고, 설명이 그 뜻과 노출 기준을 밝힌다', () => {

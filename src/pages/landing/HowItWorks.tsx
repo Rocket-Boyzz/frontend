@@ -154,7 +154,7 @@ export function HowItWorks() {
           >
             <span
               className={cx(
-                'flex size-11 shrink-0 items-center justify-center rounded-xl text-body-strong text-primary',
+                'flex size-11 shrink-0 items-center justify-center rounded-xl text-body-strong text-primary-ink',
                 step.mobileBadge,
               )}
             >

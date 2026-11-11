@@ -68,7 +68,7 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
     ]);
     expect(within(cards[0]).getByText('판정 가능')).toBeInTheDocument();
     expect(within(cards[0]).getByText('고유 조회자 214명 (100명 이상)')).toBeInTheDocument();
-    expect(within(cards[2]).getByText('안정')).toHaveClass('text-point-ink');
+    expect(within(cards[2]).getByText('안정')).toHaveClass('text-warn-ink');
   });
 
   it('응답에 판정 카드가 없으면 카드 줄을 그리지 않는다', () => {

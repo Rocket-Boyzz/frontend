@@ -8,8 +8,8 @@ import type { Judgement, JudgementTone } from './dashboardTypes';
 const PILL_CLASS: Record<JudgementTone, string> = {
   positive: 'bg-ok-tint text-ok',
   neutral: 'bg-sunk2 text-fg2',
-  caution: 'bg-tint text-point-ink',
-  negative: 'bg-err text-on-ink',
+  caution: 'bg-warn-tint text-warn-ink',
+  negative: 'bg-err text-on-err',
 };
 
 /** Figma Judgement Pill(114:114) */

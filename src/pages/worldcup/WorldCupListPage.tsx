@@ -36,7 +36,7 @@ export interface WorldCupListPageProps {
 function WorldCupCard({ worldCup }: { worldCup: WorldCupSummary }) {
   return (
     <li className="flex flex-col items-start gap-2 rounded-md border border-line3 bg-surface p-5">
-      <span className="rounded-full bg-tint px-2 py-0.5 text-badge text-primary">
+      <span className="rounded-full bg-tint px-2 py-0.5 text-badge text-primary-ink">
         {worldCup.roundSize}강
       </span>
       <h2 className="text-h3 text-fg">{worldCup.title}</h2>

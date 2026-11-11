@@ -15,18 +15,15 @@
   --color-surface: #ffffff; /* bg/surface */
   --color-sunk: #f1f3f9; /* bg/sunken */
   --color-sunk2: #e7eaf5; /* bg/sunken-2 */
-  --color-thumb: #edf0f8; /* bg/thumb */
   --color-foot: #f5f6fa; /* bg/footer */
   --color-tint: #e9e9ff; /* bg/tint */
   --color-tint2: #c7c9ff; /* bg/tint-2 */
-  --color-navy-tint: #e8e9ff; /* bg/navy-tint */
-  --color-navy-tint2: #d4d6fc; /* bg/navy-tint-2 */
 
   /* Color · text */
   --color-fg: #111827; /* text/primary */
   --color-fg2: #29334b; /* text/secondary */
-  --color-sub: #56617a; /* text/sub */
-  --color-cap: #68748a; /* text/caption */
+  --color-sub: #4d5870; /* text/sub */
+  --color-cap: #5e6a80; /* text/caption */
   --color-on-primary: #ffffff; /* text/on-primary */
   --color-on-point: #111827; /* text/on-point */
   --color-point-ink: #b75c1f; /* text/point */
@@ -37,20 +34,42 @@
   --color-line: #e4e6f1; /* border/default */
   --color-line2: #d5d9ea; /* border/strong */
   --color-line3: #f0f1f7; /* border/subtle */
+  /* 입력칸·체크박스·수량 조절처럼 조작 요소의 경계. 흰 바탕 3.39:1, sunk 위 3.05:1로 비텍스트 대비 3:1을 넘는다. 구분선·카드 테두리는 line 계열을 쓴다. */
+  --color-line-control: #878b9b; /* border/control */
 
   /* Color · action */
-  --color-primary: #6366f1; /* action/primary */
-  --color-primary-d: #4f46e5; /* action/primary-hover */
-  /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
-  --color-primary-soft: #a5a8f5;
+  --color-primary: #6163ee; /* action/primary */
+  --color-primary-d: #4e44e3; /* action/primary-hover */
+  /* 연보라(tint)·회색(sunk·sunk2) 바탕 위 남보라 글자. primary는 tint 위에서 3.7:1이라 글자에 못 쓴다. 값은 primary-d와 같지만 hover가 아닌 글자 역할이라 따로 둔다. */
+  --color-primary-ink: var(--color-primary-d); /* text/primary-ink */
   --color-point: #ffb86b; /* action/point */
   --color-ink: #111827; /* action/ink */
 
   /* Color · status */
-  --color-ok: #0e8a3a; /* status/ok */
+  --color-ok: #077a31; /* status/ok */
   --color-ok-tint: #e6f5eb; /* status/ok-tint */
-  --color-err: #d13b3b; /* status/err */
-  --color-star: #f5a623; /* status/star */
+  --color-err: #c52f31; /* status/err */
+  /* 주의·약함·하락 판정. 부정(err)과 긍정(ok) 사이의 단계라 point(브랜드 보조색)와 따로 둔다. 바탕 위 글자 4.92:1, 흰 바탕 5.45:1. */
+  --color-warn-tint: #fff1e3; /* status/warn-tint */
+  --color-warn-ink: #a5531a; /* status/warn-ink */
+
+  /*
+   * Color · chart. 그래프(막대·선·범위·눈금) 전용 색. 지금 화면과 같은 값을 역할 이름으로 나눠, 테두리·글자 토큰(line2·cap·sub 등)이나 브랜드 색을 채움으로 빌려 쓰지 않게 한다.
+   * 흰 바탕 3:1 미만인 채움(highlight 1.70, muted 1.41, band 1.20, range 1.59, main-soft 2.21)은 막대 옆에 수치 글자가 함께 나오는 곳에서만 쓴다.
+   */
+  --color-chart-main: var(--color-primary); /* chart/main: 기본 막대·선 */
+  /* chart/main-strong: 가장 높은 막대·남성 칸·가격 표시 */
+  --color-chart-main-strong: var(--color-primary-d);
+  /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
+  --color-chart-main-soft: #a5a8f5; /* chart/main-soft */
+  --color-chart-range: #c7c9ff; /* chart/range: 가격 범위·나머지 막대·95% 구간 점 */
+  --color-chart-band: #e8e9ff; /* chart/band: 조회자 막대·95% 구간 */
+  /* chart/highlight: 이 상품·핵심 타깃·1위 강조. 값은 point와 같지만 역할이 달라, 강조색을 바꿔도 Point 버튼이 따라 바뀌지 않게 따로 둔다. */
+  --color-chart-highlight: var(--color-point);
+  --color-chart-muted: #d5d9ea; /* chart/muted: 표본 적은 막대 */
+  --color-chart-reference: var(--color-cap); /* chart/reference: 비교 평균 막대·평균선 */
+  --color-chart-compare: var(--color-sub); /* chart/compare: 검색 수 막대 */
+  --color-chart-marker: var(--color-fg2); /* chart/marker: 가격 위치·기준 눈금선 */
 
   /* Color · strip(상단 가상 체험 안내 띠) */
   --color-strip-bg: #111827; /* strip/bg */
@@ -74,6 +93,8 @@
   --color-delivery-sun: #ffb27a; /* delivery/sun */
   --color-delivery-sun-day: #ff8a4c; /* delivery/sun-day */
   --color-delivery-sky-text-day: #1b2340; /* delivery/sky-text-day */
+  /* delivery/horizon: 밤·새벽 하늘 아래 지평선. Figma white 변수 */
+  --color-delivery-horizon: var(--color-on-ink);
 
   /* 모달 딤. Foundations 변수가 없어 SCR-008 장바구니 모달 프레임의 scrim(100:367) 값을 옮겼다. */
   --color-scrim: rgb(18 23 38 / 0.45);
@@ -110,7 +131,7 @@
 
   /*
    * 랜딩(SCR-001 v3 208:2835·209:2866)과 인증 화면 브랜드 영역 전용 색. Foundations 변수가 없어 프레임 값을 옮겼다.
-   * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·navy-tint·tint2·point와 값이 같아 그것을 쓴다.
+   * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·tint2·point와 값이 같아 그것을 쓴다(indigo/75였던 navy-tint는 tint와 값 차이가 눈에 띄지 않아 tint로 합쳤다).
    */
   --color-hero-from: #0f1430; /* hero 그라데이션 시작 */
   --color-hero-via: #2a2a7a; /* hero 그라데이션 중간 */
@@ -130,7 +151,7 @@
    */
   --color-vcard-dawn-from: #1b2340;
   --color-vcard-dawn-to: #3a3466;
-  --color-vcard-sunset-from: #e0703a;
+  --color-vcard-sunset-from: #bf5420;
   --color-vcard-sunset-to: #9c4318;
   --color-vcard-bite-from: #2b2b2b;
   --color-vcard-bite-to: #5a5a5a;

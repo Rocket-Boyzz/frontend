@@ -13,7 +13,7 @@ export interface AuthLinkCardProps {
 /**
  * 인증 화면 폼 아래 "다른 계정 화면으로 가기" 안내 상자(Figma biz 181:1745, link-card 188:3365·188:3487).
  * bg/sunken 바탕, 모서리 12, 왼쪽 제목·설명과 오른쪽 primary 글자 링크.
- * 링크 hover는 hover 규칙 1번(action/primary → action/primary-hover).
+ * sunk 바탕 위라 링크 글자는 primary(4.18:1)가 아니라 primary-ink(5.81:1)다. hover는 hover 규칙 4번(글자 링크를 한 단계 진하게, primary-ink → fg2).
  */
 export function AuthLinkCard({ title, description, linkLabel, to, className }: AuthLinkCardProps) {
   return (
@@ -30,7 +30,7 @@ export function AuthLinkCard({ title, description, linkLabel, to, className }: A
       <Link
         to={to}
         className={cx(
-          'shrink-0 rounded-xs text-body-sm-strong whitespace-nowrap text-primary hover:text-primary-d',
+          'shrink-0 rounded-xs text-body-sm-strong whitespace-nowrap text-primary-ink hover:text-fg2',
           FOCUS_RING,
         )}
       >

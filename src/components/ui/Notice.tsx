@@ -39,8 +39,8 @@ interface ToneStyle {
 const TONE_STYLE: Record<NoticeTone, ToneStyle> = {
   note: { box: 'bg-sunk', text: 'text-body-sm text-sub', icon: null, role: undefined },
   warn: {
-    box: 'bg-tint',
-    text: 'text-body-sm-strong text-point-ink',
+    box: 'bg-warn-tint',
+    text: 'text-body-sm-strong text-warn-ink',
     icon: dashIcon,
     role: undefined,
   },

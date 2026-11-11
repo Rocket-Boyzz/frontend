@@ -113,9 +113,9 @@ export function ProductImageField({
         <div
           onDragOver={handleDragOver}
           onDrop={handleDrop}
-          className="flex items-center gap-1.5 rounded-md border border-line2 bg-surface p-4"
+          className="flex items-center gap-1.5 rounded-md border border-line-control bg-surface p-4"
         >
-          <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-thumb">
+          <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-sunk">
             {previewUrl ? <img src={previewUrl} alt="" className="size-full object-cover" /> : null}
           </div>
           <div
@@ -156,7 +156,7 @@ export function ProductImageField({
             // hover 규칙 3(색이 채워진 조작 요소 → 상태 레이어)
             'hover:state-dim',
             FOCUS_RING,
-            errorMessage ? 'border-err' : 'border-line2',
+            errorMessage ? 'border-err' : 'border-line-control',
           )}
         >
           <img src={errorMessage ? iconImageError : iconImage} alt="" width={28} height={28} />
