@@ -102,6 +102,16 @@ export const ROUTES = {
     screenName: '상품 생성 도우미',
     source: 'poc',
   },
+  /*
+   * 기업 상품 월드컵 만들기(FR-044, ROC-285). 화면 ID·주소를 정한 문서가 없어 주소는 제안값이고, 화면 ID는 미정이다.
+   * Figma 상품 월드컵 만들기 (기업) 174:4933. 근거: docs/adr/2026-11-10-worldcup-mock-first.md
+   */
+  bizWorldCup: {
+    path: '/biz/worldcup',
+    screenId: '상품 월드컵 만들기(ID 미정)',
+    screenName: '상품 월드컵',
+    source: 'proposed',
+  },
   bizProductEdit: {
     path: '/biz/products/:productDraftId/edit',
     screenId: 'SCR-022',
