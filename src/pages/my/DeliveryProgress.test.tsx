@@ -103,11 +103,23 @@ describe('DeliveryProgress 장면·문구·진행 막대(ROC-293, Figma 조합�
     },
   );
 
-  it('장면은 360×200 비율을 지키며 카드 안쪽 폭만큼 커진다(폭 제한 없음, 컨테이너 단위 기준)', () => {
+  it('장면은 360×200 비율을 지키며 블록 폭만큼 커진다(장면 자체에는 폭 제한이 없고 컨테이너 단위 기준)', () => {
     renderStage('ordered');
 
     expect(scene()).toHaveClass('@container', 'aspect-360/200', 'w-full');
     expect(scene().className).not.toMatch(/max-w-/);
+  });
+
+  it('ROC-293 사용자 피드백: 배송 진행 블록(장면·문구·진행 막대)은 최대 560px이고 카드 안에서 가운데에 둔다', () => {
+    renderStage('ordered');
+
+    const block = screen.getByTestId('delivery-progress');
+    // 560px = max-w-140(35rem). 안쪽 폭이 더 좁으면 w-full로 폭 전체를 쓴다(모바일은 그대로).
+    expect(block).toHaveClass('mx-auto', 'w-full', 'max-w-140');
+    // 장면·문구·진행 막대가 모두 이 블록 안에 있어 같은 폭을 쓴다.
+    expect(block).toContainElement(scene());
+    expect(block).toContainElement(screen.getByTestId('delivery-copy'));
+    expect(block).toContainElement(screen.getByRole('list', { name: '배송 진행' }));
   });
 });
 
