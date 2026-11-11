@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { formatPrice } from '../shop/formatPrice';
 import { Button, buttonClassName, Icon, ModalFrame } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type { CompletedOrder, PriceRating, PriceRatingItem } from './checkoutTypes';
 import { PriceRatingCard } from './PriceRatingCard';
 
@@ -75,9 +75,9 @@ function OrderCompleteDialog({
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className={cx('-m-1 flex shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-sub')}
           >
-            <Icon name="close" />
+            <Icon name="close" size={20} />
           </button>
         </div>
 

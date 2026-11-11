@@ -11,6 +11,12 @@ export const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 /**
+ * 아이콘만 있는 버튼(닫기·뒤로·검색 등)의 모양. 눌리는 영역을 아이콘 둘레 4px씩 넓히되 같은 크기의 음수 바깥 여백으로 배치는 아이콘 크기 그대로 둔다.
+ * hover 규칙 2(흰 바탕 조작 요소 → bg/sunken). 아이콘 색은 쓰는 쪽이 text-* 클래스로 정한다.
+ */
+export const ICON_BUTTON_CLASS = cx('-m-1 flex shrink-0 rounded-xs p-1 hover:bg-sunk', FOCUS_RING);
+
+/**
  * 헤더 위쪽 줄의 글자 버튼·링크(마이페이지, 로그아웃). Figma Header/Consumer·Business·Admin의 util 줄(Body/Small, text/sub).
  * hover 규칙 4(글자 링크는 글자색을 한 단계 진하게).
  */

@@ -4,7 +4,7 @@ import radioUncheckedIcon from '../../assets/checkout/radio-unchecked.svg';
 import stepCheckIcon from '../../assets/checkout/step-check.svg';
 import { formatPrice } from '../shop/formatPrice';
 import { Button, Checkbox, Icon, ModalFrame, Notice } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type {
   CheckoutError,
   CheckoutItem,
@@ -184,14 +184,14 @@ function CheckoutDialog({
             <h2 id={titleId} className="text-h3 text-fg xl:text-h2">
               가상 주문·결제
             </h2>
-            {/* 누르는 영역은 바깥 여백을 음수로 둬 배치를 바꾸지 않고 32px로 넓힌다. hover 규칙 2(흰 바탕 → bg/sunken). */}
+            {/* 닫기 아이콘은 Modal/Confirm(30:125)과 같은 20px·text/sub. 누르는 영역은 ICON_BUTTON_CLASS가 28px로 넓힌다. */}
             <button
               type="button"
               aria-label="닫기"
               onClick={onClose}
-              className={cx('-m-1 flex shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
+              className={cx(ICON_BUTTON_CLASS, 'text-sub')}
             >
-              <Icon name="close" />
+              <Icon name="close" size={20} />
             </button>
           </div>
 

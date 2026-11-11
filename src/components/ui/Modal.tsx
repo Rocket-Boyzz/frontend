@@ -8,8 +8,8 @@ import {
   useRef,
 } from 'react';
 import { Button } from './Button';
-import { cx, FOCUS_RING } from './classNames';
-import closeIcon from './icons/modal-x.svg';
+import { cx, ICON_BUTTON_CLASS } from './classNames';
+import { Icon } from './Icon';
 import { MODAL_INITIAL_FOCUS_ATTRIBUTE, MODAL_INITIAL_FOCUS_PROPS } from './modalInitialFocus';
 
 export interface ModalProps {
@@ -163,15 +163,14 @@ function ModalDialog({
           <h2 id={titleId} className="min-w-0 flex-1 text-h3 text-fg">
             {title}
           </h2>
-          {/* 아이콘은 Figma대로 20px. 누르는 영역은 바깥 여백을 음수로 둬 배치를 바꾸지 않고 28px로 넓힌다. */}
+          {/* 닫기 아이콘은 Figma Modal/Confirm 30:125대로 20px(선 2.2, text/sub). 모든 모달·시트가 같은 모양을 쓴다. */}
           <button
             type="button"
             aria-label={closeLabel}
             onClick={onClose}
-            // hover 규칙 2번(흰 바탕 → bg/sunken)
-            className={cx('-m-1 shrink-0 rounded-xs p-1 hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-sub')}
           >
-            <img src={closeIcon} alt="" width={20} height={20} className="block" />
+            <Icon name="close" size={20} />
           </button>
         </div>
         {description && (

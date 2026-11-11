@@ -6,7 +6,7 @@ import { CategoryLoadStatus } from '../shop/CategoryLoadStatus';
 import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categoryTree';
 import { shopCategoryPath } from '../shop/productPaths';
 import { Icon, ModalFrame, TabChip } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, FOCUS_RING, ICON_BUTTON_CLASS } from '../ui/classNames';
 import { useCloseAtDesktopWidth } from './useCloseAtDesktopWidth';
 
 export interface CategorySheetProps {
@@ -47,10 +47,9 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken)
-            className={cx('flex rounded-xs hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-sub')}
           >
-            <Icon name="close" className="text-fg" />
+            <Icon name="close" size={20} />
           </button>
         </div>
         <div role="group" aria-label="대분류" className="flex gap-2 overflow-x-auto px-4 py-3">
