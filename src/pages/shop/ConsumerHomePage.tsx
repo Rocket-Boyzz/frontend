@@ -176,7 +176,10 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
               <AutoplayIcon isStopped={autoplay.isStopped} />
             </button>
           )}
-          <p className="text-body-sm-strong">{counter}</p>
+          {/* 보이는 숫자는 시각 전용이다. 같은 순서는 아래 슬라이드 알림 영역의 sr-only 글자로 읽힌다. 칩 안 멈춤 버튼은 그대로 접근된다. */}
+          <p aria-hidden="true" className="text-body-sm-strong">
+            {counter}
+          </p>
         </div>
         {current.image && !failedImageIds.includes(current.id) && (
           // key: 배너를 넘길 때 이전 이미지가 새 이미지를 받는 동안 남지 않게 새로 그린다.
@@ -210,7 +213,9 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
         {/*
           슬라이드 내용 전체가 알림 영역이다(ROC-273). 바뀐 내용(머리말·제목·설명·버튼)을 읽게 하되, 안쪽에 알림 영역을 또 두지 않는다.
           자동으로 넘기는 동안(isRotating)은 5초마다 읽히지 않도록 off, 멈춘 동안(마우스 hover·키보드 포커스·사용자 정지·동작 줄이기)에는
-          직접 이전·다음으로 넘기면 읽도록 polite로 둔다(WAI-ARIA carousel 패턴). 순서 칩 숫자에는 알림을 두지 않는다.
+          직접 이전·다음으로 넘기면 읽도록 polite로 둔다(WAI-ARIA carousel 패턴).
+          순서(n / 5)도 이 영역 안의 화면에 안 보이는(sr-only) 글자로 두어 넘길 때 내용과 함께 읽히게 하고(ROC-273), 순서 칩의 보이는 숫자는
+          읽기 프로그램에서 숨겨 중복해서 읽지 않는다.
         */}
         <div
           aria-live={autoplay.isRotating ? 'off' : 'polite'}
@@ -240,6 +245,7 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
               {current.actionLabel}
             </Link>
           </div>
+          <p className="sr-only">{`배너 ${counter}`}</p>
         </div>
         {hasMany && (
           <button

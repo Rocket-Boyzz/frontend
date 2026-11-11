@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProductSummary } from '../../components/shop/productTypes';
@@ -90,13 +90,23 @@ describe('ConsumerHomePage(SCR-005)', () => {
     const slide = screen.getByText('첫째').closest('[aria-live]') as HTMLElement;
     expect(carousel).toContainElement(slide);
     expect(slide.querySelector('[aria-live]')).toBeNull();
-    // ROC-278: 슬라이드 안에 있는 머리말·제목·설명·버튼이 한 영역으로 읽히고, 순서 칩 숫자에는 알림을 두지 않는다.
+    // 슬라이드 안의 머리말·제목·설명·버튼과 순서(01 / 02)가 한 영역으로 읽힌다. 순서는 화면에 안 보이는(sr-only) 글자로 알림 영역 안에 둔다.
     expect(slide).toHaveTextContent('첫째');
     expect(slide).toHaveTextContent('설명');
+    expect(slide).toHaveTextContent('01 / 02');
+    const slideCounter = within(slide).getByText('배너 01 / 02');
+    expect(slideCounter).toHaveClass('sr-only');
+    // ROC-278 순서 칩의 보이는 숫자는 알림 영역 밖이고 화면 읽기 프로그램에는 숨겨 중복해서 읽히지 않는다(칩 안 멈춤 버튼은 그대로 접근된다).
     const counter = within(carousel).getByText('01 / 02');
     expect(slide).not.toContainElement(counter);
+    expect(counter).toHaveAttribute('aria-hidden', 'true');
     expect(counter).not.toHaveAttribute('aria-live');
     expect(counter.closest('[aria-live]')).toBeNull();
+    expect(
+      within(counter.parentElement as HTMLElement).getByRole('button', {
+        name: '자동 넘김 멈추기',
+      }),
+    ).toBeInTheDocument();
 
     // 자동 넘김이 도는 중에는 끄고, 멈추면(마우스를 올림) 직접 넘긴 내용을 읽도록 polite로 둔다.
     expect(slide).toHaveAttribute('aria-live', 'off');
@@ -105,6 +115,8 @@ describe('ConsumerHomePage(SCR-005)', () => {
     fireEvent.click(screen.getByRole('button', { name: '다음 배너' }));
     expect(screen.getByText('둘째').closest('[aria-live]')).toBe(slide);
     expect(slide).toHaveAttribute('aria-live', 'polite');
+    // 넘기면 바뀐 순서(02 / 02)도 같은 알림 영역 안에서 함께 읽힌다.
+    expect(slide).toHaveTextContent('02 / 02');
   });
 
   it('ROC-263: 데스크톱 배너는 [이전 버튼][문구][다음 버튼]이 가로로 놓이고 순서 표시는 버튼 묶음 밖에 따로 있다', () => {
@@ -643,8 +655,9 @@ describe('ConsumerHomePage(SCR-005)', () => {
       y: number,
       pointerType = 'touch',
       pointerId = 1,
+      isPrimary = true,
     ) {
-      fireEvent[type](element, { pointerId, pointerType, clientX: x, clientY: y, isPrimary: true });
+      fireEvent[type](element, { pointerId, pointerType, clientX: x, clientY: y, isPrimary });
     }
 
     /** 손가락을 (startX, startY)에 댔다가 (+dx, +dy)만큼 끌고 뗀다. */
@@ -791,15 +804,60 @@ describe('ConsumerHomePage(SCR-005)', () => {
       expect(screen.getByText('둘째')).toBeInTheDocument();
     });
 
-    it('두 번째 손가락은 무시하고 처음 닿은 손가락만 본다', () => {
+    it('두 번째 손가락(isPrimary가 아닌 터치)은 무시하고 처음 닿은 손가락만 본다', () => {
       const carousel = renderSwipeable();
 
       pointer('pointerDown', carousel, 200, 100, 'touch', 1);
-      pointer('pointerDown', carousel, 100, 100, 'touch', 2);
-      pointer('pointerUp', carousel, 20, 100, 'touch', 2);
+      pointer('pointerDown', carousel, 100, 100, 'touch', 2, false);
+      pointer('pointerUp', carousel, 20, 100, 'touch', 2, false);
       expect(screen.getByText('첫째')).toBeInTheDocument();
       pointer('pointerUp', carousel, 120, 100, 'touch', 1);
       expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('pointerup·pointercancel이 유실돼도 새로 닿은 primary 터치가 이전 시작점을 덮어쓰고, 떼면 자동 넘김이 다시 돈다', () => {
+      const carousel = renderSwipeable();
+
+      pointer('pointerDown', carousel, 200, 100, 'touch', 1); // up/cancel이 오지 않는다
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('첫째')).toBeInTheDocument(); // 닿은 채로 간주해 멈춰 있다
+      pointer('pointerDown', carousel, 200, 100, 'touch', 2);
+      pointer('pointerUp', carousel, 120, 100, 'touch', 2);
+      expect(screen.getByText('둘째')).toBeInTheDocument(); // 새 터치가 정상적으로 스와이프된다
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('셋째')).toBeInTheDocument(); // 뗀 뒤 자동 넘김이 재개됐다
+    });
+
+    it('포인터 캡처를 잃거나(lostpointercapture) 창이 포커스를 잃으면(blur) 터치 중 상태를 풀어 자동 넘김을 되살린다', () => {
+      const carousel = renderSwipeable();
+
+      pointer('pointerDown', carousel, 200, 100);
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      fireEvent.lostPointerCapture(carousel, { pointerId: 1 });
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+
+      pointer('pointerDown', carousel, 200, 100);
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      fireEvent.blur(window);
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('셋째')).toBeInTheDocument();
+    });
+
+    it('스와이프 직후 언마운트하면 클릭 막음 타이머와 자동 넘김 타이머가 남지 않는다', () => {
+      render(
+        <MemoryRouter>
+          <ConsumerHomePage banners={THREE} sections={[]} />
+        </MemoryRouter>,
+      );
+      const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+
+      swipe(carousel, -80); // 500ms 클릭 막음 타이머가 걸린다
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      cleanup();
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it('동작 줄이기(prefers-reduced-motion)여도 스와이프로는 넘길 수 있다(자동 넘김만 꺼진다)', () => {

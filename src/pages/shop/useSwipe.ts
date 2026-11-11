@@ -20,10 +20,11 @@ interface UseSwipeOptions {
 /**
  * 터치·펜 스와이프(ROC-278). 외부 라이브러리 없이 pointer 이벤트만 쓴다.
  * - 마우스는 무시한다. 데스크톱에서 마우스로 끌어 넘기면 링크 클릭·글자 선택을 방해한다. 펜은 터치와 같은 손가락 입력이라 터치처럼 처리한다.
- * - 처음 닿은 손가락 하나만 본다. 가로 이동이 SWIPE_MIN_DISTANCE_PX 이상이고 세로 이동보다 클 때만 넘긴다.
+ * - primary 터치(처음 닿은 손가락) 하나만 본다. 가로 이동이 SWIPE_MIN_DISTANCE_PX 이상이고 세로 이동보다 클 때만 넘긴다.
  * - 세로 스크롤은 막지 않는다. 사용하는 쪽이 `touch-action: pan-y`를 줘야 하고, 그러면 브라우저가 세로 스크롤을 가져갈 때 pointercancel을 보낸다.
  * - 스와이프로 넘긴 경우 손가락 아래 링크가 눌리지 않게 그 한 번의 클릭을 막는다. 짧은 탭은 그대로 링크를 누른다.
- * - isTouching은 손가락이 닿은 동안(pointerdown~up/cancel) true이다. 자동 넘김을 멈추는 데 쓴다.
+ * - isTouching은 손가락이 닿은 동안(pointerdown~up/cancel) true이다. 자동 넘김을 멈추는 데 쓴다. up·cancel이 유실돼도
+ *   새 primary 터치(덮어씀)·lostpointercapture·창 blur에서 풀린다.
  */
 export function useSwipe({ enabled, onSwipe }: UseSwipeOptions) {
   const [isTouching, setIsTouching] = useState(false);
@@ -31,7 +32,18 @@ export function useSwipe({ enabled, onSwipe }: UseSwipeOptions) {
   const isClickBlockedRef = useRef(false);
   const unblockTimerRef = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => window.clearTimeout(unblockTimerRef.current), []);
+  useEffect(() => {
+    // pointerup·pointercancel이 유실돼 터치 중 상태가 남는 경우(창이 포커스를 잃는 등)에도 자동 넘김이 영영 멈추지 않게 풀어 준다.
+    function resetTouch() {
+      startRef.current = null;
+      setIsTouching(false);
+    }
+    window.addEventListener('blur', resetTouch);
+    return () => {
+      window.removeEventListener('blur', resetTouch);
+      window.clearTimeout(unblockTimerRef.current);
+    };
+  }, []);
 
   function isFingerInput(event: PointerEvent<HTMLElement>): boolean {
     return enabled && event.pointerType !== 'mouse';
@@ -43,10 +55,12 @@ export function useSwipe({ enabled, onSwipe }: UseSwipeOptions) {
     swipeProps: {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
         if (!isFingerInput(event)) return;
-        // 새로 닿으면 이전 스와이프의 클릭 막음은 끝난다. 두 번째 손가락은 무시한다.
+        // 두 번째 손가락(primary가 아닌 터치)은 무시한다. 새 primary 터치는 이전 시작점을 덮어쓴다 —
+        // 앞 터치의 pointerup·pointercancel이 유실돼도(시작점이 남아도) 새 터치가 무시되지 않는다.
+        if (!event.isPrimary) return;
+        // 새로 닿으면 이전 스와이프의 클릭 막음은 끝난다.
         isClickBlockedRef.current = false;
         window.clearTimeout(unblockTimerRef.current);
-        if (startRef.current) return;
         startRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
         setIsTouching(true);
       },
@@ -67,6 +81,12 @@ export function useSwipe({ enabled, onSwipe }: UseSwipeOptions) {
       },
       onPointerCancel: (event: PointerEvent<HTMLElement>) => {
         // 세로 스크롤을 브라우저가 가져가면 온다. 스와이프로 보지 않는다.
+        if (startRef.current?.pointerId !== event.pointerId) return;
+        startRef.current = null;
+        setIsTouching(false);
+      },
+      onLostPointerCapture: (event: PointerEvent<HTMLElement>) => {
+        // pointerup·pointercancel 뒤에는 이미 풀려 있다. 그것 없이 캡처만 잃었다면 터치 중 상태를 푼다(스와이프로 보지 않는다).
         if (startRef.current?.pointerId !== event.pointerId) return;
         startRef.current = null;
         setIsTouching(false);
