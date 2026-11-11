@@ -11,7 +11,7 @@ import {
 } from '../../test/renderWithRoute';
 
 function tabs() {
-  return within(screen.getByRole('group', { name: '기업 관리자 메뉴' }));
+  return within(screen.getByRole('navigation', { name: '기업 관리자 메뉴' }));
 }
 
 /**
@@ -36,21 +36,46 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
       screen.getByRole('heading', { level: 1, name: '기업 관리자 페이지' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/등록한 상품과 그 데이터만 보입니다/)).toBeInTheDocument();
-    expect(tabs().getByRole('button', { name: '상품·진열 요청' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(tabs().getByRole('link', { name: '상품·진열 요청' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
-    expect(tabs().getByRole('button', { name: '수요 검증 대시보드' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
+    expect(tabs().getByRole('link', { name: '수요 검증 대시보드' })).not.toHaveAttribute(
+      'aria-current',
     );
-    expect(tabs().getByRole('button', { name: 'AI 인사이트' })).toBeInTheDocument();
+    expect(tabs().getByRole('link', { name: 'AI 인사이트' })).toBeInTheDocument();
+  });
+
+  // TC 시나리오 없음: ROC-273 — 주소를 바꾸는 탭은 button+aria-pressed가 아니라 링크+aria-current다(WCAG 4.1.2)
+  it('ROC-273: 탭은 주소가 있는 링크이고, 지금 탭만 aria-current="page"다', () => {
+    renderWithRoute('/biz/admin?tab=dashboard', TEST_AUTH_STATES.company);
+
+    expect(tabs().queryAllByRole('button')).toHaveLength(0);
+    expect(tabs().getByRole('link', { name: '상품·진열 요청' })).toHaveAttribute(
+      'href',
+      '/biz/admin',
+    );
+    expect(tabs().getByRole('link', { name: '수요 검증 대시보드' })).toHaveAttribute(
+      'href',
+      '/biz/admin?tab=dashboard',
+    );
+    expect(tabs().getByRole('link', { name: 'AI 인사이트' })).toHaveAttribute(
+      'href',
+      '/biz/admin?tab=insights',
+    );
+    expect(tabs().getByRole('link', { name: '수요 검증 대시보드' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(tabs().getByRole('link', { name: '상품·진열 요청' })).not.toHaveAttribute(
+      'aria-current',
+    );
   });
 
   it('모바일은 위쪽 여백 16·요소 간격 14, 탭 줄은 줄바꿈 대신 가로 스크롤(Figma 123:2363)', () => {
     renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
     expect(screen.getByRole('main')).toHaveClass('pt-4', 'gap-3.5', 'xl:pt-8', 'xl:gap-5');
-    expect(screen.getByRole('group', { name: '기업 관리자 메뉴' })).toHaveClass(
+    expect(screen.getByRole('navigation', { name: '기업 관리자 메뉴' })).toHaveClass(
       'overflow-x-auto',
       'scrollbar-none',
       'xl:flex-wrap',
@@ -63,9 +88,9 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
     // LocationProbe의 <output>도 status라 글자로 찾는다.
     expect(screen.getByText('대시보드를 불러오는 중')).toBeInTheDocument();
     await screen.findByRole('group', { name: '가상 구매 전환율' });
-    expect(tabs().getByRole('button', { name: '수요 검증 대시보드' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(tabs().getByRole('link', { name: '수요 검증 대시보드' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
     expect(
       screen.getByRole('heading', { name: MOCK_COMPANY_PRODUCTS[0].name }),
@@ -77,14 +102,14 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
 
   it('탭을 누르면 해당 탭으로 바뀐다', () => {
     renderWithRoute('/biz/admin', TEST_AUTH_STATES.company);
-    fireEvent.click(tabs().getByRole('button', { name: '수요 검증 대시보드' }));
+    fireEvent.click(tabs().getByRole('link', { name: '수요 검증 대시보드' }));
     expect(screen.getByRole('main')).toHaveAttribute('data-screen-id', 'SCR-023');
-    fireEvent.click(tabs().getByRole('button', { name: 'AI 인사이트' }));
+    fireEvent.click(tabs().getByRole('link', { name: 'AI 인사이트' }));
     expect(screen.queryByRole('group', { name: '가상 구매 전환율' })).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveAttribute('data-screen-id', 'SCR-023');
-    expect(tabs().getByRole('button', { name: 'AI 인사이트' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(tabs().getByRole('link', { name: 'AI 인사이트' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
   });
 
@@ -325,9 +350,9 @@ describe('ROC-64 대시보드·AI 인사이트 탭의 상품·기간 선택은 �
 
     expect(search()).toBe(`?tab=dashboard&product=${SECOND.id}&period=last-week`);
     await screen.findByRole('group', { name: '가상 구매 전환율' });
-    expect(tabs().getByRole('button', { name: '수요 검증 대시보드' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(tabs().getByRole('link', { name: '수요 검증 대시보드' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
     expect(screen.getByRole('heading', { name: SECOND.name })).toBeInTheDocument();
     expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('last-week');
@@ -340,13 +365,13 @@ describe('ROC-64 대시보드·AI 인사이트 탭의 상품·기간 선택은 �
     );
     await screen.findByRole('group', { name: '가상 구매 전환율' });
 
-    fireEvent.click(tabs().getByRole('button', { name: 'AI 인사이트' }));
+    fireEvent.click(tabs().getByRole('link', { name: 'AI 인사이트' }));
     expect(search()).toBe(`?tab=insights&product=${SECOND.id}&period=last-week`);
     await screen.findByRole('list', { name: '서버 판정' });
     expect(screen.getByLabelText<HTMLSelectElement>('상품').value).toBe(SECOND.id);
     expect(screen.getByLabelText<HTMLSelectElement>('기간').value).toBe('last-week');
 
-    fireEvent.click(tabs().getByRole('button', { name: '상품·진열 요청' }));
+    fireEvent.click(tabs().getByRole('link', { name: '상품·진열 요청' }));
     expect(search()).toBe('');
   });
 });
