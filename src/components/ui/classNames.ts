@@ -20,6 +20,16 @@ export const HEADER_UTIL_LINK_CLASS = cx(
 );
 
 /**
+ * 데스크톱 헤더 메뉴 항목(Figma Nav Item 30:101). 소비자·기업·운영자 헤더가 같이 쓴다.
+ * 현재 메뉴는 포인트 밑줄 3px(Nav Item 30:97). 다른 메뉴는 밑줄이 없어 Figma처럼 높이가 3px 작다.
+ */
+export const NAV_ITEM_CLASS = cx(
+  'block py-2 text-nav whitespace-nowrap text-sub hover:text-fg',
+  'aria-[current=page]:border-b-3 aria-[current=page]:border-point aria-[current=page]:text-fg',
+  FOCUS_RING,
+);
+
+/**
  * 문장 속·바닥글의 밑줄 글자 링크(이용약관, 개인정보 처리방침). Figma는 text/secondary 색에 밑줄, 굵기 Regular(208:3113, 620:3667).
  * 글자 크기·색 변형은 놓이는 문장의 것을 따른다(굵기를 바꾸지 않는다). hover 규칙 4(글자색을 한 단계 진하게).
  */

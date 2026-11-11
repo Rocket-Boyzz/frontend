@@ -1,3 +1,5 @@
+import bulbIcon from './icons/22/bulb.svg';
+import chartIcon from './icons/22/chart.svg';
 import backIcon from './icons/24/back.svg';
 import cartIcon from './icons/24/cart.svg';
 import closeIcon from './icons/24/close.svg';
@@ -26,3 +28,14 @@ export const ICON_SOURCES = {
 export type IconName = keyof typeof ICON_SOURCES;
 
 export const ICON_NAMES = Object.keys(ICON_SOURCES) as IconName[];
+
+/**
+ * Figma Tab Bar/Business(48:288)의 22×22 아이콘 원본 SVG(관리자 48:264, 상품 생성 도우미 48:268).
+ * Icon/* 24px 세트(Foundations)에는 없어 ICON_NAMES에는 넣지 않고, 하단 탭에서만 쓴다.
+ */
+export const TAB_ICON_SOURCES = {
+  chart: chartIcon,
+  bulb: bulbIcon,
+} as const;
+
+export type TabIconName = keyof typeof TAB_ICON_SOURCES;
