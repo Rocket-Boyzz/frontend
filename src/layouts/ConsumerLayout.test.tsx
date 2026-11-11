@@ -129,4 +129,11 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
 
     expect(currentMenuLabels()).toEqual([['홈'], ['홈']]);
   });
+
+  // TC 시나리오 없음: ROC-273 — 모바일 하단 고정 바 뒤로 포커스 요소가 가려지지 않게 문서에 scroll-padding-bottom을 건다(WCAG 2.4.11)
+  // scroll-padding-bottom 값은 index.css가 이 표시 속성으로 건다. jsdom은 CSS를 계산하지 않아 브라우저에서 확인한다.
+  it('ROC-273: 전역 CSS가 scroll-padding-bottom을 거는 기준 속성(data-consumer-layout)을 단다', () => {
+    const { container } = renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
+    expect(container.querySelector('[data-consumer-layout]')).toBeInTheDocument();
+  });
 });

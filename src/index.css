@@ -327,4 +327,19 @@
     line-height: var(--text-body--line-height);
     letter-spacing: var(--text-body--letter-spacing);
   }
+
+  /*
+   * 소비자 모바일(1280px 미만)의 하단 고정 바(하단 탭, 상품 상세 행동 바) 뒤로 키보드 포커스 요소가 가려지지 않게
+   * 스크롤 영역(문서)에 아래 여백을 둔다(WCAG 2.4.11). 소비자 레이아웃(data-consumer-layout)이 있는 문서에만 건다.
+   * 하단 탭 높이 61(h-15.25) + 여유 16, 상품 상세 행동 바 73(h-18.25) + 여유 16.
+   * 값은 consumerTabBar의 CONSUMER_TAB_BAR_SPACER_CLASS·ProductDetailPage의 ACTION_BAR_SPACER_CLASS와 같이 바꾼다.
+   */
+  @media (max-width: 79.99rem) {
+    html:has([data-consumer-layout]) {
+      scroll-padding-bottom: 4.8125rem;
+    }
+    html:has([data-consumer-layout] [data-own-mobile-chrome]) {
+      scroll-padding-bottom: 5.5625rem;
+    }
+  }
 }
