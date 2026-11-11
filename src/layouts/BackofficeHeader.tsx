@@ -62,14 +62,16 @@ export function BackofficeHeader({
         </span>
       </p>
       {/*
-       * 모바일: 한 줄(로고·서비스 이름 | 배지·이름·로그아웃). 데스크톱: util 줄(오른쪽 정렬) 아래 main 줄(로고·메뉴).
+       * 모바일: 한 줄(로고·서비스 이름 | 배지·이름·로그아웃). 오른쪽 묶음은 basis-0·min-w-0이라 회사명이 길면 이름만 말줄임되고
+       * 줄이 바뀌지 않는다(운영자처럼 메뉴가 헤더에 있을 때만 메뉴가 basis-full로 다음 줄에 간다). 데스크톱: util 줄(오른쪽 정렬) 아래 main 줄(로고·메뉴).
        * 데스크톱 main 줄은 위 여백 8px만 있고 아래 여백이 없어, 현재 메뉴의 밑줄이 헤더 아래 테두리에 닿는다.
        */}
       <div className="flex flex-wrap items-center gap-x-2 px-4 py-3 xl:grid xl:grid-cols-[auto_1fr] xl:gap-x-10 xl:px-12 xl:py-0">
         <Link
           to={homePath}
           className={cx(
-            'rounded-xs max-xl:mr-auto max-xl:shrink-0 xl:row-start-2 xl:mt-2 xl:self-center',
+            // 아래 여백 4px: 메뉴 글자는 밑줄 자리(py-2 + 3px)만큼 위로 떠 있어, 로고 중심을 메뉴 글자 중심에 맞춘다(사용자 디자인 조정, 2026-11-11).
+            'rounded-xs max-xl:mr-auto max-xl:shrink-0 xl:row-start-2 xl:mt-2 xl:mb-1 xl:self-center',
             FOCUS_RING,
           )}
         >
@@ -81,7 +83,7 @@ export function BackofficeHeader({
             <span className="text-h3 text-fg">내일의 장</span>
           </span>
         </Link>
-        <div className="flex min-w-0 items-center gap-2 xl:col-span-2 xl:row-start-1 xl:justify-end xl:py-2">
+        <div className="flex min-w-0 items-center justify-end gap-2 max-xl:flex-1 max-xl:basis-0 xl:col-span-2 xl:row-start-1 xl:py-2">
           <span
             className={cx(
               'shrink-0 rounded-xs px-1.5 py-0.5 text-badge',

@@ -69,14 +69,33 @@ describe('BusinessLayout(Header/Business·Header/Mobile·Tab Bar/Business, ROC-2
   });
 });
 
-describe('OperatorLayout(Header/Admin, ROC-272)', () => {
-  it('ROC-272: 헤더에 로고(홈 링크)·역할 배지 "운영자"·운영자 아이디·로그아웃을 보여 준다', () => {
-    const handleLogout = vi.fn();
+describe('기업 모바일 헤더 한 줄 유지 (ROC-272)', () => {
+  // jsdom은 CSS를 계산하지 않아 줄바꿈을 직접 잴 수 없다. 한 줄을 지키는 클래스(실측은 브라우저 390·360)를 고정한다.
+  it('ROC-272: 회사명이 길어도 오른쪽 묶음이 줄을 바꾸지 않게 이름만 말줄임한다', () => {
+    const longName = '주식회사 가온식품 푸드랩 프리미엄 가공식품 유통사업본부 서울지점';
     renderInRouter(
-      <OperatorLayout operatorName="ops" onLogout={handleLogout}>
+      <BusinessLayout companyName={longName} onLogout={vi.fn()}>
         본문
-      </OperatorLayout>,
+      </BusinessLayout>,
     );
+
+    const header = screen.getByRole('banner');
+    const name = within(header).getByText(longName);
+    const rightGroup = name.parentElement as HTMLElement;
+    expect(name).toHaveClass('min-w-0', 'truncate');
+    expect(rightGroup).toHaveClass('min-w-0', 'max-xl:flex-1', 'max-xl:basis-0');
+    // 배지·로그아웃은 줄어들지 않고, 로고도 줄어들지 않는다.
+    expect(within(header).getByRole('button', { name: '로그아웃' })).toHaveClass('shrink-0');
+    expect(within(header).getByText('기업')).toHaveClass('shrink-0');
+    expect(name.closest('a')).toBeNull();
+    expect(within(header).getAllByRole('link')[0]).toHaveClass('max-xl:shrink-0');
+  });
+});
+
+describe('OperatorLayout(Header/Admin, ROC-272)', () => {
+  it('ROC-272: 헤더에 로고(홈 링크)·역할 배지 "운영자"·로그아웃을 보여 주고, 운영자 이름은 보여 주지 않는다', () => {
+    const handleLogout = vi.fn();
+    renderInRouter(<OperatorLayout onLogout={handleLogout}>본문</OperatorLayout>);
 
     const header = screen.getByRole('banner');
     const homeLink = within(header)
@@ -84,7 +103,7 @@ describe('OperatorLayout(Header/Admin, ROC-272)', () => {
       .find((link) => link.getAttribute('href') === '/admin' && link.querySelector('img'));
     expect(homeLink?.querySelector('img')).toHaveAttribute('src');
     expect(within(header).getByText('운영자')).toBeInTheDocument();
-    expect(within(header).getByText(/ops/)).toBeInTheDocument();
+    expect(within(header).queryByText(/님/)).not.toBeInTheDocument();
     fireEvent.click(within(header).getByRole('button', { name: '로그아웃' }));
     expect(handleLogout).toHaveBeenCalledTimes(1);
   });
