@@ -94,7 +94,7 @@ export function DeliveryProgress({ stage, className }: DeliveryProgressProps) {
         />
         <div aria-hidden="true" className={cx('absolute inset-x-0 bottom-0 h-px', sky.horizon)} />
         <p className={cx('relative text-panel', sky.text)}>{current.label}</p>
-        <p className={cx('relative text-delivery-desc opacity-90', sky.text)}>{current.message}</p>
+        <p className={cx('relative text-delivery-desc', sky.text)}>{current.message}</p>
       </div>
       <ol aria-label="배송 진행" className="flex items-start gap-1">
         {DELIVERY_STAGES.map((info, index) => {
