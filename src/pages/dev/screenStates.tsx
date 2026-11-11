@@ -332,6 +332,8 @@ const BIZ_CREATE_FILLED: ProductCreatePageProps['initialValues'] = {
   keyFeatures: '버터 풍미 / 부드러운 식감 / 오징어 90%',
   description: '고소한 버터풍미로 더욱 맛있는 부드러운 오징어채.\n간편하게 즐기는 영양 간식입니다.',
 };
+/** 상세 설명 500자 초과 상태 미리보기용(ROC-292). 앞뒤 공백을 뺀 글자 수가 539자다. */
+const DEV_LONG_DESCRIPTION = '고소한 버터풍미로 부드럽게 즐기는 오징어채예요. '.repeat(20).trim();
 /** Figma Upload Box Filled(30:61) 예시 파일. 이미지는 Figma Image/Product Default(47:22)와 같은 개발용 사진이다. */
 const DEV_SELECTED_IMAGE: SelectedProductImage = {
   name: 'butter_squid.png',
@@ -1512,6 +1514,19 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
+    id: 'biz-create-description-too-long',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 상세 설명 500자 초과(글자 수·오류 표시, 임시 저장·최종 미리보기 막힘, ROC-292. Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: DEV_LONG_DESCRIPTION },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+      }),
+  },
+  {
     id: 'biz-create-price-loading',
     screenId: 'SCR-019',
     title: '상품 페이지 작성 · 가격 참고 불러오는 중(Figma에 없음)',
@@ -1789,6 +1804,19 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '반려 상품 재요청 · 기본(반려 사유 + 이전 입력 채움, 전체 중량은 Figma 이후 추가)',
     figmaNodes: ['50:935', '195:3732'],
     render: () => bizResubmitScreen(),
+  },
+  {
+    id: 'biz-resubmit-description-too-long',
+    screenId: 'SCR-022',
+    title: '반려 상품 재요청 · 상세 설명 500자 초과("수정하고 재요청" 막힘, ROC-292. Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizResubmitScreen({
+        initialValues: {
+          ...toResubmitValues(MOCK_REJECTED_DRAFT_REVISION, MOCK_CATEGORIES.items),
+          description: DEV_LONG_DESCRIPTION,
+        },
+      }),
   },
   {
     id: 'biz-resubmit-error',

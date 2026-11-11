@@ -59,6 +59,9 @@ import {
 import { priceStatsSummary } from './priceReferenceText';
 import {
   buildErrorSummary,
+  DESCRIPTION_MAX_LENGTH,
+  DESCRIPTION_TOO_LONG_MESSAGE,
+  descriptionLength,
   EMPTY_PRODUCT_CREATE_VALUES,
   type ImageIssue,
   parseKeywords,
@@ -112,6 +115,12 @@ const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 
 const SAVE_ERROR_MESSAGE = '상품 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 /** Figma에 없는 상태. 입력한 것이 없을 때 임시 저장을 누르면 저장하지 않고 알린다. */
 const DRAFT_EMPTY_MESSAGE = '입력한 내용이 없어 임시 저장하지 않았어요.';
+/**
+ * 상세 설명이 500자를 넘어 임시 저장·최종 미리보기(재요청은 수정하고 재요청)가 막혔을 때 버튼 설명(화면 읽기 프로그램용, ADR-068).
+ * Figma에 없는 상태라 보이는 문구는 칸 아래 오류·글자 수로 알리고, 이 문구는 보이지 않게 둔다.
+ */
+const DESCRIPTION_LIMIT_BLOCK_HINT = `상품 상세 설명이 ${DESCRIPTION_MAX_LENGTH}자를 넘었어요. ${DESCRIPTION_MAX_LENGTH}자 이내로 줄이면 임시 저장과 최종 미리보기를 할 수 있어요.`;
+const DESCRIPTION_LIMIT_BLOCK_HINT_RESUBMIT = `상품 상세 설명이 ${DESCRIPTION_MAX_LENGTH}자를 넘었어요. ${DESCRIPTION_MAX_LENGTH}자 이내로 줄이면 수정하고 재요청할 수 있어요.`;
 const DRAFT_SAVE_FAILED_MESSAGE =
   '임시 저장하지 못했어요. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.';
 /** 전체 중량 도움말. 묶음이면 합계로 넣는다(backend ADR product-total-amount). */
@@ -390,6 +399,8 @@ export function ProductCreatePage({
   const imageFieldId = `${baseId}-image`;
   const previewButtonId = `${baseId}-preview-button`;
   const previewHintId = `${baseId}-preview-hint`;
+  const descriptionCountId = `${baseId}-description-count`;
+  const descriptionLimitHintId = `${baseId}-description-limit-hint`;
   /*
    * 상품 정보 입력(SCR-019)으로 돌아온 뒤 포커스를 옮길 곳.
    * '← 수정'(SCR-020)은 누른 곳인 최종 미리보기 버튼, '새 상품 만들기'(SCR-021)는 첫 칸인 상품명.
@@ -451,6 +462,9 @@ export function ProductCreatePage({
         ? IMAGE_MISSING_MESSAGE
         : serverImageError;
   const isFormEmpty = isProductCreateEmpty(values) && image.status === 'empty';
+  // 입력값에서 계산한다. 직접 입력·AI 초안·불러온 임시 저장 모두 칸의 값 기준이다(ADR-068).
+  const descriptionCount = descriptionLength(values.description);
+  const isDescriptionTooLong = descriptionCount > DESCRIPTION_MAX_LENGTH;
   const midCategoryName = midCategories.find(
     (item) => String(item.id) === values.midCategoryId,
   )?.name;
@@ -460,6 +474,8 @@ export function ProductCreatePage({
   const totalAmountUnit = subCategory?.amountUnit ?? TOTAL_AMOUNT_UNIT_UNSELECTED;
 
   function fieldError(field: ProductCreateFieldName): string | undefined {
+    // 500자 초과는 최종 미리보기를 누르기 전에도 바로 보이고, 다른 칸 오류보다 먼저 보인다(막힌 이유라서).
+    if (field === 'description' && isDescriptionTooLong) return DESCRIPTION_TOO_LONG_MESSAGE;
     if (validationErrors[field]) return validationErrors[field];
     if (serverErrors[field]) return serverErrors[field];
     if (draftErrors[field]) return draftErrors[field];
@@ -655,7 +671,7 @@ export function ProductCreatePage({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSaving) return;
+    if (isSaving || isDescriptionTooLong) return;
     setHasSubmitAttempt(true);
     const errors = validateProductCreate(values);
     const firstErrorField = PRODUCT_CREATE_FIELD_ORDER.find((field) => errors[field]);
@@ -685,6 +701,7 @@ export function ProductCreatePage({
   }
 
   function handleSaveDraft() {
+    if (isDescriptionTooLong) return;
     setDraftSavedAt(undefined);
     setIsDraftSaveFailed(false);
     // 아무것도 입력하지 않았으면 저장하지 않는다(이전 임시 저장을 빈 값으로 덮어쓰지 않도록). 버튼은 Figma(193:3440)대로 눌러지게 둔다.
@@ -1068,16 +1085,34 @@ export function ProductCreatePage({
                   )}
                 </Button>
               </div>
-              <TextareaField
-                id={fieldId('description')}
-                label="상품 상세 설명"
-                isLabelHidden
-                required
-                placeholder={descriptionPlaceholder(introDraftState)}
-                value={values.description}
-                onChange={handleDescriptionChange}
-                errorMessage={fieldError('description')}
-              />
+              <div className="flex flex-col gap-1.5">
+                <TextareaField
+                  id={fieldId('description')}
+                  label="상품 상세 설명"
+                  isLabelHidden
+                  required
+                  placeholder={descriptionPlaceholder(introDraftState)}
+                  value={values.description}
+                  onChange={handleDescriptionChange}
+                  errorMessage={fieldError('description')}
+                  isInvalid={isDescriptionTooLong}
+                  aria-describedby={descriptionCountId}
+                />
+                {/* Figma에 글자 수 표시가 없어 Field의 도움말과 같은 caption으로 칸 아래 오른쪽에 둔다. 넘으면 오류 색(ADR-068). */}
+                <p
+                  id={descriptionCountId}
+                  className={cx(
+                    'self-end text-caption',
+                    isDescriptionTooLong ? 'text-err' : 'text-cap',
+                  )}
+                >
+                  {`${descriptionCount}/${DESCRIPTION_MAX_LENGTH}자`}
+                </p>
+                {/* 입력하는 중 500자를 넘거나 되돌아올 때 화면 읽기 프로그램에 알린다. 문구가 바뀌는 때는 그 경계뿐이다. */}
+                <p aria-live="polite" className="sr-only">
+                  {isDescriptionTooLong ? `${DESCRIPTION_MAX_LENGTH}자를 넘었어요.` : ''}
+                </p>
+              </div>
               {/* 초안 상태 안내(Figma draft-result 193:3674·50:481·50:772). 진행·실패는 작업 상태를, 검사·확인은 채운 초안의 결과를 따른다. */}
               {isIntroDraftRunning && (
                 <div role="status">
@@ -1154,16 +1189,27 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  aria-disabled={isBusy}
+                  aria-disabled={isBusy || isDescriptionTooLong}
+                  aria-describedby={isDescriptionTooLong ? descriptionLimitHintId : undefined}
                   aria-busy={isBusy || undefined}
                 >
                   {isSaving ? '저장하는 중…' : isSubmitting ? '재요청하는 중…' : '수정하고 재요청'}
                 </Button>
+                {isDescriptionTooLong && (
+                  <span id={descriptionLimitHintId} className="sr-only">
+                    {DESCRIPTION_LIMIT_BLOCK_HINT_RESUBMIT}
+                  </span>
+                )}
               </div>
             ) : (
               <div className="flex gap-2 max-xl:order-1">
                 {/* 임시 저장은 서버에 두지 않고 브라우저에만 둔다(ADR-005). */}
-                <Button className="min-w-0 flex-1" onClick={handleSaveDraft}>
+                <Button
+                  className="min-w-0 flex-1"
+                  aria-disabled={isDescriptionTooLong}
+                  aria-describedby={isDescriptionTooLong ? descriptionLimitHintId : undefined}
+                  onClick={handleSaveDraft}
+                >
                   임시 저장
                 </Button>
                 <Button
@@ -1171,8 +1217,14 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  aria-disabled={isFormEmpty || isSaving}
-                  aria-describedby={isFormEmpty ? previewHintId : undefined}
+                  aria-disabled={isFormEmpty || isSaving || isDescriptionTooLong}
+                  aria-describedby={
+                    isDescriptionTooLong
+                      ? descriptionLimitHintId
+                      : isFormEmpty
+                        ? previewHintId
+                        : undefined
+                  }
                   aria-busy={isSaving || undefined}
                 >
                   {isSaving ? (
@@ -1187,6 +1239,12 @@ export function ProductCreatePage({
                 {isFormEmpty && (
                   <span id={previewHintId} className="sr-only">
                     상품 정보를 하나라도 입력하면 최종 미리보기로 넘어갈 수 있어요.
+                  </span>
+                )}
+                {/* 500자를 넘으면 임시 저장·최종 미리보기가 함께 막혀 같은 이유를 두 버튼이 나눠 쓴다(ADR-068). */}
+                {isDescriptionTooLong && (
+                  <span id={descriptionLimitHintId} className="sr-only">
+                    {DESCRIPTION_LIMIT_BLOCK_HINT}
                   </span>
                 )}
               </div>

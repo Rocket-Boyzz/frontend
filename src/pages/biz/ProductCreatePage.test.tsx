@@ -1396,3 +1396,162 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(결과 반영)', () => {
     expect(screen.queryByText('저장된 수정본이 없습니다.')).not.toBeInTheDocument();
   });
 });
+
+// TC 시나리오 없음: ROC-292 — 상품 상세 설명이 500자(앞뒤 공백 제외, 공백 포함)를 넘으면 초과를 표시하고 임시 저장·최종 미리보기(재요청은 재요청 진행)를 막는다(ADR-068)
+describe('ROC-292 상품 상세 설명 500자 초과 표시와 진행 막기', () => {
+  const OVER_MESSAGE = '상품 상세 설명은 500자 이내로 입력해 주세요.';
+
+  function fillDescription(value: string) {
+    fireEvent.change(descriptionBox(), { target: { value } });
+  }
+
+  function descriptionBox() {
+    return screen.getByRole('textbox', { name: '상품 상세 설명' });
+  }
+
+  it('글자 수를 앞뒤 공백을 뺀 값으로 "n/500자"로 보인다', () => {
+    renderPage({ initialValues: { ...FILLED_VALUES, description: '  가나 다  ' } });
+
+    expect(screen.getByText('4/500자')).toBeInTheDocument();
+    fillDescription('가'.repeat(120));
+    expect(screen.getByText('120/500자')).toBeInTheDocument();
+    expect(descriptionBox()).toHaveAccessibleDescription(/120\/500자/);
+  });
+
+  it('500자까지는 초과 표시 없이 임시 저장·최종 미리보기를 누를 수 있다', () => {
+    const onSaveDraft = vi.fn(() => '2026-11-03T05:32:00.000Z');
+    const onRequestPreview = vi.fn();
+    renderPage({
+      onSaveDraft,
+      onRequestPreview,
+      image: UPLOADED_IMAGE,
+      initialValues: { ...FILLED_VALUES, description: `  ${'가'.repeat(500)}  ` },
+    });
+
+    expect(screen.getByText('500/500자')).toBeInTheDocument();
+    expect(descriptionBox()).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText(OVER_MESSAGE)).not.toBeInTheDocument();
+    const preview = screen.getByRole('button', { name: '최종 미리보기' });
+    expect(preview).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+    fireEvent.click(preview);
+    expect(onSaveDraft).toHaveBeenCalledOnce();
+    expect(onRequestPreview).toHaveBeenCalledOnce();
+  });
+
+  it('501자부터 초과 표시(오류 상태·문구·글자 수)를 보이고 임시 저장·최종 미리보기를 막는다', () => {
+    const onSaveDraft = vi.fn(() => '2026-11-03T05:32:00.000Z');
+    const onRequestPreview = vi.fn();
+    renderPage({
+      onSaveDraft,
+      onRequestPreview,
+      image: UPLOADED_IMAGE,
+      initialValues: { ...FILLED_VALUES, description: '가'.repeat(501) },
+    });
+
+    expect(descriptionBox()).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(OVER_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByText('501/500자')).toBeInTheDocument();
+    expect(descriptionBox()).toHaveAccessibleDescription(`${OVER_MESSAGE} 501/500자`);
+    const save = screen.getByRole('button', { name: '임시 저장' });
+    const preview = screen.getByRole('button', { name: '최종 미리보기' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(preview).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(save);
+    fireEvent.click(preview);
+    expect(onSaveDraft).not.toHaveBeenCalled();
+    expect(onRequestPreview).not.toHaveBeenCalled();
+    expect(screen.queryByText(/임시 저장했어요/)).not.toBeInTheDocument();
+  });
+
+  it('막힌 버튼도 포커스를 받고, 막힌 이유를 버튼 설명으로 알린다(ROC-273 패턴)', () => {
+    renderPage({ initialValues: { ...FILLED_VALUES, description: '가'.repeat(501) } });
+
+    const reason =
+      '상품 상세 설명이 500자를 넘었어요. 500자 이내로 줄이면 임시 저장과 최종 미리보기를 할 수 있어요.';
+    for (const name of ['임시 저장', '최종 미리보기']) {
+      const button = screen.getByRole('button', { name });
+      button.focus();
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleDescription(reason);
+    }
+  });
+
+  it('500자 이내로 줄이면 초과 표시가 사라지고 다시 진행할 수 있다', () => {
+    const onRequestPreview = vi.fn();
+    renderPage({
+      onRequestPreview,
+      image: UPLOADED_IMAGE,
+      initialValues: { ...FILLED_VALUES, description: '가'.repeat(501) },
+    });
+    const preview = screen.getByRole('button', { name: '최종 미리보기' });
+    expect(preview).toHaveAttribute('aria-disabled', 'true');
+
+    fillDescription('가'.repeat(500));
+
+    expect(descriptionBox()).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText(OVER_MESSAGE)).not.toBeInTheDocument();
+    expect(preview).not.toHaveAttribute('aria-disabled', 'true');
+    expect(preview).not.toHaveAccessibleDescription();
+    expect(screen.getByRole('button', { name: '임시 저장' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    fireEvent.click(preview);
+    expect(onRequestPreview).toHaveBeenCalledOnce();
+  });
+
+  it('칸에 직접 입력해 넘기면 그때 막히고, 이모지는 1자로 센다', () => {
+    renderPage({ initialValues: FILLED_VALUES });
+    const preview = screen.getByRole('button', { name: '최종 미리보기' });
+
+    fillDescription('😀'.repeat(500));
+    expect(screen.getByText('500/500자')).toBeInTheDocument();
+    expect(preview).not.toHaveAttribute('aria-disabled', 'true');
+
+    fillDescription('😀'.repeat(501));
+    expect(screen.getByText('501/500자')).toBeInTheDocument();
+    expect(preview).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('초과 상태에서 필수값이 비어 있어도 초과 문구가 먼저이고, 입력 전 막기 설명과 섞이지 않는다', () => {
+    renderPage({ initialValues: { ...FILLED_VALUES, name: '', description: '가'.repeat(501) } });
+
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).toHaveAccessibleDescription(
+      /500자를 넘었어요/,
+    );
+    expect(screen.queryByText(/하나라도 입력하면/)).not.toBeInTheDocument();
+  });
+
+  it('반려 재요청 화면(SCR-022)의 "수정하고 재요청"도 같은 규칙으로 막고 풀린다', () => {
+    const onSubmit = vi.fn();
+    const onRequestPreview = vi.fn();
+    renderPage({
+      resubmit: {
+        rejectionReason: '소개문이 너무 길어요.',
+        rejectedAt: '2026-10-26T00:00:00Z',
+        cancelTo: '/biz/admin',
+        onNewProduct: vi.fn(),
+      },
+      onRequestPreview,
+      onSubmit,
+      image: UPLOADED_IMAGE,
+      initialValues: { ...FILLED_VALUES, description: '가'.repeat(501) },
+    });
+
+    const button = screen.getByRole('button', { name: '수정하고 재요청' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription(
+      '상품 상세 설명이 500자를 넘었어요. 500자 이내로 줄이면 수정하고 재요청할 수 있어요.',
+    );
+    fireEvent.click(button);
+    expect(onRequestPreview).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fillDescription('가'.repeat(500));
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(onRequestPreview).toHaveBeenCalledOnce();
+  });
+});

@@ -442,3 +442,28 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
     expect(within(agentPanel()).getByRole('button', { name: '다시 시도' })).toBeEnabled();
   });
 });
+
+// TC 시나리오 없음: ROC-292 — AI 설명 초안이 500자를 넘게 채워져도 초과 표시와 임시 저장·최종 미리보기 막기가 같게 동작한다(ADR-068)
+describe('ROC-292 AI 설명 초안이 500자를 넘게 채워진 경우', () => {
+  it('초안을 채운 직후 초과를 표시하고 진행 버튼을 막으며, 500자 이내로 줄이면 풀린다', async () => {
+    const longDraft = '고소한 버터풍미 오징어채. '.repeat(40);
+    renderPage(apiWith(completedJob({ description: longDraft })));
+
+    clickDraftButton();
+
+    await waitFor(() => expect(descriptionInput()).toHaveValue(longDraft));
+    expect(descriptionInput()).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('상품 상세 설명은 500자 이내로 입력해 주세요.')).toBeInTheDocument();
+    expect(screen.getByText(/^\d{3,4}\/500자$/)).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: '임시 저장' });
+    const preview = screen.getByRole('button', { name: '최종 미리보기' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(preview).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.change(descriptionInput(), { target: { value: '짧게 줄인 설명입니다.' } });
+
+    expect(descriptionInput()).not.toHaveAttribute('aria-invalid');
+    expect(save).not.toHaveAttribute('aria-disabled', 'true');
+    expect(preview).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});

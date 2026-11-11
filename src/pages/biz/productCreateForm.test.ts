@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildErrorSummary,
+  DESCRIPTION_MAX_LENGTH,
+  DESCRIPTION_TOO_LONG_MESSAGE,
+  descriptionLength,
   EMPTY_PRODUCT_CREATE_VALUES,
   isProductCreateEmpty,
   KEYWORD_MAX_COUNT,
@@ -80,6 +83,52 @@ describe('ROC-43 상품 정보 입력 규칙', () => {
       'abc',
     ])('%s 는 서버 규칙에 맞지 않아 null이다', (input) => {
       expect(parseTotalAmount(input)).toBeNull();
+    });
+  });
+
+  // TC 시나리오 없음: ROC-292 — 상품 상세 설명은 앞뒤 공백을 뺀 글자 수가 500자를 넘으면 안 된다(ADR-068, 공백 포함·코드 포인트 단위)
+  describe('ROC-292 상품 상세 설명 500자', () => {
+    it('제한은 500자다', () => {
+      expect(DESCRIPTION_MAX_LENGTH).toBe(500);
+    });
+
+    it('글자 수는 앞뒤 공백을 빼고 안쪽 공백은 세며, 이모지는 1자다', () => {
+      expect(descriptionLength('  가 나\n다  ')).toBe(5);
+      expect(descriptionLength('😀😀')).toBe(2);
+      expect(descriptionLength('')).toBe(0);
+    });
+
+    it('500자까지는 통과하고 501자부터 오류다', () => {
+      const ok = validateProductCreate({ ...FILLED, description: '가'.repeat(500) });
+      expect(ok.description).toBeUndefined();
+      const tooLong = validateProductCreate({ ...FILLED, description: '가'.repeat(501) });
+      expect(tooLong.description).toBe(DESCRIPTION_TOO_LONG_MESSAGE);
+    });
+
+    it('앞뒤 공백은 세지 않아 500자 + 공백은 통과하고, 안쪽 공백은 센다', () => {
+      expect(
+        validateProductCreate({ ...FILLED, description: `  ${'가'.repeat(500)}  \n` }).description,
+      ).toBeUndefined();
+      expect(
+        validateProductCreate({ ...FILLED, description: `${'가'.repeat(250)} ${'나'.repeat(250)}` })
+          .description,
+      ).toBe(DESCRIPTION_TOO_LONG_MESSAGE);
+    });
+
+    it('이모지 500개는 코드 포인트 500자라 통과한다(UTF-16 길이로는 1000)', () => {
+      const description = '😀'.repeat(500);
+      expect(description.length).toBe(1000);
+      expect(validateProductCreate({ ...FILLED, description }).description).toBeUndefined();
+      expect(
+        validateProductCreate({ ...FILLED, description: `${description}😀` }).description,
+      ).toBe(DESCRIPTION_TOO_LONG_MESSAGE);
+    });
+
+    it('500자를 넘는 설명은 저장 요청으로 만들지 않는다', () => {
+      expect(toProductDraftInput({ ...FILLED, description: '가'.repeat(501) }, 'img-1')).toBeNull();
+      expect(
+        toProductDraftInput({ ...FILLED, description: '가'.repeat(500) }, 'img-1'),
+      ).not.toBeNull();
     });
   });
 
