@@ -23,14 +23,14 @@ const INVALID_INPUT_CODE = 'INVALID_INPUT';
 
 /** 서버 message가 비어 있을 때 쓰는 코드별 기본 문구(Figma 없음, 문구는 서버 ADR 메시지를 따라 정했다). */
 const FALLBACK_MESSAGES: Readonly<Record<string, string>> = {
-  NO_REVISION: '저장된 수정본이 없어요. ‘← 수정’에서 상품 정보를 먼저 저장해 주세요.',
+  NO_REVISION: '저장된 수정본이 없어요. ‘수정’에서 상품 정보를 먼저 저장해 주세요.',
   REVIEW_ALREADY_PENDING: '이미 심사 대기 중인 진열 요청이 있어요.',
   PRODUCT_LISTED: '승인된 상품은 내용을 바꾸거나 다시 진열 요청할 수 없어요.',
   CONFLICT:
-    '진열 요청을 보낼 수 없는 상태예요. 반려된 내용 그대로는 다시 요청할 수 없으니 ‘← 수정’에서 고쳐 저장한 뒤 요청해 주세요.',
+    '진열 요청을 보낼 수 없는 상태예요. 반려된 내용 그대로는 다시 요청할 수 없으니 ‘수정’에서 고쳐 저장한 뒤 요청해 주세요.',
   REQUIRED_FIELD_MISSING: '필수 항목이 비어 있어요.',
   FORBIDDEN_COMPANY: '다른 기업의 등록 건이라 진열 요청을 보낼 수 없어요.',
-  [DRAFT_NOT_FOUND_CODE]: '등록 건을 찾을 수 없어요. ‘← 수정’에서 다시 저장해 주세요.',
+  [DRAFT_NOT_FOUND_CODE]: '등록 건을 찾을 수 없어요. ‘수정’에서 다시 저장해 주세요.',
 };
 
 /**
@@ -38,9 +38,9 @@ const FALLBACK_MESSAGES: Readonly<Record<string, string>> = {
  * REVIEW_ALREADY_PENDING·PRODUCT_LISTED·FORBIDDEN_COMPANY는 사용자가 할 수 있는 일이 없어 서버 문구만 보인다.
  */
 const ACTION_GUIDANCE: Readonly<Record<string, string>> = {
-  NO_REVISION: '‘← 수정’에서 저장한 뒤 다시 요청해 주세요.',
-  CONFLICT: '반려된 내용 그대로라면 ‘← 수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
-  [DRAFT_NOT_FOUND_CODE]: '‘← 수정’에서 다시 저장해 주세요.',
+  NO_REVISION: '‘수정’에서 저장한 뒤 다시 요청해 주세요.',
+  CONFLICT: '반려된 내용 그대로라면 ‘수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
+  [DRAFT_NOT_FOUND_CODE]: '‘수정’에서 다시 저장해 주세요.',
 };
 
 /** 서버 요청 필드 이름 → 안내에 쓰는 항목 이름. keywords[0]처럼 위치가 붙은 이름은 위치를 뗀 뒤 찾는다. */
@@ -133,7 +133,7 @@ export function toSubmitFailure(error: unknown, now: Date = new Date()): SubmitF
   if (apiError.code === REQUIRED_FIELD_MISSING_CODE) {
     const names = missingFieldNames(apiError);
     if (names.length > 0) {
-      message = `${message} 빠진 항목: ${names.join(', ')}. ‘← 수정’에서 채워 주세요.`;
+      message = `${message} 빠진 항목: ${names.join(', ')}. ‘수정’에서 채워 주세요.`;
     }
   }
 

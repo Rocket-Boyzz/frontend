@@ -14,7 +14,7 @@ import type { LoadError } from '../../components/shop/LoadErrorNotice';
  */
 const AGREE_LABEL = '상품 정보와 테스트 가격을 확인했어요.';
 const FAILED_NOTICE =
-  '검사를 통과하지 못해 진열 요청을 보낼 수 없어요. ‘← 수정’에서 고치면 입력 내용은 그대로 유지돼요.';
+  '검사를 통과하지 못해 진열 요청을 보낼 수 없어요. ‘수정’에서 고치면 입력 내용은 그대로 유지돼요.';
 /** 금지어 검사 결과가 아직 없을 때(Figma에 없는 상태). 고칠 것이 아니라 기다릴 일이라 수정 안내와 나눴다. */
 const PENDING_NOTICE = '금지어 검사 결과가 아직 없어요. 잠시 후 다시 확인해 주세요.';
 const AGREE_NOTICE = '상품 정보와 테스트 가격 확인에 체크해야 진열 요청을 보낼 수 있어요.';
@@ -187,12 +187,12 @@ export function ProductFinalReview({
             <CheckItem
               state={isRequiredFilled ? 'pass' : 'fail'}
               label={isRequiredFilled ? '필수 상품 정보 입력' : '필수 상품 정보 미입력'}
-              detail={isRequiredFilled ? undefined : '‘← 수정’에서 비어 있는 칸을 채워 주세요.'}
+              detail={isRequiredFilled ? undefined : '‘수정’에서 비어 있는 칸을 채워 주세요.'}
             />
             <CheckItem
               state={hasImage ? 'pass' : 'fail'}
               label={hasImage ? '대표 이미지 확보' : '대표 이미지 없음'}
-              detail={hasImage ? undefined : '‘← 수정’에서 대표 이미지를 올려 주세요.'}
+              detail={hasImage ? undefined : '‘수정’에서 대표 이미지를 올려 주세요.'}
             />
             <CheckItem state={banned.state} label={banned.label} detail={banned.detail} />
           </ul>

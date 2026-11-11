@@ -1258,7 +1258,7 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(POST /product-drafts/{id}/subm
     agreeAndSubmit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '필수 항목이 비어 있습니다. 빠진 항목: 상품명, 대표 이미지. ‘← 수정’에서 채워 주세요.',
+      '필수 항목이 비어 있습니다. 빠진 항목: 상품명, 대표 이미지. ‘수정’에서 채워 주세요.',
     );
   });
 
@@ -1347,7 +1347,7 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(POST /product-drafts/{id}/subm
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '요청을 처리할 수 없는 상태입니다. 반려된 내용 그대로라면 ‘← 수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
+        '요청을 처리할 수 없는 상태입니다. 반려된 내용 그대로라면 ‘수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
       ),
     );
     const [first, second] = keysOf(server);
