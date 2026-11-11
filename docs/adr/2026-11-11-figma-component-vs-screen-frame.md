@@ -27,9 +27,9 @@ Figma를 확인해 보니, 공통 컴포넌트와 그 요소를 실제로 쓰는
 
 | 항목 | 엇갈렸던 값(근거 노드) | 결정 |
 | --- | --- | --- |
-| 16px 아이콘 선 굵기 | back 16 = 1.8(Breadcrumb `93:182`), menu 16 = 1.33(SCR-006 `246:2762`) | 1.8로 통일. Notice·Check Item의 상태 아이콘(Close/Check/Dash 16, 선 2.4)은 다른 계열이라 그대로 둔다 |
+| 16px 아이콘 선 굵기 | back 16 = 1.8(Breadcrumb `93:182`), menu 16 = 1.33(SCR-006 카테고리 칩 `246:2760`, 아이콘은 `Icon/Menu/16` `704:147` 인스턴스 `704:6291`로 교체됨) | 1.8로 통일. Notice·Check Item의 상태 아이콘(Close/Check/Dash 16, 선 2.4)은 다른 계열이라 그대로 둔다 |
 | 흰 카드 테두리 | `line`(KPI Card `30:78`, Insight Card `63:206`), `line3`(Metric Card `114:115`, SCR-018 `486:5101`), `line2`(Upload Box `30:61`) | Idea·대시보드·인사이트 흰 카드는 `line`(Figma `border/default`). 업로드 박스는 입력 컨트롤이라 `line-control`, 구분선·표 줄·인증 팁 카드는 `line3`를 유지한다 |
-| ✓ · › · ← · ▾ 기호 | Toast `198:109`, 주문 완료 `100:1216`, Breadcrumb `93:185`·`93:187`, SCR-007 `98:318`, Mega Menu `185:114`·`185:138`·`185:152`가 글자로 그림 | `Icon`으로 통일(aria-hidden, 접근성 이름은 글자만). Figma에 `Icon/Next/16`, `Icon/Chev-down/16`, `Icon/Check`(24)를 추가했다 |
+| ✓ · › · ← · ▾ 기호 | Toast, 주문 완료(SCR-010 `100:1214`), Breadcrumb `93:181`, SCR-007 `98:308`, Mega Menu `185:107`이 글자로 그림. 교체 후 아이콘 노드: Toast `709:177`, Breadcrumb `709:160`·`709:162`, Mega Menu `709:167`·`709:169`·`709:173`, SCR-007 `710:3966` | `Icon`으로 통일(aria-hidden, 접근성 이름은 글자만). Figma에 `Icon/Next/16`, `Icon/Chev-down/16`, `Icon/Check`(24)를 추가했다 |
 | 성별 막대 모서리 | `487:4835` 반경 4px(각짐), 대시보드는 pill | `rounded-full`(Figma `radius/full`)로 통일 |
 | 떠 있는 요소 가장자리 | Mega Menu `185:107`은 `line3` 테두리 + 그림자, Modal/Confirm `30:122`은 그림자만 | 그대로 둔다. 드롭다운은 흰 바탕 위에 겹쳐 테두리가 있어야 경계가 보인다 |
 
