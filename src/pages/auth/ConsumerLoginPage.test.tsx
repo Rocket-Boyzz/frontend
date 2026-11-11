@@ -58,6 +58,19 @@ describe('ConsumerLoginPage', () => {
     });
   });
 
+  // TC 시나리오 없음: ROC-273 — 화면에 들어올 때부터 있던 오류는 alert로 끼어들지 않고, 그 뒤에 생긴 오류만 즉시 알린다(WCAG 4.1.3)
+  it('ROC-273: 이동하며 넘겨받은 오류(isErrorOnArrival)는 alert 없이 보이고, 선택 뒤 생긴 오류는 alert다', () => {
+    const { unmount } = renderInRouter(
+      <ConsumerLoginPage errorMessage="탈퇴한 계정이에요." isErrorOnArrival />,
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('탈퇴한 계정이에요.')).toBeInTheDocument();
+    unmount();
+
+    renderInRouter(<ConsumerLoginPage errorMessage="지원하지 않는 제공자예요." />);
+    expect(screen.getByRole('alert')).toHaveTextContent('지원하지 않는 제공자예요.');
+  });
+
   describe('SCR-003 소셜 모의 인증', () => {
     it('consent 값이 있으면 넘겨줄 정보를 보이고, 제공받지 못한 값은 "제공 안 함"으로 보인다', () => {
       renderInRouter(

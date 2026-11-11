@@ -30,6 +30,8 @@ export interface AdminLoginPageProps {
    * 어느 값이 틀렸는지 알리지 않는 문구여야 한다(ADR-010).
    */
   errorMessage?: string;
+  /** errorMessage가 이 화면에 들어올 때부터 있던 문구(만료·로그아웃 안내를 이동하며 넘겨받음)면 true. 그 오류는 alert로 끼어들지 않는다(WCAG 4.1.3). */
+  isErrorOnArrival?: boolean;
   /** 로그아웃 직후 진입이면 true. "로그아웃했어요" Toast를 띄운다(201:661). 로그아웃 처리는 ROC-30. */
   showLoggedOutToast?: boolean;
 }
@@ -43,6 +45,7 @@ export function AdminLoginPage({
   onSubmit,
   isSubmitting = false,
   errorMessage,
+  isErrorOnArrival = false,
   showLoggedOutToast = false,
 }: AdminLoginPageProps) {
   const [isToastOpen, setIsToastOpen] = useState(showLoggedOutToast);
@@ -82,7 +85,7 @@ export function AdminLoginPage({
           <p className="text-body text-sub">발급받은 운영자 ID와 비밀번호로 로그인해요.</p>
         </div>
         {errorMessage && (
-          <Notice tone="error" id={errorNoticeId}>
+          <Notice tone="error" id={errorNoticeId} announce={!isErrorOnArrival}>
             {errorMessage}
           </Notice>
         )}

@@ -53,4 +53,22 @@ describe('Notice', () => {
     expect(screen.queryByText('요청 ID')).not.toBeInTheDocument();
     expect(screen.queryByText('실행 ID')).not.toBeInTheDocument();
   });
+
+  // TC 시나리오 없음: ROC-273 — 화면에 처음부터 있는 오류는 alert로 끼어들지 않고, 동적으로 나타나는 오류만 alert다(WCAG 4.1.3)
+  it('ROC-273: announce={false}인 오류는 alert 역할 없이 보여 준다(처음부터 있던 오류)', () => {
+    render(
+      <Notice tone="error" announce={false}>
+        탈퇴한 계정이에요.
+      </Notice>,
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('탈퇴한 계정이에요.')).toBeInTheDocument();
+  });
+
+  it('ROC-273: announce를 주지 않으면 오류는 기존대로 alert다', () => {
+    render(<Notice tone="error">저장하지 못했어요.</Notice>);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('저장하지 못했어요.');
+  });
 });
