@@ -251,7 +251,7 @@ export function MyPage({
             size="sm"
             className="self-center"
             onClick={onLoadMore}
-            disabled={isLoadingMore}
+            aria-disabled={isLoadingMore}
             aria-busy={isLoadingMore || undefined}
           >
             주문 더 보기

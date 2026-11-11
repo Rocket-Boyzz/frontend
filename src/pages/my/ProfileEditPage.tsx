@@ -78,7 +78,7 @@ function SaveButton({ disabled, isBusy }: { disabled: boolean; isBusy: boolean }
         type="submit"
         variant="point"
         className="w-full"
-        disabled={disabled}
+        aria-disabled={disabled}
         aria-busy={isBusy}
       >
         저장하기

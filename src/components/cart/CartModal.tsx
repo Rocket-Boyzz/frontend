@@ -79,7 +79,7 @@ function CartDialog({
     const targetSelector =
       removedByRef.current === 'delete'
         ? '[data-cart-delete]'
-        : '[role="group"] button:not(:disabled)';
+        : '[role="group"] button:not([aria-disabled="true"])';
     panel
       .querySelector<HTMLElement>(
         `[data-product-id="${CSS.escape(targetItem.productId)}"] ${targetSelector}`,

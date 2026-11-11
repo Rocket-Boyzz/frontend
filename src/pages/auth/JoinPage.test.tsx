@@ -40,7 +40,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
   it('ROC-28 — 둘 다 고르기 전에는 가입 완료가 비활성이고 항목별 안내와 수집 목적을 보인다(FR-001, 181:1871)', () => {
     renderInRouter(<JoinPage />);
 
-    expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SUBMIT })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('group', { name: '연령대' })).toHaveAccessibleDescription(
       '연령대를 골라 주세요.',
     );
@@ -59,7 +59,30 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
 
     expect(screen.queryByText('연령대를 골라 주세요.')).not.toBeInTheDocument();
     expect(screen.getByText('성별을 골라 주세요.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SUBMIT })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // TC 시나리오 없음: ROC-273 — 입력 전 가입 완료는 aria-disabled로 포커스를 남기고, 비어 있는 항목을 버튼 설명으로 알린다(WCAG 2.4.3)
+  it('ROC-273: 비활성 가입 완료는 포커스를 받고, 비어 있는 항목을 버튼 설명으로 알리며 누르면 제출하지 않는다', () => {
+    const handleSubmit = vi.fn();
+    renderInRouter(<JoinPage onSubmit={handleSubmit} initialNickname="장보는곰" />);
+
+    const button = screen.getByRole('button', { name: SUBMIT });
+    button.focus();
+    expect(button).toHaveFocus();
+    expect(button).toHaveAccessibleDescription(
+      '가입을 끝내려면 모두 입력해야 해요. 아직 입력하지 않은 항목: 연령대, 성별',
+    );
+    fireEvent.click(button);
+    expect(handleSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('radio', { name: '20대' }));
+    expect(button).toHaveAccessibleDescription(
+      '가입을 끝내려면 모두 입력해야 해요. 아직 입력하지 않은 항목: 성별',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: '여성' }));
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    expect(button).not.toHaveAccessibleDescription();
   });
 
   it('ROC-28·29 — 모두 채우면 가입 완료로 보낼 값(닉네임·연령대·여/남)을 넘긴다', () => {
@@ -113,7 +136,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
     );
 
     const button = screen.getByRole('button', { name: SUBMIT });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('aria-busy', 'true');
     expect(nicknameInput()).toBeDisabled();
     for (const radio of screen.getAllByRole('radio')) expect(radio).toBeDisabled();
@@ -165,7 +188,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
         typeNickname(value);
 
         const button = screen.getByRole('button', { name: SUBMIT });
-        expect(button).toBeDisabled();
+        expect(button).toHaveAttribute('aria-disabled', 'true');
         expect(nicknameInput()).toHaveAccessibleDescription('닉네임을 입력해 주세요.');
         // Enter 등으로 폼 제출이 일어나도 보내지 않는다.
         const form = button.closest('form');

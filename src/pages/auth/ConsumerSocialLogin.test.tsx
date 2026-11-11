@@ -78,7 +78,10 @@ describe('소비자 로그인(SCR-002) 소셜 로그인 시작 (ROC-27)', () => 
       url.searchParams.get('state'),
     );
     // 이동하는 동안 다시 누르지 못하게 막는다.
-    expect(screen.getByRole('button', { name: '카카오로 계속하기' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '카카오로 계속하기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('ROC-27: client id가 없는 제공자는 이동하지 않고 준비 중 문구를 보인다', () => {

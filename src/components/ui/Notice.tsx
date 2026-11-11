@@ -21,6 +21,11 @@ export interface NoticeProps {
   className?: string;
   /** 입력칸의 aria-describedby로 이 문구를 연결할 때 쓰는 id. */
   id?: string;
+  /**
+   * false면 오류도 alert로 알리지 않는다. 화면에 들어올 때부터 있던 오류(이동하면서 넘겨받은 로그인 실패 문구 등)는
+   * 화면 읽기 프로그램이 화면 소개 중에 끼어들어 읽지 않게 false로 둔다. 사용자 행동·응답 뒤에 나타나는 오류는 기본(true)으로 알린다(WCAG 4.1.3).
+   */
+  announce?: boolean;
 }
 
 interface ToneStyle {
@@ -62,6 +67,7 @@ export function Notice({
   actions,
   className,
   id,
+  announce = true,
 }: NoticeProps) {
   const style = TONE_STYLE[tone];
   const hasMeta = Boolean(requestId || traceId);
@@ -69,7 +75,7 @@ export function Notice({
   return (
     <div
       id={id}
-      role={style.role}
+      role={announce ? style.role : undefined}
       className={cx('flex w-full items-start gap-2 rounded-md px-3.5 py-2.5', style.box, className)}
     >
       {style.icon && <img src={style.icon} alt="" width={16} height={16} className="shrink-0" />}

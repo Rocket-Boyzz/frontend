@@ -221,7 +221,7 @@ export function ReviewListPage({
             size="sm"
             className="self-center"
             onClick={onLoadMore}
-            disabled={isLoadingMore}
+            aria-disabled={isLoadingMore}
             aria-busy={isLoadingMore || undefined}
           >
             요청 더 보기

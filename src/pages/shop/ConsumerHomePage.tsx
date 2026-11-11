@@ -98,7 +98,11 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
           </button>
         )}
         {/* 가운데 정렬(xl:mx-auto): 화살표가 없는 한 장짜리 배너도 내용 열에 맞는다. */}
-        <div className="flex min-w-0 flex-1 flex-col gap-2 xl:mx-auto xl:w-288 xl:flex-initial xl:gap-3">
+        {/* 슬라이드 내용 전체가 알림 영역이다. 이전·다음으로 넘기면 바뀐 내용을 읽는다(수동 넘김만 있어 polite). 안쪽에 알림 영역을 또 두지 않는다. */}
+        <div
+          aria-live="polite"
+          className="flex min-w-0 flex-1 flex-col gap-2 xl:mx-auto xl:w-288 xl:flex-initial xl:gap-3"
+        >
           <p className="text-caption text-sub xl:hidden">{current.kicker}</p>
           <p className="hidden self-start rounded-full bg-sunk2 px-2 py-0.5 text-badge text-sub xl:block">
             {current.kicker}
@@ -122,9 +126,7 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
             >
               {current.actionLabel}
             </Link>
-            <p aria-live="polite" className="text-body-sm-strong text-fg2 xl:hidden">
-              {counter}
-            </p>
+            <p className="text-body-sm-strong text-fg2 xl:hidden">{counter}</p>
           </div>
         </div>
         {hasMany && (

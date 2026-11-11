@@ -4,6 +4,7 @@ import { PUBLIC_CONTAINER, PublicHeader } from '../../components/brand/PublicHea
 import { tabChipClassName } from '../../components/ui';
 import { cx, FOCUS_RING, TEXT_LINK_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import type { LegalDocument } from './legalDocument';
 import { LegalBlockView } from './LegalBlocks';
 import { PendingText } from './PendingText';
@@ -135,6 +136,7 @@ export interface LegalPageProps {
  * 너무 낮은 화면(min-h-160)에서는 상자가 더 줄지 않고 페이지가 스크롤된다.
  */
 export function LegalPage({ content }: LegalPageProps) {
+  useDocumentTitle(content.title);
   const boxRef = useRef<HTMLDivElement>(null);
   const sectionIds = content.sections.map((section) => section.id);
   const [activeId, setActiveId] = useState(sectionIds[0]);

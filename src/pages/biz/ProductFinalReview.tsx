@@ -216,7 +216,7 @@ export function ProductFinalReview({
         </section>
 
         <div className="flex gap-2">
-          <Button className="min-w-0 flex-1" onClick={onEdit} disabled={isSubmitting}>
+          <Button className="min-w-0 flex-1" onClick={onEdit} aria-disabled={isSubmitting}>
             <span>
               <span aria-hidden="true">← </span>수정
             </span>

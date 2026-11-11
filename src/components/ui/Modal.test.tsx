@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfirmModal, Modal, ModalFrame } from './Modal';
+import { MODAL_INITIAL_FOCUS_PROPS } from './modalInitialFocus';
 
 function ModalHarness({ onClose }: { onClose?: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -173,5 +174,57 @@ describe('ConfirmModal', () => {
 
     expect(screen.getByRole('button', { name: '삭제' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '그대로 두기' })).toBeInTheDocument();
+  });
+
+  // TC 시나리오 없음: ROC-273 — 되돌리기 어려운 동작의 확인 모달은 첫 포커스가 닫기(X)가 아니라 취소 버튼이다
+  it('ROC-273: 열리면 첫 포커스가 닫기 버튼이 아니라 취소 버튼에 있다', () => {
+    render(
+      <ConfirmModal
+        open
+        title="진열을 승인할까요?"
+        confirmLabel="진열 승인"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: '닫기' })).not.toHaveFocus();
+  });
+
+  it('ROC-273: 취소 버튼 문구를 바꿔도(그대로 두기) 그 버튼이 첫 포커스를 받는다', () => {
+    render(
+      <ConfirmModal
+        open
+        title="쓴 내용을 초안으로 바꿀까요?"
+        cancelLabel="그대로 두기"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '그대로 두기' })).toHaveFocus();
+  });
+});
+
+describe('Modal 첫 포커스 지정', () => {
+  it('ROC-273: data-modal-initial-focus를 붙인 요소가 있으면 열릴 때 그 요소에 포커스한다', () => {
+    render(
+      <Modal
+        open
+        onClose={vi.fn()}
+        title="진열을 중단할까요?"
+        actions={
+          <>
+            <button type="button">취소</button>
+            <button type="button" {...MODAL_INITIAL_FOCUS_PROPS}>
+              진열 중단
+            </button>
+          </>
+        }
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '진열 중단' })).toHaveFocus();
   });
 });

@@ -375,7 +375,29 @@ describe('ROC-43 SCR-019 상품 페이지 작성 · 상품 정보 입력', () =>
   describe('입력 오류', () => {
     it('아무것도 입력하지 않았으면 최종 미리보기를 누를 수 없다', () => {
       renderPage();
-      expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: '최종 미리보기' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+
+    // TC 시나리오 없음: ROC-273 — 입력 전 최종 미리보기는 aria-disabled로 포커스를 남기고, 막힌 이유를 버튼 설명으로 알린다(WCAG 2.4.3)
+    it('ROC-273: 입력 전 최종 미리보기는 포커스를 받고 막힌 이유를 설명으로 알리며, 누르면 넘어가지 않는다', () => {
+      const onRequestPreview = vi.fn();
+      renderPage({ onRequestPreview });
+
+      const button = screen.getByRole('button', { name: '최종 미리보기' });
+      button.focus();
+      expect(button).toHaveFocus();
+      expect(button).toHaveAccessibleDescription(
+        '상품 정보를 하나라도 입력하면 최종 미리보기로 넘어갈 수 있어요.',
+      );
+      fireEvent.click(button);
+      expect(onRequestPreview).not.toHaveBeenCalled();
+
+      fill(/상품명/, '불맛 마라 비빔면');
+      expect(button).not.toHaveAttribute('aria-disabled', 'true');
+      expect(button).not.toHaveAccessibleDescription();
     });
 
     it('최종 미리보기를 누르면 빈 필수 칸에 오류를 표시하고 입력한 값은 유지한다', () => {
@@ -889,7 +911,7 @@ describe('ROC-44 최종 미리보기에서 수정본 저장(서버 검사 결과
 
     clickPreview();
     const busy = screen.getByRole('button', { name: /저장하는 중/ });
-    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
     expect(busy).toHaveAttribute('aria-busy', 'true');
     fireEvent.submit(screen.getByRole('form', { name: '상품 정보 입력' }));
     expect(save.onRequestPreview).toHaveBeenCalledTimes(1);
@@ -941,7 +963,10 @@ describe('ROC-44 최종 미리보기에서 수정본 저장(서버 검사 결과
     );
     // 입력한 내용은 그대로이고, 저장이 끝났으니 다시 누를 수 있다.
     expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
-    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('금지어가 있던 칸을 고치면 그 칸의 감지 표시가 사라지고 다시 저장하면 다시 검사한다', async () => {
@@ -1020,7 +1045,10 @@ describe('ROC-44 최종 미리보기에서 수정본 저장(서버 검사 결과
     expect(alert).toHaveTextContent('진열 중인 상품은 수정할 수 없어요.');
     expect(alert).toHaveTextContent('req_409');
     expect(screen.getByLabelText(/상품명/)).toHaveValue('버터풍미 오징어채');
-    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('요청이 예기치 않게 거부돼도 저장 중에 머물지 않고 화면 수준 오류를 보인다', async () => {
@@ -1030,7 +1058,10 @@ describe('ROC-44 최종 미리보기에서 수정본 저장(서버 검사 결과
     clickPreview();
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('새 상품 만들기를 누르면 알린다(등록 건을 새로 만들게 하려고)', () => {
@@ -1265,7 +1296,7 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(결과 반영)', () => {
     const busy = screen.getByRole('button', { name: /요청하는 중/ });
     expect(busy).toHaveAttribute('aria-busy', 'true');
     expect(busy).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: '수정' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '수정' })).toHaveAttribute('aria-disabled', 'true');
     clickSubmit();
     expect(submit.onSubmit).toHaveBeenCalledTimes(1);
 

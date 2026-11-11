@@ -153,7 +153,7 @@ describe('기업 회원가입(SCR-015) 연동 (ROC-27)', () => {
     submitCompany();
 
     const button = screen.getByRole('button', { name: COMPANY_STEP_SUBMIT_LABEL });
-    await waitFor(() => expect(button).toBeDisabled());
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
     fireEvent.submit(button.closest('form') as HTMLFormElement);
     fireEvent.click(button);
 
@@ -172,7 +172,10 @@ describe('기업 회원가입(SCR-015) 연동 (ROC-27)', () => {
     renderWithRouteSource(SIGNUP_PATH, sessionAuthSource);
     submitCompany('가온식품', '123-45-67890');
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: COMPANY_STEP_SUBMIT_LABEL })).toBeDisabled(),
+      expect(screen.getByRole('button', { name: COMPANY_STEP_SUBMIT_LABEL })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
     );
 
     // 요청이 끝나기 전에 입력칸을 고치고 Enter(submit)를 누른다. 무시되어야 하고 확인한 값이 바뀌면 안 된다.

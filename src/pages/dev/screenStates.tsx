@@ -249,7 +249,7 @@ const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
 const DEV_LISTED_ROW = MOCK_COMPANY_PRODUCT_ROWS[2];
 const bizProductsScreen = (props: Partial<CompanyProductsPageProps> = {}) => (
   <BusinessLayout companyName="가온식품" onLogout={noop}>
-    <BizAdminPage companyName="가온식품" tab="products" onTabChange={noop}>
+    <BizAdminPage companyName="가온식품" tab="products">
       <CompanyProductsPage
         rows={MOCK_COMPANY_PRODUCT_ROWS}
         counts={countCompanyProducts(MOCK_COMPANY_PRODUCT_ROWS)}
@@ -371,7 +371,7 @@ const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
   const unit = props.unit ?? 'week';
   return (
     <BusinessLayout companyName="가온식품" onLogout={noop}>
-      <BizAdminPage companyName="가온식품" tab="dashboard" onTabChange={noop}>
+      <BizAdminPage companyName="가온식품" tab="dashboard">
         <DemandDashboard
           products={MOCK_COMPANY_PRODUCTS}
           selectedProductId={productId}
@@ -445,7 +445,7 @@ const bizDashboardProductScreen = (product: CompanyProduct) => {
  */
 const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
   <BusinessLayout companyName="가온식품" onLogout={noop}>
-    <BizAdminPage companyName="가온식품" tab="insights" onTabChange={noop}>
+    <BizAdminPage companyName="가온식품" tab="insights">
       <InsightsTab
         products={MOCK_COMPANY_PRODUCTS}
         selectedProductId={DEV_DASHBOARD_PRODUCT.id}
