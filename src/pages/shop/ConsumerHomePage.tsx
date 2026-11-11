@@ -100,7 +100,7 @@ const ARROW_BUTTON_CLASS = cx(
  * 홈 상단 배너(데스크톱 96:52, 모바일 102:967).
  * 데스크톱은 화면 전체 너비·높이 360 고정에 가로로 [이전][문구 1152][다음]을 놓고, 문구 블록은 가운데에 둬 아래 섹션과 같은 내용 열(1152)에 맞춘다.
  * 순서 표시는 어두운 반투명 칩(ink/70 + 흰 글자, 대비 6.6:1 이상) 안에 두어 이미지 위에서도 읽힌다. 데스크톱은 배너 아래에서 24px 띄워 가운데에,
- * 모바일은 오른쪽 아래(버튼 줄 오른쪽 끝)에 놓는다. 칩 안에 자동 넘김 멈추기·시작 버튼이 있다.
+ * 모바일은 오른쪽 아래(버튼 줄 오른쪽 끝)에 놓는다. 칩 안에 자동 넘김 멈추기·시작 버튼이 있고, DOM에서는 캐러셀 맨 앞에 둔다.
  * 자동 넘김(5초, 마우스·포커스 시 멈춤, 동작 줄이기면 시작 안 함)은 useBannerAutoplay가 맡고, 도는 동안은 순서 알림(aria-live)을 끈다.
  * 배경 이미지(ROC-278)는 꾸밈용이라 빈 alt로 읽히지 않게 하고, 글·버튼 뒤(-z-10)에 깔아 클릭을 가로채지 않는다.
  * 보이는 배너의 이미지만 내려받는다(picture의 media로 데스크톱·모바일 파일 중 하나). 첫 배너만 바로, 나머지는 지연 로딩하되
@@ -146,6 +146,31 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
         )}
         {...autoplay.containerProps}
       >
+        {/* 캐러셀 첫 번째 컨트롤(WAI-ARIA carousel 패턴: 멈추기·시작 버튼이 탭 순서 맨 앞). absolute라 화면 위치는 DOM 순서와 무관하다. */}
+        <div
+          className={cx(
+            'absolute right-5 bottom-6 flex items-center gap-1 rounded-full bg-ink/70 py-0.5 pr-3 text-on-ink xl:right-auto xl:left-1/2 xl:-translate-x-1/2',
+            hasMany ? 'pl-0.5' : 'pl-3',
+          )}
+        >
+          {hasMany && (
+            <button
+              type="button"
+              aria-label={autoplay.isStopped ? '자동 넘김 시작' : '자동 넘김 멈추기'}
+              onClick={autoplay.toggle}
+              className={cx(
+                'flex size-6 items-center justify-center rounded-full hover:bg-on-ink/20',
+                FOCUS_RING,
+              )}
+            >
+              <AutoplayIcon isStopped={autoplay.isStopped} />
+            </button>
+          )}
+          {/* 자동으로 넘기는 동안은 5초마다 읽히지 않도록 알림을 끄고, 멈춘 동안(직접 넘길 때)만 읽는다. */}
+          <p aria-live={autoplay.isRotating ? 'off' : 'polite'} className="text-body-sm-strong">
+            {counter}
+          </p>
+        </div>
         {current.image && !failedImageIds.includes(current.id) && (
           // key: 배너를 넘길 때 이전 이미지가 새 이미지를 받는 동안 남지 않게 새로 그린다.
           <picture
@@ -211,30 +236,6 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
             <Icon name="next" />
           </button>
         )}
-        <div
-          className={cx(
-            'absolute right-5 bottom-6 flex items-center gap-1 rounded-full bg-ink/70 py-0.5 pr-3 text-on-ink xl:right-auto xl:left-1/2 xl:-translate-x-1/2',
-            hasMany ? 'pl-0.5' : 'pl-3',
-          )}
-        >
-          {hasMany && (
-            <button
-              type="button"
-              aria-label={autoplay.isStopped ? '자동 넘김 시작' : '자동 넘김 멈추기'}
-              onClick={autoplay.toggle}
-              className={cx(
-                'flex size-6 items-center justify-center rounded-full hover:bg-on-ink/20',
-                FOCUS_RING,
-              )}
-            >
-              <AutoplayIcon isStopped={autoplay.isStopped} />
-            </button>
-          )}
-          {/* 자동으로 넘기는 동안은 5초마다 읽히지 않도록 알림을 끄고, 멈춘 동안(직접 넘길 때)만 읽는다. */}
-          <p aria-live={autoplay.isRotating ? 'off' : 'polite'} className="text-body-sm-strong">
-            {counter}
-          </p>
-        </div>
       </section>
     </div>
   );

@@ -300,6 +300,27 @@ describe('ConsumerHomePage(SCR-005)', () => {
       return screen.getByRole('region', { name: '오늘의 장보기' });
     }
 
+    /** 마우스로 올리거나 내린다(pointerType이 mouse일 때만 멈춤 조건이다). */
+    function hoverWith(element: HTMLElement, pointerType: string) {
+      fireEvent.pointerEnter(element, { pointerType });
+    }
+    function leaveWith(element: HTMLElement, pointerType: string) {
+      fireEvent.pointerLeave(element, { pointerType });
+    }
+
+    /**
+     * 키보드로 포커스를 옮긴다. 실제로 focus()를 불러야 `:focus-visible`이 맞는다.
+     * 반대로 fireEvent.focus는 요소를 실제로 포커스하지 않아 마우스 클릭으로 생긴 포커스와 같게 보인다(`:focus-visible` 아님).
+     */
+    function focusByKeyboard(element: HTMLElement) {
+      // 브라우저처럼 jsdom도 마지막 입력이 포인터였으면 포커스를 :focus-visible로 치지 않는다. Tab 키를 먼저 눌러 키보드 입력으로 되돌린다.
+      fireEvent.keyDown(document.body, { key: 'Tab' });
+      act(() => element.focus());
+    }
+    function blurByKeyboard(element: HTMLElement) {
+      act(() => element.blur());
+    }
+
     beforeEach(() => {
       vi.useFakeTimers();
     });
@@ -336,30 +357,53 @@ describe('ConsumerHomePage(SCR-005)', () => {
     it('마우스를 올리면 멈추고, 내리면 다시 5초를 센다', () => {
       const carousel = renderCarousel();
 
-      fireEvent.mouseEnter(carousel);
+      hoverWith(carousel, 'mouse');
       advance(AUTOPLAY_MS * 3);
       expect(screen.getByText('첫째')).toBeInTheDocument();
-      fireEvent.mouseLeave(carousel);
+      leaveWith(carousel, 'mouse');
       advance(AUTOPLAY_MS - 1);
       expect(screen.getByText('첫째')).toBeInTheDocument();
       advance(1);
       expect(screen.getByText('둘째')).toBeInTheDocument();
     });
 
-    it('배너 안에 포커스가 있으면 멈추고, 포커스가 배너 밖으로 나가면 다시 센다', () => {
+    it('터치·펜으로 배너를 눌러도 멈추지 않는다(마우스일 때만 hover로 멈춘다)', () => {
+      const carousel = renderCarousel();
+
+      hoverWith(carousel, 'touch');
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      hoverWith(carousel, 'pen');
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('키보드 포커스가 배너 안에 있으면 멈추고, 배너 밖으로 나가면 다시 센다', () => {
+      renderCarousel();
+      const previous = screen.getByRole('button', { name: '이전 배너' });
+      const next = screen.getByRole('button', { name: '다음 배너' });
+
+      focusByKeyboard(next);
+      advance(AUTOPLAY_MS * 3);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      // 배너 안 다른 요소로 옮겨 가는 것은 밖으로 나간 것이 아니다.
+      focusByKeyboard(previous);
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      blurByKeyboard(previous);
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('마우스 클릭으로 생긴 포커스는 멈춤 조건이 아니다(화살표를 눌러도 계속 넘어간다)', () => {
       renderCarousel();
       const next = screen.getByRole('button', { name: '다음 배너' });
 
       fireEvent.focus(next);
-      advance(AUTOPLAY_MS * 3);
-      expect(screen.getByText('첫째')).toBeInTheDocument();
-      // 배너 안 다른 요소로 옮겨 가는 것은 밖으로 나간 것이 아니다.
-      fireEvent.blur(next, { relatedTarget: screen.getByRole('button', { name: '이전 배너' }) });
-      advance(AUTOPLAY_MS);
-      expect(screen.getByText('첫째')).toBeInTheDocument();
-      fireEvent.blur(next, { relatedTarget: document.body });
-      advance(AUTOPLAY_MS);
+      fireEvent.click(next);
       expect(screen.getByText('둘째')).toBeInTheDocument();
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
     });
 
     it('순서 칩 안의 버튼으로 멈추면 다시 누를 때까지 멈춘다(버튼 이름이 바뀐다)', () => {
@@ -373,9 +417,76 @@ describe('ConsumerHomePage(SCR-005)', () => {
       const start = within(chip).getByRole('button', { name: '자동 넘김 시작' });
       expect(within(chip).queryByRole('button', { name: '자동 넘김 멈추기' })).toBeNull();
       fireEvent.click(start);
-      fireEvent.blur(start, { relatedTarget: document.body });
       advance(AUTOPLAY_MS);
       expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('마우스로 멈추기→시작을 눌러 포커스가 버튼에 남아도 5초 뒤 다음 배너로 넘어간다', () => {
+      renderCarousel();
+      const chip = screen.getByText('01 / 02').parentElement as HTMLElement;
+      const toggle = within(chip).getByRole('button', { name: /자동 넘김/ });
+
+      // 마우스로 누르면 mousedown에서 포커스가 버튼으로 간다(키보드 포커스는 아님).
+      fireEvent.focus(toggle);
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAccessibleName('자동 넘김 시작');
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAccessibleName('자동 넘김 멈추기');
+      advance(AUTOPLAY_MS - 1);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      advance(1);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('키보드로 시작을 눌러 포커스가 칩 버튼에 있어도 돌고, 다른 요소로 키보드 포커스가 옮겨 가면 다시 멈춘다', () => {
+      renderCarousel();
+      const chip = screen.getByText('01 / 02').parentElement as HTMLElement;
+      const toggle = within(chip).getByRole('button', { name: '자동 넘김 멈추기' });
+      const previous = screen.getByRole('button', { name: '이전 배너' });
+
+      focusByKeyboard(toggle);
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('첫째')).toBeInTheDocument(); // 키보드 포커스라 멈춰 있다
+      fireEvent.click(toggle); // 멈추기
+      fireEvent.click(toggle); // 시작
+      expect(toggle).toHaveAccessibleName('자동 넘김 멈추기');
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      focusByKeyboard(previous);
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      blurByKeyboard(previous);
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('마우스를 올린 채 시작을 누르면 hover가 있어도 돌고, 마우스가 나갔다 다시 들어오면 다시 멈춘다', () => {
+      const carousel = renderCarousel();
+      const toggle = within(carousel).getByRole('button', { name: '자동 넘김 멈추기' });
+
+      hoverWith(carousel, 'mouse');
+      fireEvent.click(toggle); // 멈추기
+      fireEvent.click(toggle); // 시작
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      leaveWith(carousel, 'mouse');
+      hoverWith(carousel, 'mouse');
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('자동 넘김 버튼이 캐러셀 안 첫 번째 컨트롤이라 탭 순서에서 가장 먼저 닿는다', () => {
+      const carousel = renderCarousel();
+
+      const controls = Array.from(carousel.querySelectorAll<HTMLElement>('button, a[href]')).map(
+        (element) => element.getAttribute('aria-label') ?? element.textContent,
+      );
+      expect(controls[0]).toBe('자동 넘김 멈추기');
+      expect(controls.slice(1)).toEqual(['이전 배너', '보기', '둘러보기', '다음 배너']);
     });
 
     it('prefers-reduced-motion이면 자동으로 시작하지 않고, 시작 버튼을 누르면 넘어간다', () => {
@@ -384,9 +495,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
 
       advance(AUTOPLAY_MS * 3);
       expect(screen.getByText('첫째')).toBeInTheDocument();
-      const start = screen.getByRole('button', { name: '자동 넘김 시작' });
-      fireEvent.click(start);
-      fireEvent.blur(start, { relatedTarget: document.body });
+      fireEvent.click(screen.getByRole('button', { name: '자동 넘김 시작' }));
       advance(AUTOPLAY_MS);
       expect(screen.getByText('둘째')).toBeInTheDocument();
     });
@@ -399,19 +508,19 @@ describe('ConsumerHomePage(SCR-005)', () => {
       expect(within(carousel).queryByRole('button', { name: /자동 넘김/ })).toBeNull();
     });
 
-    it('자동으로 넘기는 동안은 순서 알림(aria-live)을 끄고, 멈추면(마우스·포커스·멈춤 버튼) polite로 켠다', () => {
+    it('자동으로 넘기는 동안은 순서 알림(aria-live)을 끄고, 멈추면(마우스·키보드 포커스·멈춤 버튼) polite로 켠다', () => {
       const carousel = renderCarousel();
       const counter = screen.getByText('01 / 02');
       const next = screen.getByRole('button', { name: '다음 배너' });
 
       expect(counter).toHaveAttribute('aria-live', 'off');
-      fireEvent.mouseEnter(carousel);
+      hoverWith(carousel, 'mouse');
       expect(counter).toHaveAttribute('aria-live', 'polite');
-      fireEvent.mouseLeave(carousel);
+      leaveWith(carousel, 'mouse');
       expect(counter).toHaveAttribute('aria-live', 'off');
-      fireEvent.focus(next);
+      focusByKeyboard(next);
       expect(counter).toHaveAttribute('aria-live', 'polite');
-      fireEvent.blur(next, { relatedTarget: document.body });
+      blurByKeyboard(next);
       expect(counter).toHaveAttribute('aria-live', 'off');
       fireEvent.click(screen.getByRole('button', { name: '자동 넘김 멈추기' }));
       expect(counter).toHaveAttribute('aria-live', 'polite');
