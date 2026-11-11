@@ -841,7 +841,10 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
         'aria-pressed',
         'true',
       );
-      expect(group.getByRole('button', { name: '소분류6' })).toHaveClass('bg-tint', 'text-primary-ink');
+      expect(group.getByRole('button', { name: '소분류6' })).toHaveClass(
+        'bg-tint',
+        'text-primary-ink',
+      );
       expect(group.getByRole('button', { name: '소분류1' })).toHaveAttribute(
         'aria-pressed',
         'false',
