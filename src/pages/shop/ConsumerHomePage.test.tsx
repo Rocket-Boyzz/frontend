@@ -275,6 +275,54 @@ describe('ConsumerHomePage(SCR-005)', () => {
     });
   });
 
+  describe('ROC-278: 모바일 순서 칩·1920 초과 배경', () => {
+    const IMAGE_BANNERS: HomeBanner[] = BANNERS.map((banner, index) => ({
+      ...banner,
+      image: { desktop: `/img/b-${index}-desktop.webp`, mobile: `/img/b-${index}-mobile.webp` },
+    }));
+
+    it('모바일(xl 미만)은 자동 넘김 멈추기·시작 버튼을 숨겨 숫자만 남기고, 데스크톱(xl 이상)은 버튼을 보인다', () => {
+      renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[]} />);
+
+      const toggle = screen.getByRole('button', { name: '자동 넘김 멈추기' });
+      // 숨김(display:none)이라 모바일에서는 탭 순서·화면 읽기 프로그램에서도 빠진다.
+      expect(toggle).toHaveClass('max-xl:hidden');
+      const chip = screen.getByText('01 / 02').parentElement as HTMLElement;
+      // 버튼이 없는 모바일은 숫자 양쪽 안쪽 여백이 같고(pl-3 pr-3), 데스크톱은 버튼 쪽을 좁힌다.
+      expect(chip).toHaveClass('pl-3', 'pr-3', 'xl:pl-0.5', 'py-1', 'xl:py-0.5');
+    });
+
+    it('모바일에서도 5초 자동 넘김은 그대로 돈다(버튼만 숨긴다)', () => {
+      vi.useFakeTimers();
+      try {
+        renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[]} />);
+
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+        expect(screen.getByText('둘째')).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('1920px(120rem) 이상에서는 이미지를 1920 폭으로 가운데 두고 좌우 가장자리를 마스크로 잇는다', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      const picture = screen
+        .getByRole('region', { name: '오늘의 장보기' })
+        .querySelector('picture') as HTMLElement;
+      expect(picture).toHaveClass(
+        'inset-0',
+        'min-[120rem]:right-auto',
+        'min-[120rem]:left-1/2',
+        'min-[120rem]:w-[1920px]',
+        'min-[120rem]:-translate-x-1/2',
+        'banner-edge-fade',
+      );
+    });
+  });
+
   describe('ROC-278: 자동 넘김', () => {
     const AUTOPLAY_MS = 5000;
     const originalMatchMedia = window.matchMedia;

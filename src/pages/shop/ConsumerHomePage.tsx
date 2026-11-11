@@ -105,6 +105,9 @@ const ARROW_BUTTON_CLASS = cx(
  * 배경 이미지(ROC-278)는 꾸밈용이라 빈 alt로 읽히지 않게 하고, 글·버튼 뒤(-z-10)에 깔아 클릭을 가로채지 않는다.
  * 보이는 배너의 이미지만 내려받는다(picture의 media로 데스크톱·모바일 파일 중 하나). 첫 배너만 바로, 나머지는 지연 로딩하되
  * 다음 배너의 이미지는 현재 배너가 보이는 동안 미리 받아 넘길 때 바탕색만 보이지 않게 한다. 넘길 때는 짧은 페이드(동작 줄이기면 없음).
+ * 1920px(120rem) 이상에서는 이미지를 1920×360 원래 비율로 가운데 두고(확대해 위아래가 잘리지 않게), 남는 양옆은 배너 바탕 그라데이션으로 채워
+ * 이미지 좌우 가장자리를 마스크로 부드럽게 잇는다(index.css의 banner-edge-fade·banner-wide-*).
+ * 모바일(xl 미만)은 멈추기·시작 버튼을 숨기고 숫자만 보인다(사용자 결정). 자동 넘김은 모바일에서도 돈다.
  * 이미지는 배너를 덮고(object-cover, 가운데 기준) 대상이 오른쪽에 있어 좁은 데스크톱(1280)에서 좌우가 잘려도 대상은 남는다.
  */
 function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
@@ -149,8 +152,9 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
         {/* 캐러셀 첫 번째 컨트롤(WAI-ARIA carousel 패턴: 멈추기·시작 버튼이 탭 순서 맨 앞). absolute라 화면 위치는 DOM 순서와 무관하다. */}
         <div
           className={cx(
-            'absolute right-5 bottom-6 flex items-center gap-1 rounded-full bg-ink/70 py-0.5 pr-3 text-on-ink xl:right-auto xl:left-1/2 xl:-translate-x-1/2',
-            hasMany ? 'pl-0.5' : 'pl-3',
+            'absolute right-5 bottom-6 flex items-center gap-1 rounded-full bg-ink/70 py-1 pr-3 text-on-ink xl:right-auto xl:left-1/2 xl:-translate-x-1/2 xl:py-0.5',
+            // 모바일은 버튼 없이 숫자만이라 양쪽 안쪽 여백이 같다. 데스크톱은 왼쪽 끝에 24px 버튼이 있어 그쪽을 좁힌다.
+            hasMany ? 'pl-3 xl:pl-0.5' : 'pl-3',
           )}
         >
           {hasMany && (
@@ -159,7 +163,7 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
               aria-label={autoplay.isStopped ? '자동 넘김 시작' : '자동 넘김 멈추기'}
               onClick={autoplay.toggle}
               className={cx(
-                'flex size-6 items-center justify-center rounded-full hover:bg-on-ink/20',
+                'flex size-6 items-center justify-center rounded-full hover:bg-on-ink/20 max-xl:hidden',
                 FOCUS_RING,
               )}
             >
@@ -175,7 +179,7 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
           // key: 배너를 넘길 때 이전 이미지가 새 이미지를 받는 동안 남지 않게 새로 그린다.
           <picture
             key={current.id}
-            className="pointer-events-none absolute inset-0 -z-10 animate-banner-fade motion-reduce:animate-none"
+            className="banner-edge-fade pointer-events-none absolute inset-0 -z-10 animate-banner-fade motion-reduce:animate-none min-[120rem]:right-auto min-[120rem]:left-1/2 min-[120rem]:w-[1920px] min-[120rem]:-translate-x-1/2"
           >
             <source media={BANNER_DESKTOP_MEDIA} srcSet={current.image.desktop} />
             <img

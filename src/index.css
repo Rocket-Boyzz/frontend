@@ -80,13 +80,19 @@
 
   /*
    * SCR-005 홈 배너 배경 이미지(ROC-278)의 바탕색. 이미지를 불러오지 못해도 글·버튼이 같은 색 위에 보이게 한다.
-   * Foundations 변수가 없어 배너 이미지(데스크톱 파일의 왼쪽 빈 배경)에서 값을 옮겼다. 배너 id와 이름을 맞춘다.
+   * Foundations 변수가 없어 배너 이미지(데스크톱 파일)에서 값을 옮겼다. 배너 id와 이름을 맞춘다.
+   * 이미지는 왼쪽이 밝고 오른쪽이 약간 진해서 왼쪽 끝 색(--color-banner-*)과 오른쪽 끝 색(--color-banner-*-end)을 따로 둔다.
    */
   --color-banner-frozen-meal: #fde0c5; /* 냉동/간편조리식품 · 새벽 피치 */
+  --color-banner-frozen-meal-end: #fedcbd; /* 이미지 오른쪽 끝 색 */
   --color-banner-snack: #dad9f5; /* 스낵/과자 · 인디고 틴트 */
+  --color-banner-snack-end: #cfcdef; /* 이미지 오른쪽 끝 색 */
   --color-banner-noodle: #d6e2f6; /* 라면/면류 · 새벽 하늘 */
+  --color-banner-noodle-end: #bed1ed; /* 이미지 오른쪽 끝 색 */
   --color-banner-meal-kit: #feedcf; /* 밀키트 · 새벽 크림 */
+  --color-banner-meal-kit-end: #f9ddb3; /* 이미지 오른쪽 끝 색 */
   --color-banner-ice-cream: #efeafc; /* 아이스크림/빙수 · 라벤더 */
+  --color-banner-ice-cream-end: #e1dbf6; /* 이미지 오른쪽 끝 색 */
 
   /* SCR-005 홈 배너를 넘길 때 새 배경 이미지가 나타나는 짧은 페이드(ROC-278). 동작 줄이기 설정이면 motion-reduce:animate-none으로 끈다. */
   --animate-banner-fade: banner-fade 0.3s ease-out;
@@ -347,5 +353,53 @@
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
     letter-spacing: var(--text-body--letter-spacing);
+  }
+}
+
+/*
+ * 홈 배너 배경 이미지(SCR-005, ROC-278)가 1920px(120rem)을 넘는 화면에서 쓰는 규칙. 이미지는 1920×360 원래 비율로 가운데 두고(ConsumerHomePage),
+ * 남는 양옆은 배너 바탕 그라데이션으로 채운다. 그라데이션은 이미지 폭(가운데 1920) 안에서 왼쪽 끝 색에서 오른쪽 끝 색으로 바뀌므로,
+ * 이미지 양 끝(마스크로 투명해지는 가장자리)에서 이미지 색과 바탕 색이 같아 이음새가 보이지 않는다.
+ * 이미지가 없거나 불러오지 못해도 같은 그라데이션이 배경으로 남는다.
+ */
+@media (min-width: 120rem) {
+  .banner-edge-fade {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  }
+  .banner-wide-banner-frozen-meal {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-frozen-meal) calc(50% - 960px),
+      var(--color-banner-frozen-meal-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-snack {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-snack) calc(50% - 960px),
+      var(--color-banner-snack-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-noodle {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-noodle) calc(50% - 960px),
+      var(--color-banner-noodle-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-meal-kit {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-meal-kit) calc(50% - 960px),
+      var(--color-banner-meal-kit-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-ice-cream {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-ice-cream) calc(50% - 960px),
+      var(--color-banner-ice-cream-end) calc(50% + 960px)
+    );
   }
 }

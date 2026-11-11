@@ -8,7 +8,11 @@ describe('홈 배너 정의(ROC-278)', () => {
       expect(banner.image, banner.id).toBeDefined();
       expect(banner.image?.desktop, banner.id).toContain(`${banner.id}-desktop`);
       expect(banner.image?.mobile, banner.id).toContain(`${banner.id}-mobile`);
-      expect(banner.backgroundClassName, banner.id).toBe(`bg-${banner.id}`);
+      // 1920 미만은 단색(bg-*), 1920 이상은 양옆을 이미지 좌우 끝 색으로 잇는 그라데이션(banner-wide-*)이다.
+      expect(banner.backgroundClassName?.split(' '), banner.id).toEqual([
+        `bg-${banner.id}`,
+        `banner-wide-${banner.id}`,
+      ]);
     }
   });
 
