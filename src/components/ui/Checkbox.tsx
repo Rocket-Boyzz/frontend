@@ -56,7 +56,7 @@ export function Checkbox({
               aria-invalid={errorMessage ? true : undefined}
               aria-describedby={ariaDescribedBy}
               className={cx(
-                'peer size-4.5 cursor-pointer appearance-none rounded-xs border-emphasis border-line2 bg-surface',
+                'peer size-4.5 cursor-pointer appearance-none rounded-xs border-emphasis border-line-control bg-surface',
                 'disabled:cursor-not-allowed',
                 'checked:border-0 checked:bg-primary',
                 // hover 규칙: 미체크(흰 바탕) → bg/sunken, 체크(primary) → primary-hover.

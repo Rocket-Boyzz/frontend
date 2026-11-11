@@ -37,6 +37,8 @@
   --color-line: #e4e6f1; /* border/default */
   --color-line2: #d5d9ea; /* border/strong */
   --color-line3: #f0f1f7; /* border/subtle */
+  /* 입력칸·체크박스·수량 조절처럼 조작 요소의 경계. 흰 바탕 3.39:1, sunk 위 3.05:1로 비텍스트 대비 3:1을 넘는다. 구분선·카드 테두리는 line 계열을 쓴다. */
+  --color-line-control: #878b9b; /* border/control */
 
   /* Color · action */
   --color-primary: #6163ee; /* action/primary */

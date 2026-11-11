@@ -64,7 +64,7 @@ const CONTROL_CLASS = cx(
   FOCUS_RING,
 );
 // Figma Field Error: 테두리를 1.5px(border-emphasis) err로 바꾼다.
-const BORDER_DEFAULT = 'border border-line2';
+const BORDER_DEFAULT = 'border border-line-control';
 const BORDER_ERROR = 'border-emphasis border-err';
 
 interface FieldA11y {

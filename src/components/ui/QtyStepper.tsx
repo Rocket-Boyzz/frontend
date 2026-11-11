@@ -54,7 +54,7 @@ export function QtyStepper({
       role="group"
       aria-label={label}
       className={cx(
-        'inline-flex shrink-0 items-center rounded-sm border border-line bg-surface',
+        'inline-flex shrink-0 items-center rounded-sm border border-line-control bg-surface',
         className,
       )}
     >
