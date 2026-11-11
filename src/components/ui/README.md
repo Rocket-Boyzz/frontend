@@ -7,6 +7,7 @@ import { Button, TextField, ConfirmModal, Notice } from '../components/ui';
 ```
 
 - 색·글자·모서리는 `src/index.css`의 `@theme` 토큰(`bg-primary`, `text-body`, `rounded-sm` 등)을 씁니다.
+- 연보라(`tint`)·회색(`sunk`·`sunk2`) 바탕 위 남보라 글자는 `text-primary`가 아니라 `text-primary-ink`입니다. `primary`는 그 바탕 위에서 글자 대비 4.5:1에 못 미칩니다(흰 바탕은 `text-primary` 4.64:1). 글자 대비 기준 4.5:1, 조작 요소 테두리 3:1(`border-line-control`)을 지킵니다.
 - 각 컴포넌트의 `className`은 바깥 여백·너비 같은 배치용입니다. 색·크기를 덮어쓰지 마세요(같은 속성의 클래스가 충돌하면 결과를 보장하지 않습니다).
 - 키보드 포커스는 모든 컴포넌트에서 `action/primary` 색 2px 외곽선으로 표시합니다(`classNames.ts`의 `FOCUS_RING`).
 - 개발 서버(`npm run dev`)에서 `/__dev/ui`를 열면 모든 컴포넌트와 상태를 볼 수 있습니다. 운영 빌드에는 들어가지 않습니다.
@@ -295,7 +296,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | props       | 설명                                                                                           |
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `selected`  | 고른 칩이면 true(`aria-pressed`). 다른 화면을 여는 칩(장보기 모바일 '카테고리')은 비워 둡니다 |
-| `tone`      | 고른 칩의 색. 기본 `ink`, 장보기 소분류 패널은 `tint`(`bg/tint` 바탕 + `action/primary` 굵은 글자) |
+| `tone`      | 고른 칩의 색. 기본 `ink`, 장보기 소분류 패널은 `tint`(`bg/tint` 바탕 + `primary-ink` 굵은 글자) |
 | `children`  | 칩 글자. 아이콘을 함께 넣으면 6px 간격으로 놓입니다                                            |
 | `className` | 배치용 클래스                                                                                  |
 
@@ -350,7 +351,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | `hint`     | 타일 아래 안내(Caption·`status/err`). 그룹 설명(`aria-describedby`)으로 연결         |
 | `disabled` | 모든 타일을 고를 수 없게(저장 요청 중 등)                                             |
 
-고르지 않은 타일은 흰 바탕에 `border/default` 1px, 고른 타일은 `bg/tint` 바탕에 `action/primary` 2px 테두리·글자입니다. 모서리 12, 글자 Body/Strong, 높이는 SCR-004 화면 값(모바일 52·1024px 이상 56)입니다. 키보드 포커스는 타일 외곽선으로 보입니다.
+고르지 않은 타일은 흰 바탕에 `border/default` 1px, 고른 타일은 `bg/tint` 바탕에 `action/primary` 2px 테두리, `primary-ink` 글자입니다. 모서리 12, 글자 Body/Strong, 높이는 SCR-004 화면 값(모바일 52·1024px 이상 56)입니다. 키보드 포커스는 타일 외곽선으로 보입니다.
 
 | 상태        | hover                    | 규칙 |
 | ----------- | ------------------------ | ---- |
