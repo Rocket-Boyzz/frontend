@@ -35,6 +35,7 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import type { CategoryItem } from '../biz/productCreateTypes';
 
 const SCREEN_ID = 'SCR-006';
@@ -419,6 +420,8 @@ export function ShopPage({
   onLoadMore,
 }: ShopPageProps) {
   const isSearching = keyword !== '';
+  // 화면 제목(h1)과 같은 이름. 검색어마다 탭 제목이 달라진다.
+  useDocumentTitle(isSearching ? `“${keyword}” 검색 결과` : '장보기');
   const hasCondition = isSearching || selectedCategoryId !== null;
   // 분류를 불러오는 중이거나 실패했으면 소분류 화살표와 패널을 두지 않는다(분류 칩도 자리표시·오류 안내다).
   const panelSubcategories = categoryLoad?.isLoading || categoryLoad?.error ? [] : subcategories;

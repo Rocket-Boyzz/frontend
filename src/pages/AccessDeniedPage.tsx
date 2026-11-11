@@ -3,6 +3,7 @@ import type { Role } from '../auth/types';
 import { PageMessage } from '../components/PageMessage';
 import { buttonClassName } from '../components/ui';
 import { ACCESS_DENIED_SCREEN_ID } from '../routes/paths';
+import { useDocumentTitle } from '../routes/useDocumentTitle';
 import type { ScreenGroup } from '../routes/screenGroups';
 import { getDeniedMessage } from './accessDeniedMessages';
 
@@ -27,6 +28,8 @@ export function AccessDeniedPage({
 }: AccessDeniedPageProps) {
   const { pathname } = useLocation();
   const message = getDeniedMessage(group, viewerRole);
+  // 주소는 요청한 화면 그대로라 라우트 기본 제목이 아니라 안내 제목을 탭 제목으로 쓴다.
+  useDocumentTitle(message.title);
 
   return (
     <PageMessage

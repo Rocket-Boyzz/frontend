@@ -26,6 +26,7 @@ import {
 } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { useDocumentTitle } from '../../routes/useDocumentTitle';
 
 const SCREEN_ID = 'SCR-007';
 
@@ -492,6 +493,9 @@ export function ProductDetailPage({
   onCloseOrderComplete,
   onOpenCart,
 }: ProductDetailPageProps) {
+  // 탭 제목은 상품 이름. 불러오는 중·오류에는 라우트 기본 제목(상품 상세)을 쓴다.
+  useDocumentTitle(isUnavailable ? '판매가 끝난 상품' : product?.name);
+
   if (isLoading) {
     return (
       <main data-screen-id={SCREEN_ID}>

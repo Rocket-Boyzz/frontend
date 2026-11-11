@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { TabChip } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
+import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import { withParticle } from '../../utils/koreanParticle';
 import { BIZ_ADMIN_TABS, type BizAdminTab } from './bizAdminTabs';
 
@@ -18,7 +19,10 @@ export interface BizAdminPageProps {
  * 모바일(123:2363)은 제목을 H2로 줄이고 안내 문구를 숨긴다.
  */
 export function BizAdminPage({ companyName, tab, onTabChange, children }: BizAdminPageProps) {
-  const screenId = BIZ_ADMIN_TABS.find((item) => item.tab === tab)?.screenId;
+  const currentTab = BIZ_ADMIN_TABS.find((item) => item.tab === tab);
+  const screenId = currentTab?.screenId;
+  // 탭마다 SCR-ID가 다른 화면이라 탭 이름을 제목에 붙인다.
+  useDocumentTitle(currentTab && `${currentTab.label} · ${ROUTES.bizAdmin.screenName}`);
   const owner = withParticle(companyName || '우리 회사', '이', '가');
 
   return (
