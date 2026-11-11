@@ -205,11 +205,13 @@ export function IdeaMetricsTable({
           key={combination.term}
           className="flex flex-col gap-2 bg-foot px-5 py-3 xl:flex-row xl:items-center xl:gap-4"
         >
-          {/* Figma 479:4655: 모바일에서도 이름·설명·월 검색 수가 한 줄(제목 줄)이고 칩은 그 아래 줄이다. */}
-          <div className="flex items-center gap-4">
-            <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">
-              {combination.term}
-            </span>
+          {/*
+            Figma 479:4655: 모바일에서도 이름·설명·월 검색 수가 한 줄(제목 줄)이고 칩은 그 아래 줄이다.
+            조합명이 길어 한 줄에 다 안 들어가는 좁은 화면(320·390)에서는 덩어리 단위로 줄을 바꿔 월 검색 수가 잘리지 않게 한다(ROC-274).
+            -mr-1: 390에서 짧은 이름은 내용이 칸보다 0.4px 넓어(테두리 1px 몫) 한 줄이 불필요하게 꺾이므로, 오른쪽 안쪽 여백으로 4px 여유를 준다.
+          */}
+          <div className="-mr-1 flex flex-wrap items-center gap-x-4 gap-y-1 xl:mr-0">
+            <span className="text-body-strong wrap-anywhere text-fg">{combination.term}</span>
             <span className="text-caption whitespace-nowrap text-cap">
               조합(재료끼리) · 검색 수만 봄
             </span>

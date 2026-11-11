@@ -309,6 +309,15 @@ const bizIdeaResultScreen = (result: IdeaAnalysisResult) => (
   </BusinessLayout>
 );
 
+/** 긴 조합명 확인용(ROC-274). 조합 줄에서 이름·설명·월 검색 수가 좁은 화면에서도 모두 보여야 한다. */
+const DEV_LONG_COMBINATION_RESULT: IdeaAnalysisResult = {
+  ...MOCK_IDEA_ANALYSIS_RESULT,
+  trend: MOCK_IDEA_ANALYSIS_RESULT.trend && {
+    ...MOCK_IDEA_ANALYSIS_RESULT.trend,
+    combinations: [{ term: '트러플짜장크림치즈로제불닭마라라면', monthlySearches: '20회 이상' }],
+  },
+};
+
 /** Figma 50:347 예시 값(스낵 · 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개). */
 const DEV_SNACK_STATS = MOCK_PRICE_STATS[101] as PriceStatsOk;
 /** Figma 50:347·50:537 입력 값. */
@@ -1405,6 +1414,14 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_NO_TREND),
   },
   {
+    id: 'biz-idea-result-long-combination',
+    screenId: 'SCR-018',
+    title:
+      '아이디어 사전 분석 결과 · 긴 조합명(좁은 화면에서 이름이 길어도 월 검색 수가 잘리지 않는지 확인용, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizIdeaResultScreen(DEV_LONG_COMBINATION_RESULT),
+  },
+  {
     id: 'biz-create-from-idea',
     screenId: 'SCR-019',
     title: '상품 페이지 작성 · 1차 분석 결과 불러옴(분류·키워드 채움, 상단·안내는 50:347 참고)',
@@ -1694,6 +1711,21 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '진열 요청 완료 · 기본(모바일은 171:3525, 단계 3 완료가 현재)',
     figmaNodes: ['171:3376', '171:3525'],
     render: () => bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'complete' }),
+  },
+  {
+    id: 'biz-complete-long-name',
+    screenId: 'SCR-021',
+    title: '진열 요청 완료 · 긴 상품명(전체 이름을 볼 수 있는지 확인용, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateImageScreen({
+        image: DEV_UPLOADED_IMAGE,
+        initialStep: 'complete',
+        initialValues: {
+          ...BIZ_CREATE_FILLED,
+          name: '버터풍미 오징어채 대용량 가족 나눔 세트 (오징어 90% 부드러운 식감 간편 간식 200g 5봉)',
+        },
+      }),
   },
   {
     id: 'biz-products',

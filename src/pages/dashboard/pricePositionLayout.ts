@@ -48,6 +48,11 @@ export function plotLeft(fraction: number): string {
   return percentOf(RANGE_LEFT + fraction * RANGE_WIDTH, PLOT_WIDTH);
 }
 
+/** 띠 기준 위치 → 그림 너비에 대한 위치(0~1). 좁은 화면에서 글자가 그림 밖으로 나가지 않게 밀어 맞추는 데 쓴다. */
+export function plotFraction(fraction: number): number {
+  return Math.min(1, Math.max(0, (RANGE_LEFT + fraction * RANGE_WIDTH) / PLOT_WIDTH));
+}
+
 export const RANGE_LEFT_PERCENT = percentOf(RANGE_LEFT, PLOT_WIDTH);
 export const RANGE_WIDTH_PERCENT = percentOf(RANGE_WIDTH, PLOT_WIDTH);
 

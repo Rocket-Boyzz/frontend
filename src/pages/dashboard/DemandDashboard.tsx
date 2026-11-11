@@ -161,6 +161,8 @@ interface MetricCardDef {
    * 제약: 표본 문구도 서버 응답 proposed.sample.label(ADR-029 제안)이라 문구가 고정이 아니다. 지금 문구 3종
    * (표본 판정 가능 (100명 이상) · 표본 적음 (100명 미만) · 표본 보류 (30명 미만)) 기준으로 맞췄고,
    * 서버 문구가 길어지면 148을 넘어 카드 밖으로 넘칠 수 있으니 문구가 바뀔 때 다시 확인한다.
+   * 한 줄 고정은 1400px 이상에서만이다(ROC-274). 1280~1400에서는 카드 폭이 155~172로 줄어 137px 문구가 안쪽 여백 16을 넘어 카드 테두리에 닿거나
+   * (Windows 세로 스크롤바가 있으면 2px 넘쳐) 잘리므로, 그 구간에서는 줄바꿈을 허용한다(카드 6장이 함께 한 줄 높아진다).
    */
   isLine1Unwrapped?: boolean;
   /** 레이블에 마우스를 올리면 보이는 보충 설명(title). Figma에 자리가 없는 설명을 레이아웃 변화 없이 덧붙인다. */
@@ -324,7 +326,7 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
             <p
               className={cx(
                 'text-caption text-cap',
-                card.isLine1Unwrapped && 'xl:whitespace-nowrap',
+                card.isLine1Unwrapped && 'min-[1400px]:whitespace-nowrap',
               )}
             >
               <Responsive {...card.line1} />

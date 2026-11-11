@@ -7,6 +7,8 @@ import type { PriceView } from './ideaAnalysisView';
  * SCR-018 카테고리 가격 참고(Figma 474:4515). 서버가 같은 세부 카테고리 기존 상품 가격으로 계산한 100g(ml)당 중앙값과 25~75% 범위다.
  * 참고용이고 최종 테스트 가격은 다음 단계에서 기업이 정한다(FR-007·BR-015, ADR 2026-11-03-price-stats-median-fields).
  * 표본이 부족하거나 값을 받지 못하면 수치를 만들지 않고 직접 정하라고 안내한다(Figma에 없는 상태).
+ * 가격 줄 세 칸의 폭(Figma 474:4517: 238.95·424.8·398.25 + 간격 24×2 = 1110)은 1440 안쪽 폭과 같다. 그보다 좁은 1280(안쪽 950)에서는
+ * 고정 폭이 카드 밖으로 나가 가로 스크롤이 생겼다(ROC-274). 가운데 값 칸은 그대로 두고 범위·타일 칸만 폭 비율대로 줄어든다(1440에서는 줄지 않는다).
  */
 
 const NOTE =
@@ -35,7 +37,7 @@ export function IdeaPriceSection({ view }: { view: PriceView }) {
           </div>
 
           {view.status === 'ok' ? (
-            <div className="flex min-w-0 flex-col gap-1.5 xl:w-106 xl:shrink-0">
+            <div className="flex min-w-0 flex-col gap-1.5 xl:w-106 xl:shrink">
               <p className="text-caption text-cap">참고 범위 (25~75%)</p>
               <span
                 aria-hidden="true"
@@ -59,7 +61,7 @@ export function IdeaPriceSection({ view }: { view: PriceView }) {
             <p className="min-w-0 flex-1 text-body-sm text-sub">{view.message}</p>
           )}
 
-          <div className="flex gap-1.5 xl:w-99.5 xl:shrink-0">
+          <div className="flex min-w-0 gap-1.5 xl:w-99.5 xl:shrink">
             {view.tiles.map((tile) => (
               <StatTile key={tile.label} label={tile.label} value={tile.value} isRoomy />
             ))}

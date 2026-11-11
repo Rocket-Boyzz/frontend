@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type CSSProperties, type ReactNode, useId } from 'react';
 import { formatPrice } from '../../components/shop/formatPrice';
 import testPriceDot from '../../assets/dashboard/test-price-dot-14.svg';
 import { cx } from '../../components/ui/classNames';
@@ -10,6 +10,7 @@ import {
   type LabelAnchor,
   type PricePlace,
   placeOf,
+  plotFraction,
   plotLeft,
   RANGE_LEFT_PERCENT,
   RANGE_WIDTH_PERCENT,
@@ -44,6 +45,14 @@ const PLACE_SPEECH: Record<PricePlace, string> = {
   within: '25~75% 구간 안이에요',
   above: '75% 값보다 높아요',
 };
+
+/**
+ * 테스트 가격 글. 그림 너비 526 기준 위치(Figma 117:2189)는 xl 이상에서 그대로다.
+ * xl 미만은 Figma 프레임이 없고 그림이 258~330으로 좁아져, 글이 그림보다 넓거나(320에서 "· 75% 값 초과"까지 271) 가운데 맞춤이 가장자리를 넘는다(ROC-274).
+ * 그래서 글 폭을 그림 안으로 제한해 줄바꿈을 허용하고(아래 끝 고정이라 두 줄이 되면 위로 자란다), 가운데 맞춤은 점 위치만큼 밀어 가장자리 안에 둔다.
+ */
+const TEST_LABEL_CLASS =
+  'top-2.5 text-body-sm-strong text-fg2 max-xl:top-auto max-xl:bottom-20 max-xl:w-max max-xl:max-w-full max-xl:whitespace-normal';
 
 const PANEL_CLASS =
   'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
@@ -92,7 +101,10 @@ function PricePlot({ price }: { price: PricePosition }) {
   return (
     <>
       <p className="sr-only">테스트 가격은 {PLACE_SPEECH[place]}.</p>
-      <div data-testid="price-plot" className="relative h-27.5 overflow-clip">
+      <div
+        data-testid="price-plot"
+        className="relative h-27.5 overflow-clip max-xl:overflow-y-visible"
+      >
         <div
           data-testid="price-range"
           className="absolute top-10 h-3.5 rounded-full bg-sunk2"
@@ -113,7 +125,8 @@ function PricePlot({ price }: { price: PricePosition }) {
         <PlotLabel
           anchor={anchorOf(testFraction, 0.2)}
           left={plotLeft(testFraction)}
-          className="top-2.5 text-body-sm-strong text-fg2"
+          slide={plotFraction(testFraction)}
+          className={TEST_LABEL_CLASS}
         >
           {testText}
           {PLACE_NOTE[place]}
@@ -147,22 +160,26 @@ interface PlotLabelProps {
   anchor: LabelAnchor;
   /** 가운데 맞춤일 때 글자 가운데의 left */
   left: string;
+  /** 주면 xl 미만에서 가운데 맞춤 대신 글자 폭의 slide(0~1)만큼 왼쪽으로 민다(0 = 왼쪽 끝 맞춤, 1 = 오른쪽 끝 맞춤). */
+  slide?: number;
   className: string;
   children: ReactNode;
 }
 
 /** 그림 안 글자. 가운데 맞춤이 그림 밖으로 나가면 가장자리 쪽 끝에 맞춘다. */
-function PlotLabel({ anchor, left, className, children }: PlotLabelProps) {
+function PlotLabel({ anchor, left, slide, className, children }: PlotLabelProps) {
+  const isSliding = anchor === 'center' && slide !== undefined;
   return (
     <span
       className={cx(
         'absolute whitespace-nowrap',
-        anchor === 'center' && '-translate-x-1/2',
+        anchor === 'center' && (isSliding ? 'xl:-translate-x-1/2' : '-translate-x-1/2'),
+        isSliding && 'max-xl:-translate-x-[calc(var(--label-slide)*100%)]',
         anchor === 'start' && 'left-0',
         anchor === 'end' && 'right-0',
         className,
       )}
-      style={anchor === 'center' ? { left } : undefined}
+      style={anchor === 'center' ? ({ left, '--label-slide': slide } as CSSProperties) : undefined}
     >
       {children}
     </span>
