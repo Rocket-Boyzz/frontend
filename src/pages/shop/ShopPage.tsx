@@ -329,15 +329,21 @@ function CategoryChips({
                 onPointerLeave={handlePointerLeave}
                 onBlur={handleFocusOut}
               >
-                {/* 한 덩어리 글자(Figma "스낵/과자 › 쿠키/비스킷 ▴")로 놓는다. ›와 화살표는 장식이라 스크린리더에서 빼고, 이름은 보이는 글자 "스낵/과자 쿠키/비스킷"이 된다. */}
+                {/* "스낵/과자 › 쿠키/비스킷 ▴" 모양. ›와 화살표는 Icon(장식)이라 스크린리더에서 빠지고, 이름은 보이는 글자 "스낵/과자 쿠키/비스킷"이 된다. 글자 사이 공백은 실제 공백 글자라 이름에서도 띄어 읽힌다. */}
                 <span>
                   {category.name}
                   {selectedSubcategory && (
                     <>
-                      <span aria-hidden="true"> › </span> {selectedSubcategory.name}
+                      {' '}
+                      <Icon name="next" size={16} className="align-middle" />{' '}
+                      {selectedSubcategory.name}
                     </>
                   )}{' '}
-                  <span aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+                  <Icon
+                    name="chevDown"
+                    size={16}
+                    className={cx('align-middle', isOpen && 'rotate-180')}
+                  />
                 </span>
               </TabChip>
             ) : (

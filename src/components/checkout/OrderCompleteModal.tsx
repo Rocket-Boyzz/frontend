@@ -86,9 +86,9 @@ function OrderCompleteDialog({
           <div className="flex flex-col items-center gap-1 text-center break-keep xl:gap-1.5 xl:pt-2">
             <span
               aria-hidden="true"
-              className="hidden size-12 items-center justify-center rounded-full bg-ok-tint text-h2 text-ok xl:flex"
+              className="hidden size-12 items-center justify-center rounded-full bg-ok-tint text-ok xl:flex"
             >
-              ✓
+              <Icon name="check" />
             </span>
             <h2 id={titleId} className="text-h2 text-fg">
               가상 주문이 완료됐어요

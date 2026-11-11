@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useId } from 'react';
-import { Button, Notice, SelectField } from '../../components/ui';
+import { Button, Icon, Notice, SelectField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { trendRateAxis } from '../dashboard/chartScale';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
@@ -699,9 +699,7 @@ function EvidenceAside({
                 key={`${index}-${item.metric}`}
                 className="flex min-h-10 items-center gap-2 border-b border-dashed border-line py-2 last:border-b-0"
               >
-                <span aria-hidden="true" className="text-body-sm-strong text-ok">
-                  ✓
-                </span>
+                <Icon name="check" size={14} className="text-ok" />
                 <span className="min-w-0 flex-1 text-body break-keep text-fg">{label}</span>
                 <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">{value}</span>
               </li>

@@ -41,7 +41,7 @@ describe('Toast', () => {
   it('체크 표시는 읽지 않는다', () => {
     render(<Toast open message="저장했어요" onClose={vi.fn()} />);
 
-    expect(screen.getByText('✓')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('[data-icon="check"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('기본 표시 시간이 지나면 onClose를 부른다', () => {

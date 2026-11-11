@@ -5,7 +5,15 @@ import type {
   CompanyWorldCupCandidateKind,
 } from '../../api/companyWorldCups';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
-import { Button, Notice, Skeleton, SkeletonGroup, TabChip, TextField } from '../../components/ui';
+import {
+  Button,
+  Icon,
+  Notice,
+  Skeleton,
+  SkeletonGroup,
+  TabChip,
+  TextField,
+} from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import {
   findWorldCupFormIssue,
@@ -80,9 +88,9 @@ function CandidateChip({
 }) {
   return (
     <TabChip selected={isSelected} disabled={isDisabled} onClick={() => onToggle(candidate.id)}>
-      {/* 한 요소에 묶어 ✓와 이름 사이 공백 한 칸을 Figma처럼 둔다. 고른 상태는 aria-pressed가 알리므로 ✓는 읽지 않는다. */}
-      <span>
-        {isSelected && <span aria-hidden="true">✓ </span>}
+      {/* 고른 상태는 aria-pressed가 알리므로 체크 아이콘은 읽지 않는다(Icon은 장식). */}
+      <span className="inline-flex items-center gap-1">
+        {isSelected && <Icon name="check" size={14} />}
         {candidate.name}
       </span>
     </TabChip>

@@ -101,9 +101,13 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
                   <Link
                     to={shopCategoryPath(activeMiddle.category.id)}
                     onClick={onClose}
-                    className={cx('rounded-xs text-body-sm-strong text-primary', FOCUS_RING)}
+                    className={cx(
+                      'inline-flex items-center rounded-xs text-body-sm-strong text-primary',
+                      FOCUS_RING,
+                    )}
                   >
-                    전체 ›
+                    전체
+                    <Icon name="next" size={16} />
                   </Link>
                 </div>
                 {subs.length > 0 && (
@@ -119,9 +123,7 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
                           )}
                         >
                           {category.name}
-                          <span aria-hidden="true" className="text-cap">
-                            ›
-                          </span>
+                          <Icon name="next" size={16} className="text-cap" />
                         </Link>
                       </li>
                     ))}

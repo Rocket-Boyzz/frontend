@@ -78,7 +78,7 @@ describe('AuthShell 오른쪽 위 링크', () => {
   it('기본은 처음으로(/) 가는 링크다', () => {
     renderShell();
 
-    expect(screen.getByRole('link', { name: '← 처음으로' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
   });
 
   it('ROC-28 — 이동 대신 동작(onClick)을 넘기면 같은 모양의 버튼으로 그린다', () => {
@@ -94,7 +94,7 @@ describe('AuthShell 오른쪽 위 링크', () => {
       </AuthShell>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '← 계정 다시 고르기' }));
+    fireEvent.click(screen.getByRole('button', { name: '계정 다시 고르기' }));
 
     expect(handleClick).toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: /처음으로/ })).not.toBeInTheDocument();

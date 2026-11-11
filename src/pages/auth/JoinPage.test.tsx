@@ -241,21 +241,18 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
     it('ROC-28 — 기본은 지금처럼 처음으로(/) 간다', () => {
       renderInRouter(<JoinPage />);
 
-      expect(screen.getByRole('link', { name: '← 처음으로' })).toHaveAttribute('href', '/');
-      expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
+      // 데스크톱 오른쪽 위 링크와 모바일 ←(aria-label)이 같은 이름으로 두 개다. 앞 화살표는 Icon(장식)이라 이름에 들어가지 않는다.
+      const links = screen.getAllByRole('link', { name: '처음으로' });
+      expect(links).toHaveLength(2);
+      for (const link of links) expect(link).toHaveAttribute('href', '/');
     });
 
     it('ROC-28 — back으로 데스크톱 링크와 모바일 ←의 이동 대상을 함께 바꾼다', () => {
       renderInRouter(<JoinPage back={{ label: '계정 다시 고르기', to: '/login' }} />);
 
-      expect(screen.getByRole('link', { name: '← 계정 다시 고르기' })).toHaveAttribute(
-        'href',
-        '/login',
-      );
-      expect(screen.getByRole('link', { name: '계정 다시 고르기' })).toHaveAttribute(
-        'href',
-        '/login',
-      );
+      const links = screen.getAllByRole('link', { name: '계정 다시 고르기' });
+      expect(links).toHaveLength(2);
+      for (const link of links) expect(link).toHaveAttribute('href', '/login');
       expect(screen.queryByRole('link', { name: /처음으로/ })).not.toBeInTheDocument();
     });
 
@@ -263,8 +260,9 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
       const handleBack = vi.fn();
       renderInRouter(<JoinPage back={{ label: '로그아웃하고 처음으로', onClick: handleBack }} />);
 
-      fireEvent.click(screen.getByRole('button', { name: '← 로그아웃하고 처음으로' }));
-      fireEvent.click(screen.getByRole('button', { name: '로그아웃하고 처음으로' }));
+      const buttons = screen.getAllByRole('button', { name: '로그아웃하고 처음으로' });
+      expect(buttons).toHaveLength(2);
+      for (const button of buttons) fireEvent.click(button);
 
       expect(handleBack).toHaveBeenCalledTimes(2);
     });
@@ -274,10 +272,9 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
         <JoinPage step="welcome" back={{ label: '계정 다시 고르기', to: '/login' }} />,
       );
 
-      expect(screen.getByRole('link', { name: '← 계정 다시 고르기' })).toHaveAttribute(
-        'href',
-        '/login',
-      );
+      for (const link of screen.getAllByRole('link', { name: '계정 다시 고르기' })) {
+        expect(link).toHaveAttribute('href', '/login');
+      }
     });
   });
 

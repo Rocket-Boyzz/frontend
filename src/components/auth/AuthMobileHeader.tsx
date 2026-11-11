@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Logo } from '../ui';
+import { Icon, Logo } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
 
 export type AuthMobileTone = 'consumer' | 'pro';
@@ -63,8 +63,8 @@ const TONE_STYLE: Record<AuthMobileTone, ToneStyle> = {
  */
 export function AuthBackControl({ back, className }: { back: AuthBackAction; className: string }) {
   // Figma는 18px 글자 화살표(←)다. 누르기 쉽도록 보이는 크기는 그대로 두고 눌리는 영역만 넓힌다(-m-2 p-2).
-  const controlClass = cx('-m-2 rounded-sm p-2 text-h3', FOCUS_RING, className);
-  const arrow = <span aria-hidden="true">←</span>;
+  const controlClass = cx('-m-2 inline-flex rounded-sm p-2', FOCUS_RING, className);
+  const arrow = <Icon name="back" size={16} />;
 
   if ('to' in back) {
     return (

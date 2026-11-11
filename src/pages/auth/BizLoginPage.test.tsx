@@ -18,7 +18,7 @@ describe('BizLoginPage(SCR-014)', () => {
     expect(screen.getByRole('heading', { level: 1, name: '기업 로그인' })).toBeInTheDocument();
     expect(screen.getByLabelText('비밀번호')).toHaveAttribute('type', 'password');
     // 데스크톱 안내 상자와 모바일 글자 링크가 모두 /biz/signup 으로 간다.
-    for (const link of screen.getAllByRole('link', { name: '기업 회원가입 ›' })) {
+    for (const link of screen.getAllByRole('link', { name: '기업 회원가입' })) {
       expect(link).toHaveAttribute('href', '/biz/signup');
     }
     for (const link of screen.getAllByRole('link', { name: /처음으로/ })) {

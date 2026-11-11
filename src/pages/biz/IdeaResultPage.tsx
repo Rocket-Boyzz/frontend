@@ -145,8 +145,9 @@ export function IdeaResultPage({
         </p>
         <div className="flex flex-col items-start gap-2 xl:flex-row">
           <Button onClick={onEditInput}>
-            <span>
-              <span aria-hidden="true">← </span>입력 수정
+            <span className="inline-flex items-center gap-1">
+              <Icon name="back" size={16} />
+              입력 수정
             </span>
           </Button>
           <Button variant="point" onClick={onContinue}>

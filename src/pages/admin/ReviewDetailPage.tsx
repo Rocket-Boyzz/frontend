@@ -451,9 +451,13 @@ export function ReviewDetailPage({
   const backLink = (
     <Link
       to={ROUTES.adminHome.path}
-      className={cx('self-start rounded-xs text-body-sm-strong text-fg2 hover:text-fg', FOCUS_RING)}
+      className={cx(
+        'inline-flex items-center gap-1 self-start rounded-xs text-body-sm-strong text-fg2 hover:text-fg',
+        FOCUS_RING,
+      )}
     >
-      <span aria-hidden="true">← </span>진열 요청 목록
+      <Icon name="back" size={16} />
+      진열 요청 목록
     </Link>
   );
 

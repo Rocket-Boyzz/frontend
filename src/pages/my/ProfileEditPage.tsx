@@ -17,7 +17,7 @@ import {
   profileSummaryLabel,
 } from '../../components/consumer/consumerProfile';
 import { LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
-import { Button, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
+import { Button, Icon, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 
@@ -249,11 +249,12 @@ export function ProfileEditPage({
         <Link
           to={ROUTES.myPage.path}
           className={cx(
-            'self-start rounded-xs text-body-sm text-fg2 hover:text-fg lg:hidden',
+            'inline-flex items-center gap-1 self-start rounded-xs text-body-sm text-fg2 hover:text-fg lg:hidden',
             FOCUS_RING,
           )}
         >
-          ← 마이페이지
+          <Icon name="back" size={16} />
+          마이페이지
         </Link>
         <div className="flex flex-col gap-2 max-lg:contents">
           {/* 제목이 데스크톱(199:2162)과 모바일(199:2254)에서 다르다. 보이는 쪽만 읽힌다. */}

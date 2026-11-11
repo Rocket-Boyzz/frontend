@@ -119,14 +119,14 @@ function Breadcrumb({
         </li>
         {categoryName && (
           <>
-            <li aria-hidden="true" className="text-cap">
-              ›
+            <li aria-hidden="true" className="flex text-cap">
+              <Icon name="next" size={16} />
             </li>
             <li className="text-sub">{categoryName}</li>
           </>
         )}
-        <li aria-hidden="true" className="text-cap">
-          ›
+        <li aria-hidden="true" className="flex text-cap">
+          <Icon name="next" size={16} />
         </li>
         <li aria-current="page" className="text-body-sm-strong text-fg">
           {productName}
@@ -294,9 +294,13 @@ function ProductBody({
           <Breadcrumb listPath={listPath} categoryName={categoryName} productName={product.name} />
           <Link
             to={listPath}
-            className={cx('shrink-0 text-body-sm-strong text-fg2', TEXT_LINK_CLASS)}
+            className={cx(
+              'inline-flex shrink-0 items-center gap-1.5 text-body-sm-strong text-fg2',
+              TEXT_LINK_CLASS,
+            )}
           >
-            ← 이전 목록으로
+            <Icon name="back" size={16} />
+            이전 목록으로
           </Link>
         </div>
 

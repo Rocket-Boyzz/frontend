@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import { Icon } from '../ui/Icon';
 import type { AuthBackAction } from './AuthMobileHeader';
 
 /**
@@ -13,12 +14,17 @@ export type AuthTopLink = AuthBackAction;
 const HOME_TOP_LINK: AuthTopLink = { label: '처음으로', to: ROUTES.landing.path };
 
 const TOP_LINK_CLASS = cx(
-  'absolute top-8 right-12 hidden rounded-xs text-body-sm-strong text-sub hover:text-fg lg:block',
+  'absolute top-8 right-12 hidden items-center gap-1 rounded-xs text-body-sm-strong text-sub hover:text-fg lg:inline-flex',
   FOCUS_RING,
 );
 
 function TopLink({ action }: { action: AuthTopLink }) {
-  const text = `← ${action.label}`;
+  const text = (
+    <>
+      <Icon name="back" size={16} />
+      {action.label}
+    </>
+  );
   if ('to' in action) {
     return (
       <Link to={action.to} className={TOP_LINK_CLASS}>

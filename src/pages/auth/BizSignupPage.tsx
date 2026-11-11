@@ -10,7 +10,7 @@ import {
   type AuthTip,
   AuthTipList,
 } from '../../components/auth';
-import { Button, buttonClassName, Notice, TextField } from '../../components/ui';
+import { Button, buttonClassName, Icon, Notice, TextField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { type FieldErrors, readFormValues } from './formValues';
@@ -184,7 +184,7 @@ function CompanyStep({
         className="max-lg:hidden"
         title="이미 가입했나요?"
         description="가입할 때 만든 아이디로 로그인해요"
-        linkLabel="기업 로그인 ›"
+        linkLabel="기업 로그인"
         to={ROUTES.bizLogin.path}
       />
       <p className="hidden text-caption text-cap lg:block">{MASKED_NUMBER_NOTE}</p>
@@ -225,7 +225,7 @@ function AccountStep({
       <FormHead title="로그인 계정을 만들어 주세요" />
       {verifiedCompany && (
         <p className="flex items-center gap-2 rounded-tile bg-ok-tint px-3.5 py-3 text-body-sm-strong text-ok">
-          <span aria-hidden="true">✓</span>
+          <Icon name="check" size={16} />
           <span className="min-w-0 flex-1">
             {verifiedCompany.name} · {verifiedCompany.maskedBizRegNo} 번호 확인 완료
           </span>
@@ -306,9 +306,9 @@ function CompleteStep() {
       <div className="flex flex-col items-center gap-2 max-lg:contents">
         <span
           aria-hidden="true"
-          className="flex size-16 items-center justify-center rounded-full bg-ok-tint text-display-title text-ok max-lg:hidden"
+          className="flex size-16 items-center justify-center rounded-full bg-ok-tint text-ok max-lg:hidden"
         >
-          ✓
+          <Icon name="check" className="size-7" />
         </span>
         <h1 className="text-display-title text-fg max-lg:sr-only">가입이 끝났어요</h1>
         <p className="hidden text-body text-sub lg:block">

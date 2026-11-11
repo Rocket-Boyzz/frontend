@@ -224,8 +224,9 @@ export function ProductFinalReview({
 
         <div className="flex gap-2">
           <Button className="min-w-0 flex-1" onClick={onEdit} aria-disabled={isSubmitting}>
-            <span>
-              <span aria-hidden="true">← </span>수정
+            <span className="inline-flex items-center gap-1">
+              <Icon name="back" size={16} />
+              수정
             </span>
           </Button>
           {/* 검사 미통과·동의 전에는 Figma Disabled 모양(51:1061·51:1169). 포커스는 남는다(aria-disabled). */}

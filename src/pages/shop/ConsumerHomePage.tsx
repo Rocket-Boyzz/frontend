@@ -277,11 +277,12 @@ function ProductSection({ categoryId, title, subtitle, products }: HomeSection) 
           to={shopCategoryPath(categoryId)}
           aria-label={`${title} 전체보기`}
           className={cx(
-            'shrink-0 rounded-xs text-body-sm-strong whitespace-nowrap text-fg2 hover:text-fg',
+            'inline-flex shrink-0 items-center rounded-xs text-body-sm-strong whitespace-nowrap text-fg2 hover:text-fg',
             FOCUS_RING,
           )}
         >
-          전체보기 ›
+          전체보기
+          <Icon name="next" size={16} />
         </Link>
       </div>
       <ul className={PRODUCT_GRID_CLASS}>

@@ -18,7 +18,7 @@ describe('ConsumerLoginPage', () => {
       ]);
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
       expect(screen.queryByRole('link', { name: /회원가입/ })).not.toBeInTheDocument();
-      for (const link of screen.getAllByRole('link', { name: '기업 로그인 ›' })) {
+      for (const link of screen.getAllByRole('link', { name: '기업 로그인' })) {
         expect(link).toHaveAttribute('href', '/biz/login');
       }
     });

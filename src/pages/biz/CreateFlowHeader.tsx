@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { StepList, TabChip } from '../../components/ui';
+import { Icon, StepList, TabChip } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import type { CreateRoute } from './createFlow';
@@ -115,12 +115,13 @@ export function CreateFlowHeader({
       <Link
         to={ROUTES.bizAdmin.path}
         className={cx(
-          'self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm',
+          'inline-flex items-center gap-1 self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm',
           !mobile.backLink && 'max-xl:hidden',
           FOCUS_RING,
         )}
       >
-        <span aria-hidden="true">← </span>기업 관리자 페이지
+        <Icon name="back" size={16} />
+        기업 관리자 페이지
       </Link>
       {/* 제목을 숨길 때는 묶음을 contents로 풀어 빈 묶음이 main 간격을 차지하지 않게 한다(h1은 sr-only라 자리를 차지하지 않는다). */}
       <div className={cx('flex flex-col gap-1.5', !mobile.title && 'max-xl:contents')}>
