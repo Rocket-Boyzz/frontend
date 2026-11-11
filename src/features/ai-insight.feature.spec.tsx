@@ -1,4 +1,4 @@
-import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
+import { describeFeature, loadFeature, type StepTest } from '@amiceli/vitest-cucumber';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, type MockInstance } from 'vitest';
 import {
@@ -25,6 +25,8 @@ import { errorBody, type MockApiCall, type MockApiReply } from '../test/mockApi'
 import { renderInRouter } from '../test/renderInRouter';
 import { renderWithRoute, TEST_AUTH_STATES } from '../test/renderWithRoute';
 import { shortenPollInterval } from '../test/shortenPollInterval';
+
+type StepDefiner = StepTest['Given'];
 
 const feature = await loadFeature('./ai-insight.feature');
 
@@ -236,6 +238,30 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     fireEvent.click(await screen.findByRole('button', { name: '리포트 만들기' }));
   }
 
+  /** `기업 {word}가 상품 {word}의 AI 인사이트 탭에서 리포트 만들기를 누르면`. */
+  function defineCreateReportWhen(step: StepDefiner) {
+    step('기업 {word}가 상품 {word}의 AI 인사이트 탭에서 리포트 만들기를 누르면', async () => {
+      await openInsightsAndCreate();
+    });
+  }
+
+  /** `{string}가 보이고`. 글자가 문장 일부로 들어 있어도 되는지는 호출하는 쪽이 정한다(기본은 일부 일치). */
+  function defineTextShownStep(step: StepDefiner, { exact = false } = {}) {
+    step('{string}가 보이고', async (_, text: string) => {
+      expect(await screen.findByText(text, { exact })).toBeInTheDocument();
+    });
+  }
+
+  /** `{string} 링크가 보인다`. 실패·중단 안내의 링크는 모두 보던 대시보드로 간다. */
+  function defineDashboardLinkShownThen(step: StepDefiner) {
+    step('{string} 링크가 보인다', (_, name: string) => {
+      expect(screen.getByRole('link', { name })).toHaveAttribute(
+        'href',
+        '/biz/admin?tab=dashboard',
+      );
+    });
+  }
+
   /** 완료한 결과를 가진 리포트 화면. 지표는 Background의 집계 결과를 덮어 쓴 상품 A 값이다. */
   function renderReport(metrics: ProductMetrics) {
     const state: InsightPanelState = {
@@ -301,12 +327,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
           serveInsight({ jobs: [{ status: variables['상태'], traceId }] });
         },
       );
-      When('기업 {word}가 상품 {word}의 AI 인사이트 탭에서 리포트 만들기를 누르면', async () => {
-        await openInsightsAndCreate();
-      });
-      Then('{string}가 보이고', async (_, text: string) => {
-        expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
-      });
+      defineCreateReportWhen(When);
+      defineTextShownStep(Then);
       And('{string}이 보이고', async (_, text: string) => {
         expect(await screen.findByText(text)).toBeInTheDocument();
       });
@@ -329,15 +351,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
           });
         },
       );
-      When('기업 {word}가 상품 {word}의 AI 인사이트 탭에서 리포트 만들기를 누르면', async () => {
-        await openInsightsAndCreate();
-      });
-      Then('{string}가 보이고', async (_, text: string) => {
-        expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
-      });
-      And('{string}가 보이고', async (_, text: string) => {
-        expect(await screen.findByText(text)).toBeInTheDocument();
-      });
+      defineCreateReportWhen(When);
+      defineTextShownStep(Then);
+      defineTextShownStep(And, { exact: true });
       And('{string}는 보이지 않는다', (_, text: string) => {
         expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
       });
@@ -476,9 +492,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       When('기업 {word}가 상품 {word}의 AI 인사이트 탭을 열면', () => {
         renderWithRoute(`/biz/admin?tab=insights&product=${productId}`, TEST_AUTH_STATES.company);
       });
-      Then('{string}가 보이고', async (_, text: string) => {
-        expect(await screen.findByText(text)).toBeInTheDocument();
-      });
+      defineTextShownStep(Then, { exact: true });
       And('리포트 만들기 버튼은 보이지 않는다', () => {
         expect(screen.queryByRole('button', { name: '리포트 만들기' })).not.toBeInTheDocument();
       });
@@ -491,18 +505,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       Given('상품 {word}의 AI 인사이트 작업이 실패하고', () => {
         serveInsight({ jobs: [FAILED_JOB] });
       });
-      When('기업 {word}가 상품 {word}의 AI 인사이트 탭에서 리포트 만들기를 누르면', async () => {
-        await openInsightsAndCreate();
-      });
-      Then('{string}가 보이고', async (_, text: string) => {
-        expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
-      });
-      And('{string} 링크가 보인다', (_, name: string) => {
-        expect(screen.getByRole('link', { name })).toHaveAttribute(
-          'href',
-          '/biz/admin?tab=dashboard',
-        );
-      });
+      defineCreateReportWhen(When);
+      defineTextShownStep(Then);
+      defineDashboardLinkShownThen(And);
     },
   );
 
@@ -575,18 +580,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
           submit: rejectedReply(503, MOCK_BUDGET_EXCEEDED.code, MOCK_BUDGET_EXCEEDED.message),
         });
       });
-      When('기업 {word}가 상품 {word}의 AI 인사이트 탭에서 리포트 만들기를 누르면', async () => {
-        await openInsightsAndCreate();
-      });
-      Then('{string}가 보이고', async (_, text: string) => {
-        expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
-      });
+      defineCreateReportWhen(When);
+      defineTextShownStep(Then);
       And('다시 시도 버튼은 보이지 않는다', () => {
         expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
       });
-      And('{string} 링크가 보인다', (_, name: string) => {
-        expect(screen.getByRole('link', { name })).toBeInTheDocument();
-      });
+      defineDashboardLinkShownThen(And);
     },
   );
   Scenario(

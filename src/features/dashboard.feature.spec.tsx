@@ -262,6 +262,12 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
   };
   /** `기업 K가 상품 A의 대시보드 화면을 열면`·`…를 보고 있고`·`…를 조회하면`이 함께 쓴다. */
   const openDashboardStep = () => openDashboard();
+  /** `조회한 사람 (표본 수) 카드에 N명이 보이고`. 지표가 도착하는 대로 그려지므로 기다리며 확인한다. */
+  const thenViewersCardShows = async (_: unknown, viewers: number) => {
+    await waitFor(() =>
+      expect(card('조회한 사람 (표본 수)').getByText(`${viewers}명`)).toBeInTheDocument(),
+    );
+  };
 
   Background(({ Given }) => {
     Given('기업 {word}의 상품 {word}가 {any}부터 진열 중이다', givenListedFrom);
@@ -287,11 +293,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
         await selectOption('상품', lookup(PRODUCTS, name).name);
       });
 
-      Then('조회한 사람 \\(표본 수\\) 카드에 {int}명이 보이고', async (_, viewers: number) => {
-        await waitFor(() =>
-          expect(card('조회한 사람 (표본 수)').getByText(`${viewers}명`)).toBeInTheDocument(),
-        );
-      });
+      Then('조회한 사람 \\(표본 수\\) 카드에 {int}명이 보이고', thenViewersCardShows);
 
       And('수집 기준 줄에 {string}이 보인다', (_, text: string) => {
         expect(screen.getByText(text)).toBeInTheDocument();
@@ -499,9 +501,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
 
       When('기업 {word}가 상품 {word}의 대시보드 화면을 열면', openDashboardStep);
 
-      Then('조회한 사람 \\(표본 수\\) 카드에 {int}명이 보이고', (_, viewers: number) => {
-        expect(card('조회한 사람 (표본 수)').getByText(`${viewers}명`)).toBeInTheDocument();
-      });
+      Then('조회한 사람 \\(표본 수\\) 카드에 {int}명이 보이고', thenViewersCardShows);
 
       And('기간 선택에 {any}이 보이고', (_, period: string) => {
         expect(screen.getByRole('combobox', { name: '기간' })).toHaveDisplayValue(period);
