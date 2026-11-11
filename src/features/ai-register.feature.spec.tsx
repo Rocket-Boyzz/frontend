@@ -1,18 +1,57 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { cleanup, screen, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { type ReactElement, useState } from 'react';
+import { MemoryRouter } from 'react-router';
+import { expect, type MockInstance, vi } from 'vitest';
+import { AI_JOB_POLL_INTERVAL_MS } from '../api/aiJobs';
+import { CATEGORIES_QUERY_KEY } from '../api/categories';
 import { MOCK_IDEA_ANALYSIS_RESULT } from '../pages/biz/ideaAnalysisMocks';
-import type { IdeaAnalysisResult } from '../pages/biz/ideaAnalysisTypes';
+import type {
+  ElementTrendCard,
+  IdeaAnalysisJob,
+  IdeaAnalysisResult,
+  TrendShare,
+} from '../pages/biz/ideaAnalysisTypes';
+import { IdeaInputPage } from '../pages/biz/IdeaInputPage';
 import { IdeaResultPage } from '../pages/biz/IdeaResultPage';
+import { MOCK_CATEGORIES } from '../pages/biz/productCreateMocks';
+import { ProductCreateContainer } from '../pages/biz/ProductCreateContainer';
+import type { IdeaAnalysisApi } from '../pages/biz/useIdeaAnalysis';
+import { errorBody, mockApi } from '../test/mockApi';
 import { renderInRouter } from '../test/renderInRouter';
+import { createTestQueryClient } from '../test/renderWithRoute';
 
 const feature = await loadFeature('./ai-register.feature');
 
 const NAVER_SECTION = '네이버 쇼핑인사이트 조회 결과';
+/** 네이버 쇼핑인사이트 조회 결과 영역의 안내(IdeaNaverSection DESCRIPTION)에서 판매량·구매자 비율이 아니라고 밝히는 부분. */
+const NOT_SALES_NOTICE = '실제 클릭 수·구매자 비율·판매량이 아니며';
+
+/** `.feature`의 소개 칸 상태 → 칸에 들어 있는 값 */
+const ONE_LINER_STATES: Record<string, string> = { '빈 칸': '', 공백뿐: '   ' };
 
 /** 시나리오가 따옴표째 넘기는 값("트러플")에서 따옴표를 벗긴다. */
 function unquote(value: string): string {
   return value.replace(/^"|"$/g, '');
+}
+
+/** 1차 분석 결과에서 그 요소 카드를 바꾼다(요소 카드만. 이 상품과 함께 카드는 그대로 둔다). */
+function updateElementCard(
+  result: IdeaAnalysisResult,
+  keyword: string,
+  update: (card: ElementTrendCard) => ElementTrendCard,
+): IdeaAnalysisResult {
+  if (!result.trend) throw new Error('목에 trend가 없습니다.');
+  return {
+    ...result,
+    trend: {
+      ...result.trend,
+      cards: result.trend.cards.map((card) =>
+        card.groupScope === 'elements' && card.term === keyword ? update(card) : card,
+      ),
+    },
+  };
 }
 
 /** 1차 분석 결과에서 그 요소 카드의 한 주 지수를 비운다(값이 없는 주는 null이다). */
@@ -21,104 +60,578 @@ function withEmptyWeek(
   keyword: string,
   week: string,
 ): IdeaAnalysisResult {
+  return updateElementCard(result, keyword, (card) => ({
+    ...card,
+    weekly: card.weekly.map((point) => (point.period === week ? { ...point, ratio: null } : point)),
+  }));
+}
+
+/**
+ * 값이 없거나 조회에 실패한 요소 카드. 서버처럼 수치(facts)는 null이고 문장은 고정 문장이다.
+ * 조회에 실패하면 주별 값 자체가 없고, 값이 없으면 주는 있되 값이 모두 null이다.
+ */
+function withCardStatus(
+  result: IdeaAnalysisResult,
+  keyword: string,
+  status: 'failed' | 'no_data',
+): IdeaAnalysisResult {
+  return updateElementCard(result, keyword, (card) => ({
+    ...card,
+    status,
+    facts: null,
+    weekly: status === 'failed' ? [] : card.weekly.map((point) => ({ ...point, ratio: null })),
+    trend:
+      status === 'failed'
+        ? '트렌드 조회 불가: 다시 시도해 주세요.'
+        : '조회 기간에 클릭 값이 없습니다.',
+  }));
+}
+
+/** 요소 카드의 성별·연령 비중을 바꾼다. */
+function withShares(
+  result: IdeaAnalysisResult,
+  keyword: string,
+  shares: { genderShare?: TrendShare; ageShare?: TrendShare },
+): IdeaAnalysisResult {
+  return updateElementCard(result, keyword, (card) => {
+    if (!card.facts) throw new Error(`값이 있는 카드가 아닙니다: ${keyword}`);
+    return { ...card, facts: { ...card.facts, ...shares } };
+  });
+}
+
+/** 목 결과의 요소(트러플·짜장·상품 낱말) 이름을 시나리오의 키워드로 바꾼다. 첫째·둘째는 같고 상품 낱말만 이름이 다르다. */
+function withElementTerms(
+  result: IdeaAnalysisResult,
+  terms: readonly string[],
+): IdeaAnalysisResult {
+  const renamed = new Map(result.elements.map((element, index) => [element.term, terms[index]]));
+  const rename = (term: string) => renamed.get(term) ?? term;
   if (!result.trend) throw new Error('목에 trend가 없습니다.');
   return {
     ...result,
+    elements: result.elements.map((element) => ({ ...element, term: rename(element.term) })),
+    keywords: result.keywords.map(rename),
     trend: {
       ...result.trend,
       cards: result.trend.cards.map((card) =>
-        card.term === keyword && card.groupScope === 'elements'
-          ? {
-              ...card,
-              weekly: card.weekly.map((point) =>
-                point.period === week ? { ...point, ratio: null } : point,
-              ),
-            }
+        card.groupScope === 'elements'
+          ? { ...card, term: rename(card.term), queriedTerm: rename(card.queriedTerm) }
           : card,
       ),
     },
   };
 }
 
-// 시나리오가 모두 @todo면 describeFeature가 빈 묶음을 만들어 Vitest가 실패한다.
-// @todo가 빠진 시나리오가 하나라도 생기면 describeFeature를 실행하고, 이 파일에 구현하지 않았으면 red가 된다.
-if (feature.scenarii.every((scenario) => scenario.tags.has('todo'))) {
-  test.todo(`${feature.name}: 모든 시나리오가 @todo`);
-} else {
-  describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
-    let result: IdeaAnalysisResult = MOCK_IDEA_ANALYSIS_RESULT;
+/** 키워드가 이 이름들뿐인 결과. 키워드는 요소(카드) 이름과 같은 값이다. */
+function withOnlyKeywords(result: IdeaAnalysisResult, keywords: readonly string[]) {
+  if (!result.trend) throw new Error('목에 trend가 없습니다.');
+  const isKept = (term: string) => keywords.includes(term);
+  return {
+    ...result,
+    keywords: [...keywords],
+    elements: result.elements.filter((element) => isKept(element.term)),
+    trend: {
+      ...result.trend,
+      cards: result.trend.cards.filter(
+        (card) => card.groupScope === 'elements' && isKept(card.term),
+      ),
+    },
+  };
+}
 
-    AfterEachScenario(() => {
-      cleanup();
-      result = MOCK_IDEA_ANALYSIS_RESULT;
+/** "10대 5%, 20대 15%, …, 60대 이상 10%" → { '10대': 5, … } */
+function parseShares(text: string): TrendShare {
+  return Object.fromEntries(
+    text.split(', ').map((entry) => {
+      const match = /^(.+) (\d+)%$/.exec(entry);
+      if (!match) throw new Error(`비중을 읽을 수 없습니다: ${entry}`);
+      return [match[1], Number(match[2])];
+    }),
+  );
+}
+
+/** 한 줄 소개 입력 화면. 입력값은 화면이 아니라 부모가 들고 있어 시나리오처럼 칸을 채울 수 있다. */
+function ControlledInputPage({
+  initialOneLiner,
+  onStart,
+}: {
+  initialOneLiner: string;
+  onStart: (oneLiner: string) => void;
+}) {
+  const [oneLiner, setOneLiner] = useState(initialOneLiner);
+  return (
+    <IdeaInputPage
+      analysis={{ status: 'idle' }}
+      oneLiner={oneLiner}
+      onOneLinerChange={setOneLiner}
+      onStart={onStart}
+      onSaveDraft={vi.fn()}
+    />
+  );
+}
+
+/** 한 줄 소개를 그대로 결과에 싣는 1차 분석 API(받은 소개가 결과 제목이 되는지 보려고 요청을 따라간다). */
+function echoingAnalysisApi(): IdeaAnalysisApi {
+  let submitted = '';
+  return {
+    submit: async (oneLiner) => {
+      submitted = oneLiner;
+      return {
+        jobId: 'job-1',
+        type: 'idea_analysis',
+        status: 'CREATED',
+        statusUrl: '/api/v1/ai-jobs/job-1',
+      };
+    },
+    getJob: async (): Promise<IdeaAnalysisJob> => ({
+      jobId: 'job-1',
+      type: 'idea_analysis',
+      status: 'COMPLETED',
+      result: { ...MOCK_IDEA_ANALYSIS_RESULT, oneLiner: submitted },
+    }),
+  };
+}
+
+function renderCreateFlow(ui: ReactElement) {
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(CATEGORIES_QUERY_KEY, MOCK_CATEGORIES);
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
+  let result: IdeaAnalysisResult = MOCK_IDEA_ANALYSIS_RESULT;
+  let keyword = '';
+  let ageShareInput: TrendShare = {};
+  let onStart = vi.fn();
+  let server: ReturnType<typeof mockApi> | undefined;
+  let timerSpy: MockInstance<typeof setTimeout> | undefined;
+  let scrollSpy: MockInstance<typeof window.scrollTo> | undefined;
+
+  AfterEachScenario(() => {
+    cleanup();
+    result = MOCK_IDEA_ANALYSIS_RESULT;
+    keyword = '';
+    ageShareInput = {};
+    onStart = vi.fn();
+    server?.restore();
+    server = undefined;
+    timerSpy?.mockRestore();
+    timerSpy = undefined;
+    scrollSpy?.mockRestore();
+    scrollSpy = undefined;
+    // 1차 분석 결과·입력은 브라우저(localStorage)에만 둔다. 시나리오가 끝나면 비운다.
+    window.localStorage.clear();
+  });
+
+  function openResultScreen() {
+    renderInRouter(<IdeaResultPage result={result} onEditInput={vi.fn()} onContinue={vi.fn()} />);
+  }
+
+  function cardOf(name: string) {
+    const section = screen.getByRole('region', { name: NAVER_SECTION });
+    return within(section).getByRole('region', { name: unquote(name) });
+  }
+
+  /** 결과에 그 이름의 요소 카드가 있는지 확인하고 이후 확인할 키워드로 기억한다. */
+  function expectCardInResult(_: unknown, name: string) {
+    const card = MOCK_IDEA_ANALYSIS_RESULT.trend?.cards.find((item) => item.term === unquote(name));
+    expect(card).toBeDefined();
+    keyword = unquote(name);
+  }
+
+  /** 클릭 지수가 판매량·구매자 비율이 아니라는 안내(조회 결과 영역의 설명) */
+  function expectNotSalesNotice() {
+    expect(screen.getByRole('region', { name: NAVER_SECTION })).toHaveTextContent(NOT_SALES_NOTICE);
+  }
+
+  /** 작업 조회 간격(2초)만 짧게 줄여 1차 분석이 끝날 때까지 2초씩 기다리지 않게 한다. */
+  function shortenPollInterval() {
+    const realSetTimeout = globalThis.setTimeout;
+    timerSpy = vi
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation(((handler: TimerHandler, delay?: number, ...args: unknown[]) =>
+        realSetTimeout(
+          handler,
+          delay === AI_JOB_POLL_INTERVAL_MS ? 50 : delay,
+          ...args,
+        )) as typeof setTimeout);
+  }
+
+  /** 상품 등록 도우미를 열어 한 줄 소개로 1차 분석을 끝내고 결과 화면까지 간다. */
+  async function analyzeOneLiner(oneLiner: string) {
+    // jsdom은 scrollTo를 구현하지 않는다. 화면이 바뀔 때 맨 위로 올리는 호출만 막는다.
+    scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    shortenPollInterval();
+    server = mockApi((call) => {
+      if (call.method === 'GET' && call.url === '/categories') {
+        return { status: 200, data: MOCK_CATEGORIES };
+      }
+      return { status: 404, data: errorBody('NOT_FOUND', '없는 요청이에요.') };
+    });
+    renderCreateFlow(<ProductCreateContainer ideaAnalysisApi={echoingAnalysisApi()} />);
+    fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: oneLiner } });
+    fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    await screen.findByRole('heading', { level: 2, name: oneLiner });
+  }
+
+  Scenario(
+    '트렌드 카드에 키워드·조회 기간·출처·주별 추이가 보인다',
+    ({ Given, When, Then, And }) => {
+      Given('1차 분석 결과에 {string} 트렌드 카드가 있고', expectCardInResult);
+
+      When('기업이 1차 분석 결과 화면을 보면', () => {
+        openResultScreen();
+      });
+
+      Then('{string} 카드에 키워드·조회 기간·출처가 보인다', (_, name: string) => {
+        const card = cardOf(name);
+        // 키워드: 카드 제목, 조회 기간: 주별 그래프 양 끝 주(기간의 처음·마지막 주)
+        expect(within(card).getByRole('heading', { name: unquote(name) })).toBeVisible();
+        expect(card).toHaveTextContent('09/07 주');
+        expect(card).toHaveTextContent('10/26 주');
+        // 출처: 카드가 속한 조회 결과 영역의 제목이 네이버 쇼핑인사이트다
+        expect(screen.getByRole('region', { name: NAVER_SECTION })).toContainElement(card);
+      });
+
+      And('{string} 카드에 주별 추이 그래프가 보인다', (_, name: string) => {
+        const card = cardOf(name);
+        expect(within(card).getByText('주별 클릭 지수 · 값 있는 주 8/8')).toBeVisible();
+        expect(within(card).getAllByText(/^\d\d\/\d\d 주 \d/)).toHaveLength(8);
+      });
+    },
+  );
+
+  Scenario('값이 없는 주는 주별 추이 그래프에서 0으로 그리지 않는다', ({ Given, When, Then }) => {
+    Given('{string} 트렌드 카드의 {any} 지수가 비어 있고', (_, name: string, week: string) => {
+      keyword = unquote(name);
+      result = withEmptyWeek(MOCK_IDEA_ANALYSIS_RESULT, keyword, week);
     });
 
-    function openResultScreen() {
-      renderInRouter(<IdeaResultPage result={result} onEditInput={vi.fn()} onContinue={vi.fn()} />);
-    }
+    When('기업이 1차 분석 결과 화면을 보면', () => {
+      openResultScreen();
+    });
 
-    function cardOf(keyword: string) {
-      const section = screen.getByRole('region', { name: NAVER_SECTION });
-      return within(section).getByRole('region', { name: unquote(keyword) });
-    }
+    Then('주별 추이 그래프에서 {any}은 0으로 그려지지 않는다', (_, week: string) => {
+      const card = cardOf(keyword);
+      // 날짜 2026-09-21 → 그래프 주 이름 "09/21 주"
+      const weekName = `${week.slice(5).replace('-', '/')} 주`;
+      // 비운 주는 "값 없음"으로 읽히고 지수 0으로 읽히는 주는 없다.
+      expect(within(card).getByText(`${weekName} 값 없음`)).toBeInTheDocument();
+      expect(within(card).queryByText(`${weekName} 0`)).not.toBeInTheDocument();
+      // 점은 값이 읽히는 주에만 찍힌다(비운 주에는 점이 없다).
+      const weeks = within(card).getAllByText(/^\d\d\/\d\d 주 /);
+      const valuedWeeks = within(card).getAllByText(/^\d\d\/\d\d 주 \d/);
+      expect(valuedWeeks).toHaveLength(weeks.length - 1);
+      expect(card.querySelectorAll('[data-sparkline-dot]')).toHaveLength(valuedWeeks.length);
+    });
+  });
 
-    Scenario(
-      '트렌드 카드에 키워드·조회 기간·출처·주별 추이가 보인다',
-      ({ Given, When, Then, And }) => {
-        Given('1차 분석 결과에 {string} 트렌드 카드가 있고', (_, keyword: string) => {
-          const card = MOCK_IDEA_ANALYSIS_RESULT.trend?.cards.find(
-            (item) => item.term === unquote(keyword),
-          );
-          expect(card).toBeDefined();
-        });
+  ScenarioOutline(
+    '한 줄 소개 칸이 비어 있으면 분석을 시작하지 않고 입력 안내를 보인다',
+    ({ Given, When, Then, And }, variables) => {
+      Given('기업이 한 줄 소개 입력 화면에서 한 줄 소개 칸을 <소개 상태>로 두었고', () => {
+        renderInRouter(
+          <ControlledInputPage
+            initialOneLiner={ONE_LINER_STATES[variables['소개 상태']]}
+            onStart={onStart}
+          />,
+        );
+      });
 
-        When('기업이 1차 분석 결과 화면을 보면', () => {
-          openResultScreen();
-        });
+      When('기업이 1차 분석 시작을 누르면', () => {
+        fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+      });
 
-        Then('{string} 카드에 키워드·조회 기간·출처가 보인다', (_, keyword: string) => {
-          const card = cardOf(keyword);
-          // 키워드: 카드 제목, 조회 기간: 주별 그래프 양 끝 주(기간의 처음·마지막 주)
-          expect(within(card).getByRole('heading', { name: unquote(keyword) })).toBeVisible();
-          expect(card).toHaveTextContent('09/07 주');
-          expect(card).toHaveTextContent('10/26 주');
-          // 출처: 카드가 속한 조회 결과 영역의 제목이 네이버 쇼핑인사이트다
-          expect(screen.getByRole('region', { name: NAVER_SECTION })).toContainElement(card);
-        });
+      Then('한 줄 소개 칸에 {string} 안내가 보이고', (_, message: string) => {
+        expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveAccessibleDescription(
+          expect.stringContaining(message),
+        );
+      });
 
-        And('{string} 카드에 주별 추이 그래프가 보인다', (_, keyword: string) => {
-          const card = cardOf(keyword);
-          expect(within(card).getByText('주별 클릭 지수 · 값 있는 주 8/8')).toBeVisible();
-          expect(within(card).getAllByText(/^\d\d\/\d\d 주 \d/)).toHaveLength(8);
-        });
-      },
-    );
+      And('1차 분석은 시작되지 않는다', () => {
+        expect(onStart).not.toHaveBeenCalled();
+      });
+    },
+  );
 
-    Scenario('값이 없는 주는 주별 추이 그래프에서 0으로 그리지 않는다', ({ Given, When, Then }) => {
-      Given('{string} 트렌드 카드의 {any} 지수가 비어 있고', (_, keyword: string, week: string) => {
-        result = withEmptyWeek(MOCK_IDEA_ANALYSIS_RESULT, unquote(keyword), week);
+  Scenario('한 줄 소개 입력 화면에는 원가·가격·용량 입력 칸이 없다', ({ When, Then, And }) => {
+    When('기업이 한 줄 소개 입력 화면을 열면', () => {
+      renderInRouter(<ControlledInputPage initialOneLiner="" onStart={onStart} />);
+    });
+
+    Then('상품 한 줄 소개 칸이 보이고', () => {
+      expect(screen.getByLabelText(/상품 한 줄 소개/)).toBeVisible();
+    });
+
+    And('{any} 입력 칸은 보이지 않는다', (_, names: string) => {
+      const form = within(screen.getByRole('form', { name: '아이디어 입력' }));
+      // 입력 칸은 한 줄 소개 하나뿐이고, 원가·가격·용량 이름의 칸은 없다.
+      expect(form.getAllByRole('textbox')).toHaveLength(1);
+      for (const name of names.split('·')) {
+        expect(form.queryByLabelText(name, { exact: false })).not.toBeInTheDocument();
+      }
+    });
+  });
+
+  Scenario(
+    '1차 분석 결과 화면에 분석에 쓴 키워드가 카드 이름으로 보인다',
+    ({ Given, When, Then }) => {
+      Given(
+        '1차 분석 결과의 키워드가 {string}·{string}이고',
+        (_, first: string, second: string) => {
+          result = withOnlyKeywords(MOCK_IDEA_ANALYSIS_RESULT, [unquote(first), unquote(second)]);
+        },
+      );
+
+      When('기업이 1차 분석 결과 화면을 보면', () => {
+        openResultScreen();
+      });
+
+      Then('{string} 카드와 {string} 카드가 보인다', (_, first: string, second: string) => {
+        expect(cardOf(first)).toBeVisible();
+        expect(cardOf(second)).toBeVisible();
+      });
+    },
+  );
+
+  Scenario(
+    '1차 분석 결과 화면은 외부 관심도임을 밝히고 판매량·구매자 비율이 아니라고 안내한다',
+    ({ Given, When, Then, And }) => {
+      Given('1차 분석 결과에 {string} 트렌드 카드가 있고', expectCardInResult);
+
+      When('기업이 1차 분석 결과 화면을 보면', () => {
+        openResultScreen();
+      });
+
+      Then('결과가 외부 관심도라는 표시가 보이고', () => {
+        expect(screen.getByText('1차 분석 결과 · 외부 관심도')).toBeVisible();
+      });
+
+      And('클릭 지수가 실제 판매량·구매자 비율이 아니라는 안내가 보인다', () => {
+        expectNotSalesNotice();
+      });
+    },
+  );
+
+  ScenarioOutline(
+    '값이 없거나 조회에 실패한 카드에는 수치 없이 안내만 보인다',
+    ({ Given, When, Then, And }, variables) => {
+      Given('{string} 트렌드 카드의 상태가 <상태>이고', (_, name: string) => {
+        keyword = unquote(name);
+        result = withCardStatus(
+          MOCK_IDEA_ANALYSIS_RESULT,
+          keyword,
+          variables['상태'] as 'failed' | 'no_data',
+        );
       });
 
       When('기업이 1차 분석 결과 화면을 보면', () => {
         openResultScreen();
       });
 
-      Then('주별 추이 그래프에서 {any}은 0으로 그려지지 않는다', (_, week: string) => {
-        const card = cardOf('트러플');
-        // 날짜 2026-09-21 → 그래프 주 이름 "09/21 주"
-        const weekName = `${week.slice(5).replace('-', '/')} 주`;
-        // 비운 주는 "값 없음"으로 읽히고 지수 0으로 읽히는 주는 없다.
-        expect(within(card).getByText(`${weekName} 값 없음`)).toBeInTheDocument();
-        expect(within(card).queryByText(`${weekName} 0`)).not.toBeInTheDocument();
-        // 점은 값이 있는 주에만 찍힌다(비운 주에는 점이 없다).
-        const truffle = result.trend?.cards.find(
-          (item) => item.term === '트러플' && item.groupScope === 'elements',
-        );
-        const withValue = truffle?.weekly.filter((point) => point.ratio !== null).length;
-        expect(truffle?.weekly.find((point) => point.period === week)?.ratio).toBeNull();
-        expect(withValue).toBe(7);
-        expect(card.querySelectorAll('[data-sparkline-dot]')).toHaveLength(withValue ?? -1);
+      Then('{string} 카드에 "<안내>"가 보이고', (_, name: string) => {
+        expect(within(cardOf(name)).getByText(variables['안내'])).toBeVisible();
       });
+
+      And('{string} 카드에 클릭 지수 수치는 보이지 않는다', (_, name: string) => {
+        const card = cardOf(name);
+        // 평균·4주 비교·월 검색 수 칸과 주별 그래프, 성별·연령 비중이 없고 숫자 자체가 하나도 없다.
+        for (const label of ['기간 평균 지수', '월 검색 수', '주별 클릭 지수']) {
+          expect(card).not.toHaveTextContent(label);
+        }
+        expect(card).not.toHaveTextContent(/\d/);
+      });
+    },
+  );
+
+  Scenario(
+    '1차 분석 결과 화면에 요소별 결과가 따로 보이고 합친 점수는 보이지 않는다',
+    ({ Given, When, Then, And }) => {
+      Given(
+        '1차 분석 결과에 {string}·{string}·{string} 트렌드 카드가 있고',
+        (_, first: string, second: string, third: string) => {
+          // 목은 상품 낱말 요소를 소분류 이름(봉지라면)으로 두어, 시나리오의 이름(라면)으로 맞춘다.
+          result = withElementTerms(MOCK_IDEA_ANALYSIS_RESULT, [
+            unquote(first),
+            unquote(second),
+            unquote(third),
+          ]);
+        },
+      );
+
+      When('기업이 1차 분석 결과 화면을 보면', () => {
+        openResultScreen();
+      });
+
+      Then(
+        '{string}·{string}·{string}의 지표가 따로 보이고',
+        (_, first: string, second: string, third: string) => {
+          const table = within(screen.getByRole('region', { name: '요소별 지표' }));
+          const rows = [first, second, third].map((name) =>
+            table.getByRole('listitem', { name: unquote(name) }),
+          );
+          // 요소마다 자기 지표 줄이 있고, 각 줄은 자기 이름만 가진다.
+          expect(new Set(rows).size).toBe(3);
+          for (const row of rows) expect(row).toHaveTextContent(/\d/);
+        },
+      );
+
+      And('요소를 합친 수요 점수는 보이지 않는다', () => {
+        for (const label of ['수요 점수', '종합 점수', '구매력']) {
+          expect(screen.queryByText(label, { exact: false })).not.toBeInTheDocument();
+        }
+      });
+    },
+  );
+
+  Scenario(
+    '트렌드 카드에 성별 클릭 비중이 보이고 구매자 비율이 아니라는 안내가 보인다',
+    ({ Given, When, Then, And }) => {
+      Given(
+        '{string} 트렌드 카드의 성별 클릭 비중이 여 {int}%, 남 {int}%이고',
+        (_, name: string, female: number, male: number) => {
+          keyword = unquote(name);
+          result = withShares(MOCK_IDEA_ANALYSIS_RESULT, keyword, {
+            genderShare: { 여: female, 남: male },
+          });
+        },
+      );
+
+      When('기업이 1차 분석 결과 화면을 보면', () => {
+        openResultScreen();
+      });
+
+      Then(
+        '{string} 카드에 성별 클릭 비중 여 {int}%·남 {int}%가 보이고',
+        (_, name: string, female: number, male: number) => {
+          const card = within(cardOf(name));
+          expect(card.getByRole('heading', { name: '성별 클릭 비중' })).toBeVisible();
+          expect(card.getByText(`여 ${female}%`)).toBeVisible();
+          expect(card.getByText(`남 ${male}%`)).toBeVisible();
+        },
+      );
+
+      And('클릭 지수가 실제 판매량·구매자 비율이 아니라는 안내가 보인다', () => {
+        expectNotSalesNotice();
+      });
+    },
+  );
+
+  Scenario(
+    '트렌드 카드에 연령별 클릭 비중이 보이고 구매자 비율이 아니라는 안내가 보인다',
+    ({ Given, When, Then, And }) => {
+      Given(
+        '{string} 트렌드 카드의 연령별 클릭 비중이 {any}이고',
+        (_, name: string, shares: string) => {
+          keyword = unquote(name);
+          ageShareInput = parseShares(shares);
+          result = withShares(MOCK_IDEA_ANALYSIS_RESULT, keyword, { ageShare: ageShareInput });
+        },
+      );
+
+      When('기업이 1차 분석 결과 화면을 보면', () => {
+        openResultScreen();
+      });
+
+      Then(
+        // 괄호가 든 문장이라 구간 범위 "(10대~60+)"는 매개변수로 받는다.
+        '{string} 카드에 연령 6구간{any}의 클릭 비중이 막대와 숫자로 보이고',
+        (_, name: string, range: string) => {
+          const card = within(cardOf(name));
+          expect(card.getByRole('heading', { name: '연령별 클릭 비중' })).toBeVisible();
+          // 구간 이름은 마지막 구간만 "60+"로 줄여 쓴다. 숫자는 비중(%)이고 막대는 구간마다 하나씩 있다.
+          const expected = Object.entries(ageShareInput).map(
+            ([label, value]) => `${label === '60대 이상' ? '60+' : label} ${value}`,
+          );
+          expect(expected).toHaveLength(6);
+          expect(range).toBe(`(${expected[0].split(' ')[0]}~${expected[5].split(' ')[0]})`);
+          const bars = expected.map((label) => card.getByRole('listitem', { name: label }));
+          for (const bar of bars) {
+            expect(bar.querySelector('[style*="height"]')).not.toBeNull();
+          }
+        },
+      );
+
+      And('클릭 지수가 실제 판매량·구매자 비율이 아니라는 안내가 보인다', () => {
+        expectNotSalesNotice();
+      });
+    },
+  );
+
+  Scenario('한 줄 소개를 고쳐 다시 분석하면 고친 소개의 결과가 보인다', ({ Given, When, Then }) => {
+    Given(
+      '한 줄 소개 {string}의 1차 분석 결과를 본 뒤 한 줄 소개를 {string}으로 고쳤고',
+      async (_, before: string, after: string) => {
+        await analyzeOneLiner(before);
+        fireEvent.click(screen.getByRole('button', { name: '입력 수정' }));
+        fireEvent.change(screen.getByLabelText(/상품 한 줄 소개/), { target: { value: after } });
+      },
+    );
+
+    When('기업이 1차 분석 시작을 누르면', () => {
+      fireEvent.click(screen.getByRole('button', { name: '1차 분석 시작' }));
+    });
+
+    Then('분석이 끝나면 결과 제목에 한 줄 소개 {string}이 보인다', async (_, oneLiner: string) => {
+      // 결과는 고친 소개로 받은 것이라 먼저 본 결과의 제목이 남아 있으면 이 확인이 실패한다.
+      expect(await screen.findByRole('heading', { level: 2, name: oneLiner })).toBeVisible();
     });
   });
-}
+
+  Scenario(
+    '1차 분석 결과에서 입력 수정으로 돌아가면 입력한 한 줄 소개가 그대로 있다',
+    ({ Given, When, Then, And }) => {
+      Given('한 줄 소개 {string}의 1차 분석 결과 화면에 있고', async (_, oneLiner: string) => {
+        await analyzeOneLiner(oneLiner);
+      });
+
+      When('기업이 {string}을 누르면', (_, name: string) => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+
+      Then('한 줄 소개 입력 화면이 보이고', () => {
+        expect(screen.getByRole('form', { name: '아이디어 입력' })).toBeVisible();
+      });
+
+      And('한 줄 소개 칸에 {string}이 그대로 있다', (_, oneLiner: string) => {
+        expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue(oneLiner);
+      });
+    },
+  );
+
+  Scenario(
+    '1차 분석 결과로 상품 페이지 작성에 넘어가면 결과와 연결된 한 줄 소개와 키워드가 보인다',
+    ({ Given, When, Then, And }) => {
+      Given('한 줄 소개 {string}의 1차 분석 결과 화면에 있고', async (_, oneLiner: string) => {
+        await analyzeOneLiner(oneLiner);
+      });
+
+      When('기업이 {string}를 누르면', (_, name: string) => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+
+      Then('상품 페이지 작성 화면이 보이고', () => {
+        expect(screen.getByRole('form', { name: '상품 정보 입력' })).toBeVisible();
+      });
+
+      And(
+        '1차 분석 결과를 불러왔다는 안내에 한 줄 소개 {string}이 보이고',
+        (_, oneLiner: string) => {
+          expect(
+            screen.getByText('1차 분석 결과를 불러왔어요', { exact: false }),
+          ).toHaveTextContent(oneLiner);
+        },
+      );
+
+      And('키워드 칸에 1차 분석 키워드가 채워져 있다', () => {
+        expect(screen.getByLabelText(/검색 키워드/)).toHaveValue(
+          MOCK_IDEA_ANALYSIS_RESULT.keywords.join(', '),
+        );
+      });
+    },
+  );
+});

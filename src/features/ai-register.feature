@@ -24,7 +24,7 @@ Feature: AI 상품 등록 도우미
     Then 주별 추이 그래프에서 2026-09-21은 0으로 그려지지 않는다
 
   # 기준: 안내 문구는 frontend ideaAnalysisText.ts ONE_LINER_REQUIRED_MESSAGE
-  @TC-AIREG-001 @P1 @FR-005 @AC-01 @AIR-002 @FE @todo
+  @TC-AIREG-001 @P1 @FR-005 @AC-01 @AIR-002 @FE
   Scenario Outline: 한 줄 소개 칸이 비어 있으면 분석을 시작하지 않고 입력 안내를 보인다
     Given 기업이 한 줄 소개 입력 화면에서 한 줄 소개 칸을 <소개 상태>로 두었고
     When 기업이 1차 분석 시작을 누르면
@@ -36,7 +36,7 @@ Feature: AI 상품 등록 도우미
       | 빈 칸     |
       | 공백뿐    |
 
-  @TC-AIREG-020 @P1 @FR-005 @AC-01 @FE @todo
+  @TC-AIREG-020 @P1 @FR-005 @AC-01 @FE
   Scenario: 한 줄 소개 입력 화면에는 원가·가격·용량 입력 칸이 없다
     When 기업이 한 줄 소개 입력 화면을 열면
     Then 상품 한 줄 소개 칸이 보이고
@@ -45,14 +45,14 @@ Feature: AI 상품 등록 도우미
   # 메모: RTM FR-009 계층은 AI뿐이지만 "사용한 키워드를 결과에 표시"는 화면이 확인한다
   # 기준: 키워드는 요소(카드) 이름과 같은 값이다(ai graphs/idea_analysis.py keywords = 요소 term).
   #   "분석에 쓴 키워드" 줄을 따로 두지 않고 카드 이름으로 보이면 충분하다(2026-11-09 결정)
-  @TC-AIREG-004 @P1 @FR-009 @FE @todo
+  @TC-AIREG-004 @P1 @FR-009 @FE
   Scenario: 1차 분석 결과 화면에 분석에 쓴 키워드가 카드 이름으로 보인다
     Given 1차 분석 결과의 키워드가 "트러플"·"짜장"이고
     When 기업이 1차 분석 결과 화면을 보면
     Then "트러플" 카드와 "짜장" 카드가 보인다
 
   # 기준: 화면 문구는 frontend IdeaResultPage.tsx("1차 분석 결과 · 외부 관심도")·IdeaNaverSection.tsx DESCRIPTION
-  @TC-AIREG-007 @P1 @AIR-003 @BR-016 @AC-04 @FE @todo
+  @TC-AIREG-007 @P1 @AIR-003 @BR-016 @AC-04 @FE
   Scenario: 1차 분석 결과 화면은 외부 관심도임을 밝히고 판매량·구매자 비율이 아니라고 안내한다
     Given 1차 분석 결과에 "트러플" 트렌드 카드가 있고
     When 기업이 1차 분석 결과 화면을 보면
@@ -61,7 +61,7 @@ Feature: AI 상품 등록 도우미
 
   # 설계 기법: 동등 분할 (조회 실패 / 값 없음)
   # 기준: 화면 문구는 frontend IdeaNaverSection.tsx FAILED_NOTICE·NO_DATA_NOTICE
-  @TC-AIREG-009 @P1 @AIR-013 @AC-04 @FE @todo
+  @TC-AIREG-009 @P1 @AIR-013 @AC-04 @FE
   Scenario Outline: 값이 없거나 조회에 실패한 카드에는 수치 없이 안내만 보인다
     Given "트러플" 트렌드 카드의 상태가 <상태>이고
     When 기업이 1차 분석 결과 화면을 보면
@@ -73,7 +73,7 @@ Feature: AI 상품 등록 도우미
       | failed  | 조회에 실패해 값을 알 수 없어요. 수치를 만들지 않았어요. |
       | no_data | 이 기간에는 클릭 값이 없어요. 수치를 만들지 않았어요.    |
 
-  @TC-AIREG-010 @P1 @AIR-014 @FE @todo
+  @TC-AIREG-010 @P1 @AIR-014 @FE
   Scenario: 1차 분석 결과 화면에 요소별 결과가 따로 보이고 합친 점수는 보이지 않는다
     Given 1차 분석 결과에 "트러플"·"짜장"·"라면" 트렌드 카드가 있고
     When 기업이 1차 분석 결과 화면을 보면
@@ -81,7 +81,7 @@ Feature: AI 상품 등록 도우미
     And 요소를 합친 수요 점수는 보이지 않는다
 
   # 기준: 화면 문구는 frontend IdeaNaverSection.tsx("성별 클릭 비중", DESCRIPTION)
-  @TC-AIREG-017 @P1 @FR-011 @FE @todo
+  @TC-AIREG-017 @P1 @FR-011 @FE
   Scenario: 트렌드 카드에 성별 클릭 비중이 보이고 구매자 비율이 아니라는 안내가 보인다
     Given "트러플" 트렌드 카드의 성별 클릭 비중이 여 60%, 남 40%이고
     When 기업이 1차 분석 결과 화면을 보면
@@ -91,7 +91,7 @@ Feature: AI 상품 등록 도우미
   # 기준: 화면 문구는 frontend IdeaNaverSection.tsx("연령별 클릭 비중")
   # 메모: "연령 구간이 서비스 연령대와 다를 수 있다"는 안내 문장은 쓰지 않기로 했다(2026-11-09 결정).
   #   frontend #151(ROC-251)에서 IdeaResultPage.tsx AGE_NOTE("이 결과를 읽을 때" 접힌 영역)를 뺐다
-  @TC-AIREG-018 @P1 @FR-012 @FE @todo
+  @TC-AIREG-018 @P1 @FR-012 @FE
   Scenario: 트렌드 카드에 연령별 클릭 비중이 보이고 구매자 비율이 아니라는 안내가 보인다
     Given "트러플" 트렌드 카드의 연령별 클릭 비중이 10대 5%, 20대 15%, 30대 30%, 40대 25%, 50대 15%, 60대 이상 10%이고
     When 기업이 1차 분석 결과 화면을 보면
@@ -100,14 +100,14 @@ Feature: AI 상품 등록 도우미
 
   # 설계 기법: 상태 변화 (결과 → 입력 수정 → 다시 분석)
   # 기준: 1차 결과는 브라우저(localStorage)에만 둔다(frontend ProductCreateContainer.tsx, ADR-007)
-  @TC-AIREG-019 @P1 @FR-013 @FE @todo
+  @TC-AIREG-019 @P1 @FR-013 @FE
   Scenario: 한 줄 소개를 고쳐 다시 분석하면 고친 소개의 결과가 보인다
     Given 한 줄 소개 "트러플 짜장라면"의 1차 분석 결과를 본 뒤 한 줄 소개를 "트러플 짜장면"으로 고쳤고
     When 기업이 1차 분석 시작을 누르면
     Then 분석이 끝나면 결과 제목에 한 줄 소개 "트러플 짜장면"이 보인다
 
   # 메모: 테스트 환경은 LLM 키가 없어 1차 분석이 FAILED로 끝난다(docs/test-env.md). E2E는 1차 결과를 localStorage에 넣어 두거나 ai mock 스위치가 있어야 한다. 방법 확인 필요
-  @TC-AIREG-019 @P1 @FR-013 @FE @E2E @todo
+  @TC-AIREG-019 @P1 @FR-013 @FE @E2E
   Scenario: 1차 분석 결과에서 입력 수정으로 돌아가면 입력한 한 줄 소개가 그대로 있다
     Given 한 줄 소개 "트러플 짜장라면"의 1차 분석 결과 화면에 있고
     When 기업이 "입력 수정"을 누르면
@@ -115,7 +115,7 @@ Feature: AI 상품 등록 도우미
     And 한 줄 소개 칸에 "트러플 짜장라면"이 그대로 있다
 
   # 기준: 분류·키워드는 채우고 가격은 채우지 않는다(frontend ideaAnalysisText.ts toProductPrefill·loadedAnalysisNotice)
-  @TC-AIREG-019 @P1 @FR-013 @FE @E2E @todo
+  @TC-AIREG-019 @P1 @FR-013 @FE @E2E
   Scenario: 1차 분석 결과로 상품 페이지 작성에 넘어가면 결과와 연결된 한 줄 소개와 키워드가 보인다
     Given 한 줄 소개 "트러플 짜장라면"의 1차 분석 결과 화면에 있고
     When 기업이 "이 정보로 상품 페이지 만들기"를 누르면
