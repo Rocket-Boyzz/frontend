@@ -81,6 +81,7 @@ describe('Icon', () => {
     ['check', 16, 'size-4'],
     ['dash', 16, 'size-4'],
     ['chevDown', 18, 'size-4.5'],
+    ['disclosure', 10, 'size-2.5'],
   ] as const)(
     'ROC-276: %s 아이콘을 %ipx로 그리면 그 크기 원본을 쓰고 기본 size-6을 빼고 %s로 그린다',
     (name, size, sizeClass) => {
@@ -108,5 +109,6 @@ describe('Icon', () => {
     expect(ICON_NAMES).not.toContain('check');
     expect(ICON_NAMES).not.toContain('dash');
     expect(ICON_NAMES).not.toContain('chevDown');
+    expect(ICON_NAMES).not.toContain('disclosure');
   });
 });

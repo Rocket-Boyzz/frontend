@@ -41,6 +41,7 @@ export type IconProps = DefaultSizeIconProps | SizedIconProps;
 
 /** 크기별 Tailwind 크기 클래스. 클래스 이름은 소스에 글자 그대로 있어야 Tailwind가 만든다. */
 const SIZE_CLASS = {
+  10: 'size-2.5',
   14: 'size-3.5',
   16: 'size-4',
   18: 'size-4.5',

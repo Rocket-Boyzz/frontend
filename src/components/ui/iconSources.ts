@@ -1,3 +1,4 @@
+import disclosureIcon10 from './icons/10/disclosure.svg';
 import chevDownIcon18 from './icons/18/chev-down.svg';
 import closeIcon20 from './icons/20/close.svg';
 import checkIcon14 from './icons/14/check.svg';
@@ -61,6 +62,7 @@ export type TabIconName = keyof typeof TAB_ICON_SOURCES;
  * - back 16: Breadcrumb 93:182(선 1.8) / menu 16: SCR-006 icon/menu 246:2762(선 1.33)
  * - close 20: Modal/Confirm 30:125(선 2.2) / close 16·check 16·dash 16: Notice 아이콘(선 2.4)
  * - check 14: Step 29:54·Checkbox(선 2.4) / chevDown 18: Field Select(선 2)
+ * - disclosure 10: SCR-018 "이 결과를 읽을 때" 접기 표시(채운 삼각형)
  * 선 색은 원본에 박힌 값이 아니라 글자색(currentColor)으로 칠한다.
  */
 export const SIZED_ICON_SOURCES = {
@@ -70,6 +72,7 @@ export const SIZED_ICON_SOURCES = {
   check: { 14: checkIcon14, 16: checkIcon16 },
   dash: { 16: dashIcon16 },
   chevDown: { 18: chevDownIcon18 },
+  disclosure: { 10: disclosureIcon10 },
 } as const;
 
 export type SizedIconName = keyof typeof SIZED_ICON_SOURCES;

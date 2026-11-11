@@ -263,6 +263,7 @@ const SIZED_ICON_PREVIEWS = [
   { key: 'check-14', icon: <Icon name="check" size={14} />, caption: 'check 14' },
   { key: 'check-16', icon: <Icon name="check" size={16} />, caption: 'check 16' },
   { key: 'dash-16', icon: <Icon name="dash" size={16} />, caption: 'dash 16' },
+  { key: 'disclosure-10', icon: <Icon name="disclosure" size={10} />, caption: 'disclosure 10' },
   { key: 'chevDown-18', icon: <Icon name="chevDown" size={18} />, caption: 'chevDown 18' },
 ] as const;
 
