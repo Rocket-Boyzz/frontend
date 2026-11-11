@@ -171,6 +171,7 @@ export function DashboardProductBarSkeleton({ hasUnit = true }: { hasUnit?: bool
 export function NoListedProducts() {
   return (
     <EmptyState
+      borderTone="default"
       title="아직 진열된 상품이 없어요"
       description="상품을 만들어 진열 요청하고 운영자 승인을 받으면 이곳에서 소비자 반응을 볼 수 있어요."
     >
