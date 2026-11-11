@@ -1,5 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProductSummary } from '../../components/shop/productTypes';
 import { renderInRouter } from '../../test/renderInRouter';
 import { ConsumerHomePage, type HomeBanner } from './ConsumerHomePage';
@@ -94,11 +94,10 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(copy.parentElement).toBe(carousel);
     expect(previous.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(copy.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // 데스크톱 순서 표시(01 / 02)는 문구 블록 밖, 배너의 직계 자식이다(배너 아래 가운데에 겹쳐 놓는다).
-    const desktopCounter = within(carousel)
-      .getAllByText('01 / 02')
-      .find((node) => node.parentElement === carousel);
-    expect(desktopCounter).toBeDefined();
+    // 순서 표시(01 / 02)는 칩 안에 있고, 칩은 문구 블록 밖 배너의 직계 자식이다(ROC-278: 데스크톱·모바일 하나로 합쳤다).
+    const chip = within(carousel).getByText('01 / 02').parentElement as HTMLElement;
+    expect(chip.parentElement).toBe(carousel);
+    expect(copy).not.toContainElement(chip);
   });
 
   it('ROC-263: 배너는 본문 너비 상자(box-content) 밖에 그려 데스크톱 전체 너비를 쓰고, 섹션은 그 상자 안에 둔다', () => {
@@ -157,7 +156,7 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(content).not.toContainElement(banner);
   });
 
-  it('ROC-263: 배너가 한 장이면 화살표를 그리지 않고, 모바일 줄(버튼·순서)은 문구 블록 안에 그대로 있다', () => {
+  it('ROC-263: 배너가 한 장이면 화살표·자동 넘김 버튼을 그리지 않고, 순서(01 / 01)는 칩에 그대로 보인다', () => {
     renderInRouter(
       <ConsumerHomePage banners={BANNERS.slice(0, 1)} sections={[makeSection(4, '가분류', 1)]} />,
     );
@@ -165,8 +164,8 @@ describe('ConsumerHomePage(SCR-005)', () => {
     expect(screen.queryByRole('button', { name: '이전 배너' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '다음 배너' })).not.toBeInTheDocument();
     const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
-    const mobileLink = within(carousel).getByRole('link', { name: '보기' });
-    expect(mobileLink.parentElement?.querySelector('p')).toHaveTextContent('01 / 01');
+    expect(within(carousel).getByText('01 / 01')).toBeInTheDocument();
+    expect(within(carousel).queryByRole('button')).not.toBeInTheDocument();
   });
 
   describe('ROC-278: 배너 배경 이미지', () => {
@@ -250,6 +249,234 @@ describe('ConsumerHomePage(SCR-005)', () => {
       const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
       expect(carousel.querySelector('picture')).toBeNull();
       expect(carousel).toHaveClass('bg-navy-tint');
+    });
+  });
+
+  describe('ROC-278: 머리말·순서 칩', () => {
+    it('데스크톱 머리말 칩은 흰 바탕에 보라(primary-d, 흰 바탕 대비 6.3:1) 글자이고, 모바일 머리말은 칩 없이 글자만이다', () => {
+      renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[]} />);
+
+      const carousel = screen.getByRole('region', { name: '오늘의 장보기' });
+      const kickers = within(carousel).getAllByText('오늘의 장보기');
+      const pill = kickers.find((node) => node.className.includes('rounded-full'));
+      expect(pill).toHaveClass('bg-surface', 'text-primary-d');
+      expect(pill).not.toHaveClass('bg-sunk2');
+      const plain = kickers.find((node) => !node.className.includes('rounded-full'));
+      expect(plain).toHaveClass('text-sub', 'xl:hidden');
+    });
+
+    it('순서 칩은 어두운 반투명 바탕(ink/70, 흰 글자 대비 6.6:1 이상)에 흰 숫자이고, 데스크톱 가운데·모바일 오른쪽 아래에 놓인다', () => {
+      renderInRouter(<ConsumerHomePage banners={BANNERS} sections={[]} />);
+
+      const chip = screen.getByText('01 / 02').parentElement as HTMLElement;
+      expect(chip).toHaveClass('rounded-full', 'bg-ink/70', 'text-on-ink', 'absolute');
+      expect(chip).toHaveClass('right-5', 'bottom-6', 'xl:left-1/2', 'xl:right-auto');
+      expect(chip).not.toHaveClass('bg-scrim');
+    });
+  });
+
+  describe('ROC-278: 자동 넘김', () => {
+    const AUTOPLAY_MS = 5000;
+    const originalMatchMedia = window.matchMedia;
+
+    /** jsdom에는 matchMedia가 없다. 질의 문자열에 포함된 조건만 참으로 돌려주는 것으로 대신한다. */
+    function mockMatchMedia(trueQueries: string[]) {
+      window.matchMedia = vi.fn((query: string) => ({
+        matches: trueQueries.some((text) => query.includes(text)),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+    }
+
+    function advance(ms: number) {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    }
+
+    function renderCarousel(banners: HomeBanner[] = BANNERS) {
+      renderInRouter(<ConsumerHomePage banners={banners} sections={[]} />);
+      return screen.getByRole('region', { name: '오늘의 장보기' });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('5초마다 다음 배너로 넘어가고, 마지막 다음은 처음으로 돌아간다', () => {
+      renderCarousel();
+
+      advance(AUTOPLAY_MS - 1);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      advance(1);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      expect(screen.getByText('02 / 02')).toBeInTheDocument();
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('사용자가 화살표로 넘기면 5초를 새로 센다', () => {
+      renderCarousel();
+
+      advance(3000);
+      fireEvent.click(screen.getByRole('button', { name: '다음 배너' }));
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      advance(4000);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      advance(1000);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('마우스를 올리면 멈추고, 내리면 다시 5초를 센다', () => {
+      const carousel = renderCarousel();
+
+      fireEvent.mouseEnter(carousel);
+      advance(AUTOPLAY_MS * 3);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      fireEvent.mouseLeave(carousel);
+      advance(AUTOPLAY_MS - 1);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      advance(1);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('배너 안에 포커스가 있으면 멈추고, 포커스가 배너 밖으로 나가면 다시 센다', () => {
+      renderCarousel();
+      const next = screen.getByRole('button', { name: '다음 배너' });
+
+      fireEvent.focus(next);
+      advance(AUTOPLAY_MS * 3);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      // 배너 안 다른 요소로 옮겨 가는 것은 밖으로 나간 것이 아니다.
+      fireEvent.blur(next, { relatedTarget: screen.getByRole('button', { name: '이전 배너' }) });
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      fireEvent.blur(next, { relatedTarget: document.body });
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('순서 칩 안의 버튼으로 멈추면 다시 누를 때까지 멈춘다(버튼 이름이 바뀐다)', () => {
+      renderCarousel();
+      const chip = screen.getByText('01 / 02').parentElement as HTMLElement;
+
+      const stop = within(chip).getByRole('button', { name: '자동 넘김 멈추기' });
+      fireEvent.click(stop);
+      advance(AUTOPLAY_MS * 4);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      const start = within(chip).getByRole('button', { name: '자동 넘김 시작' });
+      expect(within(chip).queryByRole('button', { name: '자동 넘김 멈추기' })).toBeNull();
+      fireEvent.click(start);
+      fireEvent.blur(start, { relatedTarget: document.body });
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('prefers-reduced-motion이면 자동으로 시작하지 않고, 시작 버튼을 누르면 넘어간다', () => {
+      mockMatchMedia(['prefers-reduced-motion']);
+      renderCarousel();
+
+      advance(AUTOPLAY_MS * 3);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      const start = screen.getByRole('button', { name: '자동 넘김 시작' });
+      fireEvent.click(start);
+      fireEvent.blur(start, { relatedTarget: document.body });
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('배너가 한 장이면 자동 넘김도 버튼도 없다', () => {
+      const carousel = renderCarousel(BANNERS.slice(0, 1));
+
+      advance(AUTOPLAY_MS * 3);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      expect(within(carousel).queryByRole('button', { name: /자동 넘김/ })).toBeNull();
+    });
+
+    it('자동으로 넘기는 동안은 순서 알림(aria-live)을 끄고, 멈추면(마우스·포커스·멈춤 버튼) polite로 켠다', () => {
+      const carousel = renderCarousel();
+      const counter = screen.getByText('01 / 02');
+      const next = screen.getByRole('button', { name: '다음 배너' });
+
+      expect(counter).toHaveAttribute('aria-live', 'off');
+      fireEvent.mouseEnter(carousel);
+      expect(counter).toHaveAttribute('aria-live', 'polite');
+      fireEvent.mouseLeave(carousel);
+      expect(counter).toHaveAttribute('aria-live', 'off');
+      fireEvent.focus(next);
+      expect(counter).toHaveAttribute('aria-live', 'polite');
+      fireEvent.blur(next, { relatedTarget: document.body });
+      expect(counter).toHaveAttribute('aria-live', 'off');
+      fireEvent.click(screen.getByRole('button', { name: '자동 넘김 멈추기' }));
+      expect(counter).toHaveAttribute('aria-live', 'polite');
+    });
+  });
+
+  describe('ROC-278: 넘김 전환·다음 배너 이미지 미리 받기', () => {
+    const IMAGE_BANNERS: HomeBanner[] = BANNERS.map((banner, index) => ({
+      ...banner,
+      image: { desktop: `/img/b-${index}-desktop.webp`, mobile: `/img/b-${index}-mobile.webp` },
+    }));
+    const originalMatchMedia = window.matchMedia;
+    let preloaded: string[] = [];
+
+    class FakeImage {
+      set src(value: string) {
+        preloaded.push(value);
+      }
+    }
+
+    beforeEach(() => {
+      preloaded = [];
+      vi.stubGlobal('Image', FakeImage);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('현재 배너가 보이면 다음 배너 이미지를 미리 받고, 넘기면 그 다음 배너 이미지를 받는다(모바일 파일)', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      expect(preloaded).toEqual(['/img/b-1-mobile.webp']);
+      fireEvent.click(screen.getByRole('button', { name: '다음 배너' }));
+      expect(preloaded).toEqual(['/img/b-1-mobile.webp', '/img/b-0-mobile.webp']);
+    });
+
+    it('데스크톱 너비(1280 이상)이면 데스크톱 파일만 미리 받는다', () => {
+      window.matchMedia = vi.fn((query: string) => ({
+        matches: query.includes('min-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      expect(preloaded).toEqual(['/img/b-1-desktop.webp']);
+    });
+
+    it('배너가 한 장이거나 이미지가 없으면 미리 받지 않는다', () => {
+      const view = renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS.slice(0, 1)} />);
+      view.unmount();
+      renderInRouter(<ConsumerHomePage banners={BANNERS} />);
+
+      expect(preloaded).toEqual([]);
+    });
+
+    it('배경 이미지는 짧은 페이드로 나타나고, 동작 줄이기 설정이면 애니메이션을 끈다', () => {
+      renderInRouter(<ConsumerHomePage banners={IMAGE_BANNERS} sections={[]} />);
+
+      const picture = screen
+        .getByRole('region', { name: '오늘의 장보기' })
+        .querySelector('picture');
+      expect(picture).toHaveClass('animate-banner-fade', 'motion-reduce:animate-none');
     });
   });
 
