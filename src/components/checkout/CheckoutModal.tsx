@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import radioCheckedIcon from '../../assets/checkout/radio-checked.svg';
 import radioUncheckedIcon from '../../assets/checkout/radio-unchecked.svg';
-import stepCheckIcon from '../../assets/checkout/step-check.svg';
 import { formatPrice } from '../shop/formatPrice';
-import { Button, Checkbox, Icon, ModalFrame, Notice } from '../ui';
+import { Button, Checkbox, Icon, ModalFrame, Notice, StepList } from '../ui';
 import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type {
   CheckoutError,
@@ -388,20 +387,6 @@ function VirtualCardPicker({
   );
 }
 
-type StepState = 'done' | 'current' | 'todo';
-
-const STEP_DOT_CLASS: Record<StepState, string> = {
-  done: 'bg-ok-tint',
-  current: 'bg-primary text-caption text-on-primary',
-  todo: 'bg-sunk2 text-caption text-sub',
-};
-
-const STEP_LABEL_CLASS: Record<StepState, string> = {
-  done: 'text-body-sm text-cap',
-  current: 'text-body-sm-strong text-fg',
-  todo: 'text-body-sm text-cap',
-};
-
 /**
  * 결제 처리 중(Figma 100:602). 닫기 버튼 없이 단계만 보여 준다(Figma Step 29:67 모양).
  * 단계는 진행 표시용이라 2단계(승인 요청 중)에 머문다. 요청이 끝나면 부르는 쪽이 완료 모달이나 오류로 바꾼다.
@@ -417,11 +402,7 @@ function ProcessingPanel({
   const approvingStepLabel =
     PAYMENT_METHODS.find((option) => option.id === paymentMethod)?.approvingStepLabel ??
     PAYMENT_METHODS[0].approvingStepLabel;
-  const steps: ReadonlyArray<{ label: string; state: StepState }> = [
-    { label: '결제 정보를 확인했어요', state: 'done' },
-    { label: approvingStepLabel, state: 'current' },
-    { label: '승인 완료', state: 'todo' },
-  ];
+  const steps = ['결제 정보를 확인했어요', approvingStepLabel, '승인 완료'];
 
   useEffect(() => {
     // 누른 결제 버튼이 사라지므로 포커스를 이 상자로 옮겨 모달 밖으로 빠지지 않게 한다.
@@ -438,33 +419,7 @@ function ProcessingPanel({
       <h2 id={titleId} className="text-h2 text-fg">
         가상 결제 진행 중
       </h2>
-      <ol className="flex flex-col gap-2">
-        {steps.map((step, index) => (
-          <li
-            key={step.label}
-            aria-current={step.state === 'current' ? 'step' : undefined}
-            className="flex items-center gap-2"
-          >
-            <span
-              aria-hidden="true"
-              className={cx(
-                'flex size-6.5 shrink-0 items-center justify-center rounded-full',
-                STEP_DOT_CLASS[step.state],
-              )}
-            >
-              {step.state === 'done' ? (
-                <img src={stepCheckIcon} alt="" width={14} height={14} />
-              ) : (
-                index + 1
-              )}
-            </span>
-            <span className={STEP_LABEL_CLASS[step.state]}>
-              {step.label}
-              {step.state === 'done' && <span className="sr-only"> (완료)</span>}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <StepList label="결제 진행 단계" steps={steps} currentIndex={1} />
       <p className="text-body-sm text-sub">
         가상 결제라 실제 돈은 나가지 않아요. 창을 닫지 말고 잠시 기다려 주세요.
       </p>
