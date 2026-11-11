@@ -1,3 +1,11 @@
+import chevDownIcon18 from './icons/18/chev-down.svg';
+import closeIcon20 from './icons/20/close.svg';
+import checkIcon14 from './icons/14/check.svg';
+import backIcon16 from './icons/16/back.svg';
+import checkIcon16 from './icons/16/check.svg';
+import closeIcon16 from './icons/16/close.svg';
+import dashIcon16 from './icons/16/dash.svg';
+import menuIcon16 from './icons/16/menu.svg';
 import bulbIcon from './icons/22/bulb.svg';
 import chartIcon from './icons/22/chart.svg';
 import trophyTabIcon from './icons/22/trophy.svg';
@@ -47,3 +55,25 @@ export const TAB_ICON_SOURCES = {
 } as const;
 
 export type TabIconName = keyof typeof TAB_ICON_SOURCES;
+
+/**
+ * 24px 세트가 아닌 크기의 원본 SVG. Figma가 크기마다 선 굵기와 모양을 따로 그려 둔 것이라, 24px 원본을 줄여 쓰지 않고 그 크기 원본을 쓴다.
+ * - back 16: Breadcrumb 93:182(선 1.8) / menu 16: SCR-006 icon/menu 246:2762(선 1.33)
+ * - close 20: Modal/Confirm 30:125(선 2.2) / close 16·check 16·dash 16: Notice 아이콘(선 2.4)
+ * - check 14: Step 29:54·Checkbox(선 2.4) / chevDown 18: Field Select(선 2)
+ * 선 색은 원본에 박힌 값이 아니라 글자색(currentColor)으로 칠한다.
+ */
+export const SIZED_ICON_SOURCES = {
+  back: { 16: backIcon16 },
+  menu: { 16: menuIcon16 },
+  close: { 16: closeIcon16, 20: closeIcon20 },
+  check: { 14: checkIcon14, 16: checkIcon16 },
+  dash: { 16: dashIcon16 },
+  chevDown: { 18: chevDownIcon18 },
+} as const;
+
+export type SizedIconName = keyof typeof SIZED_ICON_SOURCES;
+
+/** 이름별로 쓸 수 있는 크기(px). 24px 세트 아이콘(IconName)의 24px는 size를 생략해서 쓴다. */
+export type SizedIconSize<Name extends SizedIconName> = keyof (typeof SIZED_ICON_SOURCES)[Name] &
+  number;

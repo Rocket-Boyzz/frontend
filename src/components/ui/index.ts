@@ -10,7 +10,13 @@ export {
   type TextFieldProps,
 } from './Field';
 export { Icon, type IconProps } from './Icon';
-export { ICON_NAMES, type IconName, type TabIconName } from './iconSources';
+export {
+  ICON_NAMES,
+  type IconName,
+  type SizedIconName,
+  type SizedIconSize,
+  type TabIconName,
+} from './iconSources';
 export { Logo, type LogoProps, type LogoVariant, SERVICE_NAME } from './Logo';
 export {
   ConfirmModal,
