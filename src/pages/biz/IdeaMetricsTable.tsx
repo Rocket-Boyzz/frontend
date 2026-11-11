@@ -120,7 +120,7 @@ function Row({ row }: { row: MetricRow }) {
             <span
               className={cx(
                 'text-caption',
-                row.together.isWeak ? 'text-point-ink' : 'text-primary-d',
+                row.together.isWeak ? 'text-warn-ink' : 'text-primary-ink',
               )}
             >
               {row.together.detail}

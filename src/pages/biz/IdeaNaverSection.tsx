@@ -45,8 +45,8 @@ const AGE_FLEX = 'flex-[185.39]';
 const GENDER_FLEX = 'flex-[142.61]';
 
 const SPARKLINE_TONE = {
-  up: 'text-primary-d',
-  down: 'text-point-ink',
+  up: 'text-ok',
+  down: 'text-warn-ink',
   flat: 'text-sub',
   undetermined: 'text-sub',
 } as const;

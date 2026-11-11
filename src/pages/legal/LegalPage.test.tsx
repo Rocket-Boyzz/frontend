@@ -60,7 +60,7 @@ describe('LegalPage 개인정보 처리방침(SCR-035)', () => {
     const pendings = screen.getAllByText(/^\[확인 필요/);
     expect(pendings.length).toBeGreaterThan(10);
     for (const pending of pendings) {
-      expect(pending).toHaveClass('font-bold', 'text-point-ink');
+      expect(pending).toHaveClass('font-bold', 'text-warn-ink');
     }
     expect(screen.getByText('[확인 필요: 리전]')).toBeInTheDocument();
     expect(
@@ -200,6 +200,6 @@ describe('LegalPage 이용약관(SCR-036)', () => {
     ).toBeInTheDocument();
     const tabs = within(screen.getByRole('navigation', { name: '약관 종류' }));
     expect(tabs.getByRole('link', { name: '이용약관' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('[확인 필요: 시행일]')).toHaveClass('font-bold', 'text-point-ink');
+    expect(screen.getByText('[확인 필요: 시행일]')).toHaveClass('font-bold', 'text-warn-ink');
   });
 });
