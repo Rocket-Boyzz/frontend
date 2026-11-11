@@ -128,3 +128,51 @@ describe('ConsumerHeader 모바일 검색 (ROC-35, Figma 모바일 검색 390)',
     expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('마라');
   });
 });
+
+describe('ConsumerHeader 본문 폭 정렬 (ROC-280, Figma Header/Consumer 93:52)', () => {
+  // jsdom은 Tailwind CSS를 계산하지 않아 배치 결과는 클래스로 확인한다. 실제 폭·위치는 브라우저에서 Figma와 비교한다.
+  const CONTENT_COLUMN_CLASSES = ['mx-auto', 'box-content', 'max-w-288'];
+
+  it('ROC-280: 오른쪽 링크·로고·검색·장바구니·카테고리 메뉴 줄 내용을 본문과 같은 가운데 1152 열에 둔다', () => {
+    renderHeader();
+
+    const utilRow = screen.getAllByRole('link', { name: '마이페이지' })[0].parentElement;
+    const mainRow = screen.getByRole('search').parentElement;
+    const navRow = screen.getByRole('navigation', { name: '소비자 메뉴' }).parentElement;
+
+    expect(utilRow).toHaveClass(...CONTENT_COLUMN_CLASSES);
+    expect(mainRow).toHaveClass(...CONTENT_COLUMN_CLASSES);
+    expect(navRow).toHaveClass(...CONTENT_COLUMN_CLASSES);
+  });
+
+  it('ROC-280: 헤더 바탕(안내 띠·흰 바탕)은 열 바깥에서 화면 전체 너비를 쓴다', () => {
+    renderHeader();
+
+    const header = screen.getByRole('search').closest('header');
+
+    expect(header).not.toHaveClass('max-w-288');
+    expect(header).toHaveClass('bg-surface', 'xl:block');
+    expect(header).not.toHaveClass('flex-col');
+  });
+
+  it('ROC-280: 데스크톱 검색창은 480 고정 너비이고 검색 이름은 그대로다', () => {
+    renderHeader();
+
+    const search = screen.getByRole('search');
+
+    expect(search).toHaveClass('w-120', 'shrink-0');
+    expect(search).not.toHaveClass('flex-1');
+    expect(searchInput()).toBeInTheDocument();
+    expect(within(search).getByRole('button', { name: '검색' })).toBeInTheDocument();
+  });
+
+  it('ROC-280: 모바일 검색 전체 화면의 검색창은 남는 너비를 채운다(바뀌지 않음)', () => {
+    renderHeader();
+
+    fireEvent.click(screen.getByRole('button', { name: '상품 검색' }));
+
+    const [, mobileSearch] = screen.getAllByRole('search');
+    expect(mobileSearch).toHaveClass('flex-1');
+    expect(mobileSearch).not.toHaveClass('w-120');
+  });
+});

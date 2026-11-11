@@ -6,7 +6,7 @@ import { ROUTES } from '../../routes/paths';
 import { Icon, Logo } from '../ui';
 import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS } from '../ui/classNames';
 import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
-import { CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
+import { CONSUMER_CONTAINER_CLASS, CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
 import { MobileSearchSheet } from './MobileSearchSheet';
 import { SearchField } from './SearchField';
 import { isCurrentMenu, useCurrentMenuPath } from './useCurrentMenuPath';
@@ -40,6 +40,9 @@ const NAV_ITEM_CLASS = cx(
   'aria-[current=page]:border-b-3 aria-[current=page]:border-point aria-[current=page]:text-fg',
   FOCUS_RING,
 );
+
+/** 데스크톱 검색창 고정 너비 480(Header/Consumer search 93:64). 헤더 내용 열(1152) 안에서 로고와 장바구니 사이에 놓는다. */
+const DESKTOP_SEARCH_WIDTH_CLASS = 'w-120 shrink-0';
 
 interface NavItemProps {
   to: string;
@@ -89,7 +92,11 @@ function CartButton({ cartCount = 0, onOpenCart, className }: CartButtonProps) {
   );
 }
 
-/** 데스크톱 헤더(Header/Consumer 93:52, 1440 기준). */
+/**
+ * 데스크톱 헤더(Header/Consumer 93:52, 1440 기준). 안내 띠·흰 바탕은 화면 전체 너비를 쓰고,
+ * 오른쪽 링크·로고·검색·장바구니·메뉴 줄의 내용은 본문과 같은 가운데 1152 열(CONSUMER_CONTAINER_CLASS)에 모은다.
+ * 각 줄이 열을 가운데에 두려면 가로 자동 여백이 먹도록 헤더를 block으로 둔다(flex-col이면 줄 너비가 내용만큼 줄어든다).
+ */
 function DesktopHeader({
   currentPath,
   nickname,
@@ -103,11 +110,11 @@ function DesktopHeader({
   categoryMenuPreview,
 }: ConsumerHeaderProps & { currentPath: string }) {
   return (
-    <header className="hidden flex-col border-b border-line3 bg-surface xl:flex">
+    <header className="hidden border-b border-line3 bg-surface xl:block">
       <p className="bg-strip-bg py-2 text-center text-caption text-strip-fg">
         가상 쇼핑 체험 · 결제와 배송은 실제로 일어나지 않아요
       </p>
-      <div className="flex items-center justify-end gap-3 px-12 pt-2">
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center justify-end gap-3 pt-2')}>
         {nickname && <span className="text-body-sm-strong text-fg">{nickname} 님</span>}
         <Link to={ROUTES.myPage.path} className={HEADER_UTIL_LINK_CLASS}>
           마이페이지
@@ -116,15 +123,20 @@ function DesktopHeader({
           로그아웃
         </button>
       </div>
-      <div className="flex items-center gap-6 px-12 py-3">
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center justify-between gap-6 py-3')}>
         <Link to={ROUTES.consumerHome.path} className={cx('shrink-0 rounded-xs', FOCUS_RING)}>
           <Logo variant="horizontal" className="h-10 w-36.5" />
         </Link>
         {/* 검색어가 바뀌면 입력칸을 새로 만들어 입력 중이던 글자 대신 지금 검색어를 보여 준다. */}
-        <SearchField key={searchKeyword ?? ''} keyword={searchKeyword} onSubmit={onSearchSubmit} />
+        <SearchField
+          key={searchKeyword ?? ''}
+          keyword={searchKeyword}
+          onSubmit={onSearchSubmit}
+          className={DESKTOP_SEARCH_WIDTH_CLASS}
+        />
         <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-1" />
       </div>
-      <div className="flex items-center gap-7 px-12">
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center gap-7')}>
         <CategoryMenu
           categories={categories}
           loadState={categoryLoad}
