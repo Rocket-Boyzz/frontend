@@ -36,6 +36,7 @@ import {
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { useDocumentTitle } from '../../routes/useDocumentTitle';
+import { useLoadMoreMessage } from './useLoadMoreMessage';
 import type { CategoryItem } from '../biz/productCreateTypes';
 
 const SCREEN_ID = 'SCR-006';
@@ -423,6 +424,25 @@ export function ShopPage({
   // 화면 제목(h1)과 같은 이름. 검색어마다 탭 제목이 달라진다.
   useDocumentTitle(isSearching ? `“${keyword}” 검색 결과` : '장보기');
   const hasCondition = isSearching || selectedCategoryId !== null;
+
+  // "상품 더 보기": 결과를 알림 영역으로 알리고, 마지막 쪽이라 버튼이 사라지면 포커스를 새로 붙은 첫 상품으로 옮긴다.
+  const loadMoreMessage = useLoadMoreMessage(isLoadingMore, products.length);
+  const listRef = useRef<HTMLUListElement>(null);
+  const countBeforeLoadMoreRef = useRef<number | null>(null);
+  function handleLoadMoreClick() {
+    countBeforeLoadMoreRef.current = products.length;
+    onLoadMore?.();
+  }
+  useEffect(() => {
+    const countBefore = countBeforeLoadMoreRef.current;
+    if (isLoadingMore || countBefore === null) return;
+    countBeforeLoadMoreRef.current = null;
+    if (hasMore) return;
+    // 버튼이 사라지면서 포커스가 body로 빠졌을 때만 옮긴다. 사용자가 다른 곳으로 옮겼으면 그대로 둔다.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body) return;
+    listRef.current?.querySelectorAll<HTMLElement>('li a')[countBefore]?.focus();
+  }, [hasMore, isLoadingMore]);
   // 분류를 불러오는 중이거나 실패했으면 소분류 화살표와 패널을 두지 않는다(분류 칩도 자리표시·오류 안내다).
   const panelSubcategories = categoryLoad?.isLoading || categoryLoad?.error ? [] : subcategories;
 
@@ -478,7 +498,7 @@ export function ShopPage({
     }
     return (
       <div className="flex flex-col gap-6 xl:gap-8">
-        <ul className={PRODUCT_GRID_CLASS} aria-busy={isLoadingMore || undefined}>
+        <ul ref={listRef} className={PRODUCT_GRID_CLASS} aria-busy={isLoadingMore || undefined}>
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard product={product} />
@@ -491,14 +511,19 @@ export function ShopPage({
             />
           )}
         </ul>
-        {isLoadingMore && (
-          <p role="status" className="sr-only">
-            상품을 더 불러오는 중
-          </p>
-        )}
-        {hasMore && !isLoadingMore && (
+        {/* 알림 영역은 늘 그려 두고 문구만 바꾼다(처음부터 있어야 새 문구가 읽힌다, WCAG 4.1.3). */}
+        <p role="status" className="sr-only">
+          {loadMoreMessage}
+        </p>
+        {hasMore && (
           // Figma에 없는 요소. 다음 페이지 방식이 정해지지 않아 키보드로도 쓸 수 있는 버튼으로 둔다.
-          <Button className="self-center" onClick={onLoadMore}>
+          // 불러오는 동안에도 버튼을 지우지 않고 aria-disabled로 막아, 키보드 포커스가 body로 빠지지 않게 한다(WCAG 2.4.3).
+          <Button
+            className="self-center"
+            aria-disabled={isLoadingMore}
+            aria-busy={isLoadingMore || undefined}
+            onClick={handleLoadMoreClick}
+          >
             상품 더 보기
           </Button>
         )}

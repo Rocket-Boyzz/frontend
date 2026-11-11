@@ -1,7 +1,7 @@
 import { type FormEvent, useId, useState } from 'react';
 import { Button, Notice, TextField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
-import { AgentRow } from './AgentRow';
+import { AgentProgressStatus, AgentRow } from './AgentRow';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
 import { draftSavedText, ideaErrorMessage, ONE_LINER_REQUIRED_MESSAGE } from './ideaAnalysisText';
@@ -210,12 +210,17 @@ export function IdeaInputPage({
             분석 결과는 검토용이에요. 최종 가격과 상품 정보는 기업이 정해요.
           </p>
           {isRunning && (
-            <p role="status" className="text-caption text-cap">
+            <p className="text-caption text-cap">
               {analysis.traceId && `실행 ID ${analysis.traceId} · `}보통 20초 안에 끝나요
             </p>
           )}
         </section>
       </div>
+      {/* 진행·오류 알림. 오른쪽 카드는 분석 전 모바일에서 숨겨지고 분석이 시작될 때 나타나므로, 늘 보이는 main 끝에 두고 문구만 바꾼다(WCAG 4.1.3). */}
+      <AgentProgressStatus
+        label="1차 분석"
+        agents={AGENTS.map((agent) => ({ name: agent.name, status: agents[agent.key] }))}
+      />
     </main>
   );
 }

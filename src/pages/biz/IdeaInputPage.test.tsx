@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { IdeaInputPage, type IdeaInputPageProps } from './IdeaInputPage';
@@ -103,6 +104,86 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     expect(screen.getByText('실행 ID run-a1b2c3 · 보통 20초 안에 끝나요')).toBeInTheDocument();
   });
 
+  // TC 시나리오 없음: ROC-273 — 1차 분석 진행·오류를 늘 있는 알림 영역으로 알리고, 분석 중에도 시작 버튼에 포커스가 남는다(WCAG 2.4.3·4.1.3)
+  it('ROC-273: 알림 영역은 분석 전에도 비어 있는 채로 있고, 진행·오류에 따라 문구가 바뀐다', () => {
+    const { rerender: rerenderBare } = renderInRouter(
+      <IdeaInputPage
+        oneLiner="매콤 닭가슴살 컵밥"
+        onOneLinerChange={vi.fn()}
+        onStart={vi.fn()}
+        onSaveDraft={vi.fn()}
+        analysis={{ status: 'idle' }}
+      />,
+    );
+    // rerender는 라우터 바깥을 바꾸므로 다시 감싸서 부른다.
+    const rerender = (ui: ReactElement) => rerenderBare(<MemoryRouter>{ui}</MemoryRouter>);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    const props = {
+      oneLiner: '매콤 닭가슴살 컵밥',
+      onOneLinerChange: vi.fn(),
+      onStart: vi.fn(),
+      onSaveDraft: vi.fn(),
+    };
+    rerender(
+      <IdeaInputPage
+        {...props}
+        analysis={{
+          status: 'running',
+          agents: { category: 'done', price: 'running', trend: 'waiting' },
+        }}
+      />,
+    );
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('1차 분석 진행 중 · 3개 중 1개 끝남');
+
+    rerender(
+      <IdeaInputPage
+        {...props}
+        analysis={{
+          status: 'failed',
+          error: { code: 'CATEGORY_UNMAPPED', message: '분류 불가' },
+          agents: { category: 'error', price: 'skipped', trend: 'skipped' },
+        }}
+      />,
+    );
+    expect(status).toHaveTextContent('1차 분석 오류: 카테고리 분류');
+  });
+
+  it('ROC-273: 분석 시작을 누른 뒤에도 포커스가 시작 버튼에 남고 다시 눌러도 시작하지 않는다', () => {
+    const onStart = vi.fn();
+    const props = {
+      oneLiner: '매콤 닭가슴살 컵밥',
+      onOneLinerChange: vi.fn(),
+      onStart,
+      onSaveDraft: vi.fn(),
+    };
+    const { rerender: rerenderBare } = renderInRouter(
+      <IdeaInputPage {...props} analysis={{ status: 'idle' }} />,
+    );
+    const rerender = (ui: ReactElement) => rerenderBare(<MemoryRouter>{ui}</MemoryRouter>);
+    const start = screen.getByRole('button', { name: /1차 분석 시작/ });
+    start.focus();
+    fireEvent.click(start);
+    expect(onStart).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <IdeaInputPage
+        {...props}
+        analysis={{
+          status: 'running',
+          agents: { category: 'running', price: 'waiting', trend: 'waiting' },
+        }}
+      />,
+    );
+    const running = screen.getByRole('button', { name: '분석 중…' });
+    expect(running).toBe(start);
+    expect(running).toHaveFocus();
+    fireEvent.click(running);
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
   it('분류할 수 없으면 오류를 알리고 다시 시도할 수 있다(임의 분류를 만들지 않음)', () => {
     const onStart = vi.fn();
     renderPage({
@@ -154,7 +235,8 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
     expect(onSaveDraft).toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent(
+    // 진행 알림 영역(비어 있음)도 status라 문구로 찾는다.
+    expect(screen.getByText(/임시 저장했어요/).closest('[role="status"]')).toHaveTextContent(
       '임시 저장했어요 · 10월 28일 14:32 · 상품 생성 도우미에서 이어서 작성할 수 있어요.',
     );
   });

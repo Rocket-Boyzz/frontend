@@ -314,7 +314,10 @@ describe('ROC-41 /biz/create 1차 흐름(SCR-017 → 018 → 019)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
 
-    expect(screen.getByRole('status')).toHaveTextContent(/^임시 저장했어요/);
+    // 1차 분석 진행 알림 영역(비어 있음)도 status라 문구로 찾는다.
+    expect(screen.getByText(/^임시 저장했어요/).closest('[role="status"]')).toHaveTextContent(
+      /^임시 저장했어요/,
+    );
     expect(window.localStorage.getItem(IDEA_DRAFT_STORAGE_KEY)).toContain('저당 초콜릿 그래놀라바');
     first.unmount();
 
@@ -1046,7 +1049,10 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
 
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
 
-    expect(screen.getByRole('status')).toHaveTextContent(/^임시 저장했어요/);
+    // 1차 분석 진행 알림 영역(비어 있음)도 status라 문구로 찾는다.
+    expect(screen.getByText(/^임시 저장했어요/).closest('[role="status"]')).toHaveTextContent(
+      /^임시 저장했어요/,
+    );
     const stored = JSON.parse(window.localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY) ?? 'null');
     expect(stored.values).toMatchObject({
       name: '버터풍미 오징어채',
