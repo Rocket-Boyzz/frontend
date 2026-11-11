@@ -4,7 +4,7 @@ import type { CategoryItem } from '../../pages/biz/productCreateTypes';
 import type { CategoryLoadState } from '../shop/categoryLoadState';
 import { ROUTES } from '../../routes/paths';
 import { Icon, Logo } from '../ui';
-import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS } from '../ui/classNames';
+import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS, NAV_ITEM_CLASS } from '../ui/classNames';
 import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
 import { CONSUMER_CONTAINER_CLASS, CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
 import { MobileSearchSheet } from './MobileSearchSheet';
@@ -33,13 +33,6 @@ export interface ConsumerHeaderProps {
   /** 화면 상태 미리보기용: 모바일 검색 전체 화면을 열린 채로 그린다. */
   isMobileSearchPreview?: boolean;
 }
-
-// 현재 메뉴는 포인트 밑줄 3px(Nav Item 30:97). 다른 메뉴는 밑줄이 없어 Figma처럼 높이가 3px 작다.
-const NAV_ITEM_CLASS = cx(
-  'block py-2 text-nav whitespace-nowrap text-sub hover:text-fg',
-  'aria-[current=page]:border-b-3 aria-[current=page]:border-point aria-[current=page]:text-fg',
-  FOCUS_RING,
-);
 
 /** 데스크톱 검색창 고정 너비 480(Header/Consumer search 93:64). 헤더 내용 열(1152) 안에서 로고와 장바구니 사이에 놓는다. */
 const DESKTOP_SEARCH_WIDTH_CLASS = 'w-120 shrink-0';
