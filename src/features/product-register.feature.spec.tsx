@@ -161,6 +161,12 @@ function isFinalPreviewShown(): boolean {
   return screen.queryByRole('heading', { name: '등록 전 마지막으로 확인해 주세요' }) !== null;
 }
 
+/** 작성 화면이 그려졌는지. 빈 화면이라서 칸이 없는 것과 구분하려고 없음을 확인하기 전에 본다. */
+function expectCreatePageShown() {
+  expect(screen.getByLabelText('상품 정보 입력')).toBeInTheDocument();
+  expect(screen.getByLabelText(/상품명/)).toBeInTheDocument();
+}
+
 /** 입력칸·선택칸 역할. 버튼은 입력 칸이 아니라 뺀다. */
 const INPUT_ROLES = [
   'textbox',
@@ -184,6 +190,15 @@ const APPROVED_PRODUCT_ID = 'b2000000-0000-4000-8000-000000000003';
 const APPROVED_PRODUCT_NAME = '버터풍미 오징어채';
 /** `.feature`의 반려된 D1. 목 데이터의 반려 건이다. */
 const REJECTED_DRAFT_NAME = '저당 초코 그래놀라바';
+/**
+ * `.feature`의 기업 이름(K) → 테스트 기업의 실제 이름. 가짜 서버는 상품 상세 응답에 이 이름을 실어 보내므로,
+ * 화면이 응답의 기업 이름을 그리면 "기업 K의 이름은 보이지 않는다"가 실패한다.
+ */
+const COMPANY_NAMES: Record<string, string> = { K: '가온식품' };
+const APPROVED_PRODUCT_COMPANY = {
+  id: '1f0e8c52-0000-4000-8000-000000000001',
+  name: COMPANY_NAMES.K,
+};
 /** 가짜 서버가 문구 검사에서 걸러 내는 단어. 실제 금지어 목록은 서버가 정한다. */
 const FORBIDDEN_WORDS = ['신라면'];
 
@@ -294,6 +309,8 @@ function serveRegister(settings: () => RegisterSettings) {
             unitLabel: '200g · 1개',
             imageUrl: '',
             description: '고소한 오징어채.',
+            // 백엔드 응답에는 기업 필드가 없다(ProductDetail 타입). 화면이 새어 나오게 그릴 때를 잡으려고 여분 필드로 싣는다.
+            company: APPROVED_PRODUCT_COMPANY,
           },
         };
       }
@@ -370,9 +387,29 @@ function fillCreatePage(values: Partial<FormValues> = {}) {
   fill(screen.getByRole('textbox', { name: '상품 상세 설명' }), next.description);
 }
 
+/** jsdom에는 URL.createObjectURL이 없다. 미리보기 주소를 만드는 두 함수를 시나리오 동안만 대신한다. */
+const OBJECT_URL_KEYS = ['createObjectURL', 'revokeObjectURL'] as const;
+const ORIGINAL_OBJECT_URL = {
+  createObjectURL: URL.createObjectURL as typeof URL.createObjectURL | undefined,
+  revokeObjectURL: URL.revokeObjectURL as typeof URL.revokeObjectURL | undefined,
+};
+
+function mockObjectUrl() {
+  Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:snack'), revokeObjectURL: vi.fn() });
+}
+
+/** 시나리오가 끝나면 원래 값(없었으면 없는 상태)으로 되돌린다. */
+function restoreObjectUrl() {
+  for (const key of OBJECT_URL_KEYS) {
+    const original = ORIGINAL_OBJECT_URL[key];
+    if (original === undefined) Reflect.deleteProperty(URL, key);
+    else Object.assign(URL, { [key]: original });
+  }
+}
+
 /** png 대표 이미지를 고르고 올리기가 끝날 때까지 기다린다. */
 async function uploadPngImage(name = 'snack.png') {
-  Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:snack'), revokeObjectURL: vi.fn() });
+  mockObjectUrl();
   const file = new File(['png'], name, { type: 'image/png' });
   fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [file] } });
   await waitFor(() => expect(screen.queryByText(/올리는 중이에요/)).not.toBeInTheDocument());
@@ -421,6 +458,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     server = undefined;
     timerSpy?.mockRestore();
     timerSpy = undefined;
+    restoreObjectUrl();
     settings = {};
     vi.restoreAllMocks();
     clearSession();
@@ -596,12 +634,14 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
 
       // 입력 칸(요소)만 본다. 안내 문구("맛·색상 옵션은 받지 않아요" 등)는 글자라 칸이 아니다.
       Then('맛·색상 같은 선택 옵션 입력 칸은 보이지 않고', () => {
+        expectCreatePageShown();
         for (const role of INPUT_ROLES) {
           expect(screen.queryByRole(role, { name: /옵션|맛|색상/ })).not.toBeInTheDocument();
         }
       });
 
       And('묶음·구성 상품 추가 칸은 보이지 않는다', () => {
+        expectCreatePageShown();
         for (const role of [...INPUT_ROLES, 'button'] as const) {
           expect(
             screen.queryByRole(role, { name: /묶음|구성 상품|상품 추가|세트/ }),
@@ -844,7 +884,13 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       });
 
       And('기업 {word}의 이름은 보이지 않는다', (_, company: string) => {
-        expect(document.body).not.toHaveTextContent(`기업 ${company}`);
+        const companyName = COMPANY_NAMES[company];
+        if (!companyName) throw new Error(`연결 코드에 없는 기업: ${company}`);
+        // 상품이 그려진 뒤에 확인한다. 화면이 비어 있어서 이름이 없는 것과 구분한다.
+        expect(
+          screen.getByRole('heading', { level: 1, name: APPROVED_PRODUCT_NAME }),
+        ).toBeInTheDocument();
+        expect(document.body).not.toHaveTextContent(companyName);
       });
     },
   );
