@@ -17,7 +17,7 @@ const TAB_LINK_CLASS = cx(
 );
 
 /**
- * 기업 모바일 하단 탭(Tab Bar/Business 48:288): 관리자·상품 생성 도우미. 1280px 미만에서 화면 아래에 고정한다.
+ * 기업 모바일 하단 탭(Tab Bar/Business 48:288): 관리자·상품 생성 도우미·월드컵. 1280px 미만에서 화면 아래에 고정한다.
  * 현재 탭은 NavLink가 aria-current로 알린다.
  */
 export function BusinessTabBar() {

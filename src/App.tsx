@@ -17,6 +17,7 @@ import { ProductCreateContainer } from './pages/biz/ProductCreateContainer';
 import { ProductResubmitContainer } from './pages/biz/ProductResubmitContainer';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { BizAdminContainer } from './pages/biz/BizAdminContainer';
+import { CompanyWorldCupContainer } from './pages/biz/CompanyWorldCupContainer';
 import { MyPageContainer } from './pages/my/MyPageContainer';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { ConsumerHomeContainer } from './pages/shop/ConsumerHomeContainer';
@@ -124,6 +125,8 @@ function AppRoutes({ devRoutes }: AppProps) {
           바로 만들기(SCR-019, ROC-43)로 갈 수 있다. 모두 목데이터로 그린다. API 연동은 ROC-42·44.
         */}
         <Route path={ROUTES.bizCreate.path} element={<ProductCreateContainer />} />
+        {/* 기업 상품 월드컵 만들기(FR-044, ROC-285). 데이터는 목업 API로 받는다(ADR 2026-11-10-worldcup-mock-first). */}
+        <Route path={ROUTES.bizWorldCup.path} element={<CompanyWorldCupContainer />} />
         {/* 반려 상품 재요청(SCR-022). 등록 건 id(productDraftId)로 연다. 목데이터로 그린다(ROC-47, 연동 ROC-48). */}
         <Route path={ROUTES.bizProductEdit.path} element={<ProductResubmitContainer />} />
       </Route>

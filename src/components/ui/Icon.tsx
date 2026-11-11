@@ -17,7 +17,7 @@ export interface IconProps {
 }
 
 /**
- * 24×24 선 아이콘(하단 탭 아이콘 chart·bulb는 22×22). Figma 설명대로 인스턴스마다 선 색을 바꿀 수 있게,
+ * 24×24 선 아이콘(하단 탭 아이콘 chart·bulb·trophyTab은 22×22). Figma 설명대로 인스턴스마다 선 색을 바꿀 수 있게,
  * 원본 SVG 파일을 그대로 마스크로 쓰고 글자색(currentColor)으로 칠한다.
  * 고대비 모드(forced-colors)에서는 시스템 글자색으로 칠한다.
  */
