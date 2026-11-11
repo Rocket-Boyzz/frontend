@@ -59,6 +59,27 @@ export const PRODUCT_CREATE_MESSAGES: Record<ProductCreateFieldName, string> = {
   description: '상품 상세 설명을 입력해 주세요.',
 };
 
+/**
+ * 상품 상세 설명 글자 수 상한(공통 ADR-066 결정 5·ADR-068). 화면에서만 막는다.
+ * AI 설명 초안이 다시 써도 넘을 수 있고, backend는 수정본 저장(POST /product-drafts/{id}/revisions)에서 길이를 검증하지 않는다.
+ */
+export const DESCRIPTION_MAX_LENGTH = 500;
+
+/** 상품 상세 설명이 500자를 넘을 때 문구. Figma에 없어 같은 말투로 정했다. */
+export const DESCRIPTION_TOO_LONG_MESSAGE = `상품 상세 설명은 ${DESCRIPTION_MAX_LENGTH}자 이내로 입력해 주세요.`;
+
+/**
+ * 상품 상세 설명 글자 수. 앞뒤 공백은 빼고 안쪽 공백은 센다(ADR-066 결정 1).
+ * AI 서버(Python len)처럼 코드 포인트 단위로 세어 이모지는 1자다.
+ */
+export function descriptionLength(description: string): number {
+  return Array.from(description.trim()).length;
+}
+
+export function isDescriptionTooLong(description: string): boolean {
+  return descriptionLength(description) > DESCRIPTION_MAX_LENGTH;
+}
+
 /** 전체 중량이 서버 규칙(backend ADR product-total-amount)에 맞지 않을 때 문구. 서버 안내 문구와 같은 뜻이다. */
 export const TOTAL_AMOUNT_INVALID_MESSAGE = `전체 중량은 0보다 크고 ${TOTAL_AMOUNT_MAX} 이하인 숫자(소수 둘째 자리까지)로 입력해 주세요.`;
 
@@ -137,6 +158,9 @@ export function validateProductCreate(values: ProductCreateValues): ProductCreat
   }
   if (!values.keyFeatures.trim()) errors.keyFeatures = PRODUCT_CREATE_MESSAGES.keyFeatures;
   if (!values.description.trim()) errors.description = PRODUCT_CREATE_MESSAGES.description;
+  else if (isDescriptionTooLong(values.description)) {
+    errors.description = DESCRIPTION_TOO_LONG_MESSAGE;
+  }
   return errors;
 }
 
@@ -156,6 +180,7 @@ export function toProductDraftInput(
   if (price === null || totalAmount === null || !Number.isInteger(categoryId) || categoryId <= 0) {
     return null;
   }
+  if (isDescriptionTooLong(values.description)) return null;
   return {
     name: values.name.trim(),
     categoryId,
