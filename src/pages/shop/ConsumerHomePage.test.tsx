@@ -1,4 +1,5 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProductSummary } from '../../components/shop/productTypes';
 import { renderInRouter } from '../../test/renderInRouter';
@@ -572,6 +573,224 @@ describe('ConsumerHomePage(SCR-005)', () => {
       expect(counter).toHaveAttribute('aria-live', 'off');
       fireEvent.click(screen.getByRole('button', { name: '자동 넘김 멈추기' }));
       expect(counter).toHaveAttribute('aria-live', 'polite');
+    });
+  });
+
+  describe('ROC-278: 모바일 스와이프', () => {
+    const THREE: HomeBanner[] = ['첫째', '둘째', '셋째'].map((title, index) => ({
+      id: `s-${index}`,
+      kicker: '오늘의 장보기',
+      title,
+      description: '설명',
+      actionLabel: '둘러보기',
+      mobileActionLabel: '보기',
+      to: '/shop',
+    }));
+    const AUTOPLAY_MS = 5000;
+    const originalMatchMedia = window.matchMedia;
+
+    function LocationProbe() {
+      return <p data-testid="location">{useLocation().pathname}</p>;
+    }
+
+    function renderSwipeable(banners: HomeBanner[] = THREE) {
+      render(
+        <MemoryRouter>
+          <ConsumerHomePage banners={banners} sections={[]} />
+          <LocationProbe />
+        </MemoryRouter>,
+      );
+      return screen.getByRole('region', { name: '오늘의 장보기' });
+    }
+
+    function pointer(
+      type: 'pointerDown' | 'pointerMove' | 'pointerUp' | 'pointerCancel',
+      element: Element,
+      x: number,
+      y: number,
+      pointerType = 'touch',
+      pointerId = 1,
+    ) {
+      fireEvent[type](element, { pointerId, pointerType, clientX: x, clientY: y, isPrimary: true });
+    }
+
+    /** 손가락을 (startX, startY)에 댔다가 (+dx, +dy)만큼 끌고 뗀다. */
+    function swipe(element: Element, dx: number, dy = 0, pointerType = 'touch') {
+      pointer('pointerDown', element, 200, 100, pointerType);
+      pointer('pointerMove', element, 200 + dx / 2, 100 + dy / 2, pointerType);
+      pointer('pointerMove', element, 200 + dx, 100 + dy, pointerType);
+      pointer('pointerUp', element, 200 + dx, 100 + dy, pointerType);
+    }
+
+    function advance(ms: number) {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('배너를 세로 스크롤은 막지 않고 가로로만 끌게 하는 touch-action(pan-y, 핀치 확대 허용)을 둔다', () => {
+      const carousel = renderSwipeable();
+
+      expect(carousel).toHaveClass('touch-pan-y', 'touch-pinch-zoom');
+    });
+
+    it('왼쪽으로 스와이프하면 다음 배너, 오른쪽으로 스와이프하면 이전 배너로 넘어가고 끝에서는 순환한다', () => {
+      const carousel = renderSwipeable();
+
+      swipe(carousel, -60);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      swipe(carousel, -60);
+      expect(screen.getByText('셋째')).toBeInTheDocument();
+      swipe(carousel, -60); // 마지막 다음은 처음
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      swipe(carousel, 60); // 처음 이전은 마지막
+      expect(screen.getByText('셋째')).toBeInTheDocument();
+      swipe(carousel, 60);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('이동 거리가 모자라거나(50px 미만) 세로 이동이 더 크면 넘기지 않는다', () => {
+      const carousel = renderSwipeable();
+
+      swipe(carousel, -30);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      swipe(carousel, -60, 80);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      swipe(carousel, 60, -60); // 가로와 세로가 같으면 가로가 더 크지 않으므로 넘기지 않는다
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      swipe(carousel, -60, 20);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('손가락이 닿아 있는 동안은 자동 넘김을 멈추고, 떼면(또는 취소되면) 다시 5초를 센다', () => {
+      const carousel = renderSwipeable();
+
+      pointer('pointerDown', carousel, 200, 100);
+      advance(AUTOPLAY_MS * 3);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      pointer('pointerUp', carousel, 200, 100);
+      advance(AUTOPLAY_MS - 1);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      advance(1);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+
+      // 세로 스크롤을 브라우저가 가져가면 pointercancel이 온다.
+      pointer('pointerDown', carousel, 200, 100);
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      pointer('pointerCancel', carousel, 200, 130);
+      advance(AUTOPLAY_MS);
+      expect(screen.getByText('셋째')).toBeInTheDocument();
+    });
+
+    it('스와이프로 넘기면 5초를 새로 센다', () => {
+      const carousel = renderSwipeable();
+
+      advance(4000);
+      swipe(carousel, -60);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      advance(AUTOPLAY_MS - 1);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      advance(1);
+      expect(screen.getByText('셋째')).toBeInTheDocument();
+    });
+
+    it('짧은 탭은 스와이프가 아니라서 "보기" 링크가 그대로 동작한다', () => {
+      renderSwipeable();
+      const link = screen.getByRole('link', { name: '보기' });
+
+      pointer('pointerDown', link, 200, 100);
+      pointer('pointerUp', link, 202, 101);
+      fireEvent.click(link);
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/shop');
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('스와이프로 넘긴 직후에는 손가락 아래 링크 클릭을 막고, 곧바로 이어지는 다음 탭은 막지 않는다', () => {
+      renderSwipeable();
+      const link = screen.getByRole('link', { name: '보기' });
+
+      swipe(link, -80);
+      fireEvent.click(link);
+      expect(screen.getByTestId('location')).toHaveTextContent('/');
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+
+      // 막는 것은 그 한 번뿐이다. 다음 탭(pointerdown)부터는 링크가 동작한다.
+      pointer('pointerDown', link, 200, 100);
+      pointer('pointerUp', link, 200, 100);
+      fireEvent.click(link);
+      expect(screen.getByTestId('location')).toHaveTextContent('/shop');
+    });
+
+    it('스와이프 직후 일정 시간이 지나면(키보드 Enter 같은 클릭) 링크를 막지 않는다', () => {
+      renderSwipeable();
+      const link = screen.getByRole('link', { name: '보기' });
+
+      swipe(link, -80);
+      advance(600);
+      fireEvent.click(link);
+      expect(screen.getByTestId('location')).toHaveTextContent('/shop');
+    });
+
+    it('마우스로 끌어도 넘기지 않는다(링크 클릭·글자 선택을 방해하지 않는다)', () => {
+      const carousel = renderSwipeable();
+
+      swipe(carousel, -120, 0, 'mouse');
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      swipe(carousel, 120, 0, 'mouse');
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('펜도 터치처럼 스와이프로 넘긴다', () => {
+      const carousel = renderSwipeable();
+
+      swipe(carousel, -60, 0, 'pen');
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('두 번째 손가락은 무시하고 처음 닿은 손가락만 본다', () => {
+      const carousel = renderSwipeable();
+
+      pointer('pointerDown', carousel, 200, 100, 'touch', 1);
+      pointer('pointerDown', carousel, 100, 100, 'touch', 2);
+      pointer('pointerUp', carousel, 20, 100, 'touch', 2);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      pointer('pointerUp', carousel, 120, 100, 'touch', 1);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+    });
+
+    it('동작 줄이기(prefers-reduced-motion)여도 스와이프로는 넘길 수 있다(자동 넘김만 꺼진다)', () => {
+      window.matchMedia = vi.fn((query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      const carousel = renderSwipeable();
+
+      advance(AUTOPLAY_MS * 2);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+      swipe(carousel, -60);
+      expect(screen.getByText('둘째')).toBeInTheDocument();
+      swipe(carousel, 60);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
+    });
+
+    it('배너가 한 장이면 스와이프해도 넘기지 않는다', () => {
+      const carousel = renderSwipeable(THREE.slice(0, 1));
+
+      swipe(carousel, -80);
+      expect(screen.getByText('첫째')).toBeInTheDocument();
     });
   });
 

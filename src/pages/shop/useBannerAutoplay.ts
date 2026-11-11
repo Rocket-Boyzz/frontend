@@ -38,6 +38,8 @@ interface UseBannerAutoplayOptions {
   activeKey: number;
   /** 5초가 지났을 때 다음 배너로 넘긴다. */
   onAdvance: () => void;
+  /** 손가락이 배너에 닿아 있는 동안 true(스와이프 중). 닿아 있는 동안은 멈추고, 떼면 5초를 다시 센다. */
+  isHeld?: boolean;
 }
 
 /**
@@ -45,13 +47,19 @@ interface UseBannerAutoplayOptions {
  * - 5초마다 onAdvance를 부른다. 보이는 배너가 바뀌면 5초를 다시 센다.
  * - 마우스 포인터를 올리거나 키보드 포커스가 배너 안에 있으면 멈추고, 벗어나면 다시 센다.
  *   터치·펜은 hover로 치지 않고(터치로 탭하면 hover가 남아 계속 멈추기 때문), 마우스·터치로 생긴 포커스도 멈춤 조건이 아니다.
+ * - 손가락이 배너에 닿아 있는 동안(isHeld)도 멈추고, 떼면 5초를 새로 센다.
  * - 사용자가 멈추기 버튼을 누르면 다시 시작을 누를 때까지 멈춘다.
  * - 시작 버튼을 누르는 것은 명시적인 재생이라, 그때 올라 있는 마우스(hover)와 그 버튼의 키보드 포커스는 멈춤 조건에서 뺀다.
  *   마우스가 나갔다 들어오거나 키보드 포커스가 다른 요소로 옮겨 가면 다시 일반 규칙(멈춤)을 따른다.
  * - `prefers-reduced-motion: reduce`이면 자동으로 시작하지 않는다(시작 버튼으로는 켤 수 있다).
  * isRotating이 true인 동안(실제로 5초마다 바뀌는 중)에는 순서 알림(aria-live)을 꺼서 5초마다 읽히지 않게 한다.
  */
-export function useBannerAutoplay({ enabled, activeKey, onAdvance }: UseBannerAutoplayOptions) {
+export function useBannerAutoplay({
+  enabled,
+  activeKey,
+  onAdvance,
+  isHeld = false,
+}: UseBannerAutoplayOptions) {
   const prefersReducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotion,
@@ -68,7 +76,7 @@ export function useBannerAutoplay({ enabled, activeKey, onAdvance }: UseBannerAu
   const isStopped = userStopped ?? prefersReducedMotion;
   const isHoverPaused = isHovered && startedBy === null;
   const isFocusPaused = focusedElement !== null && focusedElement !== startedBy;
-  const isRotating = enabled && !isStopped && !isHoverPaused && !isFocusPaused;
+  const isRotating = enabled && !isStopped && !isHoverPaused && !isFocusPaused && !isHeld;
   const handleAdvance = useEffectEvent(onAdvance);
 
   useEffect(() => {

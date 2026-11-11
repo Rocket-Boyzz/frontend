@@ -14,6 +14,7 @@ import { ROUTES } from '../../routes/paths';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { HOME_SECTION_SIZE, type HomeSection } from './homeSections';
 import { useBannerAutoplay } from './useBannerAutoplay';
+import { useSwipe } from './useSwipe';
 
 const SCREEN_ID = 'SCR-005';
 
@@ -108,6 +109,7 @@ const ARROW_BUTTON_CLASS = cx(
  * 1920px(120rem) 이상에서는 이미지를 1920×360 원래 비율로 가운데 두고(확대해 위아래가 잘리지 않게), 남는 양옆은 배너 바탕 그라데이션으로 채워
  * 이미지 좌우 가장자리를 마스크로 부드럽게 잇는다(index.css의 banner-edge-fade·banner-wide-*).
  * 모바일(xl 미만)은 멈추기·시작 버튼을 숨기고 숫자만 보인다(사용자 결정). 자동 넘김은 모바일에서도 돈다.
+ * 터치·펜은 좌우 스와이프로 넘길 수 있다(useSwipe). 손가락이 닿아 있는 동안은 자동 넘김이 멈추고 세로 스크롤은 막지 않는다(touch-pan-y).
  * 이미지는 배너를 덮고(object-cover, 가운데 기준) 대상이 오른쪽에 있어 좁은 데스크톱(1280)에서 좌우가 잘려도 대상은 남는다.
  */
 function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
@@ -122,10 +124,13 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
     setIndex((value) => (value + step + banners.length) % banners.length);
   }
 
+  // 터치·펜 스와이프(마우스 드래그는 제외). 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전이다(화살표와 같은 순환 규칙).
+  const swipe = useSwipe({ enabled: hasMany, onSwipe: move });
   const autoplay = useBannerAutoplay({
     enabled: hasMany,
     activeKey: index,
     onAdvance: () => move(1),
+    isHeld: swipe.isTouching,
   });
 
   const nextImage = hasMany ? banners[(index + 1) % banners.length].image : undefined;
@@ -144,10 +149,11 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
         aria-roledescription="carousel"
         aria-label="오늘의 장보기"
         className={cx(
-          'relative isolate mx-auto flex max-w-288 flex-col gap-2 overflow-hidden rounded-md p-5 transition-colors duration-300 motion-reduce:transition-none xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10',
+          'relative isolate mx-auto flex touch-pan-y touch-pinch-zoom max-w-288 flex-col gap-2 overflow-hidden rounded-md p-5 transition-colors duration-300 motion-reduce:transition-none xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10',
           current.backgroundClassName ?? 'bg-navy-tint',
         )}
         {...autoplay.containerProps}
+        {...swipe.swipeProps}
       >
         {/* 캐러셀 첫 번째 컨트롤(WAI-ARIA carousel 패턴: 멈추기·시작 버튼이 탭 순서 맨 앞). absolute라 화면 위치는 DOM 순서와 무관하다. */}
         <div
