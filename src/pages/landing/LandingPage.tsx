@@ -107,7 +107,7 @@ function Hero() {
             </Link>
           </div>
           {/* 모바일은 이 자리 앞에 로고 그림이 온다(아래 order). */}
-          <ul className="order-last flex flex-wrap gap-x-2.5 gap-y-1.5 text-caption text-hero-sub xl:order-none xl:flex-nowrap xl:gap-4.5 xl:text-body-sm-strong">
+          <ul className="order-last flex flex-wrap gap-x-2.5 gap-y-1.5 text-caption text-on-ink xl:order-none xl:flex-nowrap xl:gap-4.5 xl:text-body-sm-strong">
             {HERO_POINTS_DESKTOP.map((point, index) => (
               <li key={point}>
                 <span className="xl:hidden">{HERO_POINTS_MOBILE[index]}</span>

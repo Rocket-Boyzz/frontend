@@ -97,6 +97,8 @@
   --color-delivery-sun: #ffb27a; /* delivery/sun */
   --color-delivery-sun-day: #ff8a4c; /* delivery/sun-day */
   --color-delivery-sky-text-day: #1b2340; /* delivery/sky-text-day */
+  /* delivery/horizon: 밤·새벽 하늘 아래 지평선. Figma white 변수 */
+  --color-delivery-horizon: var(--color-on-ink);
 
   /* 모달 딤. Foundations 변수가 없어 SCR-008 장바구니 모달 프레임의 scrim(100:367) 값을 옮겼다. */
   --color-scrim: rgb(18 23 38 / 0.45);

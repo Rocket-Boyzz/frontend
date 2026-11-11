@@ -5,7 +5,9 @@ import { DELIVERY_STAGES, type DeliveryStage } from './deliveryStatus';
 
 /*
  * 단계별 하늘(Figma Delivery Progress 450:242의 sky). 그라데이션·해 위치·별 이미지가 단계마다 다르다.
- * 해는 가로 가운데에서 단계가 갈수록 올라오고, 도착 단계는 낮 하늘이라 해 색·글자 색·수평선 색이 바뀐다.
+ * 해는 가로 가운데에서 단계가 갈수록 올라오고, 도착 단계는 낮 하늘이라 해 색·수평선 색이 바뀐다.
+ * 글자는 밤·새벽 하늘(주문 완료~배송 출발)에서는 흰색, 아래쪽이 밝은 배송 중·도착에서는 어두운 색(delivery-sky-text-day)이다.
+ * 글자 대비 4.5:1을 지키려고 배송 출발은 남색 구간을 길게(via 80%), 배송 중은 주황 정지점을 위로(via 30%) 올렸다.
  * 별 이미지는 밤(주문 완료·상품 담는 중)과 새벽(배송 출발·배송 중)이 다르고(별 투명도 0.7 / 0.25), 도착에는 없다.
  * Tailwind가 클래스 이름을 문자열 그대로 찾으므로 단계마다 전체 클래스를 적는다.
  */
@@ -21,29 +23,29 @@ const SKY_STYLE: Record<DeliveryStage, SkyStyle> = {
   ordered: {
     gradient: 'bg-linear-to-b from-sky-navy-950 to-sky-navy-850',
     sun: '-bottom-17.5 bg-delivery-sun',
-    horizon: 'bg-white',
+    horizon: 'bg-delivery-horizon',
     text: 'text-on-ink',
     stars: skyNightImage,
   },
   packing: {
     gradient: 'bg-linear-to-b from-sky-navy-900 to-sky-navy-800',
     sun: '-bottom-13 bg-delivery-sun',
-    horizon: 'bg-white',
+    horizon: 'bg-delivery-horizon',
     text: 'text-on-ink',
     stars: skyNightImage,
   },
   departed: {
-    gradient: 'bg-linear-to-b from-sky-navy-850 via-sky-navy-700 via-62% to-sky-coral-500',
+    gradient: 'bg-linear-to-b from-sky-navy-850 via-sky-navy-700 via-80% to-sky-coral-500',
     sun: '-bottom-8 bg-delivery-sun',
-    horizon: 'bg-white',
+    horizon: 'bg-delivery-horizon',
     text: 'text-on-ink',
     stars: skyDawnImage,
   },
   shipping: {
-    gradient: 'bg-linear-to-b from-sky-navy-700 via-sky-coral-400 via-68% to-sky-peach-300',
+    gradient: 'bg-linear-to-b from-sky-navy-700 via-sky-coral-400 via-30% to-sky-peach-300',
     sun: '-bottom-3.5 bg-delivery-sun',
-    horizon: 'bg-white',
-    text: 'text-on-ink',
+    horizon: 'bg-delivery-horizon',
+    text: 'text-delivery-sky-text-day',
     stars: skyDawnImage,
   },
   arrived: {
