@@ -48,7 +48,7 @@
   /* Color · status */
   --color-ok: #077a31; /* status/ok */
   --color-ok-tint: #e6f5eb; /* status/ok-tint */
-  --color-err: #d13b3b; /* status/err */
+  --color-err: #c52f31; /* status/err */
   /* 주의·약함·하락 판정. 부정(err)과 긍정(ok) 사이의 단계라 point(브랜드 보조색)와 따로 둔다. 바탕 위 글자 4.92:1, 흰 바탕 5.45:1. */
   --color-warn-tint: #fff1e3; /* status/warn-tint */
   --color-warn-ink: #a5531a; /* status/warn-ink */
