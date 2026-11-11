@@ -27,6 +27,7 @@ import {
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { useDocumentTitle } from '../../routes/useDocumentTitle';
+import { DESKTOP_MEDIA_QUERY, useMediaQuery } from '../../utils/useMediaQuery';
 
 const SCREEN_ID = 'SCR-007';
 
@@ -235,10 +236,32 @@ function ProductBody({
     onCloseOrderComplete?.();
   }
 
+  // 탭 목록은 데스크톱(xl)에서만 보인다. 모바일에서는 설명 본문이 늘 보이므로 tabpanel 역할을 빼서 없는 탭과 이어진 것처럼 읽히지 않게 한다.
+  const isTabListVisible = useMediaQuery(DESKTOP_MEDIA_QUERY, true);
+  const panelRole = isTabListVisible ? 'tabpanel' : undefined;
+
   function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const tabIds = DETAIL_TABS.map((tab) => tab.id);
+    const currentIndex = tabIds.indexOf(activeTab);
+    let nextIndex: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+        nextIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
+        break;
+      case 'ArrowRight':
+        nextIndex = (currentIndex + 1) % tabIds.length;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = tabIds.length - 1;
+        break;
+      default:
+        return;
+    }
     event.preventDefault();
-    const nextTab: DetailTab = activeTab === 'description' ? 'info' : 'description';
+    const nextTab = tabIds[nextIndex];
     setActiveTab(nextTab);
     document.getElementById(`detail-tab-${nextTab}`)?.focus();
   }
@@ -366,8 +389,8 @@ function ProductBody({
           </div>
           <div
             id="detail-panel-description"
-            role="tabpanel"
-            aria-labelledby="detail-tab-description"
+            role={panelRole}
+            aria-labelledby={isTabListVisible ? 'detail-tab-description' : undefined}
             // 모바일에는 탭이 없어 설명을 늘 보여 준다.
             className={cx(
               'flex flex-col gap-3 xl:pt-6',
@@ -385,8 +408,8 @@ function ProductBody({
             // Figma에 '상품 정보' 탭 내용 프레임이 없어 위의 용량·구성·분류·배송을 같은 모양으로 보여 준다.
             <div
               id="detail-panel-info"
-              role="tabpanel"
-              aria-labelledby="detail-tab-info"
+              role={panelRole}
+              aria-labelledby={isTabListVisible ? 'detail-tab-info' : undefined}
               className="hidden pt-6 xl:block"
             >
               <ProductFacts unitLabel={product.unitLabel} categoryText={categoryText} />
