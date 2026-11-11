@@ -199,7 +199,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     expect(within(items[1]).getByText('가온식품 라면 8강')).toBeInTheDocument();
     expect(within(createPanel()).getByRole('textbox', { name: /^제목/ })).toHaveValue('');
     expect(chip(OWN[0])).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('‘가온식품 면 요리 8강’ 월드컵을 등록했어요.')).toBeInTheDocument();
+    expect(screen.getByText('‘가온식품 면 요리 8강’을 등록했어요.')).toBeInTheDocument();
   });
 
   it('등록에 실패하면 서버 문구를 폼 안에 보이고 고른 후보와 제목은 그대로 둔다', async () => {
@@ -270,7 +270,7 @@ describe('등록한 월드컵 내리기(ROC-285)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '가온식품 라면 8강 내리기' }));
     const dialog = await screen.findByRole('dialog', {
-      name: '‘가온식품 라면 8강’ 월드컵을 내릴까요?',
+      name: '‘가온식품 라면 8강’을 내릴까요?',
     });
     expect(api.closeWorldCup).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: '내리기' }));
@@ -280,6 +280,49 @@ describe('등록한 월드컵 내리기(ROC-285)', () => {
     expect(within(listPanel()).queryByText('진행 중')).not.toBeInTheDocument();
     expect(within(listPanel()).queryByRole('button', { name: /내리기/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('내리기를 확정해 창이 닫히면 포커스가 사라진 내리기 버튼 대신 목록 패널 제목으로 옮겨 간다(WCAG 2.4.3)', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+
+    fireEvent.click(screen.getByRole('button', { name: '가온식품 라면 8강 내리기' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '내리기' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const heading = within(listPanel()).getByRole('heading', {
+      level: 2,
+      name: '우리 회사 월드컵',
+    });
+    expect(heading).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('취소 버튼으로 닫으면 포커스가 열었던 내리기 버튼으로 돌아간다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+    const openButton = screen.getByRole('button', { name: '가온식품 라면 8강 내리기' });
+    openButton.focus();
+
+    fireEvent.click(openButton);
+    fireEvent.click(await screen.findByRole('button', { name: '취소' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(openButton);
+  });
+
+  it('Esc로 닫아도 포커스가 열었던 내리기 버튼으로 돌아간다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+    const openButton = screen.getByRole('button', { name: '가온식품 라면 8강 내리기' });
+    openButton.focus();
+
+    fireEvent.click(openButton);
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(openButton);
   });
 
   it('확인 창에서 취소하면 내리지 않는다', async () => {

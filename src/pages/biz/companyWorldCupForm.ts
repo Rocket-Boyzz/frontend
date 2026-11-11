@@ -4,6 +4,7 @@ import {
   roundSizeForCandidateCount,
 } from '../../api/companyWorldCupRules';
 import type { CompanyWorldCupCandidate } from '../../api/companyWorldCups';
+import { hasFinalConsonant } from '../../utils/koreanParticle';
 
 /*
  * 기업 상품 월드컵 만들기 폼(FR-044, ROC-285)의 순수 규칙. 후보 수 규칙은 목업 규칙이라 api/companyWorldCups.ts를 따른다.
@@ -82,4 +83,12 @@ export function formatMonthDay(iso: string): string {
   const month = parts.find(({ type }) => type === 'month')?.value;
   const day = parts.find(({ type }) => type === 'day')?.value;
   return `${month}.${day}`;
+}
+
+/**
+ * 월드컵 제목을 따옴표로 묶고 목적격 조사를 붙인다. 예: "‘가온식품 라면 8강’을". 조사는 따옴표가 아니라 제목의 마지막 글자 받침을 따른다.
+ * 제목에 "월드컵"이 들어 있어도 문장이 겹치지 않게 문장 쪽에는 "월드컵"을 쓰지 않는다. 한글이 아닌 글자로 끝나면 받침 없음("를")으로 본다.
+ */
+export function quoteTitleWithObjectParticle(title: string): string {
+  return `‘${title}’${hasFinalConsonant(title) ? '을' : '를'}`;
 }

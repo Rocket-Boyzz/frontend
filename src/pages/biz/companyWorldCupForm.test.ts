@@ -3,6 +3,7 @@ import type { CompanyWorldCupCandidate } from '../../api/companyWorldCups';
 import {
   findWorldCupFormIssue,
   formatMonthDay,
+  quoteTitleWithObjectParticle,
   formatSelectionLabel,
   summarizeSelection,
   toggleCandidate,
@@ -109,5 +110,12 @@ describe('formatMonthDay', () => {
     // UTC로는 10월 24일이지만 서울은 25일 오전 9시다.
     expect(formatMonthDay('2026-10-24T15:30:00Z')).toBe('10.25');
     expect(formatMonthDay('2026-01-05T00:00:00Z')).toBe('01.05');
+  });
+});
+
+describe('quoteTitleWithObjectParticle', () => {
+  it('ROC-285: 제목을 따옴표로 묶고 마지막 글자 받침에 맞춰 을·를을 붙인다', () => {
+    expect(quoteTitleWithObjectParticle('가온식품 라면 8강')).toBe('‘가온식품 라면 8강’을');
+    expect(quoteTitleWithObjectParticle('새우 버거')).toBe('‘새우 버거’를');
   });
 });

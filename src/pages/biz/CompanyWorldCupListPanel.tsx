@@ -1,10 +1,10 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CompanyWorldCup, CompanyWorldCupStatus } from '../../api/companyWorldCups';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { Button, Modal, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { MODAL_INITIAL_FOCUS_PROPS } from '../../components/ui/modalInitialFocus';
-import { formatMonthDay } from './companyWorldCupForm';
+import { formatMonthDay, quoteTitleWithObjectParticle } from './companyWorldCupForm';
 import type { CloseWorldCup } from './companyWorldCupTypes';
 
 /** 패널 틀(Figma panel · 등록된 월드컵 174:4975): 흰 바탕, border/subtle, radius/md, 안쪽 20, 간격 12. 남는 너비를 채운다. */
@@ -112,7 +112,7 @@ function CloseConfirmModal({
       onClose={() => {
         if (!isClosing) onCancel();
       }}
-      title={`‘${worldCup.title}’ 월드컵을 내릴까요?`}
+      title={`${quoteTitleWithObjectParticle(worldCup.title)} 내릴까요?`}
       description="소비자 화면에서 바로 빠지고, 모인 선택 기록은 보관돼요. 내린 월드컵은 다시 올릴 수 없어요."
       actions={
         <>
@@ -156,6 +156,19 @@ export function CompanyWorldCupListPanel({
   const [isClosing, setIsClosing] = useState(false);
   const [closeError, setCloseError] = useState<LoadError | undefined>();
   const closeTarget = worldCups.find(({ id }) => id === closeTargetId);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  // 내리기를 확정하면 열었던 "내리기" 버튼이 목록에서 사라진다(내린 월드컵에는 버튼이 없다). 그러면 창이 닫힐 때
+  // 포커스를 돌려받을 곳이 없어 body로 떨어지므로(WCAG 2.4.3), 창이 닫힌 뒤 목록 패널 제목으로 옮긴다.
+  // 취소·Esc로 닫을 때는 ModalFrame이 열었던 버튼으로 돌려주므로 건드리지 않는다.
+  const shouldFocusTitleRef = useRef(false);
+
+  useEffect(() => {
+    // 창의 정리(포커스 복귀 시도)가 끝난 같은 커밋의 효과라, 여기서 옮겨야 복귀 시도에 덮이지 않는다.
+    if (closeTargetId === undefined && shouldFocusTitleRef.current) {
+      shouldFocusTitleRef.current = false;
+      titleRef.current?.focus();
+    }
+  }, [closeTargetId]);
 
   function openClose(worldCup: CompanyWorldCup) {
     setCloseError(undefined);
@@ -177,6 +190,7 @@ export function CompanyWorldCupListPanel({
         setCloseError(outcome.error);
         return;
       }
+      shouldFocusTitleRef.current = true;
       setCloseTargetId(undefined);
     } finally {
       setIsClosing(false);
@@ -213,7 +227,7 @@ export function CompanyWorldCupListPanel({
 
   return (
     <section aria-labelledby={titleId} className={PANEL_CLASS}>
-      <h2 id={titleId} className="text-panel text-fg">
+      <h2 id={titleId} ref={titleRef} tabIndex={-1} className="text-panel text-fg">
         우리 회사 월드컵
       </h2>
       {renderBody()}

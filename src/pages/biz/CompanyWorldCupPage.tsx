@@ -5,6 +5,7 @@ import { Toast } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
 import { CompanyWorldCupCreatePanel } from './CompanyWorldCupCreatePanel';
 import { CompanyWorldCupListPanel } from './CompanyWorldCupListPanel';
+import { quoteTitleWithObjectParticle } from './companyWorldCupForm';
 import type { CloseWorldCup, CreateWorldCup } from './companyWorldCupTypes';
 
 /** 등록 알림은 모바일 하단 탭(높이 60)에 가리지 않게 그 위로 띄운다. 데스크톱은 기본 위치(아래 48)다. */
@@ -81,7 +82,7 @@ export function CompanyWorldCupPage({
       </div>
       <Toast
         open={createdTitle !== undefined}
-        message={`‘${createdTitle ?? ''}’ 월드컵을 등록했어요.`}
+        message={`${quoteTitleWithObjectParticle(createdTitle ?? '')} 등록했어요.`}
         placementClassName={TOAST_PLACEMENT}
         onClose={() => setCreatedTitle(undefined)}
       />
