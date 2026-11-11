@@ -168,6 +168,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
   let records = createMockInsightRecords({ now: SERVER_NOW });
   let result: InsightResult = ADR_061_NORMAL_RESULT;
   let keyTargetGroups: string[] = [];
+  /** 서버가 고른 핵심 타깃 후보의 화면 이름(순위 순). keyTargetGroups는 같은 후보의 서버 값이다. */
+  let keyTargetLabels: string[] = [];
   let targetRates: number[] = [];
 
   AfterEachScenario(() => {
@@ -179,6 +181,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     records = createMockInsightRecords({ now: SERVER_NOW });
     result = ADR_061_NORMAL_RESULT;
     keyTargetGroups = [];
+    keyTargetLabels = [];
     targetRates = [];
   });
 
@@ -366,7 +369,8 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       Given(
         '서버가 고른 핵심 타깃 후보가 {any}, {any} 순이고',
         (_, first: string, second: string) => {
-          keyTargetGroups = [groupOf(first), groupOf(second)];
+          keyTargetLabels = [first, second];
+          keyTargetGroups = keyTargetLabels.map(groupOf);
         },
       );
       And('두 고객군의 가상 구매 전환율이 모두 {any}이고', (_, percent: string) => {
@@ -385,8 +389,10 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
           const hero = within(screen.getByRole('region', { name: '한 줄 결론' }));
           const stats = hero.getAllByRole('listitem').map((item) => item.textContent ?? '');
           expect(stats.find((text) => text.startsWith(label))).toContain(percent);
-          // 대표 핵심 타깃은 한 줄 결론 옆에 하나만 보인다.
-          expect(stats.filter((text) => text.startsWith('30대 여성'))).toHaveLength(0);
+          // 대표 핵심 타깃은 한 줄 결론 옆에 하나만 보인다. 순위가 뒤인 후보는 보이지 않는다.
+          for (const runnerUp of keyTargetLabels.slice(1)) {
+            expect(stats.filter((text) => text.startsWith(runnerUp))).toHaveLength(0);
+          }
         },
       );
       And(
