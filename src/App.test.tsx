@@ -452,10 +452,10 @@ describe('상품 생성 도우미 진입', () => {
     server = serveCompanyProductsApi();
     renderWithRoute('/biz/admin', company);
 
-    const headerLink = within(screen.getByRole('navigation', { name: '기업 메뉴' })).getByRole(
-      'link',
-      { name: '상품 생성 도우미' },
-    );
+    // 기업 메뉴는 헤더 nav와 모바일 하단 탭(ROC-272) 두 곳에 있으므로 헤더 안에서 찾는다.
+    const headerLink = within(
+      within(screen.getByRole('banner')).getByRole('navigation', { name: '기업 메뉴' }),
+    ).getByRole('link', { name: '상품 생성 도우미' });
     // 목록(가짜 백엔드)의 요청 전 상품 "이어서 작성"이 상품 생성 도우미로 간다(ROC-47). 표(데스크톱)와 카드(모바일)에 하나씩 있다.
     const pageLinks = await within(screen.getByRole('main')).findAllByRole('link', {
       name: '흑임자 두유 라떼 이어서 작성',
