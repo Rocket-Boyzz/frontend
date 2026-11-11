@@ -11,7 +11,7 @@ import { introDraftApi } from '../../api/introDrafts';
 import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
-import { buttonClassName, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
+import { buttonClassName, Icon, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
 import { invalidateCompanyProductLists, productDraftQueryKey } from './companyProductQueries';
 import type { ProductDraftDetail } from './companyProductTypes';
@@ -72,9 +72,10 @@ function ScreenShell({ children }: { children: ReactNode }) {
     >
       <Link
         to={ROUTES.bizAdmin.path}
-        className="self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm"
+        className="inline-flex items-center gap-1 self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm"
       >
-        <span aria-hidden="true">← </span>기업 관리자 페이지
+        <Icon name="back" size={16} />
+        기업 관리자 페이지
       </Link>
       <h1 className="text-h2 text-fg xl:text-h1">{ROUTES.bizProductEdit.screenName}</h1>
       {children}

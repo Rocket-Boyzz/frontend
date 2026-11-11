@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react';
 import { Link } from 'react-router';
-import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import {
@@ -29,6 +28,7 @@ import { SubcategoryPanel } from '../../components/shop/SubcategoryPanel';
 import {
   Button,
   buttonClassName,
+  Icon,
   SkeletonGroup,
   TabChip,
   tabChipClassName,
@@ -308,7 +308,7 @@ function CategoryChips({
         className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0"
       >
         <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
-          <img src={menuIcon16} alt="" width={16} height={16} />
+          <Icon name="menu" size={16} className="text-fg2" />
           카테고리
         </TabChip>
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-line xl:hidden" />
@@ -329,15 +329,21 @@ function CategoryChips({
                 onPointerLeave={handlePointerLeave}
                 onBlur={handleFocusOut}
               >
-                {/* 한 덩어리 글자(Figma "스낵/과자 › 쿠키/비스킷 ▴")로 놓는다. ›와 화살표는 장식이라 스크린리더에서 빼고, 이름은 보이는 글자 "스낵/과자 쿠키/비스킷"이 된다. */}
+                {/* "스낵/과자 › 쿠키/비스킷 ▴" 모양. ›와 화살표는 Icon(장식)이라 스크린리더에서 빠지고, 이름은 보이는 글자 "스낵/과자 쿠키/비스킷"이 된다. 글자 사이 공백은 실제 공백 글자라 이름에서도 띄어 읽힌다. */}
                 <span>
                   {category.name}
                   {selectedSubcategory && (
                     <>
-                      <span aria-hidden="true"> › </span> {selectedSubcategory.name}
+                      {' '}
+                      <Icon name="next" size={16} className="align-middle" />{' '}
+                      {selectedSubcategory.name}
                     </>
                   )}{' '}
-                  <span aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+                  <Icon
+                    name="chevDown"
+                    size={16}
+                    className={cx('align-middle', isOpen && 'rotate-180')}
+                  />
                 </span>
               </TabChip>
             ) : (

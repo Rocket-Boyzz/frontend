@@ -1,7 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
-import backIcon16 from '../../assets/shop/icon-back-16.svg';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
 import type {
   CheckoutError,
@@ -24,7 +23,7 @@ import {
   SkeletonGroup,
   Toast,
 } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { cx, FOCUS_RING, ICON_BUTTON_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import { DESKTOP_MEDIA_QUERY, useMediaQuery } from '../../utils/useMediaQuery';
@@ -114,20 +113,20 @@ function Breadcrumb({
       <ol className="flex flex-wrap items-center gap-1.5 text-body-sm">
         <li>
           <Link to={listPath} className={cx('flex items-center gap-1.5 text-sub', TEXT_LINK_CLASS)}>
-            <img src={backIcon16} alt="" width={16} height={16} />
+            <Icon name="back" size={16} />
             장보기
           </Link>
         </li>
         {categoryName && (
           <>
-            <li aria-hidden="true" className="text-cap">
-              ›
+            <li aria-hidden="true" className="flex text-cap">
+              <Icon name="next" size={16} />
             </li>
             <li className="text-sub">{categoryName}</li>
           </>
         )}
-        <li aria-hidden="true" className="text-cap">
-          ›
+        <li aria-hidden="true" className="flex text-cap">
+          <Icon name="next" size={16} />
         </li>
         <li aria-current="page" className="text-body-sm-strong text-fg">
           {productName}
@@ -273,11 +272,7 @@ function ProductBody({
         data-own-mobile-chrome=""
         className="flex items-center gap-2 bg-surface py-3 pr-4 pl-3 xl:hidden"
       >
-        <Link
-          to={listPath}
-          aria-label="이전 목록으로"
-          className={cx('flex shrink-0 rounded-xs text-fg hover:bg-sunk', FOCUS_RING)}
-        >
+        <Link to={listPath} aria-label="이전 목록으로" className={cx(ICON_BUTTON_CLASS, 'text-fg')}>
           <Icon name="back" />
         </Link>
         <p className="min-w-0 flex-1 truncate text-body-strong text-fg">{categoryName}</p>
@@ -287,7 +282,7 @@ function ProductBody({
             type="button"
             aria-label="장바구니"
             onClick={onOpenCart}
-            className={cx('flex shrink-0 rounded-xs text-fg hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
             <Icon name="cart" />
           </button>
@@ -299,9 +294,13 @@ function ProductBody({
           <Breadcrumb listPath={listPath} categoryName={categoryName} productName={product.name} />
           <Link
             to={listPath}
-            className={cx('shrink-0 text-body-sm-strong text-fg2', TEXT_LINK_CLASS)}
+            className={cx(
+              'inline-flex shrink-0 items-center gap-1.5 text-body-sm-strong text-fg2',
+              TEXT_LINK_CLASS,
+            )}
           >
-            ← 이전 목록으로
+            <Icon name="back" size={16} />
+            이전 목록으로
           </Link>
         </div>
 

@@ -11,7 +11,7 @@ import {
   ReactionMockCard,
   type ReactionMockCardProps,
 } from '../../components/brand/ReactionMockCard';
-import { buttonClassName, Logo, Toast } from '../../components/ui';
+import { buttonClassName, Icon, Logo, Toast } from '../../components/ui';
 import { cx, FOCUS_RING, TEXT_LINK_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { HowItWorks } from './HowItWorks';
@@ -30,8 +30,8 @@ export interface LandingPageProps {
   showLoggedOutToast?: boolean;
 }
 
-const HERO_POINTS_DESKTOP = ['✓ 실제 결제 0원', '✓ 30초면 시작', '✓ 이름 없이 통계로만'];
-const HERO_POINTS_MOBILE = ['✓ 결제 0원', '✓ 30초면 시작', '✓ 이름 없이 통계로만'];
+const HERO_POINTS_DESKTOP = ['실제 결제 0원', '30초면 시작', '이름 없이 통계로만'];
+const HERO_POINTS_MOBILE = ['결제 0원', '30초면 시작', '이름 없이 통계로만'];
 
 /** hero(208:2843, 모바일 209:2871). 데스크톱은 500 높이에 요소를 겹쳐 배치하고, 모바일은 세로로 쌓는다. */
 function Hero() {
@@ -110,8 +110,14 @@ function Hero() {
           <ul className="order-last flex flex-wrap gap-x-2.5 gap-y-1.5 text-caption text-on-ink xl:order-none xl:flex-nowrap xl:gap-4.5 xl:text-body-sm-strong">
             {HERO_POINTS_DESKTOP.map((point, index) => (
               <li key={point}>
-                <span className="xl:hidden">{HERO_POINTS_MOBILE[index]}</span>
-                <span className="hidden xl:inline">{point}</span>
+                <span className="inline-flex items-center gap-1 xl:hidden">
+                  <Icon name="check" size={14} />
+                  {HERO_POINTS_MOBILE[index]}
+                </span>
+                <span className="hidden items-center gap-1 xl:inline-flex">
+                  <Icon name="check" size={14} />
+                  {point}
+                </span>
               </li>
             ))}
           </ul>

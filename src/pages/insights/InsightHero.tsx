@@ -23,7 +23,7 @@ export function InsightHero({
   return (
     <section
       aria-labelledby={labelId}
-      className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-4 xl:flex-row xl:items-center xl:gap-8 xl:p-6"
+      className="flex flex-col gap-3.5 rounded-md border border-line bg-surface p-4 xl:flex-row xl:items-center xl:gap-8 xl:p-6"
     >
       <div className="flex min-w-0 flex-col gap-2 xl:flex-1">
         <h3 id={labelId} className="text-badge text-primary">

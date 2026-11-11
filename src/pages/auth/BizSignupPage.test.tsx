@@ -34,7 +34,7 @@ describe('BizSignupPage(SCR-015)', () => {
 
       expect(COMPANY_STEP_SUBMIT_LABEL).toBe('사업자등록번호 확인');
       expect(handleSubmit).toHaveBeenCalledWith({ name: '가온식품', bizRegNo: '1234567891' });
-      expect(screen.getByRole('link', { name: '기업 로그인 ›' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: '기업 로그인' })).toHaveAttribute(
         'href',
         '/biz/login',
       );

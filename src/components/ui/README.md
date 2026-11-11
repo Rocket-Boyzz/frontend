@@ -265,11 +265,27 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 | props       | 설명                                                                                   |
 | ----------- | -------------------------------------------------------------------------------------- |
-| `name`      | `search` · `cart` · `user` · `home` · `menu` · `trophy` · `back` · `next` · `close` · `trash` |
+| `name`      | `search` · `cart` · `user` · `home` · `menu` · `trophy` · `back` · `next` · `close` · `check` · `trash` |
+| `size`      | 24px가 아닌 크기를 고를 때. 이름마다 가능한 크기가 정해져 있습니다(아래 표). 생략하면 24px |
 | `label`     | 의미가 있는 아이콘이면 읽어 줄 이름(`role="img"`). 없으면 장식으로 숨김(`aria-hidden`) |
 | `className` | 배치용 클래스                                                                          |
 
-크기는 24×24 고정입니다. 선 색은 글자색을 따르므로 감싸는 요소의 `text-*`로 바꿉니다(Figma 기본은 `text-fg`).
+기본 크기는 24×24입니다. 선 색은 글자색을 따르므로 감싸는 요소의 `text-*`로 바꿉니다(Figma 기본은 `text-fg`). 색이 박힌 `<img>` SVG나 `✓`·`›` 같은 글자 기호 대신 이 컴포넌트를 씁니다.
+
+`size`로 고르는 크기는 Figma가 크기마다 선 굵기를 따로 그린 원본이라 24px 원본을 줄여 쓰지 않습니다(`SIZED_ICON_SOURCES`).
+
+| `name` · `size`             | 쓰는 곳(Figma)                                       |
+| --------------------------- | ---------------------------------------------------- |
+| `close` 20                  | 확인 모달(`Modal`) 닫기(Modal/Confirm `30:125`, 선 2.2, `text-sub`). 장바구니·결제·주문 완료·카테고리 시트의 닫기는 화면 프레임대로 24px(`size` 생략, `text-fg`) |
+| `close` 16 · `check` 16 · `dash` 16 | Notice·검사 결과 아이콘(선 2.4)              |
+| `check` 14                  | Step 완료·Checkbox 체크(선 2.4)                      |
+| `back` 16                   | Breadcrumb(`93:182`, 선 1.8)                         |
+| `menu` 16                   | SCR-006 카테고리 칩(`246:2762`, 선 1.8로 통일)       |
+| `next` 16 · `chevDown` 16   | 글자 기호 `›`·`▾`를 바꾼 아이콘(선 1.8). `▴`는 `chevDown`을 180도 돌려 쓴다 |
+| `chevDown` 18               | Select 화살표(선 2)                                  |
+| `disclosure` 10             | SCR-018 접기 표시(채운 삼각형)                       |
+
+아이콘만 있는 버튼(닫기·뒤로·검색)은 `classNames.ts`의 `ICON_BUTTON_CLASS`(`-m-1 p-1` + hover `bg-sunk`)를 씁니다.
 
 ```tsx
 <button type="button" aria-label="장바구니" className="text-fg">

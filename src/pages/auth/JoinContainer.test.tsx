@@ -291,7 +291,7 @@ describe('추가 정보 입력 가입 연동 (ROC-29)', () => {
       submit();
       await screen.findByRole('link', { name: '장보기 시작하기' });
 
-      fireEvent.click(screen.getByRole('button', { name: '← 처음으로' }));
+      fireEvent.click(screen.getAllByRole('button', { name: '처음으로' })[0]);
 
       await waitFor(() => expectPathname('/home'));
       expect(getSession()).toMatchObject({ role: 'consumer', profileComplete: true });

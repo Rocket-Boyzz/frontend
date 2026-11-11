@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { cx } from './classNames';
+import { Icon } from './Icon';
 
 /**
  * 기본 표시 시간(ms). Figma·문서에 정해진 값이 없어 임시로 둔 값이다. 정책이 정해지면 바꾼다.
@@ -60,11 +61,7 @@ export function Toast({
     >
       {open && (
         <div className="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-xl bg-ink px-5 py-3.5 text-body-strong shadow-modal">
-          {showIcon && (
-            <span aria-hidden="true" className="shrink-0 text-ok">
-              ✓
-            </span>
-          )}
+          {showIcon && <Icon name="check" size={14} className="text-ok" />}
           <span className="min-w-0 text-on-ink">{message}</span>
         </div>
       )}

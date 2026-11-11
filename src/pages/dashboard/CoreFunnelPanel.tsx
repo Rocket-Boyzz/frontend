@@ -36,7 +36,7 @@ const DROP_LABEL: Record<FunnelDrop['key'], string> = {
 };
 
 const PANEL_CLASS =
-  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
+  'flex flex-col gap-2.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
 
 export function CoreFunnelPanel({ metrics }: { metrics: ProductMetrics }) {
   const titleId = useId();
@@ -111,11 +111,11 @@ function StageRow({ label, hint, count, scale, emptyText, sub, isOutcome }: Stag
         {label}
         <HintForAssistiveTech hint={hint} />
       </span>
-      <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-bar bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5 xl:rounded-full">
+      <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-full bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5">
         <span
           data-testid="funnel-fill"
           className={cx(
-            'block h-full rounded-bar xl:rounded-[5px]',
+            'block h-full rounded-full',
             isOutcome ? 'bg-chart-highlight' : 'bg-chart-main',
           )}
           style={{ width }}

@@ -46,9 +46,9 @@ function Bar({
   hasBaseline?: boolean;
 }) {
   return (
-    <span aria-hidden="true" className="relative block h-2 w-full rounded-bar bg-sunk2">
+    <span aria-hidden="true" className="relative block h-2 w-full rounded-full bg-sunk2">
       <span
-        className={cx('absolute inset-y-0 left-0 block rounded-bar', fillClassName)}
+        className={cx('absolute inset-y-0 left-0 block rounded-full', fillClassName)}
         style={{ width: `${Math.min(100, Math.max(0, fill))}%` }}
       />
       {hasBaseline && (
@@ -171,7 +171,7 @@ export function IdeaMetricsTable({
   return (
     <section
       aria-labelledby={headingId}
-      className="overflow-hidden rounded-md border border-line3 bg-surface"
+      className="overflow-hidden rounded-md border border-line bg-surface"
     >
       <div className="flex flex-col gap-1 px-5 pt-5 pb-2">
         <h2 id={headingId} className="text-panel text-fg">

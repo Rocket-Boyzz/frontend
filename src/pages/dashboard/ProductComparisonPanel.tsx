@@ -95,7 +95,7 @@ function mobileValue(row: ComparisonRow): string {
 }
 
 const PANEL_CLASS =
-  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
+  'flex flex-col gap-2.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
 
 /**
  * 상품 간 비교 패널. 응답에 categoryBaseline이 없으면(카테고리 없음·세부 카테고리 아님·기간이 운영 기간 밖) 그리지 않는다.
@@ -150,11 +150,11 @@ function ComparisonBarRow({ row, axisMax }: { row: ComparisonRow; axisMax: numbe
         <span className={cx('text-body-sm', isSelf && 'xl:text-body-sm-strong')}>
           <Responsive long={row.label} short={row.shortLabel} />
         </span>
-        <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-bar bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5 xl:rounded-full">
+        <span className="col-span-2 row-start-2 h-2 overflow-hidden rounded-full bg-sunk2 xl:col-span-1 xl:col-start-2 xl:row-start-1 xl:h-2.5">
           {row.rate !== null && (
             <span
               data-testid="comparison-fill"
-              className={cx('block h-full rounded-bar xl:rounded-[5px]', fillClass(row))}
+              className={cx('block h-full rounded-full', fillClass(row))}
               style={{ width: percentOf(Math.min(row.rate, axisMax), axisMax) }}
             />
           )}

@@ -63,14 +63,10 @@ describe('ProductDetailPage(SCR-007)', () => {
       '/shop?category=2',
     );
     expect(within(breadcrumb).getByText('스낵/과자')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← 이전 목록으로' })).toHaveAttribute(
-      'href',
-      '/shop?category=2',
-    );
-    expect(screen.getByRole('link', { name: '이전 목록으로' })).toHaveAttribute(
-      'href',
-      '/shop?category=2',
-    );
+    // 데스크톱 오른쪽 링크와 모바일 상단 바의 뒤로(aria-label)가 같은 이름으로 두 개다. 앞 화살표는 Icon(장식)이다.
+    const backLinks = screen.getAllByRole('link', { name: '이전 목록으로' });
+    expect(backLinks).toHaveLength(2);
+    for (const link of backLinks) expect(link).toHaveAttribute('href', '/shop?category=2');
   });
 
   it('ROC-241: 분류 이름이 없으면(조회 전·실패·찾지 못함) 분류 줄을 숨기고 나머지 정보는 그대로 보인다', () => {
@@ -82,7 +78,7 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.getAllByText(VIRTUAL_DELIVERY_TEXT).length).toBeGreaterThan(0);
     // 경로는 '장보기 › 상품명'만 남는다.
     const breadcrumb = screen.getByRole('navigation', { name: '경로' });
-    expect(within(breadcrumb).getAllByText('›')).toHaveLength(1);
+    expect(breadcrumb.querySelectorAll('[data-icon="next"]')).toHaveLength(1);
   });
 
   it('ROC-241: 숨기는 것은 분류 줄뿐이다. 용량·구성이 빈 문자열이어도 그 줄은 그대로 둔다', () => {

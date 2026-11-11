@@ -19,7 +19,7 @@ export function IdeaPriceSection({ view }: { view: PriceView }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-md border border-line3 bg-surface p-5"
+      className="flex flex-col gap-3 rounded-md border border-line bg-surface p-5"
     >
       <h2 id={headingId} className="text-panel text-fg">
         카테고리 가격 참고

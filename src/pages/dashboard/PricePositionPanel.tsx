@@ -55,7 +55,7 @@ const TEST_LABEL_CLASS =
   'top-2.5 text-body-sm-strong text-fg2 max-xl:top-auto max-xl:bottom-20 max-xl:w-max max-xl:max-w-full max-xl:whitespace-normal';
 
 const PANEL_CLASS =
-  'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
+  'flex flex-col gap-2.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
 
 /** "100g당 "(ml 카테고리는 "100ml당 "). 단위가 응답에 없으면 붙이지 않는다. */
 function perUnit(amountUnit: PricePosition['amountUnit']): string {

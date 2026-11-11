@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { ReviewStatusBadge } from '../../components/admin/ReviewStatusBadge';
 import { ProductImage } from '../../components/shop/ProductImage';
-import { Button, buttonClassName } from '../../components/ui';
+import { Button, buttonClassName, Icon } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
 
 /** 요구사항 §8 원문(진열 요청 성공 안내). */
@@ -39,12 +39,12 @@ export function ProductSubmitComplete({ summary, onNewProduct }: ProductSubmitCo
   }, []);
 
   return (
-    <section className="flex flex-col items-center gap-3 rounded-md border border-line3 bg-surface px-5 py-8 text-center xl:gap-3.5 xl:px-10 xl:py-12">
+    <section className="flex flex-col items-center gap-3 rounded-md border border-line bg-surface px-5 py-8 text-center xl:gap-3.5 xl:px-10 xl:py-12">
       <span
         aria-hidden="true"
-        className="flex size-12 items-center justify-center rounded-full bg-ok-tint text-h3 text-ok xl:size-14 xl:text-h2"
+        className="flex size-12 items-center justify-center rounded-full bg-ok-tint text-ok xl:size-14"
       >
-        ✓
+        <Icon name="check" className="size-4.5 xl:size-5.5" />
       </span>
       <h2 ref={headingRef} tabIndex={-1} className="text-h2 text-fg outline-none xl:text-h1">
         진열 요청을 보냈어요

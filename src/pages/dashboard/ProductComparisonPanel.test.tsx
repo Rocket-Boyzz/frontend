@@ -362,11 +362,12 @@ describe('ROC-59 상품 간 비교 패널: 글자 줄 처리·굵기·색 일관
     expect(mobileValue.parentElement).toHaveClass('text-body-sm');
   });
 
-  it('막대 모서리는 토큰(rounded-bar)을 쓰고 데스크톱 5px은 Figma 값으로 둔다', () => {
+  it('ROC-276: 막대는 트랙과 채움 모두 끝이 둥근 알약(rounded-full)이다(Figma 117:2029 트랙 999·채움 5px, 123:2457 트랙 8px)', () => {
     render(<ProductComparisonPanel metrics={baseMetrics()} />);
 
-    expect(fillOf('self')).toHaveClass('rounded-bar', 'xl:rounded-[5px]');
-    expect(fillOf('self')?.parentElement).toHaveClass('rounded-bar');
+    expect(fillOf('self')).toHaveClass('rounded-full');
+    expect(fillOf('self')).not.toHaveClass('rounded-bar');
+    expect(fillOf('self')?.parentElement).toHaveClass('rounded-full');
   });
 
   it('값이 없는 "비교 대상 없음" 줄은 소표본 표시(smallSample true)와 상관없이 같은 글자색이고, 흐림은 값이 있는 소표본 줄에만 준다', () => {

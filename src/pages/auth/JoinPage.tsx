@@ -15,7 +15,7 @@ import {
   ProfileSaveErrorNotice,
 } from '../../components/consumer/ConsumerProfileFields';
 import type { AgeGroup, ConsumerProfile, Gender } from '../../components/consumer/consumerProfile';
-import { Button, buttonClassName, TextField } from '../../components/ui';
+import { Button, buttonClassName, Icon, TextField } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
 import { joinMissingFieldsText } from './joinMessages';
 
@@ -287,9 +287,9 @@ function WelcomeStep({ nickname, ageGroup, onStartShopping }: WelcomeStepProps) 
       <div className="flex flex-col items-center gap-4 text-center lg:gap-2">
         <span
           aria-hidden="true"
-          className="flex size-16 items-center justify-center rounded-full bg-ok-tint text-display-title text-ok"
+          className="flex size-16 items-center justify-center rounded-full bg-ok-tint text-ok"
         >
-          ✓
+          <Icon name="check" className="size-7" />
         </span>
         {/* 제목이 데스크톱과 모바일에서 다르다. 보이는 쪽만 읽힌다(다른 쪽은 display:none). */}
         <h1 className="text-display-title break-keep text-fg">

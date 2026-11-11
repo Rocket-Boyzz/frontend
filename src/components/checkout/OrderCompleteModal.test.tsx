@@ -74,7 +74,8 @@ describe('OrderCompleteModal(SCR-010) — ROC-33', () => {
       'aria-pressed',
       'true',
     );
-    expect(within(cola).getByText('✓ 응답했어요. 다른 답으로 바꿀 수 있어요.')).toBeInTheDocument();
+    const answered = within(cola).getByText('응답했어요. 다른 답으로 바꿀 수 있어요.');
+    expect(answered.querySelector('[data-icon="check"]')).not.toBeNull();
     // 다른 상품은 그대로 미응답이다.
     expect(within(gimbap).getByText(/응답하지 않아도 주문은 완료돼요/)).toBeInTheDocument();
 

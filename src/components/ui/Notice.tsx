@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { cx } from './classNames';
-import checkIcon from './icons/notice-check.svg';
-import dashIcon from './icons/notice-dash.svg';
-import errorIcon from './icons/notice-x.svg';
+import { Icon } from './Icon';
 
 /** Figma Notice(29:82) Type. */
 export type NoticeTone = 'note' | 'warn' | 'error' | 'success';
@@ -31,29 +29,40 @@ export interface NoticeProps {
 interface ToneStyle {
   box: string;
   text: string;
-  icon: string | null;
+  /** 앞쪽 아이콘(Figma Notice 16px). 글자와 같은 색으로 칠한다. 안내(note)에는 없다. */
+  icon: 'check' | 'close' | 'dash' | null;
+  iconColor: string;
   /** 오류는 즉시 알리고(alert), 성공은 정중하게 알린다(status). 안내·주의는 정적인 내용이라 알리지 않는다. */
   role: 'alert' | 'status' | undefined;
 }
 
 const TONE_STYLE: Record<NoticeTone, ToneStyle> = {
-  note: { box: 'bg-sunk', text: 'text-body-sm text-sub', icon: null, role: undefined },
+  note: {
+    box: 'bg-sunk',
+    text: 'text-body-sm text-sub',
+    icon: null,
+    iconColor: '',
+    role: undefined,
+  },
   warn: {
     box: 'bg-warn-tint',
     text: 'text-body-sm-strong text-warn-ink',
-    icon: dashIcon,
+    icon: 'dash',
+    iconColor: 'text-warn-ink',
     role: undefined,
   },
   error: {
     box: 'border border-err bg-surface',
     text: 'text-body-sm-strong text-err',
-    icon: errorIcon,
+    icon: 'close',
+    iconColor: 'text-err',
     role: 'alert',
   },
   success: {
     box: 'bg-ok-tint',
     text: 'text-body-sm-strong text-ok',
-    icon: checkIcon,
+    icon: 'check',
+    iconColor: 'text-ok',
     role: 'status',
   },
 };
@@ -78,7 +87,7 @@ export function Notice({
       role={announce ? style.role : undefined}
       className={cx('flex w-full items-start gap-2 rounded-md px-3.5 py-2.5', style.box, className)}
     >
-      {style.icon && <img src={style.icon} alt="" width={16} height={16} className="shrink-0" />}
+      {style.icon && <Icon name={style.icon} size={16} className={style.iconColor} />}
       <div className="min-w-0 flex-1">
         <div className={style.text}>{children}</div>
         {hasMeta && (

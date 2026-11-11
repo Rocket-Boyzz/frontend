@@ -119,7 +119,7 @@ export function IdeaInputPage({
           noValidate
           aria-label="아이디어 입력"
           onSubmit={handleSubmit}
-          className="flex min-w-0 flex-col gap-3 rounded-md border border-line3 bg-surface p-4 xl:flex-1 xl:gap-4 xl:p-6"
+          className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4 xl:flex-1 xl:gap-4 xl:p-6"
         >
           <h2 className="text-h3 text-fg xl:text-h2">어떤 상품을 만들고 싶으신가요?</h2>
           {draftSavedAt && <Notice tone="success">{draftSavedText(draftSavedAt)}</Notice>}
@@ -192,7 +192,7 @@ export function IdeaInputPage({
         <section
           aria-labelledby={sideHeadingId}
           className={cx(
-            'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface p-5 xl:w-105 xl:shrink-0',
+            'flex flex-col gap-2.5 rounded-md border border-line bg-surface p-5 xl:w-105 xl:shrink-0',
             analysis.status === 'idle' && 'max-xl:hidden',
           )}
         >

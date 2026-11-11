@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { formatPrice } from '../shop/formatPrice';
-import { TabChip } from '../ui';
+import { Icon, TabChip } from '../ui';
 import { cx } from '../ui/classNames';
 import type { PriceRating, PriceRatingItem } from './checkoutTypes';
 
@@ -53,9 +53,14 @@ export function PriceRatingCard({ item, value, onChange, className }: PriceRatin
       </div>
       {/* 답을 고르면 바뀌는 안내라 화면 읽기 프로그램에 정중하게 알린다. */}
       <p aria-live="polite" className={cx('text-caption', isAnswered ? 'text-ok' : 'text-cap')}>
-        {isAnswered
-          ? '✓ 응답했어요. 다른 답으로 바꿀 수 있어요.'
-          : '응답하지 않아도 주문은 완료돼요. 응답은 이름 없이 집계돼요.'}
+        {isAnswered ? (
+          <span className="inline-flex items-center gap-1">
+            <Icon name="check" size={14} />
+            응답했어요. 다른 답으로 바꿀 수 있어요.
+          </span>
+        ) : (
+          '응답하지 않아도 주문은 완료돼요. 응답은 이름 없이 집계돼요.'
+        )}
       </p>
     </div>
   );

@@ -113,7 +113,7 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
       '/shop?categoryId=17',
     );
     expect(within(panel()).getByRole('heading', { name: '스낵/과자' })).toBeInTheDocument();
-    expect(within(panel()).getByRole('link', { name: '전체보기 ›' })).toHaveAttribute(
+    expect(within(panel()).getByRole('link', { name: '전체보기' })).toHaveAttribute(
       'href',
       `/shop?categoryId=${MIDDLE_CATEGORY_IDS.snack}`,
     );
@@ -130,7 +130,7 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
     expect(within(subs).getAllByRole('link')).toHaveLength(10);
     expect(within(subs).getByRole('link', { name: '봉지라면' })).toBeInTheDocument();
     expect(within(subs).queryByRole('link', { name: '스낵' })).not.toBeInTheDocument();
-    expect(within(panel()).getByRole('link', { name: '전체보기 ›' })).toHaveAttribute(
+    expect(within(panel()).getByRole('link', { name: '전체보기' })).toHaveAttribute(
       'href',
       `/shop?categoryId=${MIDDLE_CATEGORY_IDS.noodle}`,
     );
@@ -153,7 +153,7 @@ describe('CategoryMenu 데스크톱 카테고리 메뉴 (ROC-35, Figma 185:107·
 
     expect(within(panel()).getByRole('heading', { name: '밀키트' })).toBeInTheDocument();
     expect(within(panel()).queryByRole('list', { name: '소분류' })).not.toBeInTheDocument();
-    expect(within(panel()).getByRole('link', { name: '전체보기 ›' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('link', { name: '전체보기' })).toBeInTheDocument();
   });
 
   it('ROC-35: 중분류에서 → 키를 누르면 소분류 첫 링크로 포커스가 가고, ← 키로 중분류로 돌아온다', () => {

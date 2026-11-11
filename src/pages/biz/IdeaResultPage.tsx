@@ -1,6 +1,5 @@
 import { useId } from 'react';
-import disclosureMarker from '../../assets/biz/disclosure-marker-10.svg';
-import { Button, Notice } from '../../components/ui';
+import { Button, Icon, Notice } from '../../components/ui';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
 import { IdeaMetricsTable } from './IdeaMetricsTable';
@@ -41,14 +40,13 @@ function ReadingNote({ trend }: { trend: IdeaTrend | undefined }) {
   // 보여 줄 한계·출처가 trend에만 있다. 조회하지 않았으면 빈 펼침 영역을 만들지 않는다.
   if (!trend) return null;
   return (
-    <details className="group rounded-md border border-line3 bg-surface">
+    <details className="group rounded-md border border-line bg-surface">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-5 py-4 text-panel text-fg [&::-webkit-details-marker]:hidden">
-        <img
-          src={disclosureMarker}
-          alt=""
-          width={10}
-          height={10}
-          className="shrink-0 transition-transform group-open:rotate-90"
+        {/* 펼치면 90도 돌아간다. 동작 줄이기 설정이면 돌아가는 움직임 없이 바로 바뀐다. */}
+        <Icon
+          name="disclosure"
+          size={10}
+          className="text-fg transition-transform group-open:rotate-90 motion-reduce:transition-none"
         />
         이 결과를 읽을 때
       </summary>
@@ -137,7 +135,7 @@ export function IdeaResultPage({
 
       <section
         aria-labelledby={nextHeadingId}
-        className="flex flex-col gap-2.5 rounded-md border border-line3 bg-surface p-5"
+        className="flex flex-col gap-2.5 rounded-md border border-line bg-surface p-5"
       >
         <h2 id={nextHeadingId} className="text-panel text-fg">
           다음 단계를 선택해 주세요
@@ -147,8 +145,9 @@ export function IdeaResultPage({
         </p>
         <div className="flex flex-col items-start gap-2 xl:flex-row">
           <Button onClick={onEditInput}>
-            <span>
-              <span aria-hidden="true">← </span>입력 수정
+            <span className="inline-flex items-center gap-1">
+              <Icon name="back" size={16} />
+              입력 수정
             </span>
           </Button>
           <Button variant="point" onClick={onContinue}>

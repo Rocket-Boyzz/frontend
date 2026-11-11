@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useId } from 'react';
-import { Button, Notice, SelectField } from '../../components/ui';
+import { Button, Icon, Notice, SelectField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { trendRateAxis } from '../dashboard/chartScale';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
@@ -110,7 +110,7 @@ export function InsightReport({
     <div className="flex flex-col gap-3.5 xl:flex-row xl:items-start xl:gap-5">
       <section
         aria-labelledby={titleId}
-        className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface py-2 xl:flex-1"
+        className="flex min-w-0 flex-col rounded-md border border-line bg-surface py-2 xl:flex-1"
       >
         <ReportHead
           titleId={titleId}
@@ -678,7 +678,7 @@ function EvidenceAside({
   return (
     <aside
       aria-labelledby={titleId}
-      className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-4 xl:sticky xl:top-6 xl:w-85 xl:shrink-0 xl:p-5"
+      className="flex flex-col gap-3.5 rounded-md border border-line bg-surface p-4 xl:sticky xl:top-6 xl:w-85 xl:shrink-0 xl:p-5"
     >
       <div className="flex flex-col gap-0.5">
         <h3 id={titleId} className="text-panel text-fg">
@@ -699,9 +699,7 @@ function EvidenceAside({
                 key={`${index}-${item.metric}`}
                 className="flex min-h-10 items-center gap-2 border-b border-dashed border-line py-2 last:border-b-0"
               >
-                <span aria-hidden="true" className="text-body-sm-strong text-ok">
-                  ✓
-                </span>
+                <Icon name="check" size={14} className="text-ok" />
                 <span className="min-w-0 flex-1 text-body break-keep text-fg">{label}</span>
                 <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">{value}</span>
               </li>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Icon, ModalFrame } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import { useCloseAtDesktopWidth } from './useCloseAtDesktopWidth';
 import { SearchField } from './SearchField';
 
@@ -41,10 +41,9 @@ export function MobileSearchSheet({ keyword, onSubmit, onClose }: MobileSearchSh
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken)
-            className={cx('flex shrink-0 rounded-xs hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
-            <Icon name="back" className="text-fg" />
+            <Icon name="back" />
           </button>
           <SearchField
             keyword={keyword}

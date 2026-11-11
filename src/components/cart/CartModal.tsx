@@ -6,7 +6,7 @@ import type { CheckoutItem } from '../checkout/checkoutTypes';
 import { formatPrice } from '../shop/formatPrice';
 import { ProductImage } from '../shop/ProductImage';
 import { Button, buttonClassName, Icon, ModalFrame, QtyStepper } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, FOCUS_RING, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type { CartItem } from './cartTypes';
 
 const SCREEN_ID = 'SCR-008';
@@ -108,12 +108,12 @@ function CartDialog({
           <h2 id={titleId} className="text-h3 text-fg xl:text-h2">
             장바구니
           </h2>
-          {/* 누르는 영역은 바깥 여백을 음수로 둬 배치를 바꾸지 않고 32px로 넓힌다. hover 규칙 2(흰 바탕 → bg/sunken). */}
+          {/* 닫기 아이콘은 Icon/Close(92:83) 24px·text/primary(장바구니 100:371·103:1112, 결제 100:551·103:1178, 주문 완료 103:1228, 카테고리 187:2162). 누르는 영역은 ICON_BUTTON_CLASS가 아이콘 크기 + 8px(32×32)로 넓힌다. */}
           <button
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className={cx('-m-1 flex shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
             <Icon name="close" />
           </button>

@@ -1,13 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import iconDash from '../../assets/admin/icon-dash-16.svg';
 import {
   ProductPagePreview,
   type ProductPagePreviewProps,
 } from '../../components/shop/ProductPagePreview';
-import { Button, Checkbox, Notice } from '../../components/ui';
+import { Button, Checkbox, Icon, Notice } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
-import iconCheck from '../../components/ui/icons/notice-check.svg';
-import iconX from '../../components/ui/icons/notice-x.svg';
 import type { ProductCheck } from '../../api/productCheck';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
 
@@ -17,7 +14,7 @@ import type { LoadError } from '../../components/shop/LoadErrorNotice';
  */
 const AGREE_LABEL = '상품 정보와 테스트 가격을 확인했어요.';
 const FAILED_NOTICE =
-  '검사를 통과하지 못해 진열 요청을 보낼 수 없어요. ‘← 수정’에서 고치면 입력 내용은 그대로 유지돼요.';
+  '검사를 통과하지 못해 진열 요청을 보낼 수 없어요. ‘수정’에서 고치면 입력 내용은 그대로 유지돼요.';
 /** 금지어 검사 결과가 아직 없을 때(Figma에 없는 상태). 고칠 것이 아니라 기다릴 일이라 수정 안내와 나눴다. */
 const PENDING_NOTICE = '금지어 검사 결과가 아직 없어요. 잠시 후 다시 확인해 주세요.';
 const AGREE_NOTICE = '상품 정보와 테스트 가격 확인에 체크해야 진열 요청을 보낼 수 있어요.';
@@ -28,10 +25,15 @@ const FLOW_NOTICE_TAIL = '운영자가 승인해야 장보기에 진열되고 �
 
 type CheckState = 'pass' | 'fail' | 'pending';
 
-const CHECK_ICON: Record<CheckState, string> = {
-  pass: iconCheck,
-  fail: iconX,
-  pending: iconDash,
+const CHECK_ICON_NAME = {
+  pass: 'check',
+  fail: 'close',
+  pending: 'dash',
+} as const;
+const CHECK_ICON_COLOR: Record<CheckState, string> = {
+  pass: 'text-ok',
+  fail: 'text-err',
+  pending: 'text-cap',
 };
 const CHECK_RESULT_LABEL: Record<CheckState, string> = {
   pass: '통과',
@@ -52,7 +54,12 @@ function CheckItem({
   return (
     <li className="flex flex-col gap-0.5">
       <div className="flex items-center gap-2">
-        <img src={CHECK_ICON[state]} alt={CHECK_RESULT_LABEL[state]} width={16} height={16} />
+        <Icon
+          name={CHECK_ICON_NAME[state]}
+          size={16}
+          label={CHECK_RESULT_LABEL[state]}
+          className={CHECK_ICON_COLOR[state]}
+        />
         <span className="text-body-sm text-fg">{label}</span>
       </div>
       {detail && (
@@ -180,12 +187,12 @@ export function ProductFinalReview({
             <CheckItem
               state={isRequiredFilled ? 'pass' : 'fail'}
               label={isRequiredFilled ? '필수 상품 정보 입력' : '필수 상품 정보 미입력'}
-              detail={isRequiredFilled ? undefined : '‘← 수정’에서 비어 있는 칸을 채워 주세요.'}
+              detail={isRequiredFilled ? undefined : '‘수정’에서 비어 있는 칸을 채워 주세요.'}
             />
             <CheckItem
               state={hasImage ? 'pass' : 'fail'}
               label={hasImage ? '대표 이미지 확보' : '대표 이미지 없음'}
-              detail={hasImage ? undefined : '‘← 수정’에서 대표 이미지를 올려 주세요.'}
+              detail={hasImage ? undefined : '‘수정’에서 대표 이미지를 올려 주세요.'}
             />
             <CheckItem state={banned.state} label={banned.label} detail={banned.detail} />
           </ul>
@@ -217,8 +224,9 @@ export function ProductFinalReview({
 
         <div className="flex gap-2">
           <Button className="min-w-0 flex-1" onClick={onEdit} aria-disabled={isSubmitting}>
-            <span>
-              <span aria-hidden="true">← </span>수정
+            <span className="inline-flex items-center gap-1">
+              <Icon name="back" size={16} />
+              수정
             </span>
           </Button>
           {/* 검사 미통과·동의 전에는 Figma Disabled 모양(51:1061·51:1169). 포커스는 남는다(aria-disabled). */}

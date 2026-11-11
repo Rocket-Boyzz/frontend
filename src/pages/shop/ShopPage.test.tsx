@@ -5,6 +5,7 @@ import type { ProductCategory, ProductSummary } from '../../components/shop/prod
 import { renderInRouter } from '../../test/renderInRouter';
 import { SHOP_CATEGORY_MOCKS } from './categoryMocks';
 import { ShopPage, type ShopPageProps } from './ShopPage';
+import { visibleText } from '../../test/visibleText';
 
 function inRouter(props: ShopPageProps) {
   return (
@@ -463,15 +464,15 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(chip).toHaveAttribute('aria-expanded', 'false');
       expect(chip).not.toHaveAttribute('aria-haspopup');
       expect(chip).not.toHaveAttribute('aria-label');
-      expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 › 쿠키/비스킷 ▾');
-      expect(chip.querySelector('[aria-hidden="true"]')).not.toBeNull();
+      expect(visibleText(chip)).toBe('라면/면류 › 쿠키/비스킷 ▾');
+      expect(chip.querySelector('[data-icon]')).not.toBeNull();
     });
 
     it('ROC-232: 소분류를 고르지 않았으면 중분류 이름만 쓰고 ▾를 붙인다', () => {
       renderPanelPage();
 
       const chip = trigger('라면/면류');
-      expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 ▾');
+      expect(visibleText(chip)).toBe('라면/면류 ▾');
       expect(chip).toHaveAttribute('aria-expanded', 'false');
     });
 
@@ -479,7 +480,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       renderPanelPage({ selectedSubcategoryId: 99999 });
 
       const chip = trigger('라면/면류');
-      expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 ▾');
+      expect(visibleText(chip)).toBe('라면/면류 ▾');
       fireEvent.click(chip, { detail: 1 });
       expect(pressedPanelChips()).toEqual(['라면/면류']);
     });
@@ -511,12 +512,12 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
           products: PRODUCTS,
         }),
       );
-      expect(screen.queryByText('▾')).not.toBeInTheDocument();
+      expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
     });
 
     it('ROC-232: 분류를 불러오는 중이거나 불러오지 못했을 때는 화살표와 패널을 두지 않는다', () => {
       const { rerender } = renderPanelPage({ categoryLoad: { isLoading: true } });
-      expect(screen.queryByText('▾')).not.toBeInTheDocument();
+      expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
       expect(panel()).not.toBeInTheDocument();
 
       rerender(
@@ -529,7 +530,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
           isSubcategoryPanelDefaultOpen: true,
         }),
       );
-      expect(screen.queryByText('▾')).not.toBeInTheDocument();
+      expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
       expect(panel()).not.toBeInTheDocument();
     });
 
@@ -558,13 +559,13 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       const chip = trigger(/라면\/면류/);
       expect(chip).toHaveAttribute('aria-expanded', 'true');
       expect(chip).toHaveAttribute('aria-controls', group.id);
-      expect(chip).toHaveTextContent('▴');
+      expect(visibleText(chip)).toContain('▴');
       expect(onSelectCategory).not.toHaveBeenCalled();
 
       fireEvent.click(chip, { detail: 1 });
       expect(panel()).not.toBeInTheDocument();
       expect(trigger(/라면\/면류/)).toHaveAttribute('aria-expanded', 'false');
-      expect(trigger(/라면\/면류/)).toHaveTextContent('▾');
+      expect(visibleText(trigger(/라면\/면류/))).toContain('▾');
     });
 
     it('ROC-232: 키보드(Enter·Space)로 열면 패널의 첫 칩(중분류 칩)으로 포커스가 가고, 마우스·탭으로 열면 포커스를 옮기지 않는다', () => {

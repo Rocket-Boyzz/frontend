@@ -89,7 +89,7 @@ describe('ROC-174 SCR-020 최종 미리보기·기업 확인', () => {
       checks().getByText('‘비비고’ 감지 · 수정에서 고친 뒤 다시 검사합니다'),
     ).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
-      '검사를 통과하지 못해 진열 요청을 보낼 수 없어요. ‘← 수정’에서 고치면 입력 내용은 그대로 유지돼요.',
+      '검사를 통과하지 못해 진열 요청을 보낼 수 없어요. ‘수정’에서 고치면 입력 내용은 그대로 유지돼요.',
     );
     fireEvent.click(
       screen.getByRole('checkbox', { name: '상품 정보와 테스트 가격을 확인했어요.' }),

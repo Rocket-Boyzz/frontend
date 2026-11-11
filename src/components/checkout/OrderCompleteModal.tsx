@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { formatPrice } from '../shop/formatPrice';
 import { Button, buttonClassName, Icon, ModalFrame } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type { CompletedOrder, PriceRating, PriceRatingItem } from './checkoutTypes';
 import { PriceRatingCard } from './PriceRatingCard';
 
@@ -75,7 +75,7 @@ function OrderCompleteDialog({
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className={cx('-m-1 flex shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
             <Icon name="close" />
           </button>
@@ -86,9 +86,9 @@ function OrderCompleteDialog({
           <div className="flex flex-col items-center gap-1 text-center break-keep xl:gap-1.5 xl:pt-2">
             <span
               aria-hidden="true"
-              className="hidden size-12 items-center justify-center rounded-full bg-ok-tint text-h2 text-ok xl:flex"
+              className="hidden size-12 items-center justify-center rounded-full bg-ok-tint text-ok xl:flex"
             >
-              ✓
+              <Icon name="check" />
             </span>
             <h2 id={titleId} className="text-h2 text-fg">
               가상 주문이 완료됐어요

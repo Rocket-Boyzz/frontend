@@ -185,9 +185,7 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
                     )}
                   >
                     <span className="text-fg">{category.name}</span>
-                    <span aria-hidden="true" className="text-primary">
-                      ›
-                    </span>
+                    <Icon name="next" size={16} className="text-primary" />
                   </button>
                 ) : (
                   <div
@@ -227,7 +225,7 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
                           )}
                         >
                           {category.name}
-                          {isActive && <span aria-hidden="true">›</span>}
+                          {isActive && <Icon name="next" size={16} />}
                         </Link>
                       </li>
                     );
@@ -243,11 +241,12 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
                     to={shopCategoryPath(activeMiddle.category.id)}
                     onClick={close}
                     className={cx(
-                      'rounded-xs text-body-sm-strong text-primary hover:text-primary-d',
+                      'inline-flex items-center rounded-xs text-body-sm-strong text-primary hover:text-primary-d',
                       FOCUS_RING,
                     )}
                   >
-                    전체보기 ›
+                    전체보기
+                    <Icon name="next" size={16} />
                   </Link>
                 </div>
                 {subs.length > 0 && (

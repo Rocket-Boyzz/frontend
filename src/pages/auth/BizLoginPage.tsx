@@ -7,7 +7,7 @@ import {
   AuthShell,
   AuthStickyCta,
 } from '../../components/auth';
-import { Button, TextField } from '../../components/ui';
+import { Button, Icon, TextField } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { readFormValues } from './formValues';
@@ -101,8 +101,12 @@ export function BizLoginPage({ onSubmit, isSubmitting = false, errorMessage }: B
           {/* Figma 189:3429: 문구와 링크 사이 공백 두 칸(whitespace-pre) */}
           <p className="text-center text-body-sm-strong whitespace-pre text-fg2 lg:hidden">
             {'아직 회원이 아니신가요?  '}
-            <Link to={ROUTES.bizSignup.path} className={cx('rounded-xs hover:text-fg', FOCUS_RING)}>
-              기업 회원가입 ›
+            <Link
+              to={ROUTES.bizSignup.path}
+              className={cx('inline-flex items-center rounded-xs hover:text-fg', FOCUS_RING)}
+            >
+              기업 회원가입
+              <Icon name="next" size={16} />
             </Link>
           </p>
         </AuthStickyCta>
@@ -110,7 +114,7 @@ export function BizLoginPage({ onSubmit, isSubmitting = false, errorMessage }: B
           className="max-lg:hidden"
           title="아직 회원이 아니신가요?"
           description="사업자등록번호만 있으면 2단계로 끝나요"
-          linkLabel="기업 회원가입 ›"
+          linkLabel="기업 회원가입"
           to={ROUTES.bizSignup.path}
         />
         <p className="hidden text-caption text-cap lg:block">

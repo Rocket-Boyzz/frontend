@@ -163,7 +163,7 @@ function GenderChart({ share }: { share: Record<string, number> }) {
   return (
     <div className={cx('flex min-w-0 flex-col gap-1.5', GENDER_FLEX)}>
       <h5 className="text-micro font-bold text-sub">성별 클릭 비중</h5>
-      <span aria-hidden="true" className="relative block h-2.5 w-full overflow-hidden rounded-bar">
+      <span aria-hidden="true" className="relative block h-2.5 w-full overflow-hidden rounded-full">
         <span
           className="absolute inset-y-0 left-0 block bg-chart-main-soft"
           style={{ width: `${bar.femaleWidth}%` }}
@@ -231,7 +231,7 @@ function CardFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface p-4"
+      className="flex min-w-0 flex-col rounded-md border border-line bg-surface p-4"
     >
       <div className="flex flex-col gap-3">{children}</div>
       <div className="mt-auto pt-3">

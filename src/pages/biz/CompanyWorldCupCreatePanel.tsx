@@ -5,7 +5,15 @@ import type {
   CompanyWorldCupCandidateKind,
 } from '../../api/companyWorldCups';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
-import { Button, Notice, Skeleton, SkeletonGroup, TabChip, TextField } from '../../components/ui';
+import {
+  Button,
+  Icon,
+  Notice,
+  Skeleton,
+  SkeletonGroup,
+  TabChip,
+  TextField,
+} from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import {
   findWorldCupFormIssue,
@@ -18,7 +26,7 @@ import type { CreateWorldCup } from './companyWorldCupTypes';
 
 /** 패널 틀(Figma panel · 월드컵 만들기 174:4943): 흰 바탕, border/subtle, radius/md, 안쪽 20, 간격 14. */
 const PANEL_CLASS =
-  'flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-5 xl:w-150 xl:shrink-0';
+  'flex flex-col gap-3.5 rounded-md border border-line bg-surface p-5 xl:w-150 xl:shrink-0';
 
 const CREATE_FAILED_MESSAGE = '월드컵을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
@@ -80,9 +88,9 @@ function CandidateChip({
 }) {
   return (
     <TabChip selected={isSelected} disabled={isDisabled} onClick={() => onToggle(candidate.id)}>
-      {/* 한 요소에 묶어 ✓와 이름 사이 공백 한 칸을 Figma처럼 둔다. 고른 상태는 aria-pressed가 알리므로 ✓는 읽지 않는다. */}
-      <span>
-        {isSelected && <span aria-hidden="true">✓ </span>}
+      {/* 고른 상태는 aria-pressed가 알리므로 체크 아이콘은 읽지 않는다(Icon은 장식). */}
+      <span className="inline-flex items-center gap-1">
+        {isSelected && <Icon name="check" size={14} />}
         {candidate.name}
       </span>
     </TabChip>

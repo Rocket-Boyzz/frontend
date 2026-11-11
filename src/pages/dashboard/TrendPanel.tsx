@@ -175,7 +175,7 @@ function TrendChartPanel({ rows, unit, baseline }: PanelBodyProps) {
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-2.5 rounded-md border border-line3 bg-surface p-5 max-xl:hidden"
+      className="flex flex-col gap-2.5 rounded-md border border-line bg-surface p-5 max-xl:hidden"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id={titleId} className="text-panel text-fg">
@@ -502,7 +502,7 @@ function TrendListPanel({ rows, unit, baseline }: PanelBodyProps) {
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-2.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:hidden"
+      className="flex flex-col gap-2.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:hidden"
     >
       <h3 id={titleId} className="text-panel text-fg">
         {UNIT_TEXT[unit].listTitle}

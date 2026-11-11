@@ -9,7 +9,7 @@ import {
   SocialButton,
   type SocialProvider,
 } from '../../components/auth';
-import { Notice } from '../../components/ui';
+import { Icon, Notice } from '../../components/ui';
 import { cx, FOCUS_RING, TEXT_LINK_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { SocialConsent, type SocialConsentProps } from './SocialConsent';
@@ -85,7 +85,7 @@ function SocialSelect({
         className="max-lg:hidden"
         title="기업 회원이신가요?"
         description="상품을 등록하고 반응을 확인해요"
-        linkLabel="기업 로그인 ›"
+        linkLabel="기업 로그인"
         to={ROUTES.bizLogin.path}
       />
       {/* 이용약관·개인정보 처리방침은 밑줄 + text/secondary 링크(Figma 181:1750, 182:1791). 한글은 단어 단위로 줄을 바꾼다. */}
@@ -110,8 +110,12 @@ function SocialSelect({
       */}
       <p className="mt-auto pt-4.5 pb-6 text-center text-body-sm-strong whitespace-pre text-fg2 lg:hidden">
         {'기업 회원이신가요?  '}
-        <Link to={ROUTES.bizLogin.path} className={cx('rounded-xs hover:text-fg', FOCUS_RING)}>
-          기업 로그인 ›
+        <Link
+          to={ROUTES.bizLogin.path}
+          className={cx('inline-flex items-center rounded-xs hover:text-fg', FOCUS_RING)}
+        >
+          기업 로그인
+          <Icon name="next" size={16} />
         </Link>
       </p>
     </div>

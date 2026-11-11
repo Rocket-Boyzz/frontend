@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import { Icon } from '../ui/Icon';
 
 export interface AuthLinkCardProps {
   title: string;
@@ -30,11 +31,12 @@ export function AuthLinkCard({ title, description, linkLabel, to, className }: A
       <Link
         to={to}
         className={cx(
-          'shrink-0 rounded-xs text-body-sm-strong whitespace-nowrap text-primary-ink hover:text-fg2',
+          'inline-flex shrink-0 items-center rounded-xs text-body-sm-strong whitespace-nowrap text-primary-ink hover:text-fg2',
           FOCUS_RING,
         )}
       >
         {linkLabel}
+        <Icon name="next" size={16} />
       </Link>
     </div>
   );

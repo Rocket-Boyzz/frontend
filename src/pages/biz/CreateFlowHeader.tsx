@@ -1,6 +1,5 @@
 import { Link } from 'react-router';
-import stepCheckIcon from '../../assets/checkout/step-check.svg';
-import { TabChip } from '../../components/ui';
+import { Icon, StepList, TabChip } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import type { CreateRoute } from './createFlow';
@@ -79,49 +78,20 @@ function CreateSteps({
   className?: string;
 }) {
   return (
-    <ol aria-label="진행 단계" className={cx('flex gap-2', className)}>
-      {steps.map((label, index) => {
-        const isCurrent = index === currentIndex;
-        const isDone = index < currentIndex;
-        return (
-          <li
-            key={label}
-            aria-current={isCurrent ? 'step' : undefined}
-            className={cx(
-              'flex items-center gap-2 xl:min-w-0 xl:flex-1',
-              !isCurrent && 'max-xl:hidden',
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cx(
-                'flex size-6.5 shrink-0 items-center justify-center rounded-full text-caption',
-                isCurrent
-                  ? 'bg-primary text-on-primary'
-                  : isDone
-                    ? 'bg-ok-tint'
-                    : 'bg-sunk2 text-sub',
-              )}
-            >
-              {isDone ? <img src={stepCheckIcon} alt="" width={14} height={14} /> : index + 1}
-            </span>
-            <span
-              className={cx(
-                'whitespace-nowrap',
-                isCurrent ? 'text-body-sm-strong text-fg' : 'text-body-sm text-cap',
-              )}
-            >
-              {isCurrent && (
-                <span className="xl:hidden">
-                  {index + 1}/{steps.length} ·{' '}
-                </span>
-              )}
-              {label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <StepList
+      label="진행 단계"
+      steps={steps}
+      currentIndex={currentIndex}
+      direction="horizontal"
+      className={className}
+      itemClassName={(state) => cx('xl:min-w-0 xl:flex-1', state !== 'current' && 'max-xl:hidden')}
+      labelClassName="whitespace-nowrap"
+      renderCurrentPrefix={(index) => (
+        <span className="xl:hidden">
+          {index + 1}/{steps.length} ·{' '}
+        </span>
+      )}
+    />
   );
 }
 
@@ -145,12 +115,13 @@ export function CreateFlowHeader({
       <Link
         to={ROUTES.bizAdmin.path}
         className={cx(
-          'self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm',
+          'inline-flex items-center gap-1 self-start rounded-xs text-caption text-sub hover:text-fg xl:text-body-sm',
           !mobile.backLink && 'max-xl:hidden',
           FOCUS_RING,
         )}
       >
-        <span aria-hidden="true">← </span>기업 관리자 페이지
+        <Icon name="back" size={16} />
+        기업 관리자 페이지
       </Link>
       {/* 제목을 숨길 때는 묶음을 contents로 풀어 빈 묶음이 main 간격을 차지하지 않게 한다(h1은 sr-only라 자리를 차지하지 않는다). */}
       <div className={cx('flex flex-col gap-1.5', !mobile.title && 'max-xl:contents')}>
