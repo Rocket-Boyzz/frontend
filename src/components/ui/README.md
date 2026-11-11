@@ -276,7 +276,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 | `name` · `size`             | 쓰는 곳(Figma)                                       |
 | --------------------------- | ---------------------------------------------------- |
-| `close` 20                  | Modal 닫기(Modal/Confirm `30:125`, 선 2.2, `text-sub`) |
+| `close` 20                  | 확인 모달(`Modal`) 닫기(Modal/Confirm `30:125`, 선 2.2, `text-sub`). 장바구니·결제·주문 완료·카테고리 시트의 닫기는 화면 프레임대로 24px(`size` 생략, `text-fg`) |
 | `close` 16 · `check` 16 · `dash` 16 | Notice·검사 결과 아이콘(선 2.4)              |
 | `check` 14                  | Step 완료·Checkbox 체크(선 2.4)                      |
 | `back` 16                   | Breadcrumb(`93:182`, 선 1.8)                         |

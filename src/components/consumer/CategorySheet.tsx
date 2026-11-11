@@ -47,9 +47,9 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className={cx(ICON_BUTTON_CLASS, 'text-sub')}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
-            <Icon name="close" size={20} />
+            <Icon name="close" />
           </button>
         </div>
         <div role="group" aria-label="대분류" className="flex gap-2 overflow-x-auto px-4 py-3">

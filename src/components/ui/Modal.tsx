@@ -163,7 +163,7 @@ function ModalDialog({
           <h2 id={titleId} className="min-w-0 flex-1 text-h3 text-fg">
             {title}
           </h2>
-          {/* 닫기 아이콘은 Figma Modal/Confirm 30:125대로 20px(선 2.2, text/sub). 모든 모달·시트가 같은 모양을 쓴다. */}
+          {/* 확인 모달의 닫기 아이콘은 Figma Modal/Confirm 30:125대로 20px(선 2.2, text/sub)다. 장바구니·결제·주문 완료·카테고리 시트는 화면 프레임대로 Icon/Close 24px(text/primary)를 쓴다. */}
           <button
             type="button"
             aria-label={closeLabel}

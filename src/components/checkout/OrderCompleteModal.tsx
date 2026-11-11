@@ -75,9 +75,9 @@ function OrderCompleteDialog({
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            className={cx(ICON_BUTTON_CLASS, 'text-sub')}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
-            <Icon name="close" size={20} />
+            <Icon name="close" />
           </button>
         </div>
 
