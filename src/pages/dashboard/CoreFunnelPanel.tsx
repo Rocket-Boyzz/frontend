@@ -116,7 +116,7 @@ function StageRow({ label, hint, count, scale, emptyText, sub, isOutcome }: Stag
           data-testid="funnel-fill"
           className={cx(
             'block h-full rounded-bar xl:rounded-[5px]',
-            isOutcome ? 'bg-point' : 'bg-primary',
+            isOutcome ? 'bg-chart-highlight' : 'bg-primary',
           )}
           style={{ width }}
         />

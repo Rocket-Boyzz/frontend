@@ -107,7 +107,7 @@ describe('ROC-59 상품 간 비교 패널: 정상', () => {
     expect(fillOf('self')).toHaveStyle({ width: '83%' });
     expect(fillOf('test')).toHaveStyle({ width: '59.75%' });
     expect(fillOf('existing')).toHaveStyle({ width: '55%' });
-    expect(fillOf('self')).toHaveClass('bg-point');
+    expect(fillOf('self')).toHaveClass('bg-chart-highlight');
     expect(fillOf('test')).toHaveClass('bg-primary');
     expect(fillOf('existing')).toHaveClass('bg-primary');
   });
@@ -165,7 +165,7 @@ describe('ROC-59 상품 간 비교 패널: 값이 없거나 적은 상태', () =
     expect(row('existing').getByText('조회자 12명 · 19.0~25.4% · 표본 적음')).toBeInTheDocument();
     expect(row('existing').getByText('50.0% · 12명 · 표본 적음')).toBeInTheDocument();
     expect(fillOf('existing')).toHaveClass('bg-line2');
-    expect(fillOf('self')).toHaveClass('bg-point');
+    expect(fillOf('self')).toHaveClass('bg-chart-highlight');
   });
 
   it('이 상품 조회자가 30명 미만이면 이 상품 줄에 "표본 적음"을 붙이고 구간 대신 보인다', () => {

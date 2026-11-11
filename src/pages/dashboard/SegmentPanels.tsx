@@ -97,7 +97,7 @@ const GENDER_HEADER_TOP = AGE_HEADER_TOP + ROW_GAP * (AGE_GROUPS.length + 1);
 const fx = (value: number) => percentOf(value, FOREST_WIDTH);
 
 const TONE_MARK: Record<Tone, string> = {
-  key: 'bg-point',
+  key: 'bg-chart-highlight',
   normal: 'bg-primary',
   small: 'bg-line2',
 };
@@ -384,7 +384,7 @@ function CrossTablePanel({
 }
 
 const CELL_CLASS: Record<Tone, string> = {
-  key: 'border-2 border-fg bg-point',
+  key: 'border-2 border-fg bg-chart-highlight',
   normal: 'border-t border-line3 bg-tint',
   small: 'border-t border-line3 bg-sunk',
 };
@@ -412,7 +412,7 @@ function CrossCell({
         <span className={isSmall ? 'text-body-sm text-sub' : 'text-body-sm-strong text-fg'}>
           <RateText rate={item.rate} />
         </span>
-        <span className="text-caption text-cap">
+        <span className={cx('text-caption', tone === 'key' ? 'text-fg2' : 'text-cap')}>
           n={formatCount(item.uniqueViewers, '')}
           {isSmall && ' · 표본 적음'}
         </span>

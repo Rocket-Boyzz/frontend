@@ -424,7 +424,7 @@ function RateBars({
               <span
                 className={cx(
                   'absolute inset-y-0 left-0 rounded-full',
-                  isLead ? 'bg-point' : restClassName,
+                  isLead ? 'bg-chart-highlight' : restClassName,
                 )}
                 style={{ width: `${Math.min(100, (bar.rate / max) * 100)}%` }}
               />

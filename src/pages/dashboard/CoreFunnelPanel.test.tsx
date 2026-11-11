@@ -79,7 +79,7 @@ describe('ROC-200 핵심 퍼널 패널: 정상', () => {
     expect(Number.parseFloat(fillWidth('상세 조회'))).toBeCloseTo(27.44, 1);
     expect(Number.parseFloat(fillWidth('가상 구매'))).toBeCloseTo(9.1, 1);
     const purchaseFill = stage('가상 구매').querySelector('[data-testid="funnel-fill"]');
-    expect(purchaseFill).toHaveClass('bg-point');
+    expect(purchaseFill).toHaveClass('bg-chart-highlight');
     expect(stage('노출').querySelector('[data-testid="funnel-fill"]')).toHaveClass('bg-primary');
   });
 
