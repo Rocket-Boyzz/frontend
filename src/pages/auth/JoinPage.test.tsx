@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { expectOneDesktopOneMobileBack } from '../../test/backLinkPlacement';
 import { renderInRouter } from '../../test/renderInRouter';
 import { JoinPage } from './JoinPage';
 
@@ -243,7 +244,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
 
       // 데스크톱 오른쪽 위 링크와 모바일 ←(aria-label)이 같은 이름으로 두 개다. 앞 화살표는 Icon(장식)이라 이름에 들어가지 않는다.
       const links = screen.getAllByRole('link', { name: '처음으로' });
-      expect(links).toHaveLength(2);
+      expectOneDesktopOneMobileBack(links);
       for (const link of links) expect(link).toHaveAttribute('href', '/');
     });
 
@@ -251,7 +252,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
       renderInRouter(<JoinPage back={{ label: '계정 다시 고르기', to: '/login' }} />);
 
       const links = screen.getAllByRole('link', { name: '계정 다시 고르기' });
-      expect(links).toHaveLength(2);
+      expectOneDesktopOneMobileBack(links);
       for (const link of links) expect(link).toHaveAttribute('href', '/login');
       expect(screen.queryByRole('link', { name: /처음으로/ })).not.toBeInTheDocument();
     });
@@ -261,7 +262,7 @@ describe('JoinPage (ROC-28 SCR-004 추가 정보 입력 v2)', () => {
       renderInRouter(<JoinPage back={{ label: '로그아웃하고 처음으로', onClick: handleBack }} />);
 
       const buttons = screen.getAllByRole('button', { name: '로그아웃하고 처음으로' });
-      expect(buttons).toHaveLength(2);
+      expectOneDesktopOneMobileBack(buttons);
       for (const button of buttons) fireEvent.click(button);
 
       expect(handleBack).toHaveBeenCalledTimes(2);
