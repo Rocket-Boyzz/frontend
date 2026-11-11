@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import { EmptyState } from '../../components/shop/EmptyState';
@@ -13,6 +13,8 @@ import { buttonClassName, Icon, Skeleton, SkeletonGroup } from '../../components
 import { ROUTES } from '../../routes/paths';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { HOME_SECTION_SIZE, type HomeSection } from './homeSections';
+import { useBannerAutoplay } from './useBannerAutoplay';
+import { useSwipe } from './useSwipe';
 
 const SCREEN_ID = 'SCR-005';
 
@@ -34,6 +36,10 @@ export interface HomeBanner {
   mobileActionLabel: string;
   /** 버튼이 가는 주소. */
   to: string;
+  /** 꾸밈용 배경 이미지(ROC-278). 데스크톱(1280 이상)·모바일 파일을 나눠 내려받는다. 없으면 배경색만 쓴다. */
+  image?: { desktop: string; mobile: string };
+  /** 배경색 클래스. 이미지를 불러오지 못할 때 남는다. 없으면 bg-navy-tint. */
+  backgroundClassName?: string;
 }
 
 export interface ConsumerHomePageProps {
@@ -59,6 +65,32 @@ function formatBannerIndex(value: number): string {
  */
 const BANNER_SLOT_CLASS = 'mb-5 px-4 xl:mb-10 xl:px-0';
 
+/** 데스크톱 레이아웃이 시작하는 너비. Tailwind `xl`(80rem = 1280px)과 같다. 배경 이미지 파일을 고르는 데에도 쓴다. */
+const BANNER_DESKTOP_MEDIA = '(min-width: 80rem)';
+
+/** 지금 화면 너비에 맞는 파일 하나만 미리 받는다(데스크톱·모바일을 둘 다 받지 않는다). */
+function preloadBannerImage(image: { desktop: string; mobile: string }) {
+  const isDesktop =
+    typeof window.matchMedia === 'function' && window.matchMedia(BANNER_DESKTOP_MEDIA).matches;
+  new Image().src = isDesktop ? image.desktop : image.mobile;
+}
+
+/** 자동 넘김 멈추기·시작 버튼 안의 아이콘(12px). 멈춘 상태면 재생(▶), 도는 중이면 일시정지(❚❚)를 그린다. */
+function AutoplayIcon({ isStopped }: { isStopped: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 fill-current">
+      {isStopped ? (
+        <path d="M3 1.5v9l7.5-4.5z" />
+      ) : (
+        <>
+          <rect x="2.5" y="1.5" width="2.5" height="9" rx="0.5" />
+          <rect x="7" y="1.5" width="2.5" height="9" rx="0.5" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 /** 데스크톱 배너 양쪽 화살표(96:62·96:65). 모바일에는 없다(102:967). */
 const ARROW_BUTTON_CLASS = cx(
   'flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-fg hover:bg-sunk max-xl:hidden',
@@ -68,10 +100,22 @@ const ARROW_BUTTON_CLASS = cx(
 /**
  * 홈 상단 배너(데스크톱 96:52, 모바일 102:967).
  * 데스크톱은 화면 전체 너비·높이 360 고정에 가로로 [이전][문구 1152][다음]을 놓고, 문구 블록은 가운데에 둬 아래 섹션과 같은 내용 열(1152)에 맞춘다.
- * 순서 표시는 배너 아래에서 24px 띄워 가운데에 겹친다. 모바일은 기존 모양 그대로다.
+ * 순서 표시는 어두운 반투명 칩(ink/70 + 흰 글자, 대비 6.6:1 이상) 안에 두어 이미지 위에서도 읽힌다. 데스크톱은 배너 아래에서 24px 띄워 가운데에,
+ * 모바일은 오른쪽 아래(버튼 줄 오른쪽 끝)에 놓는다. 칩 안에 자동 넘김 멈추기·시작 버튼이 있고, DOM에서는 캐러셀 맨 앞에 둔다.
+ * 자동 넘김(5초, 마우스·포커스 시 멈춤, 동작 줄이기면 시작 안 함)은 useBannerAutoplay가 맡고, 도는 동안은 슬라이드 내용의 알림(aria-live)을 끈다.
+ * 배경 이미지(ROC-278)는 꾸밈용이라 빈 alt로 읽히지 않게 하고, 글·버튼 뒤(-z-10)에 깔아 클릭을 가로채지 않는다.
+ * 보이는 배너의 이미지만 내려받는다(picture의 media로 데스크톱·모바일 파일 중 하나). 첫 배너만 바로, 나머지는 지연 로딩하되
+ * 다음 배너의 이미지는 현재 배너가 보이는 동안 미리 받아 넘길 때 바탕색만 보이지 않게 한다. 넘길 때는 짧은 페이드(동작 줄이기면 없음).
+ * 1920px(120rem) 이상에서는 이미지를 1920×360 원래 비율로 가운데 두고(확대해 위아래가 잘리지 않게), 남는 양옆은 배너 바탕 그라데이션으로 채워
+ * 이미지 좌우 가장자리를 마스크로 부드럽게 잇는다(index.css의 banner-edge-fade·banner-wide-*).
+ * 모바일(xl 미만)은 멈추기·시작 버튼을 숨기고 숫자만 보인다(사용자 결정). 자동 넘김은 모바일에서도 돈다.
+ * 터치·펜은 좌우 스와이프로 넘길 수 있다(useSwipe). 손가락이 닿아 있는 동안은 자동 넘김이 멈추고 세로 스크롤은 막지 않는다(touch-pan-y).
+ * 이미지는 배너를 덮고(object-cover, 가운데 기준) 대상이 오른쪽에 있어 좁은 데스크톱(1280)에서 좌우가 잘려도 대상은 남는다.
  */
 function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
   const [index, setIndex] = useState(0);
+  // 불러오지 못한 이미지의 배너 id. 깨진 그림 아이콘이 배경색 위에 남지 않도록 그 배너는 이미지를 그리지 않는다.
+  const [failedImageIds, setFailedImageIds] = useState<readonly string[]>([]);
   const current = banners[index % banners.length];
   const counter = `${formatBannerIndex(index + 1)} / ${formatBannerIndex(banners.length)}`;
   const hasMany = banners.length > 1;
@@ -80,13 +124,81 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
     setIndex((value) => (value + step + banners.length) % banners.length);
   }
 
+  // 터치·펜 스와이프(마우스 드래그는 제외). 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전이다(화살표와 같은 순환 규칙).
+  const swipe = useSwipe({ enabled: hasMany, onSwipe: move });
+  const autoplay = useBannerAutoplay({
+    enabled: hasMany,
+    activeKey: index,
+    onAdvance: () => move(1),
+    isHeld: swipe.isTouching,
+  });
+
+  const nextImage = hasMany ? banners[(index + 1) % banners.length].image : undefined;
+  const nextDesktopImage = nextImage?.desktop;
+  const nextMobileImage = nextImage?.mobile;
+  // 외부(브라우저 이미지 캐시)에 맞추는 일이라 effect에 둔다.
+  useEffect(() => {
+    if (nextDesktopImage && nextMobileImage) {
+      preloadBannerImage({ desktop: nextDesktopImage, mobile: nextMobileImage });
+    }
+  }, [nextDesktopImage, nextMobileImage]);
+
   return (
     <div className={BANNER_SLOT_CLASS}>
       <section
         aria-roledescription="carousel"
         aria-label="오늘의 장보기"
-        className="mx-auto flex max-w-288 flex-col gap-2 rounded-md bg-navy-tint p-5 xl:relative xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10"
+        className={cx(
+          'relative isolate mx-auto flex touch-pan-y touch-pinch-zoom max-w-288 flex-col gap-2 overflow-hidden rounded-md p-5 transition-colors duration-300 motion-reduce:transition-none xl:max-w-none xl:h-90 xl:flex-row xl:items-center xl:gap-6 xl:rounded-none xl:px-8 xl:py-10',
+          current.backgroundClassName ?? 'bg-navy-tint',
+        )}
+        {...autoplay.containerProps}
+        {...swipe.swipeProps}
       >
+        {/* 캐러셀 첫 번째 컨트롤(WAI-ARIA carousel 패턴: 멈추기·시작 버튼이 탭 순서 맨 앞). absolute라 화면 위치는 DOM 순서와 무관하다. */}
+        <div
+          className={cx(
+            'absolute right-5 bottom-6 flex items-center gap-1 rounded-full bg-ink/70 py-1 pr-3 text-on-ink xl:right-auto xl:left-1/2 xl:-translate-x-1/2 xl:py-0.5',
+            // 모바일은 버튼 없이 숫자만이라 양쪽 안쪽 여백이 같다. 데스크톱은 왼쪽 끝에 24px 버튼이 있어 그쪽을 좁힌다.
+            hasMany ? 'pl-3 xl:pl-0.5' : 'pl-3',
+          )}
+        >
+          {hasMany && (
+            <button
+              type="button"
+              aria-label={autoplay.isStopped ? '자동 넘김 시작' : '자동 넘김 멈추기'}
+              onClick={autoplay.toggle}
+              className={cx(
+                'flex size-6 items-center justify-center rounded-full hover:bg-on-ink/20 max-xl:hidden',
+                FOCUS_RING,
+              )}
+            >
+              <AutoplayIcon isStopped={autoplay.isStopped} />
+            </button>
+          )}
+          {/* 보이는 숫자는 시각 전용이다. 같은 순서는 아래 슬라이드 알림 영역의 sr-only 글자로 읽힌다. 칩 안 멈춤 버튼은 그대로 접근된다. */}
+          <p aria-hidden="true" className="text-body-sm-strong">
+            {counter}
+          </p>
+        </div>
+        {current.image && !failedImageIds.includes(current.id) && (
+          // key: 배너를 넘길 때 이전 이미지가 새 이미지를 받는 동안 남지 않게 새로 그린다.
+          <picture
+            key={current.id}
+            className="banner-edge-fade pointer-events-none absolute inset-0 -z-10 animate-banner-fade motion-reduce:animate-none min-[120rem]:right-auto min-[120rem]:left-1/2 min-[120rem]:w-[1920px] min-[120rem]:-translate-x-1/2"
+          >
+            <source media={BANNER_DESKTOP_MEDIA} srcSet={current.image.desktop} />
+            <img
+              src={current.image.mobile}
+              alt=""
+              loading={index === 0 ? 'eager' : 'lazy'}
+              fetchPriority={index === 0 ? 'high' : 'auto'}
+              decoding="async"
+              onError={() => setFailedImageIds((ids) => [...ids, current.id])}
+              className="size-full object-cover"
+            />
+          </picture>
+        )}
         {hasMany && (
           <button
             type="button"
@@ -98,13 +210,19 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
           </button>
         )}
         {/* 가운데 정렬(xl:mx-auto): 화살표가 없는 한 장짜리 배너도 내용 열에 맞는다. */}
-        {/* 슬라이드 내용 전체가 알림 영역이다. 이전·다음으로 넘기면 바뀐 내용을 읽는다(수동 넘김만 있어 polite). 안쪽에 알림 영역을 또 두지 않는다. */}
+        {/*
+          슬라이드 내용 전체가 알림 영역이다(ROC-273). 바뀐 내용(머리말·제목·설명·버튼)을 읽게 하되, 안쪽에 알림 영역을 또 두지 않는다.
+          자동으로 넘기는 동안(isRotating)은 5초마다 읽히지 않도록 off, 멈춘 동안(마우스 hover·키보드 포커스·사용자 정지·동작 줄이기)에는
+          직접 이전·다음으로 넘기면 읽도록 polite로 둔다(WAI-ARIA carousel 패턴).
+          순서(n / 5)도 이 영역 안의 화면에 안 보이는(sr-only) 글자로 두어 넘길 때 내용과 함께 읽히게 하고(ROC-273), 순서 칩의 보이는 숫자는
+          읽기 프로그램에서 숨겨 중복해서 읽지 않는다.
+        */}
         <div
-          aria-live="polite"
+          aria-live={autoplay.isRotating ? 'off' : 'polite'}
           className="flex min-w-0 flex-1 flex-col gap-2 xl:mx-auto xl:w-288 xl:flex-initial xl:gap-3"
         >
           <p className="text-caption text-sub xl:hidden">{current.kicker}</p>
-          <p className="hidden self-start rounded-full bg-sunk2 px-2 py-0.5 text-badge text-sub xl:block">
+          <p className="hidden self-start rounded-full bg-surface px-2 py-0.5 text-badge text-primary-d xl:block">
             {current.kicker}
           </p>
           <p className="text-h2 whitespace-pre-line text-fg xl:text-h1">{current.title}</p>
@@ -126,8 +244,8 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
             >
               {current.actionLabel}
             </Link>
-            <p className="text-body-sm-strong text-fg2 xl:hidden">{counter}</p>
           </div>
+          <p className="sr-only">{`배너 ${counter}`}</p>
         </div>
         {hasMany && (
           <button
@@ -139,12 +257,6 @@ function HomeBannerCarousel({ banners }: { banners: readonly HomeBanner[] }) {
             <Icon name="next" />
           </button>
         )}
-        <p
-          aria-live="polite"
-          className="text-body-sm-strong text-fg2 max-xl:hidden xl:absolute xl:bottom-6 xl:left-1/2 xl:-translate-x-1/2"
-        >
-          {counter}
-        </p>
       </section>
     </div>
   );
