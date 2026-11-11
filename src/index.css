@@ -41,6 +41,8 @@
   /* Color · action */
   --color-primary: #6163ee; /* action/primary */
   --color-primary-d: #4e44e3; /* action/primary-hover */
+  /* 연보라(tint·navy-tint·sunk) 바탕 위 남보라 글자. primary는 tint 위에서 3.7:1이라 글자에 못 쓴다. 값은 primary-d와 같지만 hover가 아닌 글자 역할이라 따로 둔다. */
+  --color-primary-ink: var(--color-primary-d); /* text/primary-ink */
   /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
   --color-primary-soft: #a5a8f5;
   --color-point: #ffb86b; /* action/point */

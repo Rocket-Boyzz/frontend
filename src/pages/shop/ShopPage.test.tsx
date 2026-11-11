@@ -841,7 +841,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
         'aria-pressed',
         'true',
       );
-      expect(group.getByRole('button', { name: '소분류6' })).toHaveClass('bg-tint', 'text-primary');
+      expect(group.getByRole('button', { name: '소분류6' })).toHaveClass('bg-tint', 'text-primary-ink');
       expect(group.getByRole('button', { name: '소분류1' })).toHaveAttribute(
         'aria-pressed',
         'false',
@@ -865,7 +865,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(pressedPanelChips()).toEqual(['라면/면류']);
       expect(
         within(panel() as HTMLElement).getByRole('button', { name: '라면/면류 전체' }),
-      ).toHaveClass('bg-tint', 'text-primary');
+      ).toHaveClass('bg-tint', 'text-primary-ink');
     });
 
     it('ROC-232: 첫 칩은 화면 글자가 중분류 이름뿐이고 스크린리더에는 "중분류 전체"로 읽힌다', () => {

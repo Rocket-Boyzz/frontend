@@ -223,7 +223,7 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
                           // 마우스를 올린 중분류는 연보라 바탕에 굵은 primary 글자(Figma 185:139).
                           className={cx(
                             MIDDLE_ITEM_CLASS,
-                            isActive && 'bg-tint text-body-strong text-primary',
+                            isActive && 'bg-tint text-body-strong text-primary-ink',
                           )}
                         >
                           {category.name}

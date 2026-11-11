@@ -289,7 +289,7 @@ function ReportSection({
       )}
     >
       <h4 id={titleId} className="flex items-center gap-2.5 text-panel text-fg">
-        <span className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary">
+        <span className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary-ink">
           {number}
         </span>
         {title}

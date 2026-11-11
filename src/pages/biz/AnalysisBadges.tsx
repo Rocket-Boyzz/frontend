@@ -60,7 +60,7 @@ export type TagBadgeKind = 'suggest' | 'virtual' | 'hypothesis' | 'weak';
 const TAG_TONE: Record<TagBadgeKind, string> = {
   suggest: 'bg-illust-apricot text-fg',
   virtual: 'bg-ok-tint text-ok',
-  hypothesis: 'bg-tint text-primary-d',
+  hypothesis: 'bg-tint text-primary-ink',
   weak: 'border border-point bg-surface px-1.25 py-px text-point-ink',
 };
 

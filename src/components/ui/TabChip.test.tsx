@@ -50,7 +50,7 @@ describe('TabChip tone (ROC-232)', () => {
 
     const selected = screen.getByRole('button', { name: '쿠키/비스킷' });
     expect(selected).toHaveAttribute('aria-pressed', 'true');
-    expect(selected).toHaveClass('bg-tint', 'text-primary', 'text-body-sm-strong');
+    expect(selected).toHaveClass('bg-tint', 'text-primary-ink', 'text-body-sm-strong');
     expect(selected).not.toHaveClass('bg-ink');
     expect(screen.getByRole('button', { name: '일반스낵' })).toHaveClass(
       'bg-surface',
