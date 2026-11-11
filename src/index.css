@@ -76,27 +76,6 @@
   --color-strip-fg: #c7c9ff; /* strip/fg */
 
   /*
-   * SCR-011 가상 배송 하늘 배너(Delivery Progress 450:242). Foundations의 sky/*·delivery/* 변수(449:5~449:19)와 같은 이름 체계다.
-   * 하늘은 밤(navy)에서 새벽(coral·peach)을 거쳐 도착 낮(dawn)으로 바뀐다. 나머지 색·간격·모서리는 기존 토큰이다.
-   */
-  --color-sky-navy-950: #0e1430; /* sky/navy-950 */
-  --color-sky-navy-900: #141b3d; /* sky/navy-900 */
-  --color-sky-navy-850: #1b2340; /* sky/navy-850 */
-  --color-sky-navy-800: #26306a; /* sky/navy-800 */
-  --color-sky-navy-700: #2e3a78; /* sky/navy-700 */
-  --color-sky-coral-500: #e8825e; /* sky/coral-500 */
-  --color-sky-coral-400: #f08a5d; /* sky/coral-400 */
-  --color-sky-peach-300: #ffb27a; /* sky/peach-300 */
-  --color-sky-dawn-300: #ffc48f; /* sky/dawn-300 */
-  --color-sky-dawn-200: #ffd9a8; /* sky/dawn-200 */
-  --color-sky-dawn-50: #fff3e6; /* sky/dawn-50 */
-  --color-delivery-sun: #ffb27a; /* delivery/sun */
-  --color-delivery-sun-day: #ff8a4c; /* delivery/sun-day */
-  --color-delivery-sky-text-day: #1b2340; /* delivery/sky-text-day */
-  /* delivery/horizon: 밤·새벽 하늘 아래 지평선. Figma white 변수 */
-  --color-delivery-horizon: var(--color-on-ink);
-
-  /*
    * SCR-011 주문 카드 가상 배송 장면(ROC-293, Figma Delivery Progress 조합안 681:427) 일러스트 색. Foundations 변수가 없는 그림 값이다.
    * 브랜드 색(primary·point·tint·tint2·ink·point-ink·surface·line2)과 같은 값은 그 토큰을 쓰고 여기 두지 않는다.
    * 시안의 보라 #6366f1은 primary 이전 값이라(color-token-contrast ADR 결정 1) primary를 쓴다.
@@ -306,7 +285,6 @@
   --border-width-emphasis: 1.5px;
 
   /* Effect · Elevation/Modal: DROP_SHADOW #0F14292E, y 12, blur 32 */
-  --shadow-delivery-sun: 0 0 26px 10px rgb(255 138 76 / 0.45); /* 가상 배송 하늘의 해(450:141). 변수 없이 프레임 효과 값 */
   --shadow-modal: 0 12px 32px 0 rgb(15 20 41 / 0.18);
 
   /* 카테고리 메뉴에서 고른 대분류 칸의 그림자. Foundations Effect에 없어 프레임(187:2086 major · 가공식품) 값을 옮겼다. */
