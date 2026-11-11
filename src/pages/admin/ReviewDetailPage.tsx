@@ -1,6 +1,5 @@
 import { type ReactNode, useId, useState } from 'react';
 import { Link } from 'react-router';
-import iconDash from '../../assets/admin/icon-dash-16.svg';
 import { ReviewStatusBadge } from '../../components/admin/ReviewStatusBadge';
 import { PageMessage } from '../../components/PageMessage';
 import { formatPrice } from '../../components/shop/formatPrice';
@@ -10,14 +9,13 @@ import {
   Button,
   buttonClassName,
   ConfirmModal,
+  Icon,
   Notice,
   Skeleton,
   SkeletonGroup,
   TextareaField,
 } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
-import iconCheck from '../../components/ui/icons/notice-check.svg';
-import iconX from '../../components/ui/icons/notice-x.svg';
 import { ROUTES } from '../../routes/paths';
 import { useDocumentTitle } from '../../routes/useDocumentTitle';
 import { PRICE_MIN } from '../biz/productCreateForm';
@@ -84,10 +82,15 @@ function ReviewRow({ label, children }: { label: string; children: ReactNode }) 
 
 type CheckResult = 'pass' | 'fail' | 'pending';
 
-const CHECK_ICON: Record<CheckResult, string> = {
-  pass: iconCheck,
-  fail: iconX,
-  pending: iconDash,
+const CHECK_ICON_NAME = {
+  pass: 'check',
+  fail: 'close',
+  pending: 'dash',
+} as const;
+const CHECK_ICON_COLOR: Record<CheckResult, string> = {
+  pass: 'text-ok',
+  fail: 'text-err',
+  pending: 'text-cap',
 };
 const CHECK_RESULT_LABEL: Record<CheckResult, string> = {
   pass: '통과',
@@ -108,7 +111,12 @@ function CheckItem({
   return (
     <li className="flex flex-col gap-0.5">
       <div className="flex items-center gap-2">
-        <img src={CHECK_ICON[result]} alt={CHECK_RESULT_LABEL[result]} width={16} height={16} />
+        <Icon
+          name={CHECK_ICON_NAME[result]}
+          size={16}
+          label={CHECK_RESULT_LABEL[result]}
+          className={CHECK_ICON_COLOR[result]}
+        />
         <span className="text-body-sm text-fg">{label}</span>
       </div>
       {detail && (

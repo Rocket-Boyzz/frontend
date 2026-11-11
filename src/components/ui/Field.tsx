@@ -5,8 +5,8 @@ import {
   type TextareaHTMLAttributes,
   useId,
 } from 'react';
-import chevIcon from './icons/chev.svg';
 import { cx, FOCUS_RING } from './classNames';
+import { Icon } from './Icon';
 
 interface FieldBaseProps {
   /** 입력 항목 이름. 화면에 보이는 레이블이자 접근 가능한 이름이다. */
@@ -260,12 +260,10 @@ export function SelectField(props: SelectFieldProps) {
         >
           {children}
         </select>
-        <img
-          src={chevIcon}
-          alt=""
-          width={18}
-          height={18}
-          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2"
+        <Icon
+          name="chevDown"
+          size={18}
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sub"
         />
       </div>
     </FieldFrame>

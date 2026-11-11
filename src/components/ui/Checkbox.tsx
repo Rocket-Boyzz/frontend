@@ -1,6 +1,6 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 import { cx, FOCUS_RING } from './classNames';
-import checkIcon from './icons/checkbox-check.svg';
+import { Icon } from './Icon';
 import { Notice } from './Notice';
 
 export interface CheckboxProps extends Omit<
@@ -66,12 +66,10 @@ export function Checkbox({
               )}
             />
             {/* 체크 표시 14px을 18px 상자 가운데에 둔다. */}
-            <img
-              src={checkIcon}
-              alt=""
-              width={14}
-              height={14}
-              className="pointer-events-none absolute top-0.5 left-0.5 hidden peer-checked:block"
+            <Icon
+              name="check"
+              size={14}
+              className="pointer-events-none absolute top-0.5 left-0.5 hidden text-on-primary peer-checked:block"
             />
           </span>
         </span>

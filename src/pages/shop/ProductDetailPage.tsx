@@ -1,7 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
-import backIcon16 from '../../assets/shop/icon-back-16.svg';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
 import type {
   CheckoutError,
@@ -114,7 +113,7 @@ function Breadcrumb({
       <ol className="flex flex-wrap items-center gap-1.5 text-body-sm">
         <li>
           <Link to={listPath} className={cx('flex items-center gap-1.5 text-sub', TEXT_LINK_CLASS)}>
-            <img src={backIcon16} alt="" width={16} height={16} />
+            <Icon name="back" size={16} />
             장보기
           </Link>
         </li>

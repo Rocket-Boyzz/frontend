@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react';
 import { Link } from 'react-router';
-import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import {
@@ -29,6 +28,7 @@ import { SubcategoryPanel } from '../../components/shop/SubcategoryPanel';
 import {
   Button,
   buttonClassName,
+  Icon,
   SkeletonGroup,
   TabChip,
   tabChipClassName,
@@ -308,7 +308,7 @@ function CategoryChips({
         className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0"
       >
         <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
-          <img src={menuIcon16} alt="" width={16} height={16} />
+          <Icon name="menu" size={16} className="text-fg2" />
           카테고리
         </TabChip>
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-line xl:hidden" />
