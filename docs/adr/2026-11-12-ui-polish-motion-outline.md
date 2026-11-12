@@ -18,7 +18,7 @@
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 버튼 누름 효과        | 공통 버튼(`buttonStyles.ts`)과 채움 색 주요 행동 버튼(로그인 `SocialButton`, `SearchField` 검색 제출)은 누르면 `scale 0.96`, `150ms ease-out`. 비활성(`disabled`·`aria-disabled`)에는 걸지 않는다. 아이콘·탭·칩·수량·글자 버튼과 목록 행에는 넣지 않는다                                                    |
 | 등장·퇴장 애니메이션  | Modal·Sheet·Toast·카테고리 드롭다운·장보기 소분류 패널·모바일 검색 시트. 등장은 opacity + translateY 12px + blur 4px로 `300ms ease-out`, 퇴장은 `150ms`. CSS 키프레임(`--animate-pop-in/out`, `--animate-dim-in/out`)으로 그리고, 퇴장은 `ExitPresence`가 150ms 동안 마운트를 유지한 뒤 뺀다(`<dialog>`는 그동안 modal 상태를 유지한다) |
-| 상품 이미지 외곽선    | 흰 바탕에 놓이는 상품 사진(`ProductImage`, `ProductImageField` 미리보기)에 안쪽 1px 외곽선(`--color-image-edge`, 검정 10%). 로고·일러스트·배너 배경에는 넣지 않는다                                                                             |
+| 상품 이미지 외곽선    | 흰 바탕에 놓이는 상품 사진(`ProductImage`, `ProductImageField` 미리보기, 로그인 장식 카드의 샘플 상품 사진 `ConsumerPanelStage`)에 안쪽 1px 외곽선(`--color-image-edge`, 검정 10%). 로고·일러스트·배너 배경에는 넣지 않는다                                                                             |
 | 스크롤 전파 막기      | 모달·시트의 스크롤 영역에 `overscroll-contain`                                                                                                                              |
 | 고대비 모드용 테두리  | 그림자만으로 구분되는 패널에 투명 `outline` 1px(`PANEL_EDGE_CLASS`). `border`는 패널 안쪽을 1px 밀어 Figma 치수가 바뀌므로 쓰지 않는다                                                                                                                       |
 
@@ -47,5 +47,4 @@
 
 ## 확인 필요
 
-- 로그인 화면 장식 카드의 작은 상품 사진(`ConsumerPanelStage`)을 상품 사진으로 보고 외곽선을 넣을지, 일러스트로 보고 뺄지. 지금은 넣지 않았다.
 - Windows 고대비(forced-colors) 모드에서 투명 `outline`이 보이는지 실제 확인.

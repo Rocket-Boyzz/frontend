@@ -198,7 +198,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 - 그림자(`shadow-modal`)로만 경계가 보이는 패널(`Modal`·장바구니·결제·결제 처리 중·주문 완료 상자, `Toast`)에는 `classNames.ts`의 `PANEL_EDGE_CLASS`(`outline outline-1 outline-transparent`)를 붙입니다. 평소에는 보이지 않고, 그림자와 배경색을 없애는 고대비(forced-colors) 모드에서 패널 경계가 시스템 색으로 남습니다. `border border-transparent`가 아니라 outline을 쓰는 이유는 border가 안쪽을 1px씩 밀어 Figma 치수(너비·안쪽 여백)가 바뀌기 때문입니다.
 - 모달 안의 스크롤 영역(`Modal` 패널, 장바구니·결제·주문 완료의 본문과 데스크톱 패널, 카테고리 시트의 중분류·소분류 열)에는 `overscroll-contain`을 걸어 스크롤이 끝에 닿아도 뒤 화면이 따라 스크롤되지 않게 합니다. 새 모달에 스크롤 영역을 만들면 같이 붙입니다.
-- 상품 사진의 1px 안쪽 외곽선은 `ProductImage`가 `outline outline-1 -outline-offset-1 outline-image-edge`로 그립니다(색은 `--color-image-edge`, 검정 10%). 로고·일러스트·배너 같은 사진이 아닌 이미지에는 쓰지 않습니다.
+- 상품 사진의 1px 안쪽 외곽선은 `classNames.ts`의 `PRODUCT_PHOTO_EDGE_CLASS`(`outline outline-1 -outline-offset-1 outline-image-edge`)로 그립니다(색은 `--color-image-edge`, 검정 10%). 쓰는 곳은 `ProductImage`, 기업 상품 등록의 대표 이미지 미리보기(`ProductImageField`), 로그인 장식 카드의 샘플 상품 사진(`ConsumerPanelStage`)입니다. 둥근 틀 안의 사진이면 `rounded-[inherit]`를 함께 붙입니다. 로고·일러스트·배너 같은 사진이 아닌 이미지에는 쓰지 않습니다.
 
 ### ExitPresence
 
