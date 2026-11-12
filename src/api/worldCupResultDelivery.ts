@@ -1,7 +1,13 @@
-import { getSession } from '../auth/session';
-import { MAX_EVENT_AGE_MS } from '../events/eventQueueStore';
+import { getSession, sessionAuthSource } from '../auth/session';
+import type { AuthSource } from '../auth/types';
 import { toApiError } from './apiError';
-import { isAccepted, isRetryable, RETRY_DELAYS_MS, STOP_COOLDOWN_MS } from './retryPolicy';
+import {
+  isAccepted,
+  isRetryable,
+  MAX_EVENT_AGE_MS,
+  RETRY_DELAYS_MS,
+  STOP_COOLDOWN_MS,
+} from './retryPolicy';
 import { worldCupApi, type WorldCupApi, type WorldCupResult } from './worldCups';
 
 /*
@@ -345,17 +351,15 @@ export function deliverWorldCupResult(
   return { firstAttempt, completed: run().catch((): DeliveryOutcome => 'dropped') };
 }
 
-/**
- * 임시 큐에 둔 결과를 다시 보낸다(월드컵 화면에 들어올 때 한 번). 지금 로그인한 소비자의 큐만 읽는다.
- * 항목마다 보내기 전에 지금 소비자가 큐 주인인지 확인한다. 성공·다시 보내도 소용없는 4xx는 큐에서 지우고,
- * 연결 실패·5xx·429·401을 만나거나 계정이 바뀌면 멈추고 나머지는 큐에 남긴다. 403이면 그 계정의 큐를 비운다.
- */
-export async function flushWorldCupResultQueue({
+/** 지금 큐를 다시 보내는 중인 전송. 계기가 겹쳐도(online·탭 숨김·로그인·화면 진입) 같은 결과를 동시에 두 번 보내지 않는다. */
+let runningFlush: Promise<void> | null = null;
+
+async function flushQueue({
   api = worldCupApi,
   getOwnerId = getConsumerOwner,
   store = createResultQueueStore(),
   sleep = defaultSleep,
-}: DeliveryOptions = {}): Promise<void> {
+}: DeliveryOptions): Promise<void> {
   const owner = getOwnerId();
   if (!owner) return;
   for (const pending of store.read(owner)) {
@@ -377,4 +381,72 @@ export async function flushWorldCupResultQueue({
     }
     return;
   }
+}
+
+/**
+ * 임시 큐에 둔 결과를 다시 보낸다. 지금 로그인한 소비자의 큐만 읽고, 항목마다 보내기 전에 지금 소비자가 큐 주인인지 확인한다.
+ * 성공·다시 보내도 소용없는 4xx는 큐에서 지우고, 연결 실패·5xx·429·401을 만나거나 계정이 바뀌면 멈추고 나머지는 큐에 남긴다.
+ * 403이면 그 계정의 큐를 비운다. 이미 보내는 중이면 그 전송을 이어 받는다(같은 결과를 두 번 보내지 않는다).
+ * 부르는 계기: 월드컵 목록·대결 화면에 들어올 때(useFlushWorldCupResults), startWorldCupResultRetry가 연결하는 로그인·online·탭 숨김.
+ */
+export function flushWorldCupResultQueue(options: DeliveryOptions = {}): Promise<void> {
+  if (runningFlush) return runningFlush;
+  const current: Promise<void> = flushQueue(options)
+    .catch((error: unknown) => {
+      console.warn(
+        '[worldcup] 우승 결과 전송 중 예기치 못한 오류가 났습니다.',
+        toApiError(error).code,
+      );
+    })
+    .finally(() => {
+      if (runningFlush === current) runningFlush = null;
+    });
+  runningFlush = current;
+  return current;
+}
+
+export interface WorldCupResultRetryOptions extends DeliveryOptions {
+  source?: AuthSource;
+  target?: Window;
+}
+
+function isConsumerSignedIn(source: AuthSource): boolean {
+  const state = source.getSnapshot();
+  return state.status === 'authenticated' && state.role === 'consumer' && !state.isSignupPending;
+}
+
+/**
+ * 임시 큐를 다시 보낼 계기를 연결한다(main.tsx가 앱 시작 때 한 번 부른다). 해제 함수를 돌려준다. 행동 이벤트의 startEventTracker와 같은 계기다.
+ * - 소비자가 로그인 상태가 될 때(새로고침 복원·로그인): 그 소비자의 큐만 보낸다.
+ * - 연결이 돌아올 때(online).
+ * - 탭이 가려지거나 닫힐 때(visibilitychange hidden·pagehide). 결과는 만들 때 이미 큐에 저장했으므로 응답 전에 탭이 닫혀도 잃지 않는다.
+ *   navigator.sendBeacon은 Authorization 헤더를 붙일 수 없어 쓰지 않는다.
+ * 해제하면 구독과 리스너를 모두 푼다.
+ */
+export function startWorldCupResultRetry({
+  source = sessionAuthSource,
+  target = window,
+  ...deliveryOptions
+}: WorldCupResultRetryOptions = {}): () => void {
+  const flush = () => {
+    void flushWorldCupResultQueue(deliveryOptions);
+  };
+  const handleVisibilityChange = () => {
+    if (target.document.visibilityState === 'hidden') flush();
+  };
+
+  const unsubscribe = source.subscribe(() => {
+    if (isConsumerSignedIn(source)) flush();
+  });
+  target.addEventListener('online', flush);
+  target.addEventListener('pagehide', flush);
+  target.document.addEventListener('visibilitychange', handleVisibilityChange);
+  if (isConsumerSignedIn(source)) flush();
+
+  return () => {
+    unsubscribe();
+    target.removeEventListener('online', flush);
+    target.removeEventListener('pagehide', flush);
+    target.document.removeEventListener('visibilitychange', handleVisibilityChange);
+  };
 }

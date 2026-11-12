@@ -2,6 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
 import { createMockWorldCupApi } from '../../api/worldCupMock';
+import { createResultQueueStore } from '../../api/worldCupResultDelivery';
+import { clearSession, signIn } from '../../auth/session';
+import { makeAccessToken } from '../../test/accessTokens';
 import { errorBody, mockApi } from '../../test/mockApi';
 import { LOCATION_TEST_ID, renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 import { stubWorldCupApi } from '../../test/worldCupApi';
@@ -527,5 +530,47 @@ describe('우승 결과 화면의 우승 랭킹(ROC-297)', () => {
       await within(rankingPanel()).findByText('26판 중 우승 횟수 순이에요'),
     ).toBeInTheDocument();
     expect(stubs.getRanking).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('임시 큐 다시 보내기(ROC-297)', () => {
+  const OWNER = 'consumer-queue';
+  const PENDING = {
+    worldCupId: FIRST_CUP_ID,
+    result: { id: 'r-queued', winnerProductId: 'p-1', occurredAt: '2026-11-12T01:00:00Z' },
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    signIn({
+      role: 'consumer',
+      accessToken: makeAccessToken({ role: 'consumer', sub: OWNER }),
+      profileComplete: true,
+      consumer: { id: OWNER, nickname: '소비자', ageGroup: '20s', gender: 'female' },
+    });
+    createResultQueueStore().add(OWNER, PENDING);
+  });
+
+  afterEach(() => {
+    clearSession({ role: 'consumer', reason: 'logout' });
+    window.localStorage.clear();
+  });
+
+  it('월드컵 목록에 들어오면 큐에 남은 우승 결과를 다시 보내고 지운다', async () => {
+    const stubs = stubWorldCupApi();
+    renderWithRoute('/worldcup', TEST_AUTH_STATES.consumerComplete);
+
+    await waitFor(() => expect(stubs.submitResult).toHaveBeenCalledTimes(1));
+    expect(stubs.submitResult).toHaveBeenCalledWith(FIRST_CUP_ID, PENDING.result);
+    await waitFor(() => expect(createResultQueueStore().read(OWNER)).toEqual([]));
+  });
+
+  it('대결 화면에 들어와도 큐에 남은 결과를 다시 보낸다', async () => {
+    const stubs = stubWorldCupApi({}, FIXED_RANDOM);
+    renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
+
+    await waitFor(() =>
+      expect(stubs.submitResult).toHaveBeenCalledWith(FIRST_CUP_ID, PENDING.result),
+    );
   });
 });
