@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { type ReactElement, useState } from 'react';
 import { MemoryRouter } from 'react-router';
-import { expect, type MockInstance, vi } from 'vitest';
+import { expect, type Mock, type MockInstance, vi } from 'vitest';
 import { CATEGORIES_QUERY_KEY } from '../api/categories';
 import { MOCK_IDEA_ANALYSIS_RESULT } from '../pages/biz/ideaAnalysisMocks';
 import type {
@@ -15,7 +15,15 @@ import type {
 import { IdeaInputPage } from '../pages/biz/IdeaInputPage';
 import { IdeaResultPage } from '../pages/biz/IdeaResultPage';
 import { MOCK_CATEGORIES } from '../pages/biz/productCreateMocks';
+import {
+  EMPTY_PRODUCT_CREATE_VALUES,
+  type ProductCreateValues,
+} from '../pages/biz/productCreateForm';
+import type { ProductImageState } from '../pages/biz/productCreateTypes';
 import { ProductCreateContainer } from '../pages/biz/ProductCreateContainer';
+import { ProductCreatePage } from '../pages/biz/ProductCreatePage';
+import type { ImageGenerationApi } from '../pages/biz/useImageGeneration';
+import { useProductImageUpload } from '../pages/biz/useProductImageUpload';
 import type { IdeaAnalysisApi } from '../pages/biz/useIdeaAnalysis';
 import { errorBody, mockApi } from '../test/mockApi';
 import { renderInRouter } from '../test/renderInRouter';
@@ -202,7 +210,112 @@ function renderCreateFlow(ui: ReactElement) {
   );
 }
 
+/** 상품 페이지 작성 화면에 채워 둔 입력(대표 이미지 생성에 필요한 상품명·소분류·핵심 특징이 모두 있다). */
+const FILLED_PRODUCT_VALUES: ProductCreateValues = {
+  ...EMPTY_PRODUCT_CREATE_VALUES,
+  name: '버터풍미 오징어채',
+  midCategoryId: '10',
+  subCategoryId: '101',
+  price: '4,900',
+  keywords: '오징어채, 버터',
+  unitLabel: '200g · 1개',
+  totalAmount: '200',
+  keyFeatures: '버터 풍미 / 부드러운 식감',
+};
+
+const RESULT_CARD_NAME = 'AI가 만든 대표 이미지';
+const UPLOADED_URL = 'https://images.example/product-images/I1.jpg';
+const GENERATED_URL = 'https://images.example/product-images/N1.webp';
+
+/** `.feature`의 "대표 이미지가 <…>" → 화면에 들어 있는 대표 이미지 */
+const IMAGE_STATES: Record<string, ProductImageState> = {
+  없다: { status: 'empty' },
+  '기업이 올린 사진이다': {
+    status: 'uploaded',
+    selected: { name: 'I1.jpg', byteSize: 2048 },
+    image: {
+      id: 'I1',
+      imageType: 'upload',
+      mimeType: 'image/jpeg',
+      byteSize: 2048,
+      url: UPLOADED_URL,
+      createdAt: '2026-11-12T00:00:00Z',
+    },
+  },
+  '생성 이미지이다': {
+    status: 'uploaded',
+    selected: { name: 'AI로 만든 대표 이미지', byteSize: 0, isGenerated: true },
+    image: { id: 'N0', imageType: 'generated', mimeType: 'image/webp', url: GENERATED_URL },
+  },
+};
+
+interface GenerationHarness {
+  api: { submit: Mock<ImageGenerationApi['submit']>; getJob: ImageGenerationApi['getJob'] };
+  /** 접수한 작업을 끝낸다(작업 조회가 완료 응답을 돌려준다). */
+  finish: () => void;
+}
+
+/** 접수는 바로 되고, 작업 조회는 finish를 부를 때까지 진행 중이다. 끝나면 N1 이미지를 돌려준다. */
+function createGenerationHarness(remainingRetries: number): GenerationHarness {
+  let isFinished = false;
+  const submit = vi.fn<ImageGenerationApi['submit']>().mockResolvedValue({
+    jobId: 'job-img-1',
+    type: 'image_draft',
+    status: 'CREATED',
+    statusUrl: '/api/v1/ai-jobs/job-img-1',
+    attemptNo: 3 - remainingRetries,
+    remainingRetries,
+  });
+  const getJob: ImageGenerationApi['getJob'] = async () =>
+    isFinished
+      ? {
+          jobId: 'job-img-1',
+          type: 'image_draft',
+          status: 'COMPLETED',
+          result: {
+            image: { id: 'N1', url: GENERATED_URL, mimeType: 'image/webp' },
+            attemptNo: 3 - remainingRetries,
+            remainingRetries,
+          },
+        }
+      : { jobId: 'job-img-1', type: 'image_draft', status: 'RUNNING' };
+  return {
+    api: { submit, getJob },
+    finish: () => {
+      isFinished = true;
+    },
+  };
+}
+
+/** 상품 페이지 작성 화면과 대표 이미지 상태를 함께 둔다(적용하면 미리보기에 반영된다). */
+function ProductPageHarness({
+  values,
+  initialImage,
+  imageGenerationApi,
+}: {
+  values: ProductCreateValues;
+  initialImage?: ProductImageState;
+  imageGenerationApi: ImageGenerationApi;
+}) {
+  const image = useProductImageUpload(vi.fn(), initialImage);
+  return (
+    <ProductCreatePage
+      categories={MOCK_CATEGORIES.items}
+      priceReference={{ status: 'idle' }}
+      initialValues={values}
+      image={image.state}
+      onRemoveImage={image.remove}
+      imageGenerationApi={imageGenerationApi}
+      generationGroupId={GENERATION_GROUP_ID}
+      onApplyGeneratedImage={image.applyGenerated}
+    />
+  );
+}
+
+const GENERATION_GROUP_ID = '3f2b6c1e-0000-4000-8000-000000000001';
+
 describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
+  let generation: GenerationHarness | undefined;
   let result: IdeaAnalysisResult = MOCK_IDEA_ANALYSIS_RESULT;
   let keyword = '';
   let ageShareInput: TrendShare = {};
@@ -225,6 +338,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     scrollSpy = undefined;
     // 1차 분석 결과·입력은 브라우저(localStorage)에만 둔다. 시나리오가 끝나면 비운다.
     window.localStorage.clear();
+    generation = undefined;
   });
 
   function openResultScreen() {
@@ -618,6 +732,263 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
         expect(screen.getByLabelText(/검색 키워드/)).toHaveValue(
           MOCK_IDEA_ANALYSIS_RESULT.keywords.join(', '),
         );
+      });
+    },
+  );
+  // ── 대표 이미지 AI 생성 (ROC-306) ──
+  // 화면(ProductCreatePage)에 가짜 생성 API를 넣어 확인한다. 응답의 check·style은 화면이 읽지 않으므로 목에 넣지 않는다.
+  // TC-AIREG-024(경고 칸·경고 확인)는 사용자 결정(2026-11-12)으로 자동 검사 흐름이 화면에 없어 구현하지 않았다.
+
+  /** 상품 페이지 작성 화면. 가짜 생성 API와 대표 이미지(올린 사진·생성 이미지)를 시나리오가 정한다. */
+  function openProductPage(options: {
+    values?: Partial<ProductCreateValues>;
+    image?: ProductImageState;
+    remainingRetries?: number;
+  }) {
+    generation = createGenerationHarness(options.remainingRetries ?? 2);
+    renderInRouter(
+      <ProductPageHarness
+        values={{ ...FILLED_PRODUCT_VALUES, ...options.values }}
+        initialImage={options.image}
+        imageGenerationApi={generation.api}
+      />,
+    );
+  }
+
+  function imageSection() {
+    return screen.getByRole('region', { name: '대표 이미지' });
+  }
+
+  function aiButton() {
+    return within(imageSection()).getByRole('button', { name: /AI로 만들기|만드는 중/ });
+  }
+
+  function clickAiButton() {
+    fireEvent.click(aiButton());
+  }
+
+  function resultCard() {
+    return screen.getByRole('region', { name: RESULT_CARD_NAME });
+  }
+
+  /** 접수한 요청이 끝나도록 작업 조회를 풀어 주고 결과 카드가 뜰 때까지 기다린다. */
+  async function finishGeneration() {
+    generation?.finish();
+    return screen.findByRole('region', { name: RESULT_CARD_NAME });
+  }
+
+  function previewImageUrls() {
+    const preview = screen.getByRole('region', { name: /미리보기/ });
+    return Array.from(preview.querySelectorAll('img')).map((img) => img.getAttribute('src') ?? '');
+  }
+
+  /** 눌러도 새 요청이 나가지 않는 상태(aria-disabled)인지 확인한다. */
+  function expectNotPressable(button: HTMLElement) {
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    const before = generation?.api.submit.mock.calls.length;
+    fireEvent.click(button);
+    expect(generation?.api.submit.mock.calls.length).toBe(before);
+  }
+
+  /** 상품명·카테고리·특징을 "비어 있는" 값으로 바꾸는 패치. */
+  const BLANK_FIELDS: Record<string, Partial<ProductCreateValues>> = {
+    상품명: { name: '' },
+    카테고리: { subCategoryId: '' },
+    특징: { keyFeatures: '' },
+  };
+
+  ScenarioOutline(
+    '상품명·카테고리·특징 중 하나라도 비어 있으면 AI로 만들기를 누를 수 없다',
+    ({ Given, And, When, Then }, variables) => {
+      Given('기업 K가 상품 페이지 작성 화면에 있고', () => {});
+
+      And('<빈 칸>이 비어 있고 나머지 필수 칸은 채워져 있고', () => {
+        openProductPage({ values: BLANK_FIELDS[variables['빈 칸']] });
+      });
+
+      When('기업 K가 대표 이미지 영역을 보면', () => {
+        expect(imageSection()).toBeVisible();
+      });
+
+      Then('{string} 버튼은 누를 수 없다', (_, name: string) => {
+        expect(unquote(name)).toBe('AI로 만들기');
+        expectNotPressable(aiButton());
+        // 이유를 안내로 알린다(버튼 설명과 연결).
+        expect(within(imageSection()).getByText(/입력하면 AI로 만들 수 있어요/)).toBeVisible();
+      });
+    },
+  );
+
+  Scenario(
+    'AI로 만들기를 누르면 생성 중 진행 표시가 보이고 끝나면 결과 카드가 보인다',
+    ({ Given, And, When, Then }) => {
+      Given('기업 K가 상품명·카테고리·특징을 채운 상품 페이지 작성 화면에 있고', () => {});
+
+      And('대표 이미지 생성이 남은 재시도 2회로 끝나도록 준비돼 있고', () => {
+        openProductPage({ remainingRetries: 2 });
+      });
+
+      When('기업 K가 {string}를 누르면', (_, name: string) => {
+        expect(unquote(name)).toBe('AI로 만들기');
+        clickAiButton();
+      });
+
+      Then('생성 중 진행 표시가 보이고', async () => {
+        const agent = await within(imageSection()).findByRole('listitem');
+        expect(agent).toHaveTextContent('대표 이미지 에이전트');
+        expect(agent).toHaveTextContent('진행 중');
+        expect(screen.getByRole('status')).toHaveTextContent('대표 이미지를 만드는 중이에요.');
+      });
+
+      And(
+        '생성이 끝나면 생성 이미지와 {string} 버튼이 있는 결과 카드가 보이고',
+        async (_, name: string) => {
+          const card = within(await finishGeneration());
+          expect(card.getByRole('img', { name: /AI가 만든 대표 이미지/ })).toHaveAttribute(
+            'src',
+            GENERATED_URL,
+          );
+          expect(card.getByRole('button', { name: unquote(name) })).toBeVisible();
+        },
+      );
+
+      And('결과 카드에 {string} 버튼과 남은 횟수 2회가 보인다', (_, name: string) => {
+        expect(
+          within(resultCard()).getByRole('button', { name: `${unquote(name)} (남은 2회)` }),
+        ).toBeVisible();
+      });
+    },
+  );
+
+  ScenarioOutline(
+    '대표 이미지 영역에는 사진이 있든 없든 같은 두 버튼과 안내가 보인다',
+    ({ Given, And, When, Then }, variables) => {
+      Given('기업 K가 상품 페이지 작성 화면에 있고', () => {});
+
+      And('대표 이미지가 <대표 이미지>', () => {
+        openProductPage({ image: IMAGE_STATES[variables['대표 이미지']] });
+      });
+
+      When('기업 K가 대표 이미지 영역을 보면', () => {
+        expect(imageSection()).toBeVisible();
+      });
+
+      Then('{string}와 {string} 버튼만 보이고', (_, photo: string, ai: string) => {
+        const section = within(imageSection());
+        expect(section.getByRole('button', { name: unquote(photo) })).toBeVisible();
+        expect(section.getByRole('button', { name: unquote(ai) })).toBeVisible();
+        // 옛 탭 칩(이미지 업로드 / AI 이미지 생성 (예시))은 두 버튼으로 바뀌어 없다.
+        expect(section.queryByRole('button', { name: /이미지 업로드|AI 이미지 생성/ })).toBeNull();
+      });
+
+      And('{string} 안내가 보인다', (_, text: string) => {
+        expect(within(imageSection()).getByText(unquote(text))).toBeVisible();
+      });
+    },
+  );
+
+  Scenario(
+    '올린 사진이 있을 때 생성 이미지를 적용하면 대표 이미지가 생성 이미지로 바뀐다',
+    ({ Given, And, When, Then }) => {
+      Given('기업 K가 올린 사진 I1이 대표 이미지 미리보기에 보이고', () => {});
+
+      And('검사 결과가 pass인 생성 이미지 N1의 결과 카드가 보이고', async () => {
+        openProductPage({ image: IMAGE_STATES['기업이 올린 사진이다'] });
+        expect(previewImageUrls()).toContain(UPLOADED_URL);
+        clickAiButton();
+        await finishGeneration();
+      });
+
+      When('기업 K가 {string}을 누르면', (_, name: string) => {
+        fireEvent.click(within(resultCard()).getByRole('button', { name: unquote(name) }));
+      });
+
+      Then('대표 이미지 미리보기에 N1이 보이고', () => {
+        expect(previewImageUrls()).toContain(GENERATED_URL);
+      });
+
+      And('대표 이미지 미리보기에 I1은 보이지 않는다', () => {
+        expect(previewImageUrls()).not.toContain(UPLOADED_URL);
+      });
+    },
+  );
+
+  ScenarioOutline('결과 카드에 남은 재시도 횟수가 보인다', ({ Given, When, Then }, variables) => {
+    Given('생성 이미지 N1의 결과에서 남은 재시도가 <남은 재시도>회이고', async () => {
+      openProductPage({ remainingRetries: Number(variables['남은 재시도']) });
+      clickAiButton();
+      await finishGeneration();
+    });
+
+    When('기업 K가 N1의 결과 카드를 보면', () => {
+      expect(resultCard()).toBeVisible();
+    });
+
+    Then('결과 카드에 {string} 버튼과 남은 횟수 <남은 재시도>회가 보인다', (_, name: string) => {
+      expect(
+        within(resultCard()).getByRole('button', {
+          name: `${unquote(name)} (남은 ${variables['남은 재시도']}회)`,
+        }),
+      ).toBeVisible();
+    });
+  });
+
+  /** 결과 카드가 보이고 입력이 N1을 만들 때와 같은 상태까지 간다(다시 만들기 시나리오 둘이 함께 쓴다). */
+  async function showResultWithSameInput() {
+    openProductPage({ remainingRetries: 2 });
+    clickAiButton();
+    await finishGeneration();
+  }
+
+  Scenario(
+    '마지막 생성 때와 입력이 같으면 다시 만들기를 누를 수 없고 안내가 보인다',
+    ({ Given, And, When, Then }) => {
+      Given('생성 이미지 N1의 결과 카드가 보이고 남은 재시도가 1회 이상이고', async () => {
+        await showResultWithSameInput();
+      });
+
+      And('상품명·카테고리·특징·키워드가 N1을 만들 때와 같고', () => {
+        // 입력칸은 N1을 만들 때 그대로다(칸 값은 시나리오가 건드리지 않았다).
+        expect(screen.getByLabelText(/핵심 특징/)).toHaveValue(FILLED_PRODUCT_VALUES.keyFeatures);
+      });
+
+      When('기업 K가 N1의 결과 카드를 보면', () => {
+        expect(resultCard()).toBeVisible();
+      });
+
+      Then('{string} 버튼은 누를 수 없고', (_, name: string) => {
+        expectNotPressable(
+          within(resultCard()).getByRole('button', { name: new RegExp(`^${unquote(name)}`) }),
+        );
+      });
+
+      And('{string} 안내가 보인다', (_, text: string) => {
+        expect(within(resultCard()).getByText(unquote(text), { exact: false })).toBeVisible();
+      });
+    },
+  );
+
+  Scenario(
+    '마지막 생성 뒤 특징을 고치면 다시 만들기를 누를 수 있다',
+    ({ Given, And, When, Then }) => {
+      Given('생성 이미지 N1의 결과 카드가 보이고 남은 재시도가 1회 이상이고', async () => {
+        await showResultWithSameInput();
+      });
+
+      And('상품명·카테고리·특징·키워드가 N1을 만들 때와 같고', () => {
+        // 입력칸은 N1을 만들 때 그대로다(칸 값은 시나리오가 건드리지 않았다).
+        expect(screen.getByLabelText(/핵심 특징/)).toHaveValue(FILLED_PRODUCT_VALUES.keyFeatures);
+      });
+
+      When('기업 K가 특징을 {string}로 고치면', (_, text: string) => {
+        fireEvent.change(screen.getByLabelText(/핵심 특징/), { target: { value: unquote(text) } });
+      });
+
+      Then('{string} 버튼을 누를 수 있다', (_, name: string) => {
+        const retry = within(resultCard()).getByRole('button', {
+          name: new RegExp(`^${unquote(name)}`),
+        });
+        expect(retry).not.toHaveAttribute('aria-disabled', 'true');
       });
     },
   );
