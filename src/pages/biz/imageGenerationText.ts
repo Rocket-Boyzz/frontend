@@ -1,4 +1,5 @@
 import type { AiJobError } from './ideaAnalysisTypes';
+import { IMAGE_INPUT_LIMITS, type ImageGenerationInputIssue } from './imageGenerationForm';
 
 /*
  * 대표 이미지 AI 생성(ROC-306) 화면 문구와 오류 분류. 문구는 Figma "SCR-019 … 대표 이미지 AI 생성" 프레임과
@@ -12,6 +13,23 @@ export const IMAGE_AI_RUNNING_BUTTON_LABEL = '만드는 중…';
 export const IMAGE_GUIDE_TEXT = '상품 정보(상품명·카테고리·특징·키워드)로 대표 이미지를 만듭니다.';
 /** 필수값이 비어 AI로 만들기를 누를 수 없을 때 안내(Figma 필수값 비어 막힘). */
 export const IMAGE_REQUIRED_TEXT = '상품명·소분류·핵심 특징을 입력하면 AI로 만들 수 있어요.';
+
+/** AI 서버 입력 상한을 넘어 AI로 만들 수 없을 때 안내(Figma에 없음, 필수값 비어 막힘과 같은 자리·모양). */
+export function imageInputIssueText(issue: ImageGenerationInputIssue): string {
+  const { name, keyFeatures, keywordCount, keywordLength } = IMAGE_INPUT_LIMITS;
+  switch (issue) {
+    case 'required':
+      return IMAGE_REQUIRED_TEXT;
+    case 'name-too-long':
+      return `상품명이 ${name}자를 넘어 AI로 만들 수 없어요. ${name}자 이내로 줄여 주세요.`;
+    case 'key-features-too-long':
+      return `핵심 특징이 ${keyFeatures}자를 넘어 AI로 만들 수 없어요. ${keyFeatures}자 이내로 줄여 주세요.`;
+    case 'keywords-too-many':
+      return `검색 키워드가 ${keywordCount}개를 넘어 AI로 만들 수 없어요. ${keywordCount}개 이내로 줄여 주세요.`;
+    case 'keyword-too-long':
+      return `검색 키워드는 하나에 ${keywordLength}자까지 AI로 만들 수 있어요. 긴 키워드를 줄여 주세요.`;
+  }
+}
 
 export const IMAGE_AGENT_NAME = '대표 이미지 에이전트';
 export const IMAGE_AGENT_RUNNING_DESCRIPTION =

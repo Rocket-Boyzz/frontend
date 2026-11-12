@@ -133,6 +133,45 @@ describe('ROC-306 대표 이미지 생성 작업 조회 GET /ai-jobs/{jobId}', (
     expect(job.result).not.toHaveProperty('style');
   });
 
+  it('ai 레포 기준으로 check·style이 없는 결과도 읽는다(있어도 읽지 않는다)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        jobId: 'job-img-1',
+        type: 'image_draft',
+        status: 'COMPLETED',
+        result: { image: IMAGE, attemptNo: 1, remainingRetries: 2 },
+      },
+    }));
+
+    await expect(getImageGenerationJob('job-img-1')).resolves.toMatchObject({
+      status: 'COMPLETED',
+      result: { image: IMAGE, attemptNo: 1, remainingRetries: 2 },
+    });
+  });
+
+  it('backend가 check를 unchecked로 채워 보내도 읽는다(값은 버린다)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        jobId: 'job-img-1',
+        type: 'image_draft',
+        status: 'COMPLETED',
+        result: {
+          image: IMAGE,
+          style: null,
+          check: { result: 'unchecked', reasons: [] },
+          attemptNo: 1,
+          remainingRetries: 2,
+        },
+      },
+    }));
+
+    const job = await getImageGenerationJob('job-img-1');
+
+    expect(job.result).toEqual({ image: IMAGE, attemptNo: 1, remainingRetries: 2 });
+  });
+
   it('완료인데 이미지가 없으면 예상과 다른 응답 오류로 던진다', async () => {
     server = mockApi(() => ({
       status: 200,
