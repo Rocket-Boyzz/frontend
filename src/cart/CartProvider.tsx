@@ -4,6 +4,7 @@ import { CartModal } from '../components/cart/CartModal';
 import { CheckoutModal } from '../components/checkout/CheckoutModal';
 import type { CheckoutItem } from '../components/checkout/checkoutTypes';
 import { OrderCompleteModal } from '../components/checkout/OrderCompleteModal';
+import { ExitPresence } from '../components/ui';
 import { trackEvent } from '../events/trackEvent';
 import type { CartProduct } from './cartItems';
 import { CartContext, type CartControls } from './cartContext';
@@ -81,9 +82,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         isSubmitting={checkout.isSubmitting}
         submitError={checkout.error}
       />
-      {checkout.order && (
-        <OrderCompleteModal open order={checkout.order} onClose={checkout.finish} />
-      )}
+      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 마지막 주문 내용을 그대로 그린다(ROC-277). */}
+      <ExitPresence show={checkout.order !== null}>
+        {checkout.order && (
+          <OrderCompleteModal open order={checkout.order} onClose={checkout.finish} />
+        )}
+      </ExitPresence>
     </CartContext>
   );
 }

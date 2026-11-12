@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { formatPrice } from '../shop/formatPrice';
-import { Button, buttonClassName, Icon, ModalFrame } from '../ui';
+import { Button, buttonClassName, ExitPresence, Icon, ModalFrame } from '../ui';
 import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type { CompletedOrder, PriceRating, PriceRatingItem } from './checkoutTypes';
 import { PriceRatingCard } from './PriceRatingCard';
@@ -35,8 +35,11 @@ export interface OrderCompleteModalProps {
  * 데스크톱은 닫기 버튼 없이 '쇼핑 계속하기'로 닫고, 모바일 시트는 머리에 닫기 버튼이 있다(Figma 그대로).
  */
 export function OrderCompleteModal(props: OrderCompleteModalProps) {
-  if (!props.open) return null;
-  return <OrderCompleteDialog {...props} />;
+  return (
+    <ExitPresence show={props.open}>
+      {props.open && <OrderCompleteDialog {...props} />}
+    </ExitPresence>
+  );
 }
 
 function OrderCompleteDialog({

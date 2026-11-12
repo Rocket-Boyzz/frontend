@@ -147,7 +147,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ### ModalFrame — 패널 모양이 다른 모달
 
-위 동작(포커스 복귀·Esc·딤 클릭·배경 스크롤 막기)만 쓰고 흰 상자는 화면이 직접 그릴 때 씁니다(SCR-008 장바구니, SCR-009 가상 주문·결제, SCR-010 가상 주문 완료처럼 크기가 다르거나 모바일에서 전체 화면 시트인 모달). 그리는 동안 열려 있으므로 `open`이 false면 부모가 그리지 않습니다.
+위 동작(포커스 복귀·Esc·딤 클릭·배경 스크롤 막기)만 쓰고 흰 상자는 화면이 직접 그릴 때 씁니다(SCR-008 장바구니, SCR-009 가상 주문·결제, SCR-010 가상 주문 완료처럼 크기가 다르거나 모바일에서 전체 화면 시트인 모달). 그리는 동안 열려 있으므로 `open`이 false면 부모가 그리지 않습니다. 퇴장 애니메이션이 필요하면 부모가 `ExitPresence`로 감쌉니다(아래).
 
 | props              | 설명                                                                            |
 | ------------------ | ------------------------------------------------------------------------------- |
@@ -176,6 +176,38 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
   onCancel={() => setIsConfirmOpen(false)}
 />
 ```
+
+## 등장·퇴장 애니메이션 (Figma에 없는 시각 변화, ROC-277)
+
+모달·시트(`Modal`, `ModalFrame`을 쓰는 장바구니·결제·주문 완료·카테고리 시트·모바일 검색), `Toast`, 카테고리 펼침 메뉴, 장보기 소분류 패널이 쓴다.
+
+| | 시간 | 움직임 | 토큰(`src/index.css` `@theme`) |
+| --- | --- | --- | --- |
+| 등장 | 300ms ease-out | 불투명도 0→1, 아래 12px→0, 흐림 4px→0 | `--animate-pop-in` |
+| 퇴장 | 150ms ease-out | 등장의 반대. 끝 모습에 머문 채 빠짐 | `--animate-pop-out` |
+| 뒤 딤(`::backdrop`, 카테고리 메뉴 딤) | 등장 300ms·퇴장 150ms | 불투명도만 | `--animate-dim-in`·`--animate-dim-out` |
+
+- 동작 줄이기 설정(`prefers-reduced-motion: reduce`)이면 애니메이션이 없고 바로 나타나고 사라집니다. 클래스는 항상 `motion-safe:` 안에서만 걸고, 퇴장을 기다리는 `ExitPresence`도 바로 뺍니다.
+- 퇴장을 기다리는 시간(150ms)은 CSS 토큰이 아니라 `exitPresenceContext.ts`의 `EXIT_DURATION_MS`입니다. `animationend`가 아니라 타이머로 빼서 탭이 가려져도 반드시 빠집니다. 토큰의 시간을 바꾸면 이 값도 같이 바꿉니다.
+- 등장은 `animation-fill-mode`를 두지 않습니다. 끝난 뒤에도 `filter`·`transform`이 남으면 안쪽 `fixed` 요소의 기준이 바뀌기 때문입니다.
+- 모달은 `<dialog>`가 열릴 때 CSS 애니메이션이 자동으로 시작되므로 `@starting-style`이 필요 없습니다. 퇴장 동안 `showModal()` 상태를 유지해서(배경 비활성·포커스 가두기 그대로) `display`·`overlay` 전환(`allow-discrete`)도 필요 없습니다.
+
+### ExitPresence
+
+열고 닫는 것을 부모가 `{isOpen && <Foo />}`처럼 그리거나 빼서 정하는 요소에 퇴장을 붙이는 래퍼입니다. `show`가 false가 되면 퇴장 시간 동안 마지막으로 그린 내용을 `useIsExiting()`이 true인 채로 더 그린 뒤 뺍니다. `Modal`·`CartModal`·`CheckoutModal`·`OrderCompleteModal`·`Toast`는 안에서 이미 감쌌으므로 `open`만 바꾸면 되고, 조건부로 그리는 화면은 직접 감쌉니다.
+
+```tsx
+<ExitPresence show={isCategoryMenuOpen}>
+  {isCategoryMenuOpen && <CategorySheet onClose={handleCloseCategoryMenu} />}
+</ExitPresence>
+
+{/* 퇴장 중인지를 직접 받아야 하는 요소는 함수로 받습니다. */}
+<ExitPresence show={isOpen}>{(isExiting) => <Panel data-closing={isExiting ? '' : undefined} />}</ExitPresence>
+```
+
+- 퇴장 중에 다시 열리면 안쪽 요소를 새로 만듭니다(닫으면 안쪽 상태가 초기화된다는 약속).
+- 퇴장 중 모달은 Esc·딤 클릭·`cancel`로 닫기를 다시 요청하지 않습니다. 퇴장 중 모달 안에 포커스가 있을 때 새 모달이 열리면(장바구니 → 결제) 새 모달은 사라질 모달 안의 요소가 아니라 그 모달이 돌려줄 요소를 이어받고, 배경 스크롤 잠금은 겹쳐 열린 개수를 세서 앞 모달이 빠져도 풀리지 않습니다.
+- 테스트 환경(jsdom)은 `matchMedia`가 없으면 애니메이션이 없는 것으로 보고 바로 뺍니다. 퇴장을 확인하려면 `matchMedia`를 stub하고 가짜 타이머로 `EXIT_DURATION_MS`만큼 넘깁니다(`ModalExit.test.tsx`).
 
 ## Skeleton · SkeletonGroup (Figma `198:107`)
 

@@ -9,6 +9,8 @@ export {
   TextField,
   type TextFieldProps,
 } from './Field';
+export { ExitPresence, type ExitPresenceProps } from './ExitPresence';
+export { useIsExiting } from './exitPresenceContext';
 export { Icon, type IconProps } from './Icon';
 export {
   ICON_NAMES,

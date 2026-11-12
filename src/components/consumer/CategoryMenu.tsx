@@ -5,7 +5,7 @@ import type { CategoryLoadState } from '../shop/categoryLoadState';
 import { CategoryLoadStatus } from '../shop/CategoryLoadStatus';
 import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categoryTree';
 import { shopCategoryPath } from '../shop/productPaths';
-import { Icon } from '../ui';
+import { ExitPresence, Icon } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
 import { withParticle } from '../../utils/koreanParticle';
 
@@ -151,129 +151,141 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
         <Icon name="menu" />
         카테고리
       </button>
-      {isOpen && (
-        <>
-          <div
-            ref={placeBelowHeader}
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-menu-dim"
-          />
-          <nav
-            id={panelId}
-            aria-label="전체 카테고리"
-            // 메뉴 위 테두리는 헤더 아래 테두리(1px) 바로 아래에서 시작한다(Figma top 184).
-            className="absolute top-[calc(100%+1px)] left-0 z-20 flex w-max overflow-hidden rounded-b-2xl border border-line3 bg-surface shadow-modal"
-          >
-            <div className="flex w-55 shrink-0 flex-col gap-1 self-stretch bg-sunk px-3 py-5">
-              <div className="flex flex-col gap-0.5 px-2 pb-3">
-                <p className="text-body-strong text-fg">전체 카테고리</p>
-                {activeMajor && (
-                  <p className="text-caption text-cap">
-                    지금은 {withParticle(activeMajor.category.name, '을', '를')} 운영해요
-                  </p>
+      {/* 닫을 때 퇴장 애니메이션(150ms)이 끝나기 전까지 딤과 메뉴를 그대로 그린다(ROC-277). 퇴장 중에는 눌리지 않는다. */}
+      <ExitPresence show={isOpen}>
+        {(isExiting) => (
+          <>
+            <div
+              ref={placeBelowHeader}
+              aria-hidden="true"
+              className={cx(
+                'pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-menu-dim',
+                'motion-safe:animate-dim-in motion-safe:data-closing:animate-dim-out',
+              )}
+              data-closing={isExiting ? '' : undefined}
+            />
+            <nav
+              id={panelId}
+              aria-label="전체 카테고리"
+              // 메뉴 위 테두리는 헤더 아래 테두리(1px) 바로 아래에서 시작한다(Figma top 184).
+              data-closing={isExiting ? '' : undefined}
+              className={cx(
+                'absolute top-[calc(100%+1px)] left-0 z-20 flex w-max overflow-hidden rounded-b-2xl border border-line3 bg-surface shadow-modal',
+                'motion-safe:animate-pop-in motion-safe:data-closing:animate-pop-out',
+                isExiting && 'pointer-events-none',
+              )}
+            >
+              <div className="flex w-55 shrink-0 flex-col gap-1 self-stretch bg-sunk px-3 py-5">
+                <div className="flex flex-col gap-0.5 px-2 pb-3">
+                  <p className="text-body-strong text-fg">전체 카테고리</p>
+                  {activeMajor && (
+                    <p className="text-caption text-cap">
+                      지금은 {withParticle(activeMajor.category.name, '을', '를')} 운영해요
+                    </p>
+                  )}
+                </div>
+                {majors.map(({ category }) =>
+                  category.isOpen ? (
+                    <button
+                      key={category.id}
+                      type="button"
+                      aria-pressed={category.id === activeMajor?.category.id}
+                      className={cx(
+                        'flex items-center justify-between rounded-tile bg-surface p-3 text-body-strong shadow-menu-item',
+                        FOCUS_RING,
+                      )}
+                    >
+                      <span className="text-fg">{category.name}</span>
+                      <Icon name="next" size={16} className="text-primary" />
+                    </button>
+                  ) : (
+                    <div
+                      key={category.id}
+                      className="flex items-center justify-between rounded-tile p-3 text-cap"
+                    >
+                      <span className="text-body">{category.name}</span>
+                      <span className="text-badge">준비 중</span>
+                    </div>
+                  ),
                 )}
               </div>
-              {majors.map(({ category }) =>
-                category.isOpen ? (
-                  <button
-                    key={category.id}
-                    type="button"
-                    aria-pressed={category.id === activeMajor?.category.id}
-                    className={cx(
-                      'flex items-center justify-between rounded-tile bg-surface p-3 text-body-strong shadow-menu-item',
-                      FOCUS_RING,
-                    )}
-                  >
-                    <span className="text-fg">{category.name}</span>
-                    <Icon name="next" size={16} className="text-primary" />
-                  </button>
+              <div className="w-65 shrink-0 border-r border-line3 px-3 py-4">
+                {middles.length === 0 ? (
+                  loadState?.isLoading || loadState?.error ? (
+                    <CategoryLoadStatus {...loadState} />
+                  ) : (
+                    <p className="px-3 py-2.25 text-body-sm text-cap">보여 줄 카테고리가 없어요</p>
+                  )
                 ) : (
-                  <div
-                    key={category.id}
-                    className="flex items-center justify-between rounded-tile p-3 text-cap"
-                  >
-                    <span className="text-body">{category.name}</span>
-                    <span className="text-badge">준비 중</span>
-                  </div>
-                ),
-              )}
-            </div>
-            <div className="w-65 shrink-0 border-r border-line3 px-3 py-4">
-              {middles.length === 0 ? (
-                loadState?.isLoading || loadState?.error ? (
-                  <CategoryLoadStatus {...loadState} />
-                ) : (
-                  <p className="px-3 py-2.25 text-body-sm text-cap">보여 줄 카테고리가 없어요</p>
-                )
-              ) : (
-                <ul ref={middleListRef} aria-label="중분류" className="flex flex-col gap-0.5">
-                  {middles.map(({ category }) => {
-                    const isActive = category.id === activeMiddle?.category.id;
-                    return (
-                      <li key={category.id}>
-                        <Link
-                          to={shopCategoryPath(category.id)}
-                          aria-current={isActive ? 'true' : undefined}
-                          onMouseEnter={() => setActiveMiddleId(category.id)}
-                          onFocus={() => setActiveMiddleId(category.id)}
-                          onKeyDown={handleMiddleKeyDown}
-                          onClick={close}
-                          // 마우스를 올린 중분류는 연보라 바탕에 굵은 primary 글자(Figma 185:139).
-                          className={cx(
-                            MIDDLE_ITEM_CLASS,
-                            isActive && 'bg-tint text-body-strong text-primary-ink',
-                          )}
-                        >
-                          {category.name}
-                          {isActive && <Icon name="next" size={16} />}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-            {activeMiddle && (
-              <div className="flex w-110 shrink-0 flex-col gap-4 px-6 py-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-h3 text-fg">{activeMiddle.category.name}</h2>
-                  <Link
-                    to={shopCategoryPath(activeMiddle.category.id)}
-                    onClick={close}
-                    className={cx(
-                      'inline-flex items-center rounded-xs text-body-sm-strong text-primary hover:text-primary-d',
-                      FOCUS_RING,
-                    )}
-                  >
-                    전체보기
-                    <Icon name="next" size={16} />
-                  </Link>
-                </div>
-                {subs.length > 0 && (
-                  <ul ref={subListRef} aria-label="소분류" className="flex flex-wrap gap-2">
-                    {subs.map(({ category }) => (
-                      <li key={category.id}>
-                        <Link
-                          to={shopCategoryPath(category.id)}
-                          onClick={close}
-                          onKeyDown={handleSubKeyDown}
-                          // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken). 칸 너비 186은 Figma(185:154) 값이다.
-                          className={cx(
-                            'block h-10 w-46.5 rounded-tile border border-line3 bg-surface px-3.5 py-2.5 text-body-sm text-fg hover:bg-sunk',
-                            FOCUS_RING,
-                          )}
-                        >
-                          {category.name}
-                        </Link>
-                      </li>
-                    ))}
+                  <ul ref={middleListRef} aria-label="중분류" className="flex flex-col gap-0.5">
+                    {middles.map(({ category }) => {
+                      const isActive = category.id === activeMiddle?.category.id;
+                      return (
+                        <li key={category.id}>
+                          <Link
+                            to={shopCategoryPath(category.id)}
+                            aria-current={isActive ? 'true' : undefined}
+                            onMouseEnter={() => setActiveMiddleId(category.id)}
+                            onFocus={() => setActiveMiddleId(category.id)}
+                            onKeyDown={handleMiddleKeyDown}
+                            onClick={close}
+                            // 마우스를 올린 중분류는 연보라 바탕에 굵은 primary 글자(Figma 185:139).
+                            className={cx(
+                              MIDDLE_ITEM_CLASS,
+                              isActive && 'bg-tint text-body-strong text-primary-ink',
+                            )}
+                          >
+                            {category.name}
+                            {isActive && <Icon name="next" size={16} />}
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
-            )}
-          </nav>
-        </>
-      )}
+              {activeMiddle && (
+                <div className="flex w-110 shrink-0 flex-col gap-4 px-6 py-5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-h3 text-fg">{activeMiddle.category.name}</h2>
+                    <Link
+                      to={shopCategoryPath(activeMiddle.category.id)}
+                      onClick={close}
+                      className={cx(
+                        'inline-flex items-center rounded-xs text-body-sm-strong text-primary hover:text-primary-d',
+                        FOCUS_RING,
+                      )}
+                    >
+                      전체보기
+                      <Icon name="next" size={16} />
+                    </Link>
+                  </div>
+                  {subs.length > 0 && (
+                    <ul ref={subListRef} aria-label="소분류" className="flex flex-wrap gap-2">
+                      {subs.map(({ category }) => (
+                        <li key={category.id}>
+                          <Link
+                            to={shopCategoryPath(category.id)}
+                            onClick={close}
+                            onKeyDown={handleSubKeyDown}
+                            // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken). 칸 너비 186은 Figma(185:154) 값이다.
+                            className={cx(
+                              'block h-10 w-46.5 rounded-tile border border-line3 bg-surface px-3.5 py-2.5 text-body-sm text-fg hover:bg-sunk',
+                              FOCUS_RING,
+                            )}
+                          >
+                            {category.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </nav>
+          </>
+        )}
+      </ExitPresence>
     </div>
   );
 }

@@ -333,6 +333,43 @@
   }
 
   /*
+   * 모달·시트·토스트·카테고리 메뉴의 등장·퇴장 애니메이션(ROC-277, Figma에 없는 시각 변화. 규칙은 Figma Foundations 모션 메모).
+   * 등장은 300ms ease-out으로 아래에서 12px 올라오며 흐림 4px이 걷히고 나타난다(pop-in). 퇴장은 150ms로 같은 모습으로 돌아간다(pop-out).
+   * 뒤 딤(::backdrop·카테고리 메뉴 딤)은 불투명도만 바뀐다(dim-in·dim-out).
+   * 퇴장은 forwards로 끝 모습에 머문다. 요소는 EXIT_DURATION_MS(src/components/ui/exitPresenceContext.ts, 150)만큼 뒤에 빠진다. 시간을 바꾸면 둘을 같이 바꾼다.
+   * 등장은 fill-mode를 두지 않는다. 끝난 뒤에도 filter·transform이 남으면 안쪽 fixed 요소의 기준이 바뀌고 글자가 흐려질 수 있다.
+   * 동작 줄이기 설정이면 쓰는 곳에서 motion-safe:로 꺼서 애니메이션이 없다.
+   */
+  --animate-pop-in: pop-in 300ms ease-out;
+  --animate-pop-out: pop-out 150ms ease-out forwards;
+  --animate-dim-in: dim-in 300ms ease-out;
+  --animate-dim-out: dim-out 150ms ease-out forwards;
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(4px);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(4px);
+    }
+  }
+  @keyframes dim-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes dim-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  /*
    * 주문 카드 가상 배송 장면(ROC-293, Figma 조합안 681:427·모션 메모 681:428). 길이·지연·곡선·위치는 확정 프로토타입(조합안) 값이다.
    * 그림은 viewBox 360×200 SVG라 SVG 요소의 transform px는 시안 좌표로 읽혀 장면과 함께 커진다.
    * 요소의 기본 모습(애니메이션이 없을 때)은 Figma 정지 화면이고, 동작 줄이기 설정이면 장면 전체의 애니메이션을 끈다(DeliveryScene).

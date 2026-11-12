@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { CategorySheet } from './CategorySheet';
@@ -95,7 +95,7 @@ describe('useCloseAtDesktopWidth 모바일 전체 화면은 데스크톱 너비(
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('ROC-35: 헤더의 모바일 검색 화면은 창이 넓어지면 사라진다', () => {
+  it('ROC-35: 헤더의 모바일 검색 화면은 창이 넓어지면 사라진다', async () => {
     const media = stubMatchMedia();
     renderInRouter(<ConsumerHeader />);
     fireEvent.click(screen.getByRole('button', { name: '상품 검색' }));
@@ -103,6 +103,7 @@ describe('useCloseAtDesktopWidth 모바일 전체 화면은 데스크톱 너비(
 
     media.resize(true);
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // 퇴장 애니메이션(150ms, ROC-277)이 끝난 뒤에 빠진다. 이 stub은 동작 줄이기 설정이 아니라고 답한다.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

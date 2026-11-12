@@ -5,7 +5,7 @@ import { Receipt } from '../checkout/Receipt';
 import type { CheckoutItem } from '../checkout/checkoutTypes';
 import { formatPrice } from '../shop/formatPrice';
 import { ProductImage } from '../shop/ProductImage';
-import { Button, buttonClassName, Icon, ModalFrame, QtyStepper } from '../ui';
+import { Button, buttonClassName, ExitPresence, Icon, ModalFrame, QtyStepper } from '../ui';
 import { cx, FOCUS_RING, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type { CartItem } from './cartTypes';
 
@@ -40,8 +40,7 @@ export interface CartModalProps {
  * 데스크톱(1280px 이상)은 가운데 상자, 그보다 좁으면 화면 전체를 덮는 시트이고 결제 버튼이 아래에 고정된다(결제 모달 ADR).
  */
 export function CartModal(props: CartModalProps) {
-  if (!props.open) return null;
-  return <CartDialog {...props} />;
+  return <ExitPresence show={props.open}>{props.open && <CartDialog {...props} />}</ExitPresence>;
 }
 
 function CartDialog({

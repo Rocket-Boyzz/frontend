@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { cx } from './classNames';
+import { ExitPresence } from './ExitPresence';
+import { useIsExiting } from './exitPresenceContext';
 import { Icon } from './Icon';
 
 /**
@@ -35,6 +37,7 @@ export interface ToastProps {
  * Figma Toast(198:108). 화면 하단 가운데에 잠시 뜨는 알림(Figma 설명).
  * 알림 영역(role="status")은 항상 그려 두고 내용만 바꿔서, 화면 읽기 프로그램이 새 문구를 읽게 한다.
  * 화면에 하나만 두고 쓴다(여러 개 쌓기는 아직 정하지 않았다).
+ * 등장은 300ms, 닫힐 때 퇴장은 150ms 동안 문구를 남겨 두었다가 뺀다(ROC-277). 동작 줄이기 설정이면 바로 나타나고 사라진다.
  */
 export function Toast({
   open,
@@ -59,12 +62,27 @@ export function Toast({
       aria-atomic="true"
       className={cx('pointer-events-none fixed z-50 flex justify-center', placementClassName)}
     >
-      {open && (
-        <div className="pointer-events-auto flex max-w-full items-center gap-2.5 rounded-xl bg-ink px-5 py-3.5 text-body-strong shadow-modal">
-          {showIcon && <Icon name="check" size={14} className="text-ok" />}
-          <span className="min-w-0 text-on-ink">{message}</span>
-        </div>
+      <ExitPresence show={open}>
+        {open && <ToastBubble message={message} showIcon={showIcon} />}
+      </ExitPresence>
+    </div>
+  );
+}
+
+function ToastBubble({ message, showIcon }: { message: ReactNode; showIcon: boolean }) {
+  const isExiting = useIsExiting();
+  return (
+    <div
+      data-closing={isExiting ? '' : undefined}
+      // 퇴장 중에는 눌리지 않게 한다(pointer-events-none).
+      className={cx(
+        'flex max-w-full items-center gap-2.5 rounded-xl bg-ink px-5 py-3.5 text-body-strong shadow-modal',
+        'motion-safe:animate-pop-in motion-safe:data-closing:animate-pop-out',
+        isExiting ? 'pointer-events-none' : 'pointer-events-auto',
       )}
+    >
+      {showIcon && <Icon name="check" size={14} className="text-ok" />}
+      <span className="min-w-0 text-on-ink">{message}</span>
     </div>
   );
 }

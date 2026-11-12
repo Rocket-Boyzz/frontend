@@ -2,7 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import radioCheckedIcon from '../../assets/checkout/radio-checked.svg';
 import radioUncheckedIcon from '../../assets/checkout/radio-unchecked.svg';
 import { formatPrice } from '../shop/formatPrice';
-import { Button, Checkbox, Icon, ModalFrame, Notice, StepList } from '../ui';
+import { Button, Checkbox, ExitPresence, Icon, ModalFrame, Notice, StepList } from '../ui';
 import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import type {
   CheckoutError,
@@ -119,8 +119,9 @@ export interface CheckoutModalProps {
  * 데스크톱(1280px 이상)은 가운데 상자, 그보다 좁으면 화면 전체를 덮는 시트이고 동의·결제 버튼이 아래에 고정된다.
  */
 export function CheckoutModal(props: CheckoutModalProps) {
-  if (!props.open) return null;
-  return <CheckoutDialog {...props} />;
+  return (
+    <ExitPresence show={props.open}>{props.open && <CheckoutDialog {...props} />}</ExitPresence>
+  );
 }
 
 function CheckoutDialog({
