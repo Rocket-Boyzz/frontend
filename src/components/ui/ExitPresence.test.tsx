@@ -117,4 +117,28 @@ describe('ExitPresence (ROC-277)', () => {
     act(() => vi.advanceTimersByTime(EXIT_DURATION_MS * 2));
     expect(screen.getByRole('button', { name: '눌린 횟수 0' })).toBeInTheDocument();
   });
+
+  it('ROC-277: 두 겹으로 감싸면 바깥이 퇴장하는 동안 안쪽(show가 true)도 퇴장 중으로 알린다', () => {
+    stubReducedMotion(false);
+    const { rerender } = render(
+      <ExitPresence show>
+        <ExitPresence show>
+          <Label text="안녕하세요" />
+        </ExitPresence>
+      </ExitPresence>,
+    );
+    expect(screen.getByText('안녕하세요')).toHaveAttribute('data-exiting', 'false');
+
+    rerender(
+      <ExitPresence show={false}>
+        <ExitPresence show>
+          <Label text="안녕하세요" />
+        </ExitPresence>
+      </ExitPresence>,
+    );
+
+    expect(screen.getByText('안녕하세요')).toHaveAttribute('data-exiting', 'true');
+    act(() => vi.advanceTimersByTime(EXIT_DURATION_MS));
+    expect(screen.queryByText('안녕하세요')).not.toBeInTheDocument();
+  });
 });

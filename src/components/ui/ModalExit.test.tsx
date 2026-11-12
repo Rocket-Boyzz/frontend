@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInRouter } from '../../test/renderInRouter';
+import { CheckoutModal } from '../checkout/CheckoutModal';
+import { OrderCompleteModal } from '../checkout/OrderCompleteModal';
 import { EXIT_DURATION_MS } from './exitPresenceContext';
 import { ExitPresence } from './ExitPresence';
 import { Modal, ModalFrame } from './Modal';
@@ -175,5 +178,69 @@ describe('모달이 이어서 열릴 때 (장바구니 → 결제 모달, ROC-27
     expect(document.documentElement.style.overflow).toBe('');
     // 새 모달이 사라질 앞 모달의 버튼이 아니라 처음 연 버튼으로 돌려준다.
     expect(trigger).toHaveFocus();
+  });
+});
+
+// TC 시나리오 없음: ROC-277 — 안에서 이미 ExitPresence를 쓰는 모달(CheckoutModal·OrderCompleteModal)을 쓰는 쪽에서 한 번 더 감싸도 바깥이 퇴장하는 동안 퇴장 상태가 모달에 전해진다.
+describe('ExitPresence를 두 겹으로 감싼 모달 (ROC-277)', () => {
+  function NestedCheckout({ onClose }: { onClose: () => void }) {
+    const [isShown, setIsShown] = useState(true);
+    return (
+      <ExitPresence show={isShown}>
+        {isShown && (
+          <CheckoutModal
+            open
+            items={[]}
+            onClose={() => {
+              onClose();
+              setIsShown(false);
+            }}
+          />
+        )}
+      </ExitPresence>
+    );
+  }
+
+  it('ROC-277: 바깥이 퇴장하는 동안 결제 모달에 data-closing이 붙고 닫기를 다시 요청하지 않는다', () => {
+    stubReducedMotion(false);
+    const handleClose = vi.fn();
+    render(<NestedCheckout onClose={handleClose} />);
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('data-closing');
+
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveAttribute('data-closing');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    fireEvent.mouseDown(dialog);
+    fireEvent.click(dialog);
+    expect(handleClose).toHaveBeenCalledTimes(1);
+
+    act(() => vi.advanceTimersByTime(EXIT_DURATION_MS));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('ROC-277: 주문 완료 모달도 바깥이 퇴장하는 동안 data-closing이 붙는다', () => {
+    stubReducedMotion(false);
+    function NestedOrderComplete() {
+      const [order, setOrder] = useState<{ orderNo: string; totalAmount: number } | null>({
+        orderNo: 'A-1',
+        totalAmount: 0,
+      });
+      return (
+        <ExitPresence show={order !== null}>
+          {order && <OrderCompleteModal open order={order} onClose={() => setOrder(null)} />}
+        </ExitPresence>
+      );
+    }
+    renderInRouter(<NestedOrderComplete />);
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    // order가 null이 된 뒤에도 마지막 주문 내용을 그리고, 퇴장 중임을 알린다.
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-closing');
+    expect(screen.getByRole('heading', { name: '가상 주문이 완료됐어요' })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(EXIT_DURATION_MS));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

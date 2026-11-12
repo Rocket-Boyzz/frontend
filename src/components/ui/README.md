@@ -202,7 +202,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ### ExitPresence
 
-열고 닫는 것을 부모가 `{isOpen && <Foo />}`처럼 그리거나 빼서 정하는 요소에 퇴장을 붙이는 래퍼입니다. `show`가 false가 되면 퇴장 시간 동안 마지막으로 그린 내용을 `useIsExiting()`이 true인 채로 더 그린 뒤 뺍니다. `Modal`·`CartModal`·`CheckoutModal`·`OrderCompleteModal`·`Toast`는 안에서 이미 감쌌으므로 `open`만 바꾸면 되고, 조건부로 그리는 화면은 직접 감쌉니다.
+열고 닫는 것을 부모가 `{isOpen && <Foo />}`처럼 그리거나 빼서 정하는 요소에 퇴장을 붙이는 래퍼입니다. `show`가 false가 되면 퇴장 시간 동안 마지막으로 그린 내용을 `useIsExiting()`이 true인 채로 더 그린 뒤 뺍니다. `Modal`·`CartModal`·`CheckoutModal`·`OrderCompleteModal`·`Toast`는 안에서 이미 감쌌으므로 `open`만 바꾸면 되고, 조건부로 그리는 화면(`{isOpen && <Foo />}`, 닫히면 `order`처럼 필수 값이 null이 되는 모달)은 바깥에서 직접 감쌉니다. 두 겹이 되어도 안쪽은 바깥의 퇴장 상태를 이어받으므로 퇴장 애니메이션과 닫기 차단이 그대로 동작합니다.
 
 ```tsx
 <ExitPresence show={isCategoryMenuOpen}>
