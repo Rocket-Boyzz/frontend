@@ -530,14 +530,16 @@
 }
 
 /*
- * 화면 높이(뷰포트 높이) 구간 variant. 인증 화면 왼쪽 패널(높이 = 화면 높이)이 낮은 화면에서 글이 잘리지 않게
+ * 높이 구간 variant(컨테이너 쿼리). 인증 화면 왼쪽 패널(aside, container-type: size)의 높이를 읽는다. 패널이 낮을 때 글이 잘리지 않게
  * 장식부터 숨기고, 그다음 간격을 줄이는 데 쓴다. 기준 높이는 각 패널 내용 높이를 계산한 값이다(AuthPanelPro·AuthPanelConsumer 주석).
- * 예: h-below-736:hidden → 화면 높이 736px 미만에서 숨김. 소비자 패널은 그림을 숨기지 않고 축소하므로(ROC-277) 간격 줄이기 구간(352)만 쓴다.
+ * 예: ch-below-736:hidden → 패널 높이 736px 미만에서 숨김. 소비자 패널은 그림을 숨기지 않고 축소하므로(ROC-277) 간격 줄이기 구간(352)만 쓴다.
+ * 화면 높이를 읽는 미디어 쿼리(max-height)가 아니라 컨테이너 쿼리인 이유: 낮은 데스크톱 화면에서 AuthShell이 CSS zoom으로 화면을 줄이면(ROC-277)
+ * 미디어 쿼리는 zoom을 반영하지 않아 실제 창 높이(예: 730)를 읽지만, 컨테이너 쿼리는 줄이기 전 안쪽 높이(811)를 읽어 패널이 보는 높이와 맞는다.
  */
-@custom-variant h-below-760 (@media (max-height: 759.98px));
-@custom-variant h-below-736 (@media (max-height: 735.98px));
-@custom-variant h-below-426 (@media (max-height: 425.98px));
-@custom-variant h-below-352 (@media (max-height: 351.98px));
+@custom-variant ch-below-760 (@container (max-height: 759.98px));
+@custom-variant ch-below-736 (@container (max-height: 735.98px));
+@custom-variant ch-below-426 (@container (max-height: 425.98px));
+@custom-variant ch-below-352 (@container (max-height: 351.98px));
 
 /*
  * hover 상태 레이어(공통 hover 규칙 3번). Figma에 hover 색이 없는, 색이 채워진 조작 요소(Point 버튼)에 쓴다.

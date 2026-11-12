@@ -42,7 +42,7 @@ export function AuthPanelConsumer({ title, sub }: AuthPanelConsumerProps) {
     isTooSmall: isStageTooSmall,
   } = useFitScale<HTMLDivElement>(STAGE_HEIGHT, STAGE_MIN_SCALE);
   return (
-    <aside className="relative hidden w-155 shrink-0 flex-col overflow-hidden bg-tint lg:flex">
+    <aside className="relative hidden w-155 shrink-0 flex-col overflow-hidden bg-tint @container-size lg:flex">
       <img
         src={panelBackground}
         alt=""
@@ -50,7 +50,7 @@ export function AuthPanelConsumer({ title, sub }: AuthPanelConsumerProps) {
         height={900}
         className="pointer-events-none absolute top-0 left-0 max-w-none"
       />
-      <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto gap-4 px-14 pt-12 pb-11 h-below-352:pt-8 h-below-352:pb-8">
+      <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto gap-4 px-14 pt-12 pb-11 ch-below-352:pt-8 ch-below-352:pb-8">
         <AuthPanelBrand
           plate={
             <span className="flex size-11 items-center justify-center rounded-xl bg-surface shadow-logo">
@@ -77,7 +77,7 @@ export function AuthPanelConsumer({ title, sub }: AuthPanelConsumerProps) {
           />
         </div>
 
-        <div className="flex flex-col gap-3.5 h-below-352:gap-2">
+        <div className="flex flex-col gap-3.5 ch-below-352:gap-2">
           <p className="text-display-section whitespace-pre-line text-fg">{title}</p>
           <p className="text-body-lg break-keep whitespace-pre-line text-fg2">{sub}</p>
         </div>

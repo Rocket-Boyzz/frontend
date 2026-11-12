@@ -14,7 +14,11 @@ export function useFitScale<T extends HTMLElement>(designHeight: number, minScal
   useLayoutEffect(() => {
     if (!element || typeof ResizeObserver === 'undefined') return;
     const measure = () => {
-      const height = element.getBoundingClientRect().height;
+      const rect = element.getBoundingClientRect();
+      // getBoundingClientRect는 CSS zoom(AuthShell의 낮은 화면 축소, ROC-277)을 곱한 화면 크기다. 요소 안쪽 단위(400 기준)로 맞추려고
+      // 너비(offsetWidth는 정수이고 칸 너비가 커서 오차가 작다)와의 비로 zoom을 구해 나눈다. zoom이 없으면 1이다.
+      const zoom = element.offsetWidth > 0 ? rect.width / element.offsetWidth : 1;
+      const height = zoom > 0 ? rect.height / zoom : rect.height;
       // 반 픽셀 안쪽 오차는 원래 크기로 본다. 1 아래로 살짝 줄어 Figma와 어긋나거나 흐려지는 것을 막는다.
       setScale(height >= designHeight - 0.5 ? 1 : Math.max(0, height / designHeight));
     };

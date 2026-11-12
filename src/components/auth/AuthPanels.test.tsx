@@ -11,8 +11,8 @@ function scrollAreaOf(aside: HTMLElement) {
 
 describe('인증 왼쪽 패널 높이 대응', () => {
   it.each([
-    ['company', 'h-below-736:hidden', '기업은 자사 상품과 그 반응만 볼 수 있어요'],
-    ['operator', 'h-below-760:hidden', '운영자 계정은 따로 발급해요'],
+    ['company', 'ch-below-736:hidden', '기업은 자사 상품과 그 반응만 볼 수 있어요'],
+    ['operator', 'ch-below-760:hidden', '운영자 계정은 따로 발급해요'],
   ] as const)(
     'Pro(%s): 낮은 화면에서 예시 카드만 숨기고, 단계·각주는 숨기지 않으며 마지막에는 패널 안에서 스크롤한다',
     (role, hiddenClass, footnote) => {
@@ -22,7 +22,7 @@ describe('인증 왼쪽 패널 높이 대응', () => {
       expect(aside).toHaveClass('overflow-hidden');
       const scrollArea = scrollAreaOf(aside);
       expect(scrollArea).toHaveClass('min-h-0', 'flex-1', 'justify-between');
-      expect(scrollArea).toHaveClass('h-below-426:pt-8', 'h-below-426:pb-8');
+      expect(scrollArea).toHaveClass('ch-below-426:pt-8', 'ch-below-426:pb-8');
 
       // 예시 카드(장식)는 aria-hidden이고 높이 구간에 따라 숨는다.
       const mock = scrollArea.querySelector(`[aria-hidden="true"].${CSS.escape(hiddenClass)}`);
@@ -48,8 +48,8 @@ describe('인증 왼쪽 패널 높이 대응', () => {
     const aside = container.querySelector('aside') as HTMLElement;
     const scrollArea = scrollAreaOf(aside);
     // 글 정보만 들어갈 높이(351) 아래에서만 여백을 줄인다. 704 아래에서 그림을 숨기던 구간은 없다.
-    expect(scrollArea).toHaveClass('h-below-352:pt-8', 'h-below-352:pb-8', 'gap-4');
-    expect(scrollArea.querySelector(`.${CSS.escape('h-below-704:hidden')}`)).toBeNull();
+    expect(scrollArea).toHaveClass('ch-below-352:pt-8', 'ch-below-352:pb-8', 'gap-4');
+    expect(scrollArea.querySelector(`.${CSS.escape('ch-below-704:hidden')}`)).toBeNull();
     const slot = scrollArea.querySelector('[data-stage-slot]');
     expect(slot).toHaveClass('min-h-0', 'shrink', 'basis-100');
     expect(slot?.querySelector('[aria-hidden="true"]')).not.toBeNull();
