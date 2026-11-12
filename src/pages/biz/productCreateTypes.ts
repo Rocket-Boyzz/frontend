@@ -128,12 +128,14 @@ export interface ForbiddenHit {
  */
 export interface ProductImageResponse {
   id: string;
-  imageType: 'upload';
+  /** upload = 기업이 올린 사진, generated = AI로 만들어 적용한 이미지(ROC-306). */
+  imageType: 'upload' | 'generated';
   mimeType: string;
-  byteSize: number;
+  /** 생성 이미지는 응답에 크기가 없어 비어 있다. */
+  byteSize?: number;
   url: string;
-  /** ISO 8601 UTC */
-  createdAt: string;
+  /** ISO 8601 UTC. 생성 이미지는 응답에 없어 비어 있다. */
+  createdAt?: string;
 }
 
 /** 고른 파일. 로컬 미리보기 주소(URL.createObjectURL)는 바꾸거나 지울 때 해제한다(useProductImageUpload). */
@@ -144,6 +146,8 @@ export interface SelectedProductImage {
   previewUrl?: string;
   /** 다시 시도할 때 다시 보낼 원본 파일. 상태 미리보기에는 없다. */
   file?: File;
+  /** AI로 만들어 적용한 이미지(파일 줄에 크기 대신 "AI로 만든 이미지"를 보인다). */
+  isGenerated?: boolean;
 }
 
 /**
