@@ -13,18 +13,21 @@ const NAV_LINK = cx(
 
 /**
  * 비회원 공개 화면의 상단(랜딩 SCR-001, 개인정보 처리방침·이용약관 SCR-035·036).
- * 데스크톱은 상품 월드컵·기업용 서비스·로그인·시작하기, 모바일은 로고와 로그인만 둔다.
+ * 데스크톱은 상품 월드컵·기업용 서비스·로그인·시작하기, 모바일은 로고·기업용 서비스·로그인을 둔다.
+ * 기업 서비스로 가는 길은 이 작은 버튼과 바닥글 링크뿐이다(ROC-310).
  */
 export function PublicHeader() {
   return (
-    <header className={cx(PUBLIC_CONTAINER, 'flex items-center justify-between py-3.5 xl:py-4.5')}>
+    // 36px 버튼이 있어도 Figma 헤더 높이(모바일 58, 데스크톱 72)와 한 줄을 지키도록 높이를 고정한다.
+    <header className={cx(PUBLIC_CONTAINER, 'flex h-14.5 items-center justify-between xl:h-18')}>
       <Logo variant="horizontal" className="h-7.5 w-27.5 xl:h-9 xl:w-33" />
       <nav aria-label="처음 화면 메뉴" className="flex items-center gap-6">
         {/* 상품 월드컵은 소비자 로그인 전용 화면이라 비회원 공개 화면에서는 링크로 두지 않고 글자만 둔다. */}
         <span className="hidden text-body-sm-strong whitespace-nowrap text-fg2 xl:inline">
           상품 월드컵
         </span>
-        <Link to={ROUTES.bizLogin.path} className={cx(NAV_LINK, 'hidden xl:inline')}>
+        {/* Button Style=Default, Size=S(시작하기 primary와 구별되는 흰 바탕 + 테두리). 모바일에서도 보인다. */}
+        <Link to={ROUTES.bizLogin.path} className={buttonClassName({ size: 'sm' })}>
           기업용 서비스
         </Link>
         <Link to={ROUTES.consumerLogin.path} className={NAV_LINK}>
