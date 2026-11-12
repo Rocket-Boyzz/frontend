@@ -20,6 +20,13 @@ export const PRESS_CLASS =
   'transition-[scale,background-color] duration-150 ease-out motion-safe:not-disabled:not-aria-disabled:active:scale-[0.96]';
 
 /**
+ * 그림자로만 경계가 보이는 패널(모달·토스트 상자)의 고대비 모드용 경계(ROC-277). 평소에는 보이지 않는 1px 투명 외곽선이다.
+ * 고대비(forced-colors) 모드는 그림자·배경색을 없애는데 외곽선은 시스템 색으로 남겨 패널 경계가 사라지지 않게 한다.
+ * border-transparent 대신 outline을 쓰는 이유: border는 안쪽을 1px씩 밀어 Figma 치수와 달라지고, outline은 배치에 영향이 없다.
+ */
+export const PANEL_EDGE_CLASS = 'outline outline-1 outline-transparent';
+
+/**
  * 아이콘만 있는 버튼(닫기·뒤로·검색 등)의 모양. 눌리는 영역은 아이콘 크기 + 8px(둘레 4px씩)이다. 24px 아이콘이면 32×32, 20px 아이콘이면 28×28.
  * 같은 크기의 음수 바깥 여백(-m-1)을 줘서 배치에 쓰는 자리는 아이콘 크기 그대로 둔다.
  * hover 규칙 2(흰 바탕 조작 요소 → bg/sunken). 아이콘 색은 쓰는 쪽이 text-* 클래스로 정한다.

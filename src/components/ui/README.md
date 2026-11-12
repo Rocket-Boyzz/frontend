@@ -192,6 +192,12 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 - 등장은 `animation-fill-mode`를 두지 않습니다. 끝난 뒤에도 `filter`·`transform`이 남으면 안쪽 `fixed` 요소의 기준이 바뀌기 때문입니다.
 - 모달은 `<dialog>`가 열릴 때 CSS 애니메이션이 자동으로 시작되므로 `@starting-style`이 필요 없습니다. 퇴장 동안 `showModal()` 상태를 유지해서(배경 비활성·포커스 가두기 그대로) `display`·`overlay` 전환(`allow-discrete`)도 필요 없습니다.
 
+### 패널 경계와 스크롤 가두기 (ROC-277)
+
+- 그림자(`shadow-modal`)로만 경계가 보이는 패널(`Modal`·장바구니·결제·결제 처리 중·주문 완료 상자, `Toast`)에는 `classNames.ts`의 `PANEL_EDGE_CLASS`(`outline outline-1 outline-transparent`)를 붙입니다. 평소에는 보이지 않고, 그림자와 배경색을 없애는 고대비(forced-colors) 모드에서 패널 경계가 시스템 색으로 남습니다. `border border-transparent`가 아니라 outline을 쓰는 이유는 border가 안쪽을 1px씩 밀어 Figma 치수(너비·안쪽 여백)가 바뀌기 때문입니다.
+- 모달 안의 스크롤 영역(`Modal` 패널, 장바구니·결제·주문 완료의 본문과 데스크톱 패널, 카테고리 시트의 중분류·소분류 열)에는 `overscroll-contain`을 걸어 스크롤이 끝에 닿아도 뒤 화면이 따라 스크롤되지 않게 합니다. 새 모달에 스크롤 영역을 만들면 같이 붙입니다.
+- 상품 사진의 1px 안쪽 외곽선은 `ProductImage`가 `outline outline-1 -outline-offset-1 outline-image-edge`로 그립니다(색은 `--color-image-edge`, 검정 10%). 로고·일러스트·배너 같은 사진이 아닌 이미지에는 쓰지 않습니다.
+
 ### ExitPresence
 
 열고 닫는 것을 부모가 `{isOpen && <Foo />}`처럼 그리거나 빼서 정하는 요소에 퇴장을 붙이는 래퍼입니다. `show`가 false가 되면 퇴장 시간 동안 마지막으로 그린 내용을 `useIsExiting()`이 true인 채로 더 그린 뒤 뺍니다. `Modal`·`CartModal`·`CheckoutModal`·`OrderCompleteModal`·`Toast`는 안에서 이미 감쌌으므로 `open`만 바꾸면 되고, 조건부로 그리는 화면은 직접 감쌉니다.

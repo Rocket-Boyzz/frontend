@@ -6,7 +6,7 @@ import type { CheckoutItem } from '../checkout/checkoutTypes';
 import { formatPrice } from '../shop/formatPrice';
 import { ProductImage } from '../shop/ProductImage';
 import { Button, buttonClassName, ExitPresence, Icon, ModalFrame, QtyStepper } from '../ui';
-import { cx, FOCUS_RING, ICON_BUTTON_CLASS } from '../ui/classNames';
+import { cx, FOCUS_RING, ICON_BUTTON_CLASS, PANEL_EDGE_CLASS } from '../ui/classNames';
 import type { CartItem } from './cartTypes';
 
 const SCREEN_ID = 'SCR-008';
@@ -100,7 +100,10 @@ function CartDialog({
       <div
         ref={panelRef}
         data-screen-id={SCREEN_ID}
-        className="flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-120 xl:gap-4 xl:overflow-y-auto xl:rounded-md xl:p-6 xl:shadow-modal"
+        className={cx(
+          'flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-120 xl:gap-4 xl:overflow-y-auto xl:overscroll-contain xl:rounded-md xl:p-6 xl:shadow-modal',
+          PANEL_EDGE_CLASS,
+        )}
       >
         {/* 머리: 모바일 시트(103:1110)는 아래 테두리·H3, 데스크톱(100:369)은 H2. */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line3 px-4 pt-4 pb-3 xl:border-b-0 xl:p-0">
@@ -119,7 +122,7 @@ function CartDialog({
         </div>
 
         {/* 본문: 모바일은 머리·아래 고정 영역 사이에서 스크롤한다(103:1114). 데스크톱은 상자 전체가 스크롤한다. */}
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 xl:flex-none xl:overflow-visible xl:p-0">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 xl:flex-none xl:overflow-visible xl:p-0">
           {isEmpty ? (
             // 빈 장바구니(100:495). 모바일 프레임은 없어 데스크톱과 같은 모양을 쓴다.
             <div className="flex flex-col items-center gap-2 py-8 text-center break-keep">

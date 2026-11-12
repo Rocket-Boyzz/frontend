@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useEffectEvent } from 'react';
-import { cx } from './classNames';
+import { cx, PANEL_EDGE_CLASS } from './classNames';
 import { ExitPresence } from './ExitPresence';
 import { useIsExiting } from './exitPresenceContext';
 import { Icon } from './Icon';
@@ -77,6 +77,7 @@ function ToastBubble({ message, showIcon }: { message: ReactNode; showIcon: bool
       // 퇴장 중에는 눌리지 않게 한다(pointer-events-none).
       className={cx(
         'flex max-w-full items-center gap-2.5 rounded-xl bg-ink px-5 py-3.5 text-body-strong shadow-modal',
+        PANEL_EDGE_CLASS,
         'motion-safe:animate-pop-in motion-safe:data-closing:animate-pop-out',
         isExiting ? 'pointer-events-none' : 'pointer-events-auto',
       )}

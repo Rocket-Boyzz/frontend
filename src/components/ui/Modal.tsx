@@ -8,7 +8,7 @@ import {
   useRef,
 } from 'react';
 import { Button } from './Button';
-import { cx, ICON_BUTTON_CLASS } from './classNames';
+import { cx, ICON_BUTTON_CLASS, PANEL_EDGE_CLASS } from './classNames';
 import { ExitPresence } from './ExitPresence';
 import { useIsExiting } from './exitPresenceContext';
 import { Icon } from './Icon';
@@ -195,7 +195,13 @@ function ModalDialog({
       labelledBy={titleId}
       describedBy={description ? descriptionId : undefined}
     >
-      <div className="flex max-h-full w-full max-w-110 flex-col gap-4 overflow-y-auto rounded-md bg-surface p-6 shadow-modal">
+      <div
+        className={cx(
+          // 긴 내용이 스크롤 끝에 닿아도 뒤 화면이 따라 스크롤되지 않게 overscroll-contain(ROC-277).
+          'flex max-h-full w-full max-w-110 flex-col gap-4 overflow-y-auto overscroll-contain rounded-md bg-surface p-6 shadow-modal',
+          PANEL_EDGE_CLASS,
+        )}
+      >
         <div className="flex items-center gap-2">
           <h2 id={titleId} className="min-w-0 flex-1 text-h3 text-fg">
             {title}
