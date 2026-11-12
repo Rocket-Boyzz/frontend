@@ -6,7 +6,7 @@ import { MOCK_CATEGORIES } from './productCreateMocks';
 import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
 import { ProductCreatePage } from './ProductCreatePage';
 import { type ImageGenerationApi, useImageGeneration } from './useImageGeneration';
-import { useProductImageUpload } from './useProductImageUpload';
+import { type UploadProductImage, useProductImageUpload } from './useProductImageUpload';
 
 const GROUP_ID = '3f2b6c1e-0000-4000-8000-000000000001';
 const GENERATED_URL = 'https://images.example/product-images/N1.webp';
@@ -55,12 +55,14 @@ function Page({
   api,
   values = VALUES,
   onValuesChange,
+  upload = vi.fn(),
 }: {
   api: ImageGenerationApi;
   values?: ProductCreateValues;
   onValuesChange?: (values: ProductCreateValues) => void;
+  upload?: UploadProductImage;
 }) {
-  const image = useProductImageUpload(vi.fn());
+  const image = useProductImageUpload(upload);
   const imageGeneration = useImageGeneration(api);
   return (
     <ProductCreatePage
@@ -69,6 +71,7 @@ function Page({
       initialValues={values}
       onValuesChange={onValuesChange}
       image={image.state}
+      onSelectImage={(file) => void image.select(file)}
       onRemoveImage={image.remove}
       imageGeneration={imageGeneration}
       generationGroupId={GROUP_ID}
@@ -140,6 +143,63 @@ describe('ROC-306 대표 이미지 AI 생성 영역', () => {
     // 안내와 두 버튼은 그대로이고, 포커스는 파일 줄의 "변경"으로 옮겨진다.
     expect(section.getByText(/로 대표 이미지를 만듭니다\./)).toBeVisible();
     expect(section.getByRole('button', { name: '변경' })).toHaveFocus();
+  });
+
+  describe('결과 카드가 떠 있을 때 사진 올리기', () => {
+    function pickFile(file: File) {
+      fireEvent.change(screen.getByLabelText('대표 이미지 파일'), { target: { files: [file] } });
+    }
+
+    async function showCard(upload?: UploadProductImage) {
+      const api = apiWith();
+      renderInRouter(<Page api={api} upload={upload} />);
+      clickGenerate();
+      await screen.findByRole('region', { name: 'AI가 만든 대표 이미지' });
+      return api;
+    }
+
+    it('파일을 올리기 시작하면 결과 카드를 닫고 파일 줄에 올리는 중을 보인다(생성 기록은 유지)', async () => {
+      const upload = vi.fn(() => new Promise<never>(() => {}));
+      const api = await showCard(upload);
+
+      pickFile(new File(['png'], 'mine.png', { type: 'image/png' }));
+
+      expect(screen.queryByRole('region', { name: 'AI가 만든 대표 이미지' })).toBeNull();
+      const section = within(imageSection());
+      expect(section.getByText('mine.png')).toBeVisible();
+      expect(section.getByText(/올리는 중이에요/)).toBeVisible();
+      // 후보만 치웠다: 같은 입력으로는 다시 만들 수 없고(마지막 완료 생성 유지) 요청은 늘지 않는다.
+      clickGenerate();
+      await act(async () => {});
+      expect(api.submit).toHaveBeenCalledTimes(1);
+      expect(
+        await within(imageSection()).findByText('입력을 바꾸면 다시 만들 수 있습니다.'),
+      ).toBeVisible();
+    });
+
+    it('업로드가 실패해도 파일 상자와 오류가 보인다', async () => {
+      const upload = vi.fn().mockRejectedValue(new Error('network'));
+      await showCard(upload);
+
+      pickFile(new File(['png'], 'mine.png', { type: 'image/png' }));
+
+      // 실패하면 끌어 놓기 상자가 오류 모양으로 돌아와 오류와 다시 고를 길을 보인다.
+      expect(await screen.findByText('이미지를 올리지 못했어요')).toBeVisible();
+      expect(screen.queryByRole('region', { name: 'AI가 만든 대표 이미지' })).toBeNull();
+    });
+
+    it('형식이 맞지 않는 파일은 올리지 않으므로 결과 카드를 남기고 오류 문구를 보인다', async () => {
+      const upload = vi.fn();
+      await showCard(upload);
+
+      pickFile(new File(['gif'], 'mine.gif', { type: 'image/gif' }));
+
+      expect(screen.getByRole('region', { name: 'AI가 만든 대표 이미지' })).toBeVisible();
+      expect(upload).not.toHaveBeenCalled();
+      // 화면 읽기 프로그램용(sr-only) 알림 말고 눈에 보이는 문구가 있어야 한다.
+      const messages = within(imageSection()).getAllByText(/이미지만 올릴 수 있어요/);
+      expect(messages.some((element) => !element.classList.contains('sr-only'))).toBe(true);
+    });
   });
 
   it('생성 중에는 두 버튼이 꺼지고 진행 표시와 알림이 보인다', async () => {

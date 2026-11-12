@@ -201,8 +201,8 @@ export function ProductImageField({
           </span>
         </button>
       )}
-      {/* 파일이 있는 채로 다른 파일이 형식·크기에 걸리면 지금 이미지는 두고 사유만 아래에 보인다. */}
-      {hasFile && errorMessage && (
+      {/* 파일이 있는 채로(또는 결과 카드가 상자를 대신하는 채로) 다른 파일이 형식·크기에 걸리면 지금 이미지는 두고 사유만 아래에 보인다. */}
+      {(hasFile || isBoxHidden) && errorMessage && (
         <p id={errorId} className="text-caption text-err">
           {errorMessage}
         </p>

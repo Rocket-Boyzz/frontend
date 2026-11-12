@@ -637,6 +637,9 @@ export function ProductCreatePage({
     if (error) return;
     // 이미지를 고르면 '입력 없음' 임시 저장 안내는 더 이상 맞지 않는다. 저장 성공 안내·실패 오류는 이미지와 관계없어 그대로 둔다.
     setIsDraftEmpty(false);
+    // 결과 카드가 파일 상자 자리를 차지하고 있으면 카드를 닫아 업로드 진행·결과(파일 줄)와 오류가 보이게 한다.
+    // 후보만 치운다: 마지막 완료 생성·남은 횟수·같은 입력 기억은 그대로라 "다시 만들기" 규칙은 이어진다.
+    imageGeneration?.dismissCandidate();
     onSelectImage?.(file);
   }
 
