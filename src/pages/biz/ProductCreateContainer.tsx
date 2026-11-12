@@ -46,7 +46,7 @@ import { DRAFT_NOT_FOUND_CODE, toSaveFailure } from './productDraftErrors';
 import { clearProductDraft, loadProductDraft, saveProductDraft } from './productDraftStorage';
 import { toSubmitFailure } from './productSubmitErrors';
 import { type IdeaAnalysisApi, type IdeaAnalysisState, useIdeaAnalysis } from './useIdeaAnalysis';
-import type { ImageGenerationApi } from './useImageGeneration';
+import { type ImageGenerationApi, useImageGeneration } from './useImageGeneration';
 import type { IntroDraftApi } from './useIntroDraft';
 import { usePriceReference } from './usePriceReference';
 import { useProductImageUpload } from './useProductImageUpload';
@@ -128,16 +128,23 @@ export function ProductCreateContainer({
   const [subCategoryId, setSubCategoryId] = useState<number | null>(null);
   const image = useProductImageUpload(uploadProductImage);
   /*
-   * 대표 이미지 생성 그룹 id(ROC-306). 시작 방식별로 상품 작성 한 번에 하나이고, 다시 만들기 횟수(그룹당 3번)를 서버가 이 단위로 센다.
-   * 탭을 바꿨다 돌아와도 같은 id를 쓰고, 새 상품 만들기·1차 결과로 새로 시작할 때 새로 만든다.
-   * 임시 저장에 함께 담아 임시 저장을 다시 열면 이어 쓴다.
+   * 대표 이미지 생성 그룹 id와 생성 상태(결과 카드·남은 횟수·진행 중 작업, ROC-306). 시작 방식별로 상품 작성 한 번에 하나이고,
+   * 다시 만들기 횟수(그룹당 3번)를 서버가 그룹 단위로 센다. 상태는 그룹 id와 같은 범위로 이 컨테이너가 들고 있어,
+   * 탭을 바꿨다 돌아와 SCR-019를 새로 그려도 결과 카드와 남은 횟수가 남는다(진행 중이던 작업도 이어 조회한다).
+   * 새 상품 만들기·1차 결과로 새로 시작하거나 다른 그룹의 임시 저장을 열면 id를 바꾸고 상태를 비운다. 임시 저장에는 id를 함께 담는다.
    */
   const [generationGroupIds, setGenerationGroupIds] = useState<Record<CreateRoute, string>>(() => ({
     idea: createUuidV4(),
     direct: createUuidV4(),
   }));
+  const resolvedImageGenerationApi = imageGenerationApi ?? defaultImageGenerationApi;
+  const imageGenerations = {
+    idea: useImageGeneration(resolvedImageGenerationApi),
+    direct: useImageGeneration(resolvedImageGenerationApi),
+  };
   function renewGenerationGroupId(target: CreateRoute, next: string = createUuidV4()) {
     setGenerationGroupIds((previous) => ({ ...previous, [target]: next }));
+    imageGenerations[target].reset();
   }
   // 시작 방식별로 만든 등록 건 id. 이벤트 처리에서만 읽고 쓴다(화면에 그리지 않는다).
   const draftIdsRef = useRef<Partial<Record<CreateRoute, string>>>({});
@@ -247,7 +254,9 @@ export function ProductCreateContainer({
     const draft = loadProductDraft();
     if (!draft) return {};
     // 임시 저장에 그룹 id가 있으면 이어 쓴다(같은 상품 작성의 생성 횟수를 이어 센다).
-    if (draft.generationGroupId) renewGenerationGroupId('direct', draft.generationGroupId);
+    if (draft.generationGroupId && draft.generationGroupId !== generationGroupIds.direct) {
+      renewGenerationGroupId('direct', draft.generationGroupId);
+    }
     return { values: draft.values, notice: productDraftRestoredText(draft.savedAt) };
   }
 
@@ -414,7 +423,7 @@ export function ProductCreateContainer({
         saveProductDraft(values, undefined, undefined, generationGroupIds[route])
       }
       introDraftApi={introDraftApi ?? defaultIntroDraftApi}
-      imageGenerationApi={imageGenerationApi ?? defaultImageGenerationApi}
+      imageGeneration={imageGenerations[route]}
       generationGroupId={generationGroupIds[route]}
       onApplyGeneratedImage={image.applyGenerated}
       onNewProduct={handleNewProduct}

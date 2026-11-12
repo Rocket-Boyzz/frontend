@@ -5,7 +5,7 @@ import { renderInRouter } from '../../test/renderInRouter';
 import { MOCK_CATEGORIES } from './productCreateMocks';
 import { EMPTY_PRODUCT_CREATE_VALUES, type ProductCreateValues } from './productCreateForm';
 import { ProductCreatePage } from './ProductCreatePage';
-import type { ImageGenerationApi } from './useImageGeneration';
+import { type ImageGenerationApi, useImageGeneration } from './useImageGeneration';
 import { useProductImageUpload } from './useProductImageUpload';
 
 const GROUP_ID = '3f2b6c1e-0000-4000-8000-000000000001';
@@ -61,6 +61,7 @@ function Page({
   onValuesChange?: (values: ProductCreateValues) => void;
 }) {
   const image = useProductImageUpload(vi.fn());
+  const imageGeneration = useImageGeneration(api);
   return (
     <ProductCreatePage
       categories={MOCK_CATEGORIES.items}
@@ -69,7 +70,7 @@ function Page({
       onValuesChange={onValuesChange}
       image={image.state}
       onRemoveImage={image.remove}
-      imageGenerationApi={api}
+      imageGeneration={imageGeneration}
       generationGroupId={GROUP_ID}
       onApplyGeneratedImage={image.applyGenerated}
     />
@@ -230,6 +231,68 @@ describe('ROC-306 대표 이미지 AI 생성 영역', () => {
     // 사진 올리기와 끌어 놓기 상자는 계속 쓸 수 있다.
     expect(within(imageSection()).getByRole('button', { name: '사진 올리기' })).toBeEnabled();
     expect(screen.getByRole('button', { name: /대표 이미지를 끌어 놓거나/ })).toBeVisible();
+  });
+
+  it.each([
+    [
+      '상품명이 50자를 넘으면',
+      { name: '가'.repeat(51) },
+      /상품명이 50자를 넘어 AI로 만들 수 없어요/,
+    ],
+    ['핵심 특징이 500자를 넘으면', { keyFeatures: '나'.repeat(501) }, /핵심 특징이 500자를 넘어/],
+    [
+      '키워드가 11개면',
+      { keywords: '가,나,다,라,마,바,사,아,자,차,카' },
+      /검색 키워드가 10개를 넘어/,
+    ],
+    ['키워드 하나가 21자면', { keywords: '키'.repeat(21) }, /하나에 20자까지/],
+  ])('AI 서버 입력 상한: %s AI로 만들기를 막고 이유를 안내한다', (_name, patch, text) => {
+    const api = apiWith();
+    renderInRouter(<Page api={api} values={{ ...VALUES, ...patch }} />);
+
+    const button = within(imageSection()).getByRole('button', { name: /AI로 만들기/ });
+    fireEvent.click(button);
+
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(within(imageSection()).getByText(text)).toBeVisible();
+    expect(api.submit).not.toHaveBeenCalled();
+  });
+
+  it('결과 카드가 있을 때 입력이 상한을 넘으면 다시 만들기도 막는다', async () => {
+    const api = apiWith();
+    renderInRouter(<Page api={api} />);
+    clickGenerate();
+    const card = await screen.findByRole('region', { name: 'AI가 만든 대표 이미지' });
+
+    fireEvent.change(screen.getByLabelText(/핵심 특징/), { target: { value: '나'.repeat(501) } });
+
+    expect(within(card).getByRole('button', { name: /다시 만들기/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('접수가 400 INVALID_INPUT으로 거절돼도(AI 서버 상한) 서버 문구를 보이고 다시 시도할 수 있다', async () => {
+    const api = apiWith({
+      submit: vi.fn().mockRejectedValue(
+        new ApiError({
+          status: 400,
+          code: 'INVALID_INPUT',
+          message: '입력 값을 확인해 주세요.',
+        }),
+      ),
+    });
+    renderInRouter(<Page api={api} />);
+
+    clickGenerate();
+
+    expect(await within(imageSection()).findByRole('alert')).toHaveTextContent(
+      '입력 값을 확인해 주세요.',
+    );
+    expect(within(imageSection()).getByRole('button', { name: /AI로 만들기/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('작업이 FAILED로 끝나면 다시 시도 안내를 보이고 AI로 만들기를 다시 누를 수 있다', async () => {

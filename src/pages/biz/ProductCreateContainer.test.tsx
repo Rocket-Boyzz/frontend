@@ -567,7 +567,8 @@ describe('ROC-44 가격 참고(GET /categories/{id}/price-stats)', () => {
       screen.getByText('중분류·소분류를 고르면 같은 분류 상품의 가격 참고를 보여 드려요.'),
     ).toBeInTheDocument();
     choose(/소분류/, '101');
-    expect(screen.getByRole('status')).toHaveTextContent('가격 참고를 불러오는 중');
+    // 대표 이미지 생성 영역의 진행 알림(빈 status)도 있어 문구로 찾는다.
+    expect(screen.getByText(/가격 참고를 불러오는 중/).closest('[role="status"]')).not.toBeNull();
 
     expect(
       await screen.findByText(
@@ -1128,6 +1129,42 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
     });
   });
 
+  it('ROC-306: 시작 방식 탭을 바꿨다 돌아와도 결과 카드와 남은 횟수가 남는다(그룹 id와 같은 범위)', async () => {
+    installApi();
+    const imageGenerationApi = {
+      submit: vi.fn().mockResolvedValue({
+        jobId: 'job-img-1',
+        type: 'image_draft',
+        status: 'COMPLETED',
+        statusUrl: '/api/v1/ai-jobs/job-img-1',
+        attemptNo: 2,
+        remainingRetries: 1,
+      }),
+      getJob: vi.fn().mockResolvedValue({
+        jobId: 'job-img-1',
+        type: 'image_draft',
+        status: 'COMPLETED',
+        result: {
+          image: { id: 'N1', url: 'https://images.example/N1.webp', mimeType: 'image/webp' },
+          attemptNo: 2,
+          remainingRetries: 1,
+        },
+      }),
+    };
+    renderContainer(<ProductCreateContainer imageGenerationApi={imageGenerationApi} />);
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    await fillDirectForm();
+    fireEvent.click(screen.getByRole('button', { name: /AI로 만들기/ }));
+    await screen.findByRole('region', { name: 'AI가 만든 대표 이미지' });
+
+    fireEvent.click(screen.getByRole('button', { name: '1차 · 아이디어 사전 분석' }));
+    fireEvent.click(await screen.findByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+
+    const card = await screen.findByRole('region', { name: 'AI가 만든 대표 이미지' });
+    expect(within(card).getByRole('button', { name: '다시 만들기 (남은 1회)' })).toBeVisible();
+    expect(imageGenerationApi.submit).toHaveBeenCalledTimes(1);
+  });
+
   it('탭을 떠날 때 자동 보관한 값이 있으면 임시 저장 값보다 우선한다(방금 떠난 화면이 더 나중 것)', async () => {
     installApi();
     const first = renderDirect();
@@ -1195,7 +1232,7 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
 
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
 
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^임시 저장했어요/)).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
   });
 });

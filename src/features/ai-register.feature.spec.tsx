@@ -22,7 +22,7 @@ import {
 import type { ProductImageState } from '../pages/biz/productCreateTypes';
 import { ProductCreateContainer } from '../pages/biz/ProductCreateContainer';
 import { ProductCreatePage } from '../pages/biz/ProductCreatePage';
-import type { ImageGenerationApi } from '../pages/biz/useImageGeneration';
+import { type ImageGenerationApi, useImageGeneration } from '../pages/biz/useImageGeneration';
 import { useProductImageUpload } from '../pages/biz/useProductImageUpload';
 import type { IdeaAnalysisApi } from '../pages/biz/useIdeaAnalysis';
 import { errorBody, mockApi } from '../test/mockApi';
@@ -298,6 +298,7 @@ function ProductPageHarness({
   imageGenerationApi: ImageGenerationApi;
 }) {
   const image = useProductImageUpload(vi.fn(), initialImage);
+  const imageGeneration = useImageGeneration(imageGenerationApi);
   return (
     <ProductCreatePage
       categories={MOCK_CATEGORIES.items}
@@ -305,7 +306,7 @@ function ProductPageHarness({
       initialValues={values}
       image={image.state}
       onRemoveImage={image.remove}
-      imageGenerationApi={imageGenerationApi}
+      imageGeneration={imageGeneration}
       generationGroupId={GENERATION_GROUP_ID}
       onApplyGeneratedImage={image.applyGenerated}
     />

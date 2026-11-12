@@ -50,13 +50,13 @@ import {
 import type { IntroDraftResult } from './introDraftTypes';
 import { type IntroDraftApi, useIntroDraft } from './useIntroDraft';
 import { ImageGenerationControls } from './ImageGenerationControls';
-import { buildImageGenerationRequest, imageInputSignature } from './imageGenerationForm';
-import type { GeneratedImage } from './imageGenerationTypes';
 import {
-  type ImageGenerationApi,
-  type ImageGenerationState,
-  useImageGeneration,
-} from './useImageGeneration';
+  buildImageGenerationRequest,
+  imageGenerationInputIssue,
+  imageInputSignature,
+} from './imageGenerationForm';
+import type { GeneratedImage } from './imageGenerationTypes';
+import type { ImageGenerationController } from './useImageGeneration';
 import { ProductImageField, type ProductImageFieldHandle } from './ProductImageField';
 import {
   IMAGE_MISSING_MESSAGE,
@@ -154,12 +154,6 @@ const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
 const NO_INTRO_DRAFT_API: IntroDraftApi = {
   submit: () => Promise.reject(new Error('introDraftApi가 없습니다.')),
   getJob: () => Promise.reject(new Error('introDraftApi가 없습니다.')),
-};
-
-/** imageGenerationApi가 없을 때 쓰는 빈 구현. 이 경우 생성 영역을 그리지 않아 부르지 않는다. */
-const NO_IMAGE_GENERATION_API: ImageGenerationApi = {
-  submit: () => Promise.reject(new Error('imageGenerationApi가 없습니다.')),
-  getJob: () => Promise.reject(new Error('imageGenerationApi가 없습니다.')),
 };
 
 /**
@@ -286,16 +280,15 @@ export interface ProductCreatePageProps {
    */
   introDraftApi?: IntroDraftApi;
   /**
-   * 대표 이미지 AI 생성(POST /product-image-generations, GET /ai-jobs/{jobId}, ROC-306). 운영 화면은 api/imageGenerations.ts의 imageGenerationApi를 넣는다.
-   * 없으면 "사진 올리기"·"AI로 만들기" 버튼 줄 없이 파일 상자만 그린다(상태 미리보기).
+   * 대표 이미지 AI 생성(POST /product-image-generations, GET /ai-jobs/{jobId}, ROC-306)의 상태·동작(useImageGeneration).
+   * 컨테이너가 그룹 id와 같은 범위로 들고 있어, 시작 방식 탭을 바꿔 이 화면을 다시 그려도 결과 카드·남은 횟수가 남는다.
+   * 없으면 "사진 올리기"·"AI로 만들기" 버튼 줄 없이 파일 상자만 그린다.
    */
-  imageGenerationApi?: ImageGenerationApi;
+  imageGeneration?: ImageGenerationController;
   /** 이 상품 작성 한 번에 하나인 생성 그룹 id(uuid). 다시 만들기 횟수를 이 단위로 센다. 컨테이너가 만들어 임시 저장과 함께 보관한다. */
   generationGroupId?: string;
   /** 결과 카드의 "적용". 대표 이미지를 그 생성 이미지로 바꾼다(수정본의 mainProductImageId가 image.id가 된다). */
   onApplyGeneratedImage?: (image: GeneratedImage) => void;
-  /** 처음부터 결과 카드·진행·오류가 보이는 상태로 그린다(화면 상태 미리보기용). */
-  initialImageGeneration?: ImageGenerationState;
   /** 시작 방식. 1차 분석에서 왔으면 idea(탭·단계가 1차 경로로 보인다, 50:347). 기본은 바로 만들기. */
   route?: CreateRoute;
   onRouteChange?: (route: CreateRoute) => void;
@@ -351,10 +344,9 @@ export function ProductCreatePage({
   onSelectImage,
   onRemoveImage,
   onRetryImageUpload,
-  imageGenerationApi,
+  imageGeneration,
   generationGroupId,
   onApplyGeneratedImage,
-  initialImageGeneration,
   initialImageSelectionError,
   onSubmit,
   productCheck,
@@ -371,12 +363,7 @@ export function ProductCreatePage({
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
   const introDraft = useIntroDraft(introDraftApi ?? NO_INTRO_DRAFT_API);
   const introDraftState = introDraft.state;
-  const imageGeneration = useImageGeneration(
-    imageGenerationApi ?? NO_IMAGE_GENERATION_API,
-    initialImageGeneration,
-  );
-  const isImageGenerationShown =
-    imageGenerationApi !== undefined && generationGroupId !== undefined;
+  const isImageGenerationShown = imageGeneration !== undefined && generationGroupId !== undefined;
   // 결과 카드에서 "적용"을 누른 뒤 카드가 사라지면 포커스를 대표 이미지 파일 줄로 옮긴다(누른 버튼이 사라지기 때문).
   const focusImageAfterApplyRef = useRef(false);
   // "사진 올리기"(대표 이미지 AI 생성 영역)가 파일 선택창을 여는 손잡이.
@@ -456,7 +443,7 @@ export function ProductCreatePage({
     focusOnEditRef.current = null;
   }, [step]);
 
-  const hasImageCandidate = imageGeneration.state.candidate !== undefined;
+  const hasImageCandidate = imageGeneration?.state.candidate !== undefined;
   useEffect(() => {
     if (!focusImageAfterApplyRef.current || hasImageCandidate) return;
     focusImageAfterApplyRef.current = false;
@@ -513,6 +500,7 @@ export function ProductCreatePage({
     ? buildImageGenerationRequest(values, generationGroupId)
     : null;
   const imageSignature = imageRequest ? imageInputSignature(imageRequest) : null;
+  const imageInputIssue = imageSignature === null ? imageGenerationInputIssue(values) : null;
   // 결과 카드(적용 전)와 생성 중 진행 표시가 파일 상자 자리를 대신한다.
   const isImageBoxHidden =
     isImageGenerationShown &&
@@ -654,14 +642,14 @@ export function ProductCreatePage({
 
   /** "✧ AI로 만들기"·"다시 만들기". 입력이 같거나 진행 중이면 보내지 않는다(훅이 막는다). */
   function handleGenerateImage() {
-    if (!imageRequest) return;
+    if (!imageRequest || !imageGeneration) return;
     void imageGeneration.start(imageRequest);
   }
 
   /** 결과 카드의 "적용". 생성 이미지를 대표 이미지로 바꾸고 카드를 닫는다. */
   function handleApplyGeneratedImage() {
-    const candidate = imageGeneration.state.candidate;
-    if (!candidate) return;
+    const candidate = imageGeneration?.state.candidate;
+    if (!imageGeneration || !candidate) return;
     setServerImageError(undefined);
     setImageSelectionError(null);
     setIsDraftEmpty(false);
@@ -870,7 +858,6 @@ export function ProductCreatePage({
     setIntroDraftResult(undefined);
     setPendingIntroDraft(undefined);
     introDraft.reset();
-    imageGeneration.reset();
     setHasSubmitAttempt(false);
     setImageSelectionError(null);
     setServerErrors({});
@@ -1248,6 +1235,7 @@ export function ProductCreatePage({
                     <ImageGenerationControls
                       state={imageGeneration.state}
                       signature={imageSignature}
+                      inputIssue={imageInputIssue}
                       openPicker={() => imageFieldRef.current?.openPicker()}
                       onGenerate={handleGenerateImage}
                       onApply={handleApplyGeneratedImage}

@@ -86,6 +86,7 @@ import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { MIDDLE_CATEGORY_IDS, SHOP_CATEGORY_MOCKS_WITH_CLOSED } from '../shop/categoryMocks';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
+import { GenerationPreview } from './GenerationPreview';
 import { InsightsHistoryPreview } from './InsightsHistoryPreview';
 import { CartPreview } from './CartPreview';
 import { IdeaInputPreview } from './IdeaInputPreview';
@@ -105,7 +106,6 @@ import {
   MOCK_GENERATION_GROUP_ID,
   type MockImageGenerationScenario,
   mockImageGenerationState,
-  NEVER_FINISHING_IMAGE_GENERATION_API,
 } from '../biz/imageGenerationMocks';
 import { createMockIntroDraftApi } from '../biz/introDraftMocks';
 import {
@@ -452,7 +452,7 @@ const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
 
 /**
  * 대표 이미지 AI 생성(ROC-306) 상태 미리보기용. 상품 정보는 Figma 50:347 예시로 채우고 대표 이미지는 비워 둔다(적용 후만 이미지가 있다).
- * 상태(처음 결과 카드·진행·오류)는 initialImageGeneration으로 넘기고, 미리보기에서 "AI로 만들기"를 누르면 계속 생성 중이다.
+ * 처음 상태(결과 카드·진행·오류)를 정해 넘기고, 미리보기에서 "AI로 만들기"를 누르면 계속 생성 중이다.
  */
 const bizCreateGenerationScreen = (
   scenario: MockImageGenerationScenario | null,
@@ -460,16 +460,23 @@ const bizCreateGenerationScreen = (
 ) => {
   const values = { ...EMPTY_PRODUCT_CREATE_VALUES, ...BIZ_CREATE_FILLED };
   const request = buildImageGenerationRequest(values, MOCK_GENERATION_GROUP_ID);
-  return bizCreateImageScreen({
-    imageGenerationApi: NEVER_FINISHING_IMAGE_GENERATION_API,
-    generationGroupId: MOCK_GENERATION_GROUP_ID,
-    onApplyGeneratedImage: noop,
-    ...(scenario &&
-      request && {
-        initialImageGeneration: mockImageGenerationState(scenario, devProductImage, request),
-      }),
-    ...props,
-  });
+  return (
+    <GenerationPreview
+      initialState={
+        scenario && request
+          ? mockImageGenerationState(scenario, devProductImage, request)
+          : undefined
+      }
+      render={(imageGeneration) =>
+        bizCreateImageScreen({
+          imageGeneration,
+          generationGroupId: MOCK_GENERATION_GROUP_ID,
+          onApplyGeneratedImage: noop,
+          ...props,
+        })
+      }
+    />
+  );
 };
 
 /*
@@ -1744,12 +1751,17 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-019',
     title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 필수값 비어 막힘',
     figmaNodes: ['774:6607', '777:8008'],
-    render: () =>
-      bizCreateScreen({
-        imageGenerationApi: NEVER_FINISHING_IMAGE_GENERATION_API,
-        generationGroupId: MOCK_GENERATION_GROUP_ID,
-        onApplyGeneratedImage: noop,
-      }),
+    render: () => (
+      <GenerationPreview
+        render={(imageGeneration) =>
+          bizCreateScreen({
+            imageGeneration,
+            generationGroupId: MOCK_GENERATION_GROUP_ID,
+            onApplyGeneratedImage: noop,
+          })
+        }
+      />
+    ),
   },
   {
     id: 'biz-create-image-gen-running',

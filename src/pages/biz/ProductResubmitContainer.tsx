@@ -31,6 +31,7 @@ import {
 } from './productResubmitSource';
 import { toSubmitFailure } from './productSubmitErrors';
 import { usePriceReference } from './usePriceReference';
+import { useImageGeneration } from './useImageGeneration';
 import { useProductImageUpload } from './useProductImageUpload';
 
 const SCREEN_ID = 'SCR-022';
@@ -149,6 +150,7 @@ function ResubmitForm({
   const image = useProductImageUpload(uploadProductImage, existingImageOf(detail));
   // 대표 이미지 AI 생성(ROC-306)의 그룹 id. 이 수정·재요청 화면을 여는 한 번에 하나다.
   const [generationGroupId] = useState(createUuidV4);
+  const imageGeneration = useImageGeneration(imageGenerationApi);
   // 고른 소분류의 가격 참고(GET /categories/{id}/price-stats).
   const { priceReference, retry: retryPriceReference } = usePriceReference(subCategoryId);
   const midName = categories.find((item) => String(item.id) === initialValues.midCategoryId)?.name;
@@ -198,7 +200,7 @@ function ResubmitForm({
       onRemoveImage={image.remove}
       onRetryImageUpload={() => void image.retry()}
       introDraftApi={introDraftApi}
-      imageGenerationApi={imageGenerationApi}
+      imageGeneration={imageGeneration}
       generationGroupId={generationGroupId}
       onApplyGeneratedImage={image.applyGenerated}
     />

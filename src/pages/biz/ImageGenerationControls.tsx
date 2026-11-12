@@ -12,7 +12,6 @@ import {
   IMAGE_GUIDE_TEXT,
   IMAGE_INPUT_UNCHANGED_TEXT,
   IMAGE_PHOTO_BUTTON_LABEL,
-  IMAGE_REQUIRED_TEXT,
   IMAGE_RESULT_HINT,
   IMAGE_RESULT_IMAGE_ALT,
   IMAGE_RESULT_TITLE,
@@ -20,9 +19,11 @@ import {
   imageAttemptText,
   imageGenerationNoticeLines,
   imageGenerationNoticeTone,
+  imageInputIssueText,
   imageRetryLabel,
   isImageGenerationBlockedKind,
 } from './imageGenerationText';
+import type { ImageGenerationInputIssue } from './imageGenerationForm';
 import {
   type ImageGenerationFailure,
   type ImageGenerationState,
@@ -36,6 +37,8 @@ export interface ImageGenerationControlsProps {
    * 직전 완료 생성과 같은지 비교해 다시 만들기를 막는 데 쓴다.
    */
   signature: string | null;
+  /** 요청을 만들 수 없는 이유(필수값 비어 있음·AI 서버 입력 상한 초과). signature가 null이면 있다. */
+  inputIssue: ImageGenerationInputIssue | null;
   /** "사진 올리기"가 여는 파일 선택창(ProductImageField의 renderGenerator가 넘긴다). */
   openPicker: () => void;
   onGenerate: () => void;
@@ -75,6 +78,7 @@ function FailureNotice({ failure }: { failure: ImageGenerationFailure }) {
 export function ImageGenerationControls({
   state,
   signature,
+  inputIssue,
   openPicker,
   onGenerate,
   onApply,
@@ -83,14 +87,14 @@ export function ImageGenerationControls({
   const captionId = useId();
   const unchangedId = useId();
   const { isRunning, candidate, lastCompleted } = state;
-  const isRequiredMissing = signature === null;
+  const isInputBlocked = signature === null;
   const isUnchanged = signature !== null && isImageInputUnchanged(state, signature);
   // 같은 입력이라는 안내는 입력을 고치면 사라진다. 그 밖의 오류는 다음 요청까지 남는다.
   const failure = state.failure?.kind === 'unchanged' && !isUnchanged ? undefined : state.failure;
   const isBlocked = failure !== undefined && isImageGenerationBlockedKind(failure.kind);
   const remainingRetries = lastCompleted?.remainingRetries ?? candidate?.remainingRetries ?? 0;
-  const isAiDisabled = isRequiredMissing || isBlocked || candidate !== undefined;
-  const isRetryDisabled = isUnchanged || isBlocked || remainingRetries <= 0;
+  const isAiDisabled = isInputBlocked || isBlocked || candidate !== undefined;
+  const isRetryDisabled = isInputBlocked || isUnchanged || isBlocked || remainingRetries <= 0;
   // 결과 카드 안에 보이는 오류와 카드 밖(파일 상자 위)에 보이는 오류를 나눈다. 같은 입력 안내는 카드에서 버튼 아래 글자로 보인다.
   const isUnchangedFailure = failure?.kind === 'unchanged';
   const cardFailure = candidate && !isUnchangedFailure ? failure : undefined;
@@ -122,14 +126,12 @@ export function ImageGenerationControls({
         </Button>
       </div>
       <p id={captionId} className="text-caption text-cap">
-        {isRequiredMissing ? IMAGE_REQUIRED_TEXT : IMAGE_GUIDE_TEXT}
+        {inputIssue ? imageInputIssueText(inputIssue) : IMAGE_GUIDE_TEXT}
       </p>
-      {/* 진행·완료를 화면 읽기 프로그램에 알린다. 설명 초안 진행 안내(role=status)와 같이 해당할 때만 그린다. */}
-      {(isRunning || candidate) && (
-        <div role="status" className="sr-only">
-          {isRunning ? IMAGE_RUNNING_STATUS_TEXT : IMAGE_COMPLETED_STATUS_TEXT}
-        </div>
-      )}
+      {/* 영역은 늘 그려 두고 문구만 바꿔야 화면 읽기 프로그램이 새 문구를 읽는다(WCAG 4.1.3). */}
+      <div role="status" className="sr-only">
+        {isRunning ? IMAGE_RUNNING_STATUS_TEXT : candidate ? IMAGE_COMPLETED_STATUS_TEXT : ''}
+      </div>
 
       {isRunning ? (
         <ul className="flex flex-col">
