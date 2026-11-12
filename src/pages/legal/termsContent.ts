@@ -1,10 +1,15 @@
 import type { LegalDocument } from './legalDocument';
+import { LEGAL_CONTACT_EMAIL, LEGAL_EFFECTIVE_DATE, LEGAL_OPERATOR_NAME } from './legalContact';
 
-/** SCR-036 이용약관 본문. Figma 619:3654(데스크톱 문서 본문 624:3674)의 문구 그대로. */
+/**
+ * SCR-036 이용약관 본문. 골격은 Figma 619:3654(데스크톱 문서 본문 624:3674)를 따르고,
+ * Figma에서 "[확인 필요]"였던 자리(시행일, 운영 주체, 탈퇴, 이용 제한, 변경·중단 고지, 책임 범위, 문의 연락처)는 ROC-311에서 채웠다.
+ * 시행일과 연락처는 legalContact.ts 한 곳에서 고친다.
+ */
 export const TERMS_DOCUMENT: LegalDocument = {
   screenId: 'SCR-036',
   title: '이용약관',
-  effectiveDate: '시행일 [확인 필요]',
+  effectiveDate: `시행일 ${LEGAL_EFFECTIVE_DATE}`,
   intro:
     '내일의 장 서비스를 이용해 주셔서 감사합니다. 이 약관은 서비스를 이용하는 데 필요한 기본 사항을 정합니다. 내일의 장은 가상 쇼핑몰로, 실제 결제와 배송은 일어나지 않습니다.',
   sections: [
@@ -14,7 +19,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: 'paragraph',
-          text: '이 약관은 내일의 장(이하 ‘서비스’)을 이용하는 조건과 절차, 서비스와 회원의 권리·의무를 정하는 것을 목적으로 합니다. 서비스 운영 주체 [확인 필요]',
+          text: `이 약관은 내일의 장(이하 ‘서비스’)을 이용하는 조건과 절차, 서비스와 회원의 권리·의무를 정하는 것을 목적으로 합니다. 서비스는 ${LEGAL_OPERATOR_NAME}이 운영합니다.`,
         },
       ],
     },
@@ -61,7 +66,8 @@ export const TERMS_DOCUMENT: LegalDocument = {
           items: [
             '소비자 회원은 카카오·네이버·Google 계정으로 로그인한 뒤 닉네임, 연령대, 성별을 입력해 가입합니다.',
             '기업 회원은 회사명, 사업자등록번호, 로그인 아이디, 비밀번호를 입력해 가입합니다. 이미 가입된 사업자등록번호로는 다시 가입할 수 없습니다.',
-            '탈퇴 방법과 탈퇴 후 정보 처리 [확인 필요]',
+            `탈퇴는 ${LEGAL_CONTACT_EMAIL}로 요청하면 처리합니다. 별도의 탈퇴 화면은 없습니다.`,
+            '탈퇴를 요청한 계정은 그 즉시 로그인할 수 없게 됩니다. 그 계정의 이용 기록은 개인을 알아볼 수 없는 통계에만 쓰이며, 서비스 운영 종료 시 다른 개인정보와 함께 파기합니다.',
           ],
         },
       ],
@@ -79,7 +85,15 @@ export const TERMS_DOCUMENT: LegalDocument = {
             '반복 자동 요청 등으로 서비스 운영을 방해하거나 반응 데이터를 일부러 왜곡하는 행위',
           ],
         },
-        { type: 'paragraph', text: '의무를 어겼을 때의 이용 제한 [확인 필요]' },
+        { type: 'paragraph', text: '의무를 어기면 다음과 같이 이용을 제한할 수 있습니다.' },
+        {
+          type: 'list',
+          items: [
+            '운영자는 기준에 맞지 않는 테스트 상품의 진열을 반려하고, 그 사유를 알립니다.',
+            '금지어 검사에 걸린 상품은 진열을 요청할 수 없습니다.',
+            '이 조의 의무를 어긴 계정은 이용을 정지할 수 있습니다.',
+          ],
+        },
       ],
     },
     {
@@ -91,7 +105,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
           items: [
             '서비스는 운영·기술상 필요에 따라 내용의 전부나 일부를 바꾸거나 중단할 수 있습니다.',
             '테스트 상품은 운영자 심사를 거쳐 진열되며, 진열이 끝나거나 중단되면 소비자 화면에서 볼 수 없습니다.',
-            '변경·중단을 미리 알리는 방법과 기간 [확인 필요]',
+            '서비스를 바꾸거나 중단할 때는 미리 서비스 화면에 알립니다. 부득이한 경우에는 먼저 바꾸거나 중단하고 나중에 알릴 수 있습니다.',
           ],
         },
       ],
@@ -105,7 +119,9 @@ export const TERMS_DOCUMENT: LegalDocument = {
           items: [
             '가상 구매는 실제 거래가 아니므로, 서비스는 상품의 판매·배송·환불에 대한 책임을 지지 않습니다.',
             '수요 검증 통계와 AI 인사이트는 가상 쇼핑에서 모은 반응을 바탕으로 한 참고 자료이며, 실제 판매 성과를 보장하지 않습니다.',
-            '책임 범위의 세부 내용 [확인 필요]',
+            '가격 반응과 통계는 참고 자료일 뿐, 적정 가격을 확정해 주지 않습니다.',
+            'AI 인사이트는 반응 데이터를 해석한 것이며 출시 성공을 보장하지 않습니다. 조회한 사람이 적은 통계는 작은 표본으로 표시하니 해석에 유의해 주세요.',
+            '천재지변, 통신 장애 등 서비스가 통제할 수 없는 사유와 회원 본인의 잘못으로 생긴 문제에 대해서는 서비스가 책임을 지지 않습니다.',
           ],
         },
       ],
@@ -114,7 +130,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       id: 'terms-8',
       title: '제8조 문의',
       blocks: [
-        { type: 'paragraph', text: '서비스 이용에 관한 문의: [확인 필요: 연락처]' },
+        { type: 'paragraph', text: `서비스 이용에 관한 문의: ${LEGAL_CONTACT_EMAIL}` },
         {
           type: 'paragraph',
           text: '개인정보 처리에 관한 내용은 개인정보 처리방침을 확인해 주세요.',
@@ -124,7 +140,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
     {
       id: 'terms-addendum',
       title: '부칙',
-      blocks: [{ type: 'paragraph', text: '이 약관은 [확인 필요: 시행일]부터 시행합니다.' }],
+      blocks: [{ type: 'paragraph', text: `이 약관은 ${LEGAL_EFFECTIVE_DATE}부터 시행합니다.` }],
     },
   ],
 };

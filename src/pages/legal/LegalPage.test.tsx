@@ -1,6 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
+import type { LegalDocument } from './legalDocument';
+import { LEGAL_CONTACT_EMAIL, LEGAL_EFFECTIVE_DATE } from './legalContact';
 import { LegalPage } from './LegalPage';
 import { PRIVACY_DOCUMENT } from './privacyContent';
 import { TERMS_DOCUMENT } from './termsContent';
@@ -22,6 +24,29 @@ function articleHeadingTexts(): string[] {
     .map((heading) => heading.textContent ?? '')
     .filter((text) => text !== '목차');
 }
+
+/** 확정 문서에는 "[확인 필요]"가 남지 않으므로, 강조 기능은 이 임시 문서로 확인한다. */
+const PENDING_DOCUMENT: LegalDocument = {
+  screenId: 'SCR-TEST',
+  title: '개인정보 처리방침',
+  effectiveDate: '시행일 [확인 필요]',
+  intro: '소개',
+  sections: [
+    {
+      id: 'pending-1',
+      title: '1. 임시 조항',
+      blocks: [
+        { type: 'paragraph', text: '문단 [확인 필요]' },
+        { type: 'list', items: ['목록 [확인 필요: 설명]'] },
+        {
+          type: 'table',
+          columns: [{ label: '구분' }, { label: '내용' }],
+          rows: [['표', '[확인 필요: 리전]']],
+        },
+      ],
+    },
+  ],
+};
 
 describe('LegalPage 개인정보 처리방침(SCR-035)', () => {
   it('ROC-254: 제목과 모든 조항 제목, 수집 항목 표 내용을 그린다', () => {
@@ -55,19 +80,31 @@ describe('LegalPage 개인정보 처리방침(SCR-035)', () => {
   });
 
   it('ROC-254: [확인 필요]는 문구 그대로 point 색 굵은 글씨로 표시한다', () => {
-    renderInRouter(<LegalPage content={PRIVACY_DOCUMENT} />);
+    renderInRouter(<LegalPage content={PENDING_DOCUMENT} />);
 
     const pendings = screen.getAllByText(/^\[확인 필요/);
-    expect(pendings.length).toBeGreaterThan(10);
+    expect(pendings).toHaveLength(4);
     for (const pending of pendings) {
       expect(pending).toHaveClass('font-bold', 'text-warn-ink');
     }
     expect(screen.getByText('[확인 필요: 리전]')).toBeInTheDocument();
-    expect(
-      screen.getByText('[확인 필요: 탈퇴 후 개인정보와 이용 기록 처리 방식]'),
-    ).toBeInTheDocument();
     // 시행일 줄은 글자는 일반, [확인 필요]만 강조한다.
     expect(screen.getByTestId('legal-effective-date')).toHaveTextContent('시행일 [확인 필요]');
+  });
+
+  it('ROC-311: 시행일을 채웠고 [확인 필요]가 남지 않으며 이메일 문의 연락처를 보인다', () => {
+    renderInRouter(<LegalPage content={PRIVACY_DOCUMENT} />);
+
+    expect(screen.getByTestId('legal-effective-date')).toHaveTextContent(
+      `시행일 ${LEGAL_EFFECTIVE_DATE}`,
+    );
+    expect(LEGAL_EFFECTIVE_DATE).toBe('2026년 11월 13일');
+    expect(screen.queryByText(/확인 필요/)).not.toBeInTheDocument();
+    expect(screen.getByText('내일의 장 운영팀')).toBeInTheDocument();
+    expect(screen.getByText(LEGAL_CONTACT_EMAIL)).toBeInTheDocument();
+    expect(screen.queryByText('전화')).not.toBeInTheDocument();
+    expect(screen.getAllByText('대한민국(서울 리전)')).toHaveLength(1);
+    expect(screen.queryByText(/마이페이지의 ‘내 정보 수정’/)).not.toBeInTheDocument();
   });
 
   it('ROC-254: 목차 항목을 누르면 문서 상자 안에서 그 조항으로 이동하고 현재 항목이 바뀐다', () => {
@@ -200,6 +237,21 @@ describe('LegalPage 이용약관(SCR-036)', () => {
     ).toBeInTheDocument();
     const tabs = within(screen.getByRole('navigation', { name: '약관 종류' }));
     expect(tabs.getByRole('link', { name: '이용약관' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('[확인 필요: 시행일]')).toHaveClass('font-bold', 'text-warn-ink');
+  });
+
+  it('ROC-311: 시행일·문의 이메일·탈퇴 방법을 채웠고 [확인 필요]가 남지 않는다', () => {
+    renderInRouter(<LegalPage content={TERMS_DOCUMENT} />);
+
+    expect(screen.getByTestId('legal-effective-date')).toHaveTextContent(
+      `시행일 ${LEGAL_EFFECTIVE_DATE}`,
+    );
+    expect(
+      screen.getByText(`이 약관은 ${LEGAL_EFFECTIVE_DATE}부터 시행합니다.`),
+    ).toBeInTheDocument();
+    expect(screen.getByText(`서비스 이용에 관한 문의: ${LEGAL_CONTACT_EMAIL}`)).toBeInTheDocument();
+    expect(screen.getByText(/^탈퇴는 .*로 요청하면 처리합니다/)).toHaveTextContent(
+      LEGAL_CONTACT_EMAIL,
+    );
+    expect(screen.queryByText(/확인 필요/)).not.toBeInTheDocument();
   });
 });
