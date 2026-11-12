@@ -238,7 +238,7 @@ function CreateForm({
 
 /**
  * 월드컵 만들기 패널(Figma 174:4943). 후보를 불러오는 중·불러오지 못함은 폼 대신 보인다(Figma에 없어 공통 Skeleton·LoadErrorNotice로 만들었다).
- * 후보 8개 고정·제목·소개 길이는 공통 ADR-070, 나머지 규칙은 목업 규칙이다(api/companyWorldCups.ts).
+ * 후보 8개 고정·제목·소개 길이는 공통 ADR-070, 나머지 규칙은 서버가 같게 지킨다(api/companyWorldCups.ts).
  */
 export function CompanyWorldCupCreatePanel({
   candidates,

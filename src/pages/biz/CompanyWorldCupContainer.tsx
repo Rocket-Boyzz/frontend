@@ -16,7 +16,7 @@ const NO_CANDIDATES: readonly CompanyWorldCupCandidate[] = [];
 const NO_WORLD_CUPS: readonly CompanyWorldCup[] = [];
 
 /**
- * 기업 상품 월드컵 만들기(FR-044, ROC-285) 연결. 후보·내 월드컵 조회와 등록·내리기는 companyWorldCupApi(지금은 목업)로 한다.
+ * 기업 상품 월드컵 만들기(FR-044, ROC-285) 연결. 후보·내 월드컵 조회와 등록·내리기는 companyWorldCupApi(/api/v1 기업 월드컵 API)로 한다.
  * - 후보와 목록은 따로 받아 한쪽이 실패해도 다른 쪽은 쓸 수 있다.
  * - 등록·내리기에 성공하면 목록을 다시 받는다. 실패는 폼·확인 창 안에 보일 안내로 돌려준다.
  * - 이미 받은 목록이 있으면 다시 받는 데 실패해도 오류 화면으로 바꾸지 않는다.

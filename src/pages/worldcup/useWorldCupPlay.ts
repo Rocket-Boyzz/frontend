@@ -27,7 +27,7 @@ interface WorldCupPlay {
   restart: () => void;
 }
 
-/** 월드컵 한 판의 대진 조회(ROC-271). 데이터는 worldCupApi(지금은 목업)에서 받는다. 결과 제출은 useWorldCupResult가 한다. */
+/** 월드컵 한 판의 대진 조회(ROC-271). 데이터는 worldCupApi(/api/v1)에서 받는다. 결과 제출은 useWorldCupResult가 한다. */
 export function useWorldCupPlay(worldCupId: string): WorldCupPlay {
   const [playId, setPlayId] = useState(0);
   const query = useQuery({
