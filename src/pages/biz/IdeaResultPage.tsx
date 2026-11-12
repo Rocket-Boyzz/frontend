@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Button, Icon, Notice } from '../../components/ui';
+import { useBasisExpansion } from './basisExpansion';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
 import { IdeaMetricsTable } from './IdeaMetricsTable';
@@ -81,6 +82,8 @@ export function IdeaResultPage({
   const titleId = `${baseId}-title`;
   const nextHeadingId = `${baseId}-next`;
   const { trend } = result;
+  // 종합 해석 머리의 일괄 버튼이 종합 해석·강점·약점·해 볼 것의 출처를 함께 펴고 접는다(ROC-320).
+  const basisExpansion = useBasisExpansion(trend);
   const leafName = leafCategoryName(result);
   const price = priceView(result.priceStats, leafName);
   let interpretationNotice: string | undefined;
@@ -121,8 +124,8 @@ export function IdeaResultPage({
 
       {trend ? (
         <>
-          <OverallInterpretation trend={trend} />
-          <StrengthsWeaknessesActions trend={trend} />
+          <OverallInterpretation trend={trend} expansion={basisExpansion} />
+          <StrengthsWeaknessesActions trend={trend} expansion={basisExpansion} />
           <IdeaMetricsTable trend={trend} productName={leafName} />
           <IdeaNaverSection trend={trend} elements={result.elements} />
         </>

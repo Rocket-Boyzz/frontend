@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import {
@@ -26,6 +27,15 @@ function region(name: string | RegExp) {
   return screen.getByRole('region', { name });
 }
 
+/** 출처(근거 칩) 토글 버튼. 근거가 있는 항목마다 하나씩 있다. */
+function basisToggles() {
+  return screen.getAllByRole('button', { name: /^출처 \d+개$/ });
+}
+
+function bulkToggle(name: '출처 모두 펼치기' | '출처 모두 접기') {
+  return screen.getByRole('button', { name });
+}
+
 describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시안)', () => {
   it('1차 경로의 2단계(분석 결과)를 현재로 보이고, 소개·실행 ID·분류·조회 기간을 머리에 보인다', () => {
     const { container } = renderPage();
@@ -45,6 +55,8 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
     const overall = region('종합 해석');
 
     expect(overall).toHaveTextContent('트러플에 대한 관심은 크나');
+    // ROC-320: 출처는 처음에 접혀 있어 눌러서 연다.
+    fireEvent.click(within(overall).getAllByRole('button', { name: '출처 3개' })[0]);
     const first = within(overall).getByRole('list', { name: '재료로서 트러플의 높은 관심 근거' });
     expect(
       within(first)
@@ -260,5 +272,99 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
     expect(onEditInput).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: '이 정보로 상품 페이지 만들기' }));
     expect(onContinue).toHaveBeenCalled();
+  });
+});
+
+describe('ROC-320 SCR-018 해석 영역 출처 접기·펼치기', () => {
+  // TC 시나리오 없음: ROC-320 — 해석 영역의 출처를 항목별·일괄로 접고 펼 수 있다.
+  it('출처는 처음에 접혀 있고, 근거가 있는 항목마다 토글이 하나씩 있다(근거 없는 가설은 없다)', () => {
+    renderPage();
+
+    // 종합 해석 3 + 강점 3 + 약점 2 + 해 볼 것 4개 중 근거 있는 3
+    expect(basisToggles()).toHaveLength(11);
+    for (const toggle of basisToggles()) {
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    }
+    expect(screen.queryAllByRole('list', { name: /근거$/ })).toHaveLength(0);
+    expect(within(region('해 볼 것 4')).getAllByRole('button', { name: /^출처/ })).toHaveLength(3);
+    expect(region('해 볼 것 4')).toHaveTextContent('자료 근거 없이 세운 가설이에요.');
+  });
+
+  it('토글을 누르면 그 항목의 출처만 펴지고 다시 누르면 접힌다(aria-expanded·aria-controls)', () => {
+    renderPage();
+    const strengths = region('강점 3');
+    const [toggle] = within(strengths).getAllByRole('button', { name: /^출처/ });
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(panel).toBeVisible();
+    expect(within(strengths).getAllByRole('list', { name: '근거' })).toHaveLength(1);
+    expect(screen.getAllByRole('list', { name: /근거$/ })).toHaveLength(1);
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryAllByRole('list', { name: /근거$/ })).toHaveLength(0);
+  });
+
+  it('토글은 키보드로 초점을 받고 Enter·Space로 누를 수 있다', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const [toggle] = within(region('강점 3')).getAllByRole('button', { name: /^출처/ });
+
+    toggle.focus();
+    expect(toggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('종합 해석 머리의 일괄 버튼 하나로 모든 출처를 펴고 접는다', () => {
+    renderPage();
+
+    fireEvent.click(bulkToggle('출처 모두 펼치기'));
+
+    for (const toggle of basisToggles()) {
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    }
+    expect(
+      within(region('종합 해석')).getByRole('button', { name: '출처 모두 접기' }),
+    ).toBeVisible();
+    expect(screen.getAllByRole('list', { name: /근거$/ })).toHaveLength(11);
+
+    fireEvent.click(bulkToggle('출처 모두 접기'));
+
+    for (const toggle of basisToggles()) {
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    }
+    expect(bulkToggle('출처 모두 펼치기')).toBeVisible();
+  });
+
+  it('전부 펴져 있을 때만 일괄 버튼이 접기이고, 하나라도 접으면 다시 펼치기가 된다', () => {
+    renderPage();
+    const toggles = basisToggles();
+
+    // 하나만 펴도 전부 펴진 것은 아니므로 펼치기를 유지한다.
+    fireEvent.click(toggles[0]);
+    expect(bulkToggle('출처 모두 펼치기')).toBeVisible();
+
+    // 나머지를 하나씩 펴서 전부 펴지면 접기로 바뀐다.
+    for (const toggle of toggles.slice(1)) fireEvent.click(toggle);
+    expect(bulkToggle('출처 모두 접기')).toBeVisible();
+
+    // 강점·약점·해 볼 것(다른 컴포넌트)의 토글 하나를 접어도 문구가 맞다.
+    fireEvent.click(within(region('해 볼 것 4')).getAllByRole('button', { name: /^출처/ })[0]);
+    expect(bulkToggle('출처 모두 펼치기')).toBeVisible();
+  });
+
+  it('근거 칩이 하나도 없으면 토글도 일괄 버튼도 보이지 않는다', () => {
+    const result = structuredClone(MOCK_IDEA_ANALYSIS_TEMPLATE);
+    for (const insight of result.trend?.interpretation.insights ?? []) insight.basis = [];
+    renderPage(result);
+
+    expect(screen.queryByRole('button', { name: /^출처/ })).not.toBeInTheDocument();
   });
 });

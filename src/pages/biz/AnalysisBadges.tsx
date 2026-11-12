@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { cx } from '../../components/ui/classNames';
+import { type ReactNode, useId } from 'react';
+import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { Icon } from '../../components/ui';
 import type { DirectionBadgeView, SignalTone } from './ideaAnalysisView';
 
 /*
@@ -27,29 +28,61 @@ export function BasisChip({ tone, children }: { tone: SignalTone; children: Reac
   );
 }
 
-/** 칩 목록. 칩마다 한 줄이고, 긴 문구는 칩 안에서 줄바꿈한다(Figma 칩 줄). */
+/**
+ * 출처(근거 칩 목록). 칩마다 한 줄이고, 긴 문구는 칩 안에서 줄바꿈한다(Figma 칩 줄).
+ * Figma에는 접는 동작이 없다(ROC-320). "출처 n개" 토글 버튼과 칩 영역을 이웃한 두 요소로 돌려주므로,
+ * 쓰는 쪽 레이아웃(flex 열 · 카드 간 행을 맞추는 subgrid)에서 둘이 각각 한 칸이 된다.
+ * 접힌 칩은 hidden으로 화면 읽기 프로그램에서도 숨기고, 토글 버튼이 aria-expanded·aria-controls로 알린다.
+ */
 export function BasisChipList({
   chips,
   isInline = false,
+  isOpen,
+  onToggle,
   label,
 }: {
   chips: ReadonlyArray<{ id: string; text: string; tone: SignalTone }>;
   /** 칩을 한 줄에 이어 놓는다(해석 카드가 하나뿐일 때). */
   isInline?: boolean;
+  isOpen: boolean;
+  onToggle: () => void;
   label: string;
 }) {
+  const panelId = useId();
   if (chips.length === 0) return null;
   return (
-    <ul
-      aria-label={label}
-      className={cx('flex gap-1', isInline ? 'flex-row flex-wrap' : 'flex-col items-start')}
-    >
-      {chips.map((chip) => (
-        <li key={chip.id} className="max-w-full">
-          <BasisChip tone={chip.tone}>{chip.text}</BasisChip>
-        </li>
-      ))}
-    </ul>
+    <>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        onClick={onToggle}
+        className={cx(
+          'inline-flex min-h-6 w-fit items-center gap-0.5 rounded-xs text-caption text-sub hover:text-fg',
+          FOCUS_RING,
+        )}
+      >
+        출처 {chips.length}개
+        {/* 펼치면 거꾸로 선다. 동작 줄이기 설정이면 도는 움직임 없이 바로 바뀐다. */}
+        <Icon
+          name="chevDown"
+          size={16}
+          className={cx('motion-safe:transition-transform', isOpen && 'rotate-180')}
+        />
+      </button>
+      <div id={panelId} hidden={!isOpen}>
+        <ul
+          aria-label={label}
+          className={cx('flex gap-1', isInline ? 'flex-row flex-wrap' : 'flex-col items-start')}
+        >
+          {chips.map((chip) => (
+            <li key={chip.id} className="max-w-full">
+              <BasisChip tone={chip.tone}>{chip.text}</BasisChip>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }
 
