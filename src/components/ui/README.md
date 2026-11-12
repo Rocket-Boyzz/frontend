@@ -40,6 +40,8 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ## 누름 효과 (Figma에 없는 시각 변화, ROC-277)
 
+결정 배경: [누름·등장 모션과 상품 이미지 외곽선 ADR](../../../docs/adr/2026-11-12-ui-polish-motion-outline.md). 모션 규칙(누름·등장·퇴장·동작 줄이기)은 아래 "누름 효과"와 "등장·퇴장 애니메이션", 상품 이미지 외곽선(`image-edge` 토큰)과 패널 경계는 "패널 경계와 스크롤 가두기"에 있습니다.
+
 버튼을 누르는 동안 96%로 줄어들고(`scale-[0.96]`) 놓으면 150ms ease-out으로 돌아옵니다. `buttonClassName`(= `Button`, 버튼 모양 링크)에 들어 있고, 직접 만든 `<button>`에는 주요 행동 버튼에만 `classNames.ts`의 `PRESS_CLASS`를 붙입니다(로그인 소셜 버튼, 검색 실행 버튼).
 
 - 비활성(`disabled`, `aria-disabled="true"`)에는 걸리지 않습니다. 링크(`<a>`)에는 `:enabled`가 없으므로 `enabled:` 대신 `not-disabled:not-aria-disabled:`를 씁니다.
