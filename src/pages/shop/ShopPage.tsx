@@ -28,6 +28,7 @@ import { SubcategoryPanel } from '../../components/shop/SubcategoryPanel';
 import {
   Button,
   buttonClassName,
+  ExitPresence,
   Icon,
   SkeletonGroup,
   TabChip,
@@ -369,21 +370,24 @@ function CategoryChips({
           </SkeletonGroup>
         )}
       </div>
-      {isOpen && selectedMiddle && (
-        <SubcategoryPanel
-          ref={panelRef}
-          id={panelId}
-          middle={selectedMiddle}
-          subcategories={subcategories}
-          selectedSubcategoryId={selectedSubcategory?.id ?? null}
-          onSelectSubcategory={handleSelectSubcategory}
-          onSelectMiddle={handleSelectMiddle}
-          onPointerEnter={handlePointerEnter}
-          onPointerLeave={handlePointerLeave}
-          onBlur={handleFocusOut}
-          onKeyDown={handlePanelKeyDown}
-        />
-      )}
+      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 패널을 그대로 그린다(ROC-277). */}
+      <ExitPresence show={isOpen && selectedMiddle !== undefined}>
+        {isOpen && selectedMiddle && (
+          <SubcategoryPanel
+            ref={panelRef}
+            id={panelId}
+            middle={selectedMiddle}
+            subcategories={subcategories}
+            selectedSubcategoryId={selectedSubcategory?.id ?? null}
+            onSelectSubcategory={handleSelectSubcategory}
+            onSelectMiddle={handleSelectMiddle}
+            onPointerEnter={handlePointerEnter}
+            onPointerLeave={handlePointerLeave}
+            onBlur={handleFocusOut}
+            onKeyDown={handlePanelKeyDown}
+          />
+        )}
+      </ExitPresence>
     </div>
   );
 }
@@ -592,13 +596,16 @@ export function ShopPage({
         />
       )}
       {renderList()}
-      {isCategoryMenuOpen && categoryItems && (
-        <CategorySheet
-          categories={categoryItems}
-          loadState={categoryLoad}
-          onClose={() => onCloseCategoryMenu?.()}
-        />
-      )}
+      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 시트를 그대로 그린다(ROC-277). */}
+      <ExitPresence show={isCategoryMenuOpen && Boolean(categoryItems)}>
+        {isCategoryMenuOpen && categoryItems && (
+          <CategorySheet
+            categories={categoryItems}
+            loadState={categoryLoad}
+            onClose={() => onCloseCategoryMenu?.()}
+          />
+        )}
+      </ExitPresence>
     </main>
   );
 }

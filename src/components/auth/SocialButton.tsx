@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, MouseEvent } from 'react';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, FOCUS_RING, PRESS_CLASS } from '../ui/classNames';
 import { SOCIAL_PROVIDER_META, type SocialProvider } from './socialProviders';
 
 interface ProviderStyle {
@@ -101,6 +101,8 @@ export function SocialButton({
         'flex h-13 w-full items-center justify-center gap-2.5 rounded-xl px-5',
         'disabled:cursor-not-allowed disabled:opacity-50',
         'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        // 로그인 주요 행동 버튼이라 공통 Button처럼 누름 효과를 준다(ROC-277).
+        PRESS_CLASS,
         FOCUS_RING,
         style.button,
         className,

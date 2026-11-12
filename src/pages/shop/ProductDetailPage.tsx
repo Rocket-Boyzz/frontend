@@ -16,6 +16,7 @@ import type { ProductDetail, ProductQuantitySelection } from '../../components/s
 import {
   Button,
   buttonClassName,
+  ExitPresence,
   Icon,
   QTY_STEPPER_MIN,
   QtyStepper,
@@ -440,29 +441,34 @@ function ProductBody({
       )}
 
       {/* 주문이 끝나면 결제 모달 대신 완료 모달을 띄운다. */}
-      {canPurchase && buyNowQuantity !== null && !completedOrder && (
-        <CheckoutModal
-          open
-          items={[
-            {
-              productId: product.id,
-              productName: product.name,
-              price: product.price,
-              quantity: buyNowQuantity,
-            },
-          ]}
-          onClose={() => setBuyNowQuantity(null)}
-          onSubmit={(submission) =>
-            onSubmitBuyNow?.({ productId: product.id, quantity: buyNowQuantity }, submission)
-          }
-          isSubmitting={isSubmittingBuyNow}
-          submitError={buyNowError}
-        />
-      )}
+      {/* 두 모달 모두 닫힐 때 퇴장 애니메이션이 끝나기 전까지 마지막 내용을 그대로 그린다(ROC-277). */}
+      <ExitPresence show={canPurchase && buyNowQuantity !== null && !completedOrder}>
+        {canPurchase && buyNowQuantity !== null && !completedOrder && (
+          <CheckoutModal
+            open
+            items={[
+              {
+                productId: product.id,
+                productName: product.name,
+                price: product.price,
+                quantity: buyNowQuantity,
+              },
+            ]}
+            onClose={() => setBuyNowQuantity(null)}
+            onSubmit={(submission) =>
+              onSubmitBuyNow?.({ productId: product.id, quantity: buyNowQuantity }, submission)
+            }
+            isSubmitting={isSubmittingBuyNow}
+            submitError={buyNowError}
+          />
+        )}
+      </ExitPresence>
       {/* 가격 평가(FR-028 Should)는 저장 위치가 정해지지 않아 priceRatingItems를 넘기지 않는다(영역 없음). */}
-      {canPurchase && completedOrder && (
-        <OrderCompleteModal open order={completedOrder} onClose={handleCloseOrderComplete} />
-      )}
+      <ExitPresence show={canPurchase && Boolean(completedOrder)}>
+        {canPurchase && completedOrder && (
+          <OrderCompleteModal open order={completedOrder} onClose={handleCloseOrderComplete} />
+        )}
+      </ExitPresence>
     </>
   );
 }

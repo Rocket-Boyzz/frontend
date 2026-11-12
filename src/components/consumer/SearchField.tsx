@@ -1,7 +1,7 @@
 import { type FormEvent, type Ref } from 'react';
 import { MAX_KEYWORD_LENGTH } from '../shop/productPaths';
 import { Icon } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, FOCUS_RING, PRESS_CLASS } from '../ui/classNames';
 
 /** 검색창 안내 문구(Header/Consumer 93:65). */
 export const CONSUMER_SEARCH_PLACEHOLDER = '어떤 상품을 찾고 계신가요?';
@@ -61,8 +61,10 @@ export function SearchField({ keyword, onSubmit, inputRef, className }: SearchFi
         type="submit"
         aria-label="검색"
         // hover 규칙 1(action/primary-hover).
+        // 검색 실행은 이 화면의 주요 행동이라 누름 효과를 준다(ROC-277).
         className={cx(
           'flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary hover:bg-primary-d',
+          PRESS_CLASS,
           FOCUS_RING,
         )}
       >

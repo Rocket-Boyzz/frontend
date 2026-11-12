@@ -116,8 +116,8 @@ function OperatorQueueMock({ className }: { className: string }) {
  * 예시 카드는 aria-hidden 장식이라 숨겨도 화면 읽기 프로그램이 읽는 내용은 같다.
  */
 const MOCK_HIDDEN_BELOW: Record<ProRole, string> = {
-  company: 'h-below-736:hidden',
-  operator: 'h-below-760:hidden',
+  company: 'ch-below-736:hidden',
+  operator: 'ch-below-760:hidden',
 };
 
 /**
@@ -128,10 +128,10 @@ export function AuthPanelPro({ role, title, sub }: AuthPanelProProps) {
   const content = ROLE_CONTENT[role];
 
   return (
-    <aside className="relative hidden w-155 shrink-0 flex-col overflow-hidden bg-ink lg:flex">
+    <aside className="relative hidden w-155 shrink-0 flex-col overflow-hidden bg-ink @container-size lg:flex">
       <GridLines />
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.75 bg-tint2" />
-      <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-14 pt-12 pb-11 h-below-426:pt-8 h-below-426:pb-8">
+      <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-14 pt-12 pb-11 ch-below-426:pt-8 ch-below-426:pb-8">
         <AuthPanelBrand
           plate={
             <span className="flex size-11 items-center justify-center rounded-xl bg-surface">
@@ -148,7 +148,7 @@ export function AuthPanelPro({ role, title, sub }: AuthPanelProProps) {
           {SERVICE_NAME}
         </AuthPanelBrand>
 
-        <div className="flex flex-col gap-6 h-below-426:gap-4">
+        <div className="flex flex-col gap-6 ch-below-426:gap-4">
           <p className="text-badge tracking-eyebrow whitespace-pre text-tint2">{content.eyebrow}</p>
           <p className="text-display-section whitespace-pre-line text-on-ink">{title}</p>
           <p className="text-body-lg text-on-ink opacity-72">{sub}</p>

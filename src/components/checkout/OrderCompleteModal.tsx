@@ -2,8 +2,8 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { formatPrice } from '../shop/formatPrice';
-import { Button, buttonClassName, Icon, ModalFrame } from '../ui';
-import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
+import { Button, buttonClassName, ExitPresence, Icon, ModalFrame } from '../ui';
+import { cx, ICON_BUTTON_CLASS, PANEL_EDGE_CLASS } from '../ui/classNames';
 import type { CompletedOrder, PriceRating, PriceRatingItem } from './checkoutTypes';
 import { PriceRatingCard } from './PriceRatingCard';
 
@@ -35,8 +35,11 @@ export interface OrderCompleteModalProps {
  * 데스크톱은 닫기 버튼 없이 '쇼핑 계속하기'로 닫고, 모바일 시트는 머리에 닫기 버튼이 있다(Figma 그대로).
  */
 export function OrderCompleteModal(props: OrderCompleteModalProps) {
-  if (!props.open) return null;
-  return <OrderCompleteDialog {...props} />;
+  return (
+    <ExitPresence show={props.open}>
+      {props.open && <OrderCompleteDialog {...props} />}
+    </ExitPresence>
+  );
 }
 
 function OrderCompleteDialog({
@@ -66,7 +69,10 @@ function OrderCompleteDialog({
     >
       <div
         data-screen-id={SCREEN_ID}
-        className="flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-120 xl:overflow-y-auto xl:rounded-md xl:shadow-modal"
+        className={cx(
+          'flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-120 xl:overflow-y-auto xl:overscroll-contain xl:rounded-md xl:shadow-modal',
+          PANEL_EDGE_CLASS,
+        )}
       >
         {/* 모바일 시트 머리(103:1226). 데스크톱(100:1213)에는 없다. */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line3 px-4 pt-4 pb-3 xl:hidden">
@@ -81,7 +87,7 @@ function OrderCompleteDialog({
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 xl:flex-none xl:overflow-visible xl:px-6 xl:pt-6 xl:pb-0">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 xl:flex-none xl:overflow-visible xl:px-6 xl:pt-6 xl:pb-0">
           {/* 완료 안내. 데스크톱(100:1214)은 위 8px·체크 원·간격 6, 모바일(103:1232)은 체크 원 없이 간격 4. */}
           <div className="flex flex-col items-center gap-1 text-center break-keep xl:gap-1.5 xl:pt-2">
             <span

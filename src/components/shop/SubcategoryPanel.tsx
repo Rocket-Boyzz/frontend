@@ -1,5 +1,6 @@
 import type { FocusEventHandler, KeyboardEventHandler, PointerEventHandler, Ref } from 'react';
-import { TabChip } from '../ui';
+import { TabChip, useIsExiting } from '../ui';
+import { cx } from '../ui/classNames';
 import type { ProductCategory } from './productTypes';
 
 export interface SubcategoryPanelProps {
@@ -44,6 +45,7 @@ export function SubcategoryPanel({
   onKeyDown,
   ref,
 }: SubcategoryPanelProps) {
+  const isExiting = useIsExiting();
   const selected = subcategories.find((subcategory) => subcategory.id === selectedSubcategoryId);
   const ordered = selected
     ? [selected, ...subcategories.filter((subcategory) => subcategory !== selected)]
@@ -55,11 +57,17 @@ export function SubcategoryPanel({
       id={id}
       role="group"
       aria-label={`${middle.name} 소분류`}
+      data-closing={isExiting ? '' : undefined}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className="absolute inset-x-0 top-full z-20 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-line3 bg-surface p-4 shadow-modal before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-['']"
+      // 열 때 300ms 등장, 닫을 때 150ms 퇴장(ROC-277). 퇴장 중에는 눌리지 않는다. 동작 줄이기 설정이면 애니메이션이 없다.
+      className={cx(
+        "absolute inset-x-0 top-full z-20 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-line3 bg-surface p-4 shadow-modal before:absolute before:inset-x-0 before:-top-2 before:h-2 before:content-['']",
+        'motion-safe:animate-pop-in motion-safe:data-closing:animate-pop-out',
+        isExiting && 'pointer-events-none',
+      )}
     >
       <TabChip
         tone="tint"

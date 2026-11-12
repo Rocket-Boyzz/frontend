@@ -2,8 +2,8 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import radioCheckedIcon from '../../assets/checkout/radio-checked.svg';
 import radioUncheckedIcon from '../../assets/checkout/radio-unchecked.svg';
 import { formatPrice } from '../shop/formatPrice';
-import { Button, Checkbox, Icon, ModalFrame, Notice, StepList } from '../ui';
-import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
+import { Button, Checkbox, ExitPresence, Icon, ModalFrame, Notice, StepList } from '../ui';
+import { cx, ICON_BUTTON_CLASS, PANEL_EDGE_CLASS } from '../ui/classNames';
 import type {
   CheckoutError,
   CheckoutItem,
@@ -119,8 +119,9 @@ export interface CheckoutModalProps {
  * 데스크톱(1280px 이상)은 가운데 상자, 그보다 좁으면 화면 전체를 덮는 시트이고 동의·결제 버튼이 아래에 고정된다.
  */
 export function CheckoutModal(props: CheckoutModalProps) {
-  if (!props.open) return null;
-  return <CheckoutDialog {...props} />;
+  return (
+    <ExitPresence show={props.open}>{props.open && <CheckoutDialog {...props} />}</ExitPresence>
+  );
 }
 
 function CheckoutDialog({
@@ -176,7 +177,10 @@ function CheckoutDialog({
       ) : (
         <div
           data-screen-id={SCREEN_ID}
-          className="flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-130 xl:overflow-y-auto xl:rounded-md xl:shadow-modal"
+          className={cx(
+            'flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-130 xl:overflow-y-auto xl:overscroll-contain xl:rounded-md xl:shadow-modal',
+            PANEL_EDGE_CLASS,
+          )}
         >
           {/* 머리: 모바일 시트(103:1176)는 아래 테두리·H3, 데스크톱(100:549)은 H2. */}
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line3 px-4 pt-4 pb-3 xl:border-b-0 xl:px-6 xl:pt-6 xl:pb-0">
@@ -195,7 +199,7 @@ function CheckoutDialog({
           </div>
 
           {/* 본문: 모바일은 머리·아래 고정 영역 사이에서 스크롤한다. 데스크톱은 상자 전체가 스크롤한다. */}
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 xl:flex-none xl:overflow-visible xl:px-6 xl:pt-4 xl:pb-0">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 xl:flex-none xl:overflow-visible xl:px-6 xl:pt-4 xl:pb-0">
             <OrderItems items={items} totalQuantity={totalQuantity} />
             <PaymentMethods
               paymentMethod={paymentMethod}
@@ -414,7 +418,11 @@ function ProcessingPanel({
       ref={panelRef}
       tabIndex={-1}
       data-screen-id={SCREEN_ID}
-      className="flex w-full max-w-120 flex-col gap-4 rounded-md bg-surface p-6 shadow-modal outline-none"
+      // 프로그램으로 포커스를 받는 상자라 평소에는 포커스 외곽선이 없고, 고대비 모드에서만 투명 외곽선이 경계로 남는다(PANEL_EDGE_CLASS).
+      className={cx(
+        'flex w-full max-w-120 flex-col gap-4 rounded-md bg-surface p-6 shadow-modal',
+        PANEL_EDGE_CLASS,
+      )}
     >
       <h2 id={titleId} className="text-h2 text-fg">
         가상 결제 진행 중

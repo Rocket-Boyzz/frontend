@@ -96,6 +96,13 @@
   --color-map-park: #d3ecd9;
   --color-map-water: #cfe0fb;
 
+  /*
+   * 상품 사진의 1px 안쪽 외곽선 색(ROC-277, Figma에 없는 시각 변화). 흰 바탕에 놓인 밝은 사진의 가장자리가 번지지 않게 검정 10%를 쓴다.
+   * 외곽선은 사진 안쪽에 그려져(-outline-offset-1) 사진 크기·배치를 바꾸지 않는다. 로고·일러스트·배너 같은 상품 사진이 아닌 이미지에는 쓰지 않는다.
+   * 예: outline outline-1 -outline-offset-1 outline-image-edge
+   */
+  --color-image-edge: rgb(0 0 0 / 0.1);
+
   /* 모달 딤. Foundations 변수가 없어 SCR-008 장바구니 모달 프레임의 scrim(100:367) 값을 옮겼다. */
   --color-scrim: rgb(18 23 38 / 0.45);
 
@@ -333,6 +340,43 @@
   }
 
   /*
+   * 모달·시트·토스트·카테고리 메뉴의 등장·퇴장 애니메이션(ROC-277, Figma에 없는 시각 변화. 규칙은 Figma Foundations 모션 메모).
+   * 등장은 300ms ease-out으로 아래에서 12px 올라오며 흐림 4px이 걷히고 나타난다(pop-in). 퇴장은 150ms로 같은 모습으로 돌아간다(pop-out).
+   * 뒤 딤(::backdrop·카테고리 메뉴 딤)은 불투명도만 바뀐다(dim-in·dim-out).
+   * 퇴장은 forwards로 끝 모습에 머문다. 요소는 EXIT_DURATION_MS(src/components/ui/exitPresenceContext.ts, 150)만큼 뒤에 빠진다. 시간을 바꾸면 둘을 같이 바꾼다.
+   * 등장은 fill-mode를 두지 않는다. 끝난 뒤에도 filter·transform이 남으면 안쪽 fixed 요소의 기준이 바뀌고 글자가 흐려질 수 있다.
+   * 동작 줄이기 설정이면 쓰는 곳에서 motion-safe:로 꺼서 애니메이션이 없다.
+   */
+  --animate-pop-in: pop-in 300ms ease-out;
+  --animate-pop-out: pop-out 150ms ease-out forwards;
+  --animate-dim-in: dim-in 300ms ease-out;
+  --animate-dim-out: dim-out 150ms ease-out forwards;
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(4px);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(4px);
+    }
+  }
+  @keyframes dim-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes dim-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  /*
    * 주문 카드 가상 배송 장면(ROC-293, Figma 조합안 681:427·모션 메모 681:428). 길이·지연·곡선·위치는 확정 프로토타입(조합안) 값이다.
    * 그림은 viewBox 360×200 SVG라 SVG 요소의 transform px는 시안 좌표로 읽혀 장면과 함께 커진다.
    * 요소의 기본 모습(애니메이션이 없을 때)은 Figma 정지 화면이고, 동작 줄이기 설정이면 장면 전체의 애니메이션을 끈다(DeliveryScene).
@@ -486,15 +530,16 @@
 }
 
 /*
- * 화면 높이(뷰포트 높이) 구간 variant. 인증 화면 왼쪽 패널(높이 = 화면 높이)이 낮은 화면에서 글이 잘리지 않게
+ * 높이 구간 variant(컨테이너 쿼리). 인증 화면 왼쪽 패널(aside, container-type: size)의 높이를 읽는다. 패널이 낮을 때 글이 잘리지 않게
  * 장식부터 숨기고, 그다음 간격을 줄이는 데 쓴다. 기준 높이는 각 패널 내용 높이를 계산한 값이다(AuthPanelPro·AuthPanelConsumer 주석).
- * 예: h-below-736:hidden → 화면 높이 736px 미만에서 숨김.
+ * 예: ch-below-736:hidden → 패널 높이 736px 미만에서 숨김. 소비자 패널은 그림을 숨기지 않고 축소하므로(ROC-277) 간격 줄이기 구간(352)만 쓴다.
+ * 화면 높이를 읽는 미디어 쿼리(max-height)가 아니라 컨테이너 쿼리인 이유: 낮은 데스크톱 화면에서 AuthShell이 CSS zoom으로 화면을 줄이면(ROC-277)
+ * 미디어 쿼리는 zoom을 반영하지 않아 실제 창 높이(예: 730)를 읽지만, 컨테이너 쿼리는 줄이기 전 안쪽 높이(811)를 읽어 패널이 보는 높이와 맞는다.
  */
-@custom-variant h-below-760 (@media (max-height: 759.98px));
-@custom-variant h-below-736 (@media (max-height: 735.98px));
-@custom-variant h-below-704 (@media (max-height: 703.98px));
-@custom-variant h-below-426 (@media (max-height: 425.98px));
-@custom-variant h-below-304 (@media (max-height: 303.98px));
+@custom-variant ch-below-760 (@container (max-height: 759.98px));
+@custom-variant ch-below-736 (@container (max-height: 735.98px));
+@custom-variant ch-below-426 (@container (max-height: 425.98px));
+@custom-variant ch-below-352 (@container (max-height: 351.98px));
 
 /*
  * hover 상태 레이어(공통 hover 규칙 3번). Figma에 hover 색이 없는, 색이 채워진 조작 요소(Point 버튼)에 쓴다.

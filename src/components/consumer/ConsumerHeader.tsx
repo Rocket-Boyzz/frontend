@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { CategoryItem } from '../../pages/biz/productCreateTypes';
 import type { CategoryLoadState } from '../shop/categoryLoadState';
 import { ROUTES } from '../../routes/paths';
-import { Icon, Logo } from '../ui';
+import { ExitPresence, Icon, Logo } from '../ui';
 import {
   cx,
   FOCUS_RING,
@@ -262,16 +262,19 @@ export function ConsumerMobileHeader({
         </button>
         <CartButton cartCount={cartCount} onOpenCart={onOpenCart} size="mobile" />
       </div>
-      {isSearchOpen && (
-        <MobileSearchSheet
-          keyword={searchKeyword}
-          onSubmit={(keyword) => {
-            setIsSearchOpen(false);
-            onSearchSubmit?.(keyword);
-          }}
-          onClose={() => setIsSearchOpen(false)}
-        />
-      )}
+      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 시트를 그대로 그린다(ROC-277). */}
+      <ExitPresence show={isSearchOpen}>
+        {isSearchOpen && (
+          <MobileSearchSheet
+            keyword={searchKeyword}
+            onSubmit={(keyword) => {
+              setIsSearchOpen(false);
+              onSearchSubmit?.(keyword);
+            }}
+            onClose={() => setIsSearchOpen(false)}
+          />
+        )}
+      </ExitPresence>
     </header>
   );
 }

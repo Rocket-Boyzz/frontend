@@ -2,7 +2,7 @@ import { type ChangeEvent, type DragEvent, useRef } from 'react';
 import iconImage from '../../assets/biz/icon-image-28.svg';
 import iconImageError from '../../assets/biz/icon-image-error-28.svg';
 import { Button } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { cx, FOCUS_RING, PRODUCT_PHOTO_EDGE_CLASS } from '../../components/ui/classNames';
 import { formatByteSize } from '../../utils/formatByteSize';
 import type { ProductImageState } from './productCreateTypes';
 import {
@@ -116,7 +116,14 @@ export function ProductImageField({
           className="flex items-center gap-1.5 rounded-md border border-line-control bg-surface p-4"
         >
           <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-sunk">
-            {previewUrl ? <img src={previewUrl} alt="" className="size-full object-cover" /> : null}
+            {previewUrl ? (
+              // 상품 사진 외곽선(ROC-277). 틀(rounded-sm)의 모서리를 따라가게 rounded-[inherit].
+              <img
+                src={previewUrl}
+                alt=""
+                className={cx('size-full rounded-[inherit] object-cover', PRODUCT_PHOTO_EDGE_CLASS)}
+              />
+            ) : null}
           </div>
           <div
             className="flex min-w-0 flex-1 flex-col gap-0.5"

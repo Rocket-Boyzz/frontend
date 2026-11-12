@@ -66,7 +66,7 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
           )}
         </div>
         <div className="flex min-h-0 flex-1">
-          <div className="w-33 shrink-0 overflow-y-auto bg-sunk">
+          <div className="w-33 shrink-0 overflow-y-auto overscroll-contain bg-sunk">
             {middles.length > 0 && (
               <ul aria-label="중분류">
                 {middles.map(({ category }) => {
@@ -93,7 +93,7 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
               </ul>
             )}
           </div>
-          <div className="min-w-0 flex-1 overflow-y-auto p-4">
+          <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-4">
             {activeMiddle ? (
               <>
                 <div className="flex items-center justify-between pb-2">

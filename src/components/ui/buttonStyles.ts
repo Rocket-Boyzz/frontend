@@ -1,4 +1,4 @@
-import { cx, FOCUS_RING } from './classNames';
+import { cx, FOCUS_RING, PRESS_CLASS } from './classNames';
 
 /** Figma Button(29:26) Style. point=주요 행동, primary=로그인·확정, default=보조. */
 export type ButtonVariant = 'point' | 'primary' | 'default';
@@ -47,6 +47,7 @@ export function buttonClassName({
 }: ButtonClassNameOptions = {}): string {
   return cx(
     'inline-flex items-center justify-center gap-1.5 rounded-sm whitespace-nowrap',
+    PRESS_CLASS,
     // Figma Disabled: 50% 투명. aria-disabled도 같은 모양이다.
     'disabled:cursor-not-allowed disabled:opacity-50',
     'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
