@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import {
   MOCK_IDEA_ANALYSIS_ALL_FAILED,
@@ -27,13 +27,16 @@ function region(name: string | RegExp) {
   return screen.getByRole('region', { name });
 }
 
-/** 출처(근거 칩) 토글 버튼. 근거가 있는 항목마다 하나씩 있다. */
-function basisToggles() {
-  return screen.getAllByRole('button', { name: /^출처 \d+개$/ });
+/** 섹션 머리의 근거 버튼. 열려 있으면 "근거 접기", 닫혀 있으면 "근거 모두 보기"다. */
+function basisButton(section: HTMLElement) {
+  return within(section).getByRole('button', { name: /^근거 (모두 보기|접기)$/ });
 }
 
-function bulkToggle(name: '출처 모두 펼치기' | '출처 모두 접기') {
-  return screen.getByRole('button', { name });
+/** 슬라이드(접힌 근거)의 id 목록. 근거 버튼의 aria-controls가 가리킨다. */
+function controlledSlides(button: HTMLElement) {
+  return (button.getAttribute('aria-controls') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id));
 }
 
 describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시안)', () => {
@@ -55,8 +58,8 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
     const overall = region('종합 해석');
 
     expect(overall).toHaveTextContent('트러플에 대한 관심은 크나');
-    // ROC-320: 출처는 처음에 접혀 있어 눌러서 연다.
-    fireEvent.click(within(overall).getAllByRole('button', { name: '출처 3개' })[0]);
+    // ROC-320: 근거는 처음에 접혀 있어 섹션의 근거 버튼으로 연다.
+    fireEvent.click(basisButton(overall));
     const first = within(overall).getByRole('list', { name: '재료로서 트러플의 높은 관심 근거' });
     expect(
       within(first)
@@ -275,96 +278,174 @@ describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시�
   });
 });
 
-describe('ROC-320 SCR-018 해석 영역 출처 접기·펼치기', () => {
-  // TC 시나리오 없음: ROC-320 — 해석 영역의 출처를 항목별·일괄로 접고 펼 수 있다.
-  it('출처는 처음에 접혀 있고, 근거가 있는 항목마다 토글이 하나씩 있다(근거 없는 가설은 없다)', () => {
+describe('ROC-320 SCR-018 해석 영역 근거 접기·펼치기', () => {
+  // TC 시나리오 없음: ROC-320 — 종합 해석과 강점·약점·해 볼 것의 근거를 섹션마다 버튼 하나로 접고 펼 수 있다.
+  it('근거는 처음에 접혀 있고, 종합 해석과 강점·약점·해 볼 것에 근거 버튼이 하나씩 있다', () => {
     renderPage();
 
-    // 종합 해석 3 + 강점 3 + 약점 2 + 해 볼 것 4개 중 근거 있는 3
-    expect(basisToggles()).toHaveLength(11);
-    for (const toggle of basisToggles()) {
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const overall = region('종합 해석');
+    const group = region('강점 · 약점 · 해 볼 것');
+    for (const section of [overall, group]) {
+      expect(basisButton(section)).toHaveTextContent('근거 모두 보기');
+      expect(basisButton(section)).toHaveAttribute('aria-expanded', 'false');
     }
+    // 항목마다 따로 있던 토글과 일괄 버튼은 없다.
+    expect(screen.queryByRole('button', { name: /출처/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^근거/ })).toHaveLength(2);
+    // 접힌 근거 칩 목록은 화면 읽기 프로그램에서 숨겨진다.
     expect(screen.queryAllByRole('list', { name: /근거$/ })).toHaveLength(0);
-    expect(within(region('해 볼 것 4')).getAllByRole('button', { name: /^출처/ })).toHaveLength(3);
-    expect(region('해 볼 것 4')).toHaveTextContent('자료 근거 없이 세운 가설이에요.');
+    // 근거 없는 가설 안내도 접힌 칸 안에 있다.
+    expect(
+      screen.getByText('자료 근거 없이 세운 가설이에요.').closest('[aria-hidden]'),
+    ).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('토글을 누르면 그 항목의 출처만 펴지고 다시 누르면 접힌다(aria-expanded·aria-controls)', () => {
+  it('종합 해석의 근거 버튼은 그 섹션의 근거와 범례만 펴고 다시 누르면 접는다', () => {
     renderPage();
-    const strengths = region('강점 3');
-    const [toggle] = within(strengths).getAllByRole('button', { name: /^출처/ });
+    const overall = region('종합 해석');
+    const button = basisButton(overall);
 
-    fireEvent.click(toggle);
+    fireEvent.click(button);
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
-    expect(panel).toBeVisible();
-    expect(within(strengths).getAllByRole('list', { name: '근거' })).toHaveLength(1);
-    expect(screen.getAllByRole('list', { name: /근거$/ })).toHaveLength(1);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveTextContent('근거 접기');
+    expect(within(overall).getAllByRole('list', { name: /근거$/ })).toHaveLength(3);
+    // 강점·약점·해 볼 것의 근거는 그대로 접혀 있다.
+    expect(basisButton(region('강점 · 약점 · 해 볼 것'))).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByRole('list', { name: /근거$/ })).toHaveLength(3);
 
-    fireEvent.click(toggle);
+    fireEvent.click(button);
 
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveTextContent('근거 모두 보기');
     expect(screen.queryAllByRole('list', { name: /근거$/ })).toHaveLength(0);
   });
 
-  it('토글은 키보드로 초점을 받고 Enter·Space로 누를 수 있다', async () => {
+  it('강점·약점·해 볼 것의 근거 버튼은 세 칸의 근거와 가설 안내를 함께 편다', () => {
+    renderPage();
+    const group = region('강점 · 약점 · 해 볼 것');
+
+    fireEvent.click(basisButton(group));
+
+    // 강점 3 + 약점 2 + 해 볼 것 중 근거 있는 3
+    expect(within(group).getAllByRole('list', { name: '근거' })).toHaveLength(8);
+    expect(
+      screen.getByText('자료 근거 없이 세운 가설이에요.').closest('[aria-hidden]'),
+    ).toHaveAttribute('aria-hidden', 'false');
+    // 범례는 종합 해석에만 있어 이 섹션을 펴도 나오지 않는다.
+    expect(group).not.toHaveTextContent('근거 표시');
+    // 종합 해석은 접힌 채다.
+    expect(basisButton(region('종합 해석'))).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('근거 버튼은 aria-controls로 펴고 접는 칸을 가리키고, 키보드(Enter·Space)로 누를 수 있다', async () => {
     const user = userEvent.setup();
     renderPage();
-    const [toggle] = within(region('강점 3')).getAllByRole('button', { name: /^출처/ });
+    const button = basisButton(region('강점 · 약점 · 해 볼 것'));
 
-    toggle.focus();
-    expect(toggle).toHaveFocus();
+    // 근거가 있는 항목 8 + 가설 안내 1(범례는 종합 해석에만 있다)
+    const slides = controlledSlides(button);
+    expect(slides).toHaveLength(9);
+    for (const slide of slides) expect(slide).toBeInTheDocument();
+
+    button.focus();
+    expect(button).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    for (const slide of controlledSlides(button))
+      expect(slide).toHaveAttribute('aria-hidden', 'false');
     await user.keyboard(' ');
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    for (const slide of controlledSlides(button))
+      expect(slide).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('종합 해석 머리의 일괄 버튼 하나로 모든 출처를 펴고 접는다', () => {
+  it('범례(근거 표시 · 좋은 신호 · 유의할 신호 · 참고)는 종합 해석에만 한 번 있고 근거를 펴면 보인다', () => {
+    renderPage();
+    const overall = region('종합 해석');
+
+    expect(screen.getAllByText('근거 표시')).toHaveLength(1);
+    expect(overall).toHaveTextContent('근거 표시좋은 신호유의할 신호참고');
+    expect(screen.getByText('근거 표시').closest('[aria-hidden]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+
+    fireEvent.click(basisButton(overall));
+
+    expect(screen.getByText('근거 표시').closest('[aria-hidden]')).toHaveAttribute(
+      'aria-hidden',
+      'false',
+    );
+    expect(region('강점 · 약점 · 해 볼 것')).not.toHaveTextContent('근거 표시');
+  });
+
+  it('섹션 머리에 번호가 있다(종합 해석 1 · 강점·약점·해 볼 것 2 · 요소별 지표 3 · 네이버 4 · 가격 5)', () => {
     renderPage();
 
-    fireEvent.click(bulkToggle('출처 모두 펼치기'));
-
-    for (const toggle of basisToggles()) {
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const numbers = [
+      ['종합 해석', '1'],
+      ['강점 · 약점 · 해 볼 것', '2'],
+      ['요소별 지표', '3'],
+      ['네이버 쇼핑인사이트 조회 결과', '4'],
+      ['카테고리 가격 참고', '5'],
+    ] as const;
+    for (const [name, number] of numbers) {
+      const heading = within(region(name)).getByRole('heading', { level: 2, name });
+      expect(heading.parentElement?.parentElement?.previousElementSibling).toHaveTextContent(
+        number,
+      );
     }
-    expect(
-      within(region('종합 해석')).getByRole('button', { name: '출처 모두 접기' }),
-    ).toBeVisible();
-    expect(screen.getAllByRole('list', { name: /근거$/ })).toHaveLength(11);
-
-    fireEvent.click(bulkToggle('출처 모두 접기'));
-
-    for (const toggle of basisToggles()) {
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    }
-    expect(bulkToggle('출처 모두 펼치기')).toBeVisible();
   });
 
-  it('전부 펴져 있을 때만 일괄 버튼이 접기이고, 하나라도 접으면 다시 펼치기가 된다', () => {
-    renderPage();
-    const toggles = basisToggles();
+  it('조회할 요소가 없어 해석·지표·네이버가 없으면 가격 섹션에도 번호를 붙이지 않는다', () => {
+    renderPage(MOCK_IDEA_ANALYSIS_NO_TREND);
 
-    // 하나만 펴도 전부 펴진 것은 아니므로 펼치기를 유지한다.
-    fireEvent.click(toggles[0]);
-    expect(bulkToggle('출처 모두 펼치기')).toBeVisible();
-
-    // 나머지를 하나씩 펴서 전부 펴지면 접기로 바뀐다.
-    for (const toggle of toggles.slice(1)) fireEvent.click(toggle);
-    expect(bulkToggle('출처 모두 접기')).toBeVisible();
-
-    // 강점·약점·해 볼 것(다른 컴포넌트)의 토글 하나를 접어도 문구가 맞다.
-    fireEvent.click(within(region('해 볼 것 4')).getAllByRole('button', { name: /^출처/ })[0]);
-    expect(bulkToggle('출처 모두 펼치기')).toBeVisible();
+    const heading = within(region('카테고리 가격 참고')).getByRole('heading', { level: 2 });
+    expect(heading.parentElement?.parentElement?.previousElementSibling).toBeNull();
   });
 
-  it('근거 칩이 하나도 없으면 토글도 일괄 버튼도 보이지 않는다', () => {
+  it('근거 칩도 가설 안내도 없으면 근거 버튼과 범례를 보이지 않는다', () => {
     const result = structuredClone(MOCK_IDEA_ANALYSIS_TEMPLATE);
     for (const insight of result.trend?.interpretation.insights ?? []) insight.basis = [];
     renderPage(result);
 
-    expect(screen.queryByRole('button', { name: /^출처/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^근거/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('근거 표시')).not.toBeInTheDocument();
+  });
+
+  describe('해 볼 것 칸 스크롤', () => {
+    function mockScrollSize(scrollHeight: number, clientHeight: number) {
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(scrollHeight);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(clientHeight);
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('칸 높이를 넘으면 제목 옆에 "스크롤해서 더 보기 ↓"를 보이고 스크롤 영역에 키보드로 닿을 수 있다', () => {
+      mockScrollSize(600, 300);
+      renderPage();
+
+      const actions = region('해 볼 것 4');
+      expect(actions).toHaveTextContent('스크롤해서 더 보기 ↓');
+      const scrollArea = within(actions).getByRole('group', { name: '해 볼 것 목록' });
+      expect(scrollArea).toHaveAttribute('tabindex', '0');
+      // 강점·약점 칸은 스크롤 영역이 아니다.
+      expect(region('강점 3')).not.toHaveTextContent('스크롤해서 더 보기');
+      expect(within(region('강점 3')).queryByRole('group')).not.toBeInTheDocument();
+    });
+
+    it('넘치지 않으면 안내를 보이지 않고 스크롤 영역을 탭 순서에 넣지 않는다', () => {
+      mockScrollSize(300, 300);
+      renderPage();
+
+      const actions = region('해 볼 것 4');
+      expect(actions).not.toHaveTextContent('스크롤해서 더 보기');
+      expect(within(actions).getByRole('group', { name: '해 볼 것 목록' })).not.toHaveAttribute(
+        'tabindex',
+      );
+    });
   });
 });

@@ -573,6 +573,30 @@
 }
 
 /*
+ * 안쪽 스크롤 영역의 위·아래 가장자리 그림자와 얇은 스크롤바(SCR-018 해 볼 것 칸, ROC-320). 스크롤할 내용이 더 있는 쪽에만 보인다.
+ * 흰 덮개(local, 내용과 함께 움직임)가 맨 위·맨 아래에서 그림자(scroll, 고정)를 가린다. 색은 surface·fg 토큰으로만 만든다.
+ */
+@utility scroll-edge-shadow {
+  background:
+    linear-gradient(var(--color-surface) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--color-surface) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(
+        farthest-side at 50% 0,
+        color-mix(in srgb, var(--color-fg) 14%, transparent),
+        transparent
+      )
+      top / 100% 10px no-repeat scroll,
+    radial-gradient(
+        farthest-side at 50% 100%,
+        color-mix(in srgb, var(--color-fg) 14%, transparent),
+        transparent
+      )
+      bottom / 100% 10px no-repeat scroll;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line2) transparent;
+}
+
+/*
  * 남색 바탕의 48px 격자(Auth Panel/Pro grid 204:108, 랜딩 기업 소개 띠 grid 208:3029).
  * Figma는 1px 흰 선(불투명도 5%)으로 세로선을 x=48부터 높이 전체에, 가로선을 y=48부터 너비 전체에 그린다.
  * 반복 배경은 0 위치에도 선을 만들기 때문에 세로선·가로선을 나눠, 각각 왼쪽·위에서 48px 띄운 층에 그린다.

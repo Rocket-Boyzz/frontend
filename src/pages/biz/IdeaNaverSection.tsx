@@ -2,6 +2,7 @@ import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { Notice, TabChip } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { DirectionBadge, StatTile } from './AnalysisBadges';
+import { SectionHead } from './SectionHead';
 import type {
   CompoundTrendCard,
   ElementTrendCard,
@@ -414,9 +415,12 @@ function CompoundCardView({
 export function IdeaNaverSection({
   trend,
   elements,
+  sectionNumber,
 }: {
   trend: IdeaTrend;
   elements: readonly IdeaElement[];
+  /** 섹션 머리의 동그라미 번호(ROC-320). 없으면 번호를 그리지 않는다. */
+  sectionNumber?: number;
 }) {
   const headingId = useId();
   const groups = trendGroups(trend);
@@ -427,12 +431,9 @@ export function IdeaNaverSection({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-panel text-fg">
-          네이버 쇼핑인사이트 조회 결과
-        </h2>
+      <SectionHead number={sectionNumber} titleId={headingId} title="네이버 쇼핑인사이트 조회 결과">
         <p className="text-body-sm text-sub">{DESCRIPTION}</p>
-      </div>
+      </SectionHead>
       <div className="flex flex-wrap gap-2">
         {groups.map((item) => (
           <TabChip

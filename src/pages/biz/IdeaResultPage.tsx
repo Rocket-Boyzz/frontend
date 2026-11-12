@@ -1,6 +1,5 @@
 import { useId } from 'react';
 import { Button, Icon, Notice } from '../../components/ui';
-import { useBasisExpansion } from './basisExpansion';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
 import { IdeaMetricsTable } from './IdeaMetricsTable';
@@ -82,8 +81,6 @@ export function IdeaResultPage({
   const titleId = `${baseId}-title`;
   const nextHeadingId = `${baseId}-next`;
   const { trend } = result;
-  // 종합 해석 머리의 일괄 버튼이 종합 해석·강점·약점·해 볼 것의 출처를 함께 펴고 접는다(ROC-320).
-  const basisExpansion = useBasisExpansion(trend);
   const leafName = leafCategoryName(result);
   const price = priceView(result.priceStats, leafName);
   let interpretationNotice: string | undefined;
@@ -124,16 +121,17 @@ export function IdeaResultPage({
 
       {trend ? (
         <>
-          <OverallInterpretation trend={trend} expansion={basisExpansion} />
-          <StrengthsWeaknessesActions trend={trend} expansion={basisExpansion} />
-          <IdeaMetricsTable trend={trend} productName={leafName} />
-          <IdeaNaverSection trend={trend} elements={result.elements} />
+          <OverallInterpretation trend={trend} />
+          <StrengthsWeaknessesActions trend={trend} />
+          <IdeaMetricsTable trend={trend} productName={leafName} sectionNumber={3} />
+          <IdeaNaverSection trend={trend} elements={result.elements} sectionNumber={4} />
         </>
       ) : (
         <Notice>{NO_TREND_NOTICE}</Notice>
       )}
 
-      <IdeaPriceSection view={price} />
+      {/* 섹션 번호는 1~5가 이어질 때만 붙인다(조회할 요소가 없어 해석·지표·네이버 섹션이 없으면 5만 남지 않게 뺀다). */}
+      <IdeaPriceSection view={price} sectionNumber={trend ? 5 : undefined} />
       <ReadingNote trend={trend} />
 
       <section
