@@ -178,22 +178,80 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     expect(within(createPanel()).getByRole('status')).toHaveTextContent('후보를 8개 선택하세요.');
   });
 
-  it('ROC-297: 제목은 30자, 소개는 40자까지만 쓸 수 있다(앞뒤 공백 제외, 공백 포함, 코드 포인트 단위)', async () => {
+  it('ROC-297: 제목·소개 입력칸 아래에 글자 수를 "n / 30자"·"n / 40자"로 보인다(앞뒤 공백 제외, 이모지는 한 글자)', async () => {
     stubCompanyWorldCupApi();
     await renderLoaded();
+    const panel = within(createPanel());
+    expect(panel.getByText('0 / 30자')).toBeInTheDocument();
+    expect(panel.getByText('0 / 40자')).toBeInTheDocument();
+
+    typeTitle('  가온식품 면 요리 8강  ');
+    fireEvent.change(panel.getByRole('textbox', { name: '소개 (선택)' }), {
+      target: { value: '🍜🍜라면' },
+    });
+
+    expect(panel.getByText('12 / 30자')).toBeInTheDocument();
+    expect(panel.getByText('4 / 40자')).toBeInTheDocument();
+  });
+
+  it('ROC-297: 제목이 30자를 넘으면 입력은 자르지 않고 오류 상태와 "카드에 2줄까지 보여요. n자를 줄여 주세요."를 보이며 등록을 막는다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+    pick(...FIGMA_PICKS);
     const title = within(createPanel()).getByRole('textbox', { name: /^제목/ });
+
+    typeTitle('가'.repeat(35));
+
+    // 한글 조합 중에도 입력이 끊기지 않도록 값을 그대로 둔다.
+    expect(title).toHaveValue('가'.repeat(35));
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    const message = within(createPanel()).getByText(
+      '카드에 2줄까지 보여요. 5자를 줄여 주세요. (35 / 30자)',
+    );
+    expect(message).toBeInTheDocument();
+    expect(title.getAttribute('aria-describedby')).toContain(message.id);
+    expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
+    // 막은 이유는 요약 줄에 보이고 등록하기 버튼이 그 요약을 설명으로 연결한다.
+    const summary = within(createPanel()).getByRole('status');
+    expect(summary).toHaveTextContent('제목·소개가 카드에 2줄을 넘어요.');
+    expect(submitButton().getAttribute('aria-describedby')).toBe(summary.id);
+
+    typeTitle('가'.repeat(30));
+
+    expect(title).not.toHaveAttribute('aria-invalid');
+    expect(within(createPanel()).getByText('30 / 30자')).toBeInTheDocument();
+    expect(submitButton()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('ROC-297: 소개가 40자를 넘어도 같다. 40자까지는 등록할 수 있고 41자부터 막는다', async () => {
+    const api = stubCompanyWorldCupApi();
+    await renderLoaded();
+    pick(...FIGMA_PICKS);
+    typeTitle('제목');
     const description = within(createPanel()).getByRole('textbox', { name: '소개 (선택)' });
 
-    fireEvent.change(title, { target: { value: '가'.repeat(35) } });
-    fireEvent.change(description, { target: { value: '나'.repeat(45) } });
+    fireEvent.change(description, { target: { value: '나'.repeat(41) } });
 
-    expect(title).toHaveValue('가'.repeat(30));
-    expect(description).toHaveValue('나'.repeat(40));
-    expect(within(createPanel()).getByText('30 / 30자')).toBeInTheDocument();
-    expect(within(createPanel()).getByText('40 / 40자')).toBeInTheDocument();
-    // 이모지는 한 글자로 센다.
-    fireEvent.change(title, { target: { value: '🍜'.repeat(30) } });
-    expect(title).toHaveValue('🍜'.repeat(30));
+    expect(description).toHaveValue('나'.repeat(41));
+    expect(description).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      within(createPanel()).getByText('카드에 2줄까지 보여요. 1자를 줄여 주세요. (41 / 40자)'),
+    ).toBeInTheDocument();
+    fireEvent.click(submitButton());
+    expect(api.createWorldCup).not.toHaveBeenCalled();
+
+    fireEvent.change(description, { target: { value: '나'.repeat(40) } });
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(api.createWorldCup).toHaveBeenCalledTimes(1));
+  });
+
+  it('ROC-297: 상단 설명은 "등록하면 소비자 ‘상품 월드컵’ 목록에 보여요."이고 없어진 기업 등록 탭을 말하지 않는다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+
+    expect(screen.getByText(/등록하면 소비자 ‘상품 월드컵’ 목록에 보여요\./)).toBeInTheDocument();
+    expect(screen.queryByText(/기업 등록 탭/)).not.toBeInTheDocument();
   });
 
   it('등록하면 진행 중으로 목록 맨 위에 추가되고 폼은 비워지며 등록했다고 알린다', async () => {

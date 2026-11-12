@@ -1,7 +1,5 @@
 import { type FormEvent, useId, useState } from 'react';
 import {
-  countCodePoints,
-  limitCodePoints,
   WORLD_CUP_CANDIDATE_COUNT,
   WORLD_CUP_DESCRIPTION_MAX_LENGTH,
   WORLD_CUP_TITLE_MAX_LENGTH,
@@ -22,6 +20,7 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import {
+  describeLength,
   findWorldCupFormIssue,
   formatSelectionLabel,
   summarizeSelection,
@@ -105,8 +104,9 @@ function CandidateChip({
 
 /**
  * 월드컵 만들기 폼(Figma panel · 월드컵 만들기 174:4943). 후보를 다 골랐는지는 고른 id에서 구하고, 등록하면 폼을 비운다.
- * 후보는 정확히 8개이고(8개를 고르면 나머지는 눌러도 고를 수 없다), 제목 30자·소개 40자는 넘게 쓸 수 없다(공백 제외 앞뒤, 코드 포인트 단위).
- * 글자 수 표시는 Figma 프레임에 없어 공통 Field의 helperText 자리에 두었다.
+ * 후보는 정확히 8개이다(8개를 고르면 나머지는 눌러도 고를 수 없다). 제목 30자·소개 40자는 카드에 2줄까지 보이는 길이로, 입력은 자르지 않고
+ * (한글 조합이 끊기지 않게) 넘으면 입력칸을 오류 상태로 바꾸고 "카드에 2줄까지 보여요. n자를 줄여 주세요."를 보인 채 등록을 막는다.
+ * 글자 수 표시와 오류 상태는 Figma 174:4933·731:6376이다(공통 Field의 helperText·Error 변형).
  * 등록을 막는 이유(후보 8개 아님·우리 회사 상품 없음·제목 없음)는 요약 줄에 하나만 보이고, 등록 버튼은 aria-disabled로 포커스를 남긴 채 누를 수 없다.
  */
 function CreateForm({
@@ -121,7 +121,9 @@ function CreateForm({
   const [submitError, setSubmitError] = useState<LoadError | undefined>();
 
   const summary = summarizeSelection(candidates, selectedIds);
-  const issue = findWorldCupFormIssue(title, summary);
+  const issue = findWorldCupFormIssue(title, summary, description);
+  const titleGuide = describeLength(title, WORLD_CUP_TITLE_MAX_LENGTH);
+  const descriptionGuide = describeLength(description, WORLD_CUP_DESCRIPTION_MAX_LENGTH);
   const isFull = summary.total >= WORLD_CUP_CANDIDATE_COUNT;
   const cannotSubmit = issue !== undefined || isSubmitting;
 
@@ -161,18 +163,16 @@ function CreateForm({
         label="제목"
         required
         value={title}
-        onChange={(event) =>
-          setTitle(limitCodePoints(event.target.value, WORLD_CUP_TITLE_MAX_LENGTH))
-        }
-        helperText={`${countCodePoints(title)} / ${WORLD_CUP_TITLE_MAX_LENGTH}자`}
+        onChange={(event) => setTitle(event.target.value)}
+        helperText={titleGuide.helperText}
+        errorMessage={titleGuide.errorMessage}
       />
       <TextField
         label="소개 (선택)"
         value={description}
-        onChange={(event) =>
-          setDescription(limitCodePoints(event.target.value, WORLD_CUP_DESCRIPTION_MAX_LENGTH))
-        }
-        helperText={`${countCodePoints(description)} / ${WORLD_CUP_DESCRIPTION_MAX_LENGTH}자`}
+        onChange={(event) => setDescription(event.target.value)}
+        helperText={descriptionGuide.helperText}
+        errorMessage={descriptionGuide.errorMessage}
       />
       {GROUPS.map(({ kind, title: groupTitle, emptyMessage }) => {
         const group = candidates.filter((candidate) => candidate.kind === kind);

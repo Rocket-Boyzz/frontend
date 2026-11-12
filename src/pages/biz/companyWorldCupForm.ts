@@ -1,4 +1,9 @@
-import { WORLD_CUP_CANDIDATE_COUNT } from '../../api/companyWorldCupRules';
+import {
+  countCodePoints,
+  WORLD_CUP_CANDIDATE_COUNT,
+  WORLD_CUP_DESCRIPTION_MAX_LENGTH,
+  WORLD_CUP_TITLE_MAX_LENGTH,
+} from '../../api/companyWorldCupRules';
 import type { CompanyWorldCupCandidate } from '../../api/companyWorldCups';
 import { hasFinalConsonant } from '../../utils/koreanParticle';
 
@@ -28,22 +33,57 @@ export function summarizeSelection(
 }
 
 /** 등록을 막는 이유. 안내는 앞에 있는 것 하나만 보인다. */
-export type WorldCupFormIssue = 'tooFew' | 'noOwn' | 'noTitle';
+export type WorldCupFormIssue = 'tooFew' | 'noOwn' | 'tooLong' | 'noTitle';
 
 /** 막는 이유별 안내 문구. 8개 고정이라 tooFew는 "후보를 8개 선택하세요."다(요구사항 §8의 "8개 이상"을 ADR-070이 8개로 좁혔다). */
 export const WORLD_CUP_FORM_ISSUE_MESSAGE: Record<WorldCupFormIssue, string> = {
   tooFew: `후보를 ${WORLD_CUP_CANDIDATE_COUNT}개 선택하세요.`,
   noOwn: '우리 회사 상품을 1개 이상 선택하세요.',
+  tooLong: '제목·소개가 카드에 2줄을 넘어요.',
   noTitle: '제목을 입력하세요.',
 };
 
-/** 등록할 수 없는 이유 하나. 등록할 수 있으면 undefined. 후보 → 우리 회사 상품 → 제목 순으로 본다. */
+/** 제목·소개 입력칸 아래 글자 수 안내. 넘으면 오류 문구가 대신 보이고(입력은 자르지 않는다) 입력칸이 오류 상태가 된다. */
+export interface LengthGuide {
+  /** 글자 수 표시. 예: "12 / 30자" */
+  helperText: string;
+  /** 넘었을 때의 오류 문구. 예: "카드에 2줄까지 보여요. 9자를 줄여 주세요. (39 / 30자)". 넘지 않았으면 undefined */
+  errorMessage: string | undefined;
+}
+
+/**
+ * 제목·소개 글자 수 안내(Figma 상품 월드컵 만들기 (기업) · 기본 174:4933, 글자 수 초과 731:6376).
+ * 한도는 소비자 목록 카드에서 2줄을 넘지 않는 길이다(공통 ADR-070 결정 11). 세는 방식은 앞뒤 공백 제외, 공백 포함, 코드 포인트 단위다.
+ */
+export function describeLength(text: string, maxLength: number): LengthGuide {
+  const count = countCodePoints(text);
+  const over = count - maxLength;
+  return {
+    helperText: `${count} / ${maxLength}자`,
+    errorMessage:
+      over > 0
+        ? `카드에 2줄까지 보여요. ${over}자를 줄여 주세요. (${count} / ${maxLength}자)`
+        : undefined,
+  };
+}
+
+/** 제목이나 소개가 카드에 2줄까지 보이는 글자 수를 넘었는지. */
+export function isTooLong(title: string, description: string): boolean {
+  return (
+    countCodePoints(title) > WORLD_CUP_TITLE_MAX_LENGTH ||
+    countCodePoints(description) > WORLD_CUP_DESCRIPTION_MAX_LENGTH
+  );
+}
+
+/** 등록할 수 없는 이유 하나. 등록할 수 있으면 undefined. 후보 → 우리 회사 상품 → 글자 수 → 제목 순으로 본다. */
 export function findWorldCupFormIssue(
   title: string,
   summary: WorldCupSelectionSummary,
+  description = '',
 ): WorldCupFormIssue | undefined {
   if (summary.total !== WORLD_CUP_CANDIDATE_COUNT) return 'tooFew';
   if (summary.ownCount < 1) return 'noOwn';
+  if (isTooLong(title, description)) return 'tooLong';
   if (!title.trim()) return 'noTitle';
   return undefined;
 }

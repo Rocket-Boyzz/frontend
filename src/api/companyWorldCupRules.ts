@@ -17,14 +17,3 @@ export const WORLD_CUP_DESCRIPTION_MAX_LENGTH = 40;
 export function countCodePoints(text: string): number {
   return Array.from(text.trim()).length;
 }
-
-/**
- * 입력값이 최대 글자 수를 넘으면 넘는 글자를 잘라 낸다. 앞쪽 공백은 글자 수에 들지 않으므로 그대로 두고,
- * 뒤쪽 공백은 입력 중인 띄어쓰기일 수 있어 자르지 않는다(등록할 때 trim한다).
- */
-export function limitCodePoints(text: string, maxLength: number): string {
-  if (countCodePoints(text) <= maxLength) return text;
-  const body = text.trimStart();
-  const leading = text.slice(0, text.length - body.length);
-  return leading + Array.from(body).slice(0, maxLength).join('');
-}

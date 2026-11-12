@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CompanyWorldCupCandidate } from '../../api/companyWorldCups';
 import {
+  describeLength,
   findWorldCupFormIssue,
+  isTooLong,
   formatMonthDay,
   quoteTitleWithObjectParticle,
   formatSelectionLabel,
@@ -104,5 +106,48 @@ describe('quoteTitleWithObjectParticle', () => {
   it('ROC-285: 제목을 따옴표로 묶고 마지막 글자 받침에 맞춰 을·를을 붙인다', () => {
     expect(quoteTitleWithObjectParticle('가온식품 라면 8강')).toBe('‘가온식품 라면 8강’을');
     expect(quoteTitleWithObjectParticle('새우 버거')).toBe('‘새우 버거’를');
+  });
+});
+
+describe('describeLength', () => {
+  it('ROC-297: 한도 안이면 "n / 한도자"만 보이고 오류 문구는 없다', () => {
+    expect(describeLength('가온식품 면 요리 8강', 30)).toEqual({
+      helperText: '12 / 30자',
+      errorMessage: undefined,
+    });
+    expect(describeLength('가'.repeat(30), 30).errorMessage).toBeUndefined();
+  });
+
+  it('ROC-297: 넘으면 "카드에 2줄까지 보여요. n자를 줄여 주세요. (m / 한도자)"를 준다', () => {
+    expect(describeLength('가'.repeat(39), 30)).toEqual({
+      helperText: '39 / 30자',
+      errorMessage: '카드에 2줄까지 보여요. 9자를 줄여 주세요. (39 / 30자)',
+    });
+  });
+
+  it('ROC-297: 앞뒤 공백은 세지 않고 이모지는 한 글자로 센다', () => {
+    expect(describeLength(`  ${'🍜'.repeat(30)}  `, 30).errorMessage).toBeUndefined();
+    expect(describeLength('🍜'.repeat(31), 30).errorMessage).toContain('1자를');
+  });
+});
+
+describe('isTooLong · findWorldCupFormIssue의 글자 수 검사', () => {
+  const full = summarizeSelection(candidates(4, 12), ids(2, 6));
+
+  it('ROC-297: 제목 30자·소개 40자까지는 넘지 않고, 하나라도 넘으면 넘은 것이다', () => {
+    expect(isTooLong('가'.repeat(30), '나'.repeat(40))).toBe(false);
+    expect(isTooLong('가'.repeat(31), '')).toBe(true);
+    expect(isTooLong('제목', '나'.repeat(41))).toBe(true);
+  });
+
+  it('ROC-297: 후보·우리 회사 상품 다음, 제목 없음보다 먼저 글자 수 초과를 막는 이유로 든다', () => {
+    expect(findWorldCupFormIssue('가'.repeat(31), full)).toBe('tooLong');
+    expect(findWorldCupFormIssue('제목', full, '나'.repeat(41))).toBe('tooLong');
+    expect(WORLD_CUP_FORM_ISSUE_MESSAGE.tooLong).toBe('제목·소개가 카드에 2줄을 넘어요.');
+    // 후보가 모자라면 그 이유가 먼저다.
+    expect(findWorldCupFormIssue('가'.repeat(31), summarizeSelection(candidates(4, 12), []))).toBe(
+      'tooFew',
+    );
+    expect(findWorldCupFormIssue('제목', full, '나'.repeat(40))).toBeUndefined();
   });
 });
