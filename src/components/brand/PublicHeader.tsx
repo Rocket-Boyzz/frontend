@@ -18,10 +18,22 @@ const NAV_LINK = cx(
  */
 export function PublicHeader() {
   return (
-    // 36px 버튼이 있어도 Figma 헤더 높이(모바일 58, 데스크톱 72)와 한 줄을 지키도록 높이를 고정한다.
-    <header className={cx(PUBLIC_CONTAINER, 'flex h-14.5 items-center justify-between xl:h-18')}>
+    /*
+     * 높이는 최소값만 정한다. 100%에서는 Figma 헤더 높이(모바일 58, 데스크톱 72)에 한 줄이고, 글자를 키우면 줄이 늘어난다.
+     * PUBLIC_CONTAINER가 box-content라 min-h는 내용 높이다(모바일 38 + 위아래 10, 데스크톱 36 + 위아래 18).
+     * 로고(shrink-0)와 메뉴가 한 줄에 못 들어가면 메뉴가 오른쪽 정렬된 다음 줄로 내려간다.
+     */
+    <header
+      className={cx(
+        PUBLIC_CONTAINER,
+        'flex min-h-9.5 flex-wrap items-center justify-between gap-y-2 py-2.5 xl:min-h-9 xl:py-4.5',
+      )}
+    >
       <Logo variant="horizontal" className="h-7.5 w-27.5 xl:h-9 xl:w-33" />
-      <nav aria-label="처음 화면 메뉴" className="flex items-center gap-6">
+      <nav
+        aria-label="처음 화면 메뉴"
+        className="ml-auto flex flex-wrap items-center justify-end gap-x-6 gap-y-2"
+      >
         {/* 상품 월드컵은 소비자 로그인 전용 화면이라 비회원 공개 화면에서는 링크로 두지 않고 글자만 둔다. */}
         <span className="hidden text-body-sm-strong whitespace-nowrap text-fg2 xl:inline">
           상품 월드컵
