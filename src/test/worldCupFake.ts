@@ -1,7 +1,6 @@
-import { ApiError } from './apiError';
-import { buildWorldCupRanking } from './worldCupRanking';
-import { WORLD_CUP_ERROR_CODES } from './worldCupErrorCodes';
-import { MOCK_CANDIDATES, MOCK_WORLD_CUPS } from './worldCupMockData';
+import { ApiError } from '../api/apiError';
+import { buildWorldCupRanking } from './worldCupFakeRanking';
+import { FAKE_CANDIDATES, FAKE_WORLD_CUPS } from './worldCupFakeData';
 import type {
   WorldCupApi,
   WorldCupCandidate,
@@ -9,20 +8,21 @@ import type {
   WorldCupRanking,
   WorldCupResult,
   WorldCupResultReceipt,
-} from './worldCups';
+} from '../api/worldCups';
 
 /*
- * 상품 월드컵 목업 구현(ADR 2026-11-10-worldcup-mock-first, 공통 ADR-070). 실제 /api/v1은 부르지 않는다.
+ * 화면 테스트용 가짜 소비자 월드컵 API(ADR 2026-11-10-worldcup-mock-first의 목업 구현을 ROC-291에서 이곳으로 옮겼다).
+ * 실제 앱은 이 파일을 쓰지 않는다(worldCupApi는 /api/v1을 부른다). 화면 테스트가 src/test/worldCupApi.ts로 worldCupApi 자리에 끼운다.
  * 규칙: 후보 8개 고정, 대진 순서는 요청마다 무작위, 같은 소비자의 중복 참여 허용.
- * 결과는 이 구현 인스턴스의 메모리에만 쌓여 새로고침하면 처음 값으로 돌아간다. 같은 결과 id는 한 번만 센다.
- * 후보 상품·월드컵 목 데이터는 worldCupMockData.ts에 둔다(홈 픽스처는 쓰지 않는다).
+ * 결과는 이 구현 인스턴스의 메모리에만 쌓인다. 같은 결과 id는 한 번만 센다.
+ * 후보 상품·월드컵 데이터는 worldCupFakeData.ts에 둔다.
  */
 
 /** 실제 요청처럼 로딩 상태가 잠깐 보이게 하는 응답 지연(ms). */
-export const MOCK_LATENCY_MS = 200;
+export const FAKE_LATENCY_MS = 200;
 
 function toCandidate(index: number): WorldCupCandidate {
-  return { ...MOCK_CANDIDATES[index] };
+  return { ...FAKE_CANDIDATES[index] };
 }
 
 /** Fisher-Yates. 난수 함수는 0 이상 1 미만을 돌려준다(테스트가 고정 값을 넘긴다). */
@@ -35,7 +35,7 @@ export function shuffle<T>(items: readonly T[], random: () => number = Math.rand
   return result;
 }
 
-interface MockWorldCupApiOptions {
+interface FakeWorldCupApiOptions {
   /** 응답 지연(ms). 테스트는 0을 넘긴다. */
   latencyMs?: number;
   random?: () => number;
@@ -50,7 +50,7 @@ function wait(latencyMs: number): Promise<void> {
 function notFoundError(): ApiError {
   return new ApiError({
     status: 404,
-    code: WORLD_CUP_ERROR_CODES.notFound,
+    code: 'WORLD_CUP_NOT_FOUND',
     message: '월드컵을 찾을 수 없어요.',
   });
 }
@@ -62,17 +62,17 @@ interface ResultTally {
   savedIds: Set<string>;
 }
 
-export function createMockWorldCupApi({
-  latencyMs = MOCK_LATENCY_MS,
+export function createFakeWorldCupApi({
+  latencyMs = FAKE_LATENCY_MS,
   random = Math.random,
-}: MockWorldCupApiOptions = {}): WorldCupApi {
+}: FakeWorldCupApiOptions = {}): WorldCupApi {
   const tallies = new Map<string, ResultTally>(
-    MOCK_WORLD_CUPS.map(({ summary, candidateIndexes, seedWinCounts }) => [
+    FAKE_WORLD_CUPS.map(({ summary, candidateIndexes, seedWinCounts }) => [
       summary.id,
       {
         winCounts: new Map(
           candidateIndexes.map((candidateIndex, position) => [
-            MOCK_CANDIDATES[candidateIndex].id,
+            FAKE_CANDIDATES[candidateIndex].id,
             seedWinCounts[position],
           ]),
         ),
@@ -83,7 +83,7 @@ export function createMockWorldCupApi({
   );
 
   function findCup(worldCupId: string) {
-    const cup = MOCK_WORLD_CUPS.find(({ summary }) => summary.id === worldCupId);
+    const cup = FAKE_WORLD_CUPS.find(({ summary }) => summary.id === worldCupId);
     const tally = tallies.get(worldCupId);
     if (!cup || !tally) throw notFoundError();
     return { cup, tally };
@@ -92,7 +92,7 @@ export function createMockWorldCupApi({
   return {
     async getWorldCups() {
       await wait(latencyMs);
-      return MOCK_WORLD_CUPS.map(({ summary }) => ({ ...summary }));
+      return FAKE_WORLD_CUPS.map(({ summary }) => ({ ...summary }));
     },
     async getWorldCup(worldCupId: string): Promise<WorldCupDetail> {
       await wait(latencyMs);
@@ -109,7 +109,7 @@ export function createMockWorldCupApi({
       await wait(latencyMs);
       const { cup, tally } = findCup(worldCupId);
       const isCandidate = cup.candidateIndexes.some(
-        (candidateIndex) => MOCK_CANDIDATES[candidateIndex].id === winnerProductId,
+        (candidateIndex) => FAKE_CANDIDATES[candidateIndex].id === winnerProductId,
       );
       if (!isCandidate) {
         throw new ApiError({
