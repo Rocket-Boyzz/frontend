@@ -1,9 +1,17 @@
-import { type ChangeEvent, type DragEvent, useRef } from 'react';
+import {
+  type ChangeEvent,
+  type DragEvent,
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+} from 'react';
 import iconImage from '../../assets/biz/icon-image-28.svg';
 import iconImageError from '../../assets/biz/icon-image-error-28.svg';
 import { Button } from '../../components/ui';
 import { cx, FOCUS_RING, PRODUCT_PHOTO_EDGE_CLASS } from '../../components/ui/classNames';
 import { formatByteSize } from '../../utils/formatByteSize';
+import { GENERATED_IMAGE_META } from './imageGenerationText';
 import type { ProductImageState } from './productCreateTypes';
 import {
   IMAGE_ACCEPT,
@@ -23,6 +31,11 @@ const TEXT_BUTTON_CLASS = cx(
   FOCUS_RING,
 );
 
+/** 바깥(대표 이미지 AI 생성 영역의 "사진 올리기")에서 파일 선택창을 여는 손잡이. */
+export interface ProductImageFieldHandle {
+  openPicker: () => void;
+}
+
 export interface ProductImageFieldProps {
   /** 키보드 포커스를 옮길 대상(끌어 놓기 상자 또는 "변경" 버튼)의 id. */
   id: string;
@@ -39,6 +52,11 @@ export interface ProductImageFieldProps {
   onFile: (file: File) => void;
   onRemove?: () => void;
   onRetry?: () => void;
+  /** 파일 상자 위에 둘 내용(대표 이미지 AI 생성 버튼·안내·진행·결과 카드, ROC-306). "사진 올리기" 버튼은 ref의 openPicker로 같은 파일 선택창을 연다. */
+  generator?: ReactNode;
+  ref?: Ref<ProductImageFieldHandle>;
+  /** true면 파일 상자(끌어 놓기 상자·파일 줄)를 그리지 않는다. 결과 카드가 그 자리를 대신할 때 쓴다. 파일 선택창과 오류 문구는 그대로 둔다. */
+  isBoxHidden?: boolean;
 }
 
 /**
@@ -54,6 +72,9 @@ export function ProductImageField({
   onFile,
   onRemove,
   onRetry,
+  generator,
+  isBoxHidden = false,
+  ref,
 }: ProductImageFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const hasFile = state.status === 'uploading' || state.status === 'uploaded';
@@ -81,6 +102,8 @@ export function ProductImageField({
     inputRef.current?.click();
   }
 
+  useImperativeHandle(ref, () => ({ openPicker }));
+
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     // 같은 파일을 다시 골라도 change가 나도록 비운다.
@@ -99,7 +122,7 @@ export function ProductImageField({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cx('flex flex-col gap-2', generator !== undefined && 'max-xl:gap-3')}>
       <input
         ref={inputRef}
         type="file"
@@ -109,7 +132,8 @@ export function ProductImageField({
         className="sr-only"
         onChange={handleInputChange}
       />
-      {hasFile ? (
+      {generator}
+      {isBoxHidden ? null : hasFile ? (
         <div
           onDragOver={handleDragOver}
           onDrop={handleDrop}
@@ -131,7 +155,9 @@ export function ProductImageField({
           >
             <p className="truncate text-body-sm-strong text-fg">{state.selected.name}</p>
             <p className="truncate text-caption text-cap">
-              {formatByteSize(state.selected.byteSize)}
+              {state.selected.isGenerated
+                ? GENERATED_IMAGE_META
+                : formatByteSize(state.selected.byteSize)}
               {state.status === 'uploading' && ' · 올리는 중이에요'}
             </p>
           </div>
@@ -175,8 +201,8 @@ export function ProductImageField({
           </span>
         </button>
       )}
-      {/* 파일이 있는 채로 다른 파일이 형식·크기에 걸리면 지금 이미지는 두고 사유만 아래에 보인다. */}
-      {hasFile && errorMessage && (
+      {/* 파일이 있는 채로(또는 결과 카드가 상자를 대신하는 채로) 다른 파일이 형식·크기에 걸리면 지금 이미지는 두고 사유만 아래에 보인다. */}
+      {(hasFile || isBoxHidden) && errorMessage && (
         <p id={errorId} className="text-caption text-err">
           {errorMessage}
         </p>
