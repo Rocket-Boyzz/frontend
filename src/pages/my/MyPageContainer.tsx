@@ -3,6 +3,7 @@ import { loginMethodLabel, readLoginProvider } from '../../auth/loginMethod';
 import { getSession } from '../../auth/session';
 import { useAuth } from '../../auth/useAuth';
 import { MyPage, type MyPageProfile } from './MyPage';
+import { useSubmitPriceRating } from './useSubmitPriceRating';
 import { useVirtualOrders } from './useVirtualOrders';
 
 function handleLogout() {
@@ -37,6 +38,7 @@ function useConsumerProfile(): MyPageProfile {
 export function MyPageContainer() {
   const profile = useConsumerProfile();
   const orders = useVirtualOrders();
+  const submitPriceRating = useSubmitPriceRating();
   return (
     <MyPage
       profile={profile}
@@ -49,6 +51,7 @@ export function MyPageContainer() {
       loadMoreError={orders.loadMoreError}
       onLoadMore={orders.loadMore}
       onLogout={handleLogout}
+      onSubmitPriceRating={submitPriceRating}
     />
   );
 }

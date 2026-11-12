@@ -70,7 +70,7 @@ export function PriceRatingCard({
       >
         {status === 'submitting' && SUBMITTING_MESSAGE}
         {status === 'confirmed' && (
-          <span className="inline-flex items-center gap-1">
+          <span className="flex items-center gap-1">
             <Icon name="check" size={14} />
             {CONFIRMED_MESSAGE}
           </span>
