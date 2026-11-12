@@ -7,3 +7,8 @@ export const COMPANY_WORLD_CUP_CANDIDATES_QUERY_KEY = [
 
 /** 이 기업이 등록한 월드컵 목록 조회 키. */
 export const COMPANY_WORLD_CUPS_QUERY_KEY = ['company', 'worldcups', 'list'] as const;
+
+/** 월드컵 한 건의 우승 랭킹 조회 키. */
+export function companyWorldCupRankingQueryKey(worldCupId: string) {
+  return ['company', 'worldcups', 'ranking', worldCupId] as const;
+}

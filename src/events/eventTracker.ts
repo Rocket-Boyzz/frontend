@@ -6,7 +6,11 @@ import {
   type EventBatchResponse,
   sendBehaviorEvents,
 } from '../api/events';
+import { isAccepted, isRetryable, RETRY_DELAYS_MS, STOP_COOLDOWN_MS } from '../api/retryPolicy';
 import type { EventQueueStore } from './eventQueueStore';
+
+// 재시도 규칙은 월드컵 우승 결과 전송과 함께 쓰므로 api/retryPolicy.ts에 있다. 기존 import 자리를 위해 다시 내보낸다.
+export { RETRY_DELAYS_MS, STOP_COOLDOWN_MS };
 
 /**
  * 행동 이벤트 공통 전송(ROC-52). 화면은 track만 부르고, 묶음·재시도·임시 큐는 여기서 처리한다.
@@ -23,18 +27,7 @@ export const BATCH_DELAY_MS = 1000;
 /** 한 요청에 담는 최대 건수. 백엔드에 상한은 없지만 요청 하나가 너무 커지지 않게 나눈다. */
 export const MAX_BATCH_SIZE = 50;
 
-/** 처음 보낸 뒤 다시 보내기 전 대기 시간. 길이가 재시도 횟수(최대 3회)다. */
-export const RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
-
-/**
- * 재시도까지 실패한 뒤 이 시간 동안은 새 이벤트·묶음 타이머로 전송을 시작하지 않고 큐에만 넣는다.
- * 오프라인·429가 이어질 때 사용자가 움직일 때마다 요청 4번(처음 + 재시도 3회)이 반복되지 않게 한다.
- * online·로그인·탭 숨김(flush)은 이 시간과 상관없이 보낸다. 429·503의 Retry-After가 더 길면 그만큼 쉰다.
- */
-export const STOP_COOLDOWN_MS = 30_000;
-
 const INVALID_EVENT_CODE = 'INVALID_EVENT';
-const TOO_MANY_REQUESTS_STATUS = 429;
 const UNAUTHORIZED_STATUS = 401;
 const FORBIDDEN_STATUS = 403;
 
@@ -70,17 +63,6 @@ type BatchOutcome = 'continue' | 'stop';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** 다시 보내면 성공할 수 있는 실패: 연결 실패·시간 초과, 5xx, 429. */
-function isRetryable(error: ApiError): boolean {
-  if (error.status === null) return error.code === 'NETWORK_ERROR';
-  return error.status >= 500 || error.status === TOO_MANY_REQUESTS_STATUS;
-}
-
-/** 202인데 응답 모양만 틀렸으면 서버는 받은 것으로 본다. */
-function isAccepted(error: ApiError): boolean {
-  return error.status !== null && error.status >= 200 && error.status < 300;
 }
 
 /**

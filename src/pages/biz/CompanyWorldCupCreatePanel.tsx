@@ -1,5 +1,9 @@
 import { type FormEvent, useId, useState } from 'react';
-import { MAX_WORLD_CUP_CANDIDATES } from '../../api/companyWorldCupRules';
+import {
+  WORLD_CUP_CANDIDATE_COUNT,
+  WORLD_CUP_DESCRIPTION_MAX_LENGTH,
+  WORLD_CUP_TITLE_MAX_LENGTH,
+} from '../../api/companyWorldCupRules';
 import type {
   CompanyWorldCupCandidate,
   CompanyWorldCupCandidateKind,
@@ -16,6 +20,7 @@ import {
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import {
+  describeLength,
   findWorldCupFormIssue,
   formatSelectionLabel,
   summarizeSelection,
@@ -31,10 +36,10 @@ const PANEL_CLASS =
 const CREATE_FAILED_MESSAGE = '월드컵을 등록하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 /*
- * 안내 문구(Figma 174:4973) 그대로. 후보 상한과 대진보다 많이 골랐을 때의 안내는 Figma에 없어 아래에 따로 보탠다.
+ * 안내 문구(Figma 174:4973). 후보는 8개 고정이라 "8개 이상"을 "8개예요"로 바꾸고, 첫 판 대결 안내("첫 판은 우리 회사 상품과 기존 상품을
+ * 맞붙여요")는 지웠다(공통 ADR-070).
  */
-const GUIDE_MESSAGE =
-  '후보는 8개 이상. 진열 중인 우리 회사 상품만 넣을 수 있어요. 첫 판은 우리 회사 상품과 기존 상품을 맞붙여요.';
+const GUIDE_MESSAGE = `후보는 ${WORLD_CUP_CANDIDATE_COUNT}개예요. 진열 중인 우리 회사 상품만 넣을 수 있어요.`;
 const NO_OWN_MESSAGE =
   '진열 중인 우리 회사 상품이 없어요. 진열 요청이 승인되어 진열되면 월드컵에 넣을 수 있어요.';
 const NO_EXISTING_MESSAGE = '월드컵에 넣을 수 있는 기존 상품이 없어요.';
@@ -99,7 +104,10 @@ function CandidateChip({
 
 /**
  * 월드컵 만들기 폼(Figma panel · 월드컵 만들기 174:4943). 후보를 다 골랐는지는 고른 id에서 구하고, 등록하면 폼을 비운다.
- * 등록을 막는 이유(후보 8개 미만·우리 회사 상품 없음·제목 없음)는 요약 줄에 하나만 보이고, 등록 버튼은 aria-disabled로 포커스를 남긴 채 누를 수 없다.
+ * 후보는 정확히 8개이다(8개를 고르면 나머지는 눌러도 고를 수 없다). 제목 30자·소개 40자는 카드에 2줄까지 보이는 길이로, 입력은 자르지 않고
+ * (한글 조합이 끊기지 않게) 넘으면 입력칸을 오류 상태로 바꾸고 "카드에 2줄까지 보여요. n자를 줄여 주세요."를 보인 채 등록을 막는다.
+ * 글자 수 표시와 오류 상태는 Figma 174:4933·731:6376이다(공통 Field의 helperText·Error 변형).
+ * 등록을 막는 이유(후보 8개 아님·우리 회사 상품 없음·제목 없음)는 요약 줄에 하나만 보이고, 등록 버튼은 aria-disabled로 포커스를 남긴 채 누를 수 없다.
  */
 function CreateForm({
   candidates,
@@ -113,8 +121,10 @@ function CreateForm({
   const [submitError, setSubmitError] = useState<LoadError | undefined>();
 
   const summary = summarizeSelection(candidates, selectedIds);
-  const issue = findWorldCupFormIssue(title, summary);
-  const isFull = summary.total >= MAX_WORLD_CUP_CANDIDATES;
+  const issue = findWorldCupFormIssue(title, summary, description);
+  const titleGuide = describeLength(title, WORLD_CUP_TITLE_MAX_LENGTH);
+  const descriptionGuide = describeLength(description, WORLD_CUP_DESCRIPTION_MAX_LENGTH);
+  const isFull = summary.total >= WORLD_CUP_CANDIDATE_COUNT;
   const cannotSubmit = issue !== undefined || isSubmitting;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -154,11 +164,15 @@ function CreateForm({
         required
         value={title}
         onChange={(event) => setTitle(event.target.value)}
+        helperText={titleGuide.helperText}
+        errorMessage={titleGuide.errorMessage}
       />
       <TextField
         label="소개 (선택)"
         value={description}
         onChange={(event) => setDescription(event.target.value)}
+        helperText={descriptionGuide.helperText}
+        errorMessage={descriptionGuide.errorMessage}
       />
       {GROUPS.map(({ kind, title: groupTitle, emptyMessage }) => {
         const group = candidates.filter((candidate) => candidate.kind === kind);
@@ -199,20 +213,10 @@ function CreateForm({
         {/* 좁은 화면(모바일 Figma 프레임 없음)에서 두 문구가 한 줄에 안 들어가면 안내가 아래 줄 오른쪽으로 내려간다. */}
         <span className="text-fg">{formatSelectionLabel(summary)}</span>
         <span className={cx('ml-auto text-right', issue ? 'text-sub' : 'text-primary-ink')}>
-          {issue ? WORLD_CUP_FORM_ISSUE_MESSAGE[issue] : `${summary.roundSize}강 대진 생성`}
+          {issue ? WORLD_CUP_FORM_ISSUE_MESSAGE[issue] : `${WORLD_CUP_CANDIDATE_COUNT}강 대진 생성`}
         </span>
       </div>
       <p className="text-caption text-cap">{GUIDE_MESSAGE}</p>
-      {isFull && (
-        <p className="text-caption text-cap">
-          후보는 최대 {MAX_WORLD_CUP_CANDIDATES}개까지 고를 수 있어요.
-        </p>
-      )}
-      {summary.roundSize > 0 && summary.total > summary.roundSize && (
-        <p className="text-caption text-cap">
-          선택한 {summary.total}개 중 {summary.roundSize}개가 판마다 무작위로 대진에 올라가요.
-        </p>
-      )}
       {submitError && (
         <Notice tone="error" requestId={submitError.requestId}>
           {submitError.message || CREATE_FAILED_MESSAGE}
@@ -234,7 +238,7 @@ function CreateForm({
 
 /**
  * 월드컵 만들기 패널(Figma 174:4943). 후보를 불러오는 중·불러오지 못함은 폼 대신 보인다(Figma에 없어 공통 Skeleton·LoadErrorNotice로 만들었다).
- * 후보 수 하한 8개는 요구사항 정의서 §8, 나머지 규칙은 목업 규칙이다(api/companyWorldCups.ts).
+ * 후보 8개 고정·제목·소개 길이는 공통 ADR-070, 나머지 규칙은 목업 규칙이다(api/companyWorldCups.ts).
  */
 export function CompanyWorldCupCreatePanel({
   candidates,

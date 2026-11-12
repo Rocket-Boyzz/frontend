@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from './apiError';
 import { createMockCompanyWorldCupApi } from './companyWorldCupMock';
 import { MOCK_EXISTING_CANDIDATES, MOCK_OWN_CANDIDATES } from './companyWorldCupMockData';
+import { WORLD_CUP_ERROR_CODES } from './worldCupErrorCodes';
 
 /*
- * TC 시나리오 없음: ROC-285 — 기업이 후보를 골라 월드컵을 등록하면 진행 중으로 목록에 추가되고, 내리면 내림으로 바뀐다.
- * 규칙은 목업 규칙이다(api/companyWorldCups.ts).
+ * TC 시나리오 없음: ROC-285·ROC-297 — 기업이 후보 8개를 골라 월드컵을 등록하면 open으로 목록에 추가되고, 내리면 closed로 바뀌며,
+ * 월드컵별 우승 랭킹을 볼 수 있다. 규칙은 공통 ADR-070이다(api/companyWorldCups.ts).
  */
 
 const NOW = new Date('2026-11-11T03:00:00Z');
+const SEED_CUP_ID = 'd4000000-0000-4000-8000-000000000001';
 
 function createApi(options: Parameters<typeof createMockCompanyWorldCupApi>[0] = {}) {
   return createMockCompanyWorldCupApi({
@@ -27,14 +29,16 @@ const validInput = {
   candidateIds: [...ownIds.slice(0, 2), ...existingIds.slice(0, 6)],
 };
 
-async function expectInvalid(promise: Promise<unknown>) {
+async function expectError(promise: Promise<unknown>, expected: { status: number; code: string }) {
   const error = await promise.then(
     () => undefined,
     (reason: unknown) => reason,
   );
   expect(error).toBeInstanceOf(ApiError);
-  expect(error).toMatchObject({ status: 400, code: 'INVALID_INPUT' });
+  expect(error).toMatchObject(expected);
 }
+
+const INVALID_INPUT = { status: 400, code: 'INVALID_INPUT' };
 
 describe('목업 기업 월드컵 API 조회', () => {
   it('ROC-285: 후보는 우리 회사 상품(own)과 기존 상품(existing) 구분을 가진다', async () => {
@@ -48,14 +52,14 @@ describe('목업 기업 월드컵 API 조회', () => {
     );
   });
 
-  it('ROC-285: 처음 목록은 Figma 예시 한 건(가온식품 라면 8강, 참여 96회, 진행 중)이다', async () => {
+  it('ROC-297: 처음 목록은 Figma 예시 한 건(가온식품 라면 8강, 완료 96판, open)이다', async () => {
     expect(await createApi().getMyWorldCups()).toEqual([
       expect.objectContaining({
         title: '가온식품 라면 8강',
-        organizer: 'company',
         roundSize: 8,
-        status: 'active',
-        participationCount: 96,
+        status: 'open',
+        closedAt: null,
+        completedCount: 96,
       }),
     ]);
   });
@@ -70,7 +74,7 @@ describe('목업 기업 월드컵 API 조회', () => {
 });
 
 describe('목업 기업 월드컵 API 등록', () => {
-  it('ROC-285: 등록하면 진행 중으로 목록 맨 앞에 추가되고 참여는 0회다', async () => {
+  it('ROC-297: 등록하면 open으로 목록 맨 앞에 추가되고 완료된 판은 0이다(만든 쪽 organizer 필드는 없다)', async () => {
     const api = createApi();
 
     const created = await api.createWorldCup(validInput);
@@ -79,97 +83,176 @@ describe('목업 기업 월드컵 API 등록', () => {
       id: 'new-cup',
       title: '가온식품 면 요리 8강',
       description: '신상과 인기 라면',
-      organizer: 'company',
       roundSize: 8,
-      status: 'active',
+      status: 'open',
       createdAt: NOW.toISOString(),
-      participationCount: 0,
+      closedAt: null,
+      completedCount: 0,
     });
     const list = await api.getMyWorldCups();
-    expect(list.map(({ id }) => id)).toEqual(['new-cup', expect.any(String)]);
+    expect(list.map(({ id }) => id)).toEqual(['new-cup', SEED_CUP_ID]);
   });
 
-  it('ROC-285: 후보 16개는 16강, 9~15개는 8강으로 등록한다', async () => {
+  it('ROC-297: 제목 30자·소개 40자까지 받고(앞뒤 공백 제외, 공백 포함, 코드 포인트 단위) 넘으면 400 INVALID_INPUT이다', async () => {
     const api = createApi();
 
-    const sixteen = await api.createWorldCup({
-      ...validInput,
-      candidateIds: [...ownIds, ...existingIds.slice(0, 12)],
-    });
-    const eleven = await api.createWorldCup({
-      ...validInput,
-      candidateIds: [...ownIds.slice(0, 1), ...existingIds.slice(0, 10)],
-    });
+    await expect(
+      api.createWorldCup({
+        ...validInput,
+        title: ` ${'가'.repeat(30)} `,
+        description: '나'.repeat(40),
+      }),
+    ).resolves.toMatchObject({ title: '가'.repeat(30), description: '나'.repeat(40) });
+    // 이모지는 UTF-16으로는 2칸이지만 한 글자로 센다.
+    await expect(
+      api.createWorldCup({ ...validInput, title: '🍜'.repeat(30) }),
+    ).resolves.toBeDefined();
+    await expectError(api.createWorldCup({ ...validInput, title: '가'.repeat(31) }), INVALID_INPUT);
+    await expectError(
+      api.createWorldCup({ ...validInput, description: '나'.repeat(41) }),
+      INVALID_INPUT,
+    );
+    // 실패한 두 번은 목록에 들어가지 않는다(처음 1건 + 성공 2건).
+    expect(await api.getMyWorldCups()).toHaveLength(3);
+  });
 
-    expect(sixteen.roundSize).toBe(16);
-    expect(eleven.roundSize).toBe(8);
+  it('ROC-285: 제목이 비면 400 INVALID_INPUT으로 거절하고 목록은 그대로다', async () => {
+    const api = createApi();
+
+    await expectError(api.createWorldCup({ ...validInput, title: '  ' }), INVALID_INPUT);
+
+    expect(await api.getMyWorldCups()).toHaveLength(1);
   });
 
   it.each([
-    ['제목이 비면', { title: '  ' }],
-    ['후보가 7개면', { candidateIds: [...ownIds.slice(0, 2), ...existingIds.slice(0, 5)] }],
-    ['우리 회사 상품이 없으면', { candidateIds: existingIds.slice(0, 8) }],
-    [
-      '같은 상품을 두 번 넣으면',
-      { candidateIds: [...validInput.candidateIds.slice(0, 7), ownIds[0]] },
-    ],
-    ['모르는 상품이 있으면', { candidateIds: [...validInput.candidateIds.slice(0, 7), 'unknown'] }],
-  ])('ROC-285: %s 400 INVALID_INPUT으로 거절하고 목록은 그대로다', async (_name, override) => {
+    ['후보가 7개면', [...ownIds.slice(0, 2), ...existingIds.slice(0, 5)]],
+    ['후보가 9개면', [...ownIds.slice(0, 2), ...existingIds.slice(0, 7)]],
+  ])(
+    'ROC-297: %s 400 WORLD_CUP_CANDIDATE_COUNT로 거절한다(8개 고정)',
+    async (_name, candidateIds) => {
+      const api = createApi();
+
+      await expectError(api.createWorldCup({ ...validInput, candidateIds }), {
+        status: 400,
+        code: WORLD_CUP_ERROR_CODES.candidateCount,
+      });
+
+      expect(await api.getMyWorldCups()).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    ['우리 회사 상품이 없으면', existingIds.slice(0, 8)],
+    ['같은 상품을 두 번 넣으면', [...validInput.candidateIds.slice(0, 7), ownIds[0]]],
+    ['모르는 상품이 있으면', [...validInput.candidateIds.slice(0, 7), 'unknown']],
+  ])('ROC-297: %s 400 INVALID_WORLD_CUP_CANDIDATE로 거절한다', async (_name, candidateIds) => {
     const api = createApi();
 
-    await expectInvalid(api.createWorldCup({ ...validInput, ...override }));
+    await expectError(api.createWorldCup({ ...validInput, candidateIds }), {
+      status: 400,
+      code: WORLD_CUP_ERROR_CODES.invalidCandidate,
+    });
 
     expect(await api.getMyWorldCups()).toHaveLength(1);
   });
 });
 
-describe('목업 기업 월드컵 API 후보 상한', () => {
-  it('ROC-285: 후보가 17개면 400 INVALID_INPUT으로 거절한다', async () => {
-    const extra = { id: 'extra', name: '추가 상품', kind: 'existing' as const };
-    const api = createApi({ existingCandidates: [...MOCK_EXISTING_CANDIDATES, extra] });
-
-    await expectInvalid(
-      api.createWorldCup({ ...validInput, candidateIds: [...ownIds, ...existingIds, 'extra'] }),
-    );
-  });
-});
-
 describe('목업 기업 월드컵 API 내리기', () => {
-  it('ROC-285: 내리면 목록에 closed로 남고 다른 월드컵은 그대로다', async () => {
+  it('ROC-297: 내리면 목록에 closed로 남고 내린 시각이 생기며 다른 월드컵은 그대로다', async () => {
     const api = createApi();
     await api.createWorldCup(validInput);
 
     const closed = await api.closeWorldCup('new-cup');
 
-    expect(closed.status).toBe('closed');
+    expect(closed).toMatchObject({ status: 'closed', closedAt: NOW.toISOString() });
     expect((await api.getMyWorldCups()).map(({ id, status }) => [id, status])).toEqual([
       ['new-cup', 'closed'],
-      ['d4000000-0000-4000-8000-000000000001', 'active'],
+      [SEED_CUP_ID, 'open'],
     ]);
   });
 
-  it('ROC-285: 이미 내린 월드컵을 또 내려도 성공이다(멱등)', async () => {
-    const api = createApi();
-    await api.closeWorldCup('d4000000-0000-4000-8000-000000000001');
+  it('ROC-285: 이미 내린 월드컵을 또 내려도 성공이고 내린 시각은 그대로다(멱등)', async () => {
+    let tick = 0;
+    const api = createApi({ now: () => new Date(NOW.getTime() + tick++ * 1000) });
+    const first = await api.closeWorldCup(SEED_CUP_ID);
 
-    await expect(api.closeWorldCup('d4000000-0000-4000-8000-000000000001')).resolves.toMatchObject({
+    await expect(api.closeWorldCup(SEED_CUP_ID)).resolves.toMatchObject({
       status: 'closed',
+      closedAt: first.closedAt,
     });
   });
 
-  it('ROC-285: 없는 월드컵은 404 WORLDCUP_NOT_FOUND다', async () => {
-    await expect(createApi().closeWorldCup('none')).rejects.toMatchObject({
+  it('ROC-297: 없는 월드컵은 404 WORLD_CUP_NOT_FOUND다', async () => {
+    await expectError(createApi().closeWorldCup('none'), {
       status: 404,
-      code: 'WORLDCUP_NOT_FOUND',
+      code: WORLD_CUP_ERROR_CODES.notFound,
     });
   });
 });
 
 describe('목업 기업 월드컵 API 빈 상태', () => {
   it('ROC-285: 초기 월드컵·후보를 비우면 빈 배열을 돌려준다', async () => {
-    const api = createApi({ initialWorldCups: [], ownCandidates: [], existingCandidates: [] });
+    const api = createApi({ initialSeeds: [], ownCandidates: [], existingCandidates: [] });
 
     expect(await api.getMyWorldCups()).toEqual([]);
     expect(await api.getCandidates()).toEqual([]);
+  });
+});
+
+describe('목업 기업 월드컵 API 우승 랭킹', () => {
+  it('ROC-297: 처음 월드컵의 랭킹은 완료된 96판과 후보 8개를 우승 횟수 순으로 준다', async () => {
+    const ranking = await createApi().getRanking(SEED_CUP_ID);
+
+    expect(ranking.completedCount).toBe(96);
+    expect(
+      ranking.items.map(({ rank, product, winCount, winRate }) => [
+        rank,
+        product.name,
+        winCount,
+        winRate,
+      ]),
+    ).toEqual([
+      [1, '불향 마라 비빔면', 24, 25],
+      [2, '얼큰라면 멀티팩', 19, 19.8],
+      [3, '마라 두부면 볶음', 16, 16.7],
+      [4, '짜장 비빔면', 15, 15.6],
+      [5, '진한 사골곰탕면', 10, 10.4],
+      [6, '해물 짬뽕면', 7, 7.3],
+      [7, '버터꿀 감자칩', 5, 5.2],
+      [8, '매콤 우동 컵', 0, 0],
+    ]);
+  });
+
+  it('ROC-297: 새로 등록한 월드컵은 완료된 판이 없어도 후보 8개를 0회로 이름 순으로 보인다', async () => {
+    const api = createApi();
+    await api.createWorldCup(validInput);
+
+    const ranking = await api.getRanking('new-cup');
+
+    expect(ranking.completedCount).toBe(0);
+    expect(ranking.items).toHaveLength(8);
+    expect(ranking.items.every(({ winCount, winRate }) => winCount === 0 && winRate === 0)).toBe(
+      true,
+    );
+    const names = ranking.items.map(({ product }) => product.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'ko')));
+  });
+
+  it('ROC-297: 내린 월드컵도 랭킹을 볼 수 있고, 없는 월드컵은 404 WORLD_CUP_NOT_FOUND다', async () => {
+    const api = createApi();
+    await api.closeWorldCup(SEED_CUP_ID);
+
+    expect((await api.getRanking(SEED_CUP_ID)).completedCount).toBe(96);
+    await expectError(api.getRanking('none'), {
+      status: 404,
+      code: WORLD_CUP_ERROR_CODES.notFound,
+    });
+  });
+
+  it('ROC-297: 랭킹 상품에는 이름·이미지 주소 말고 브랜드·회사명·상품 유형이 없다(BR-003)', async () => {
+    const [first] = (await createApi().getRanking(SEED_CUP_ID)).items;
+
+    expect(Object.keys(first).sort()).toEqual(['product', 'rank', 'winCount', 'winRate']);
+    expect(Object.keys(first.product).sort()).toEqual(['id', 'imageUrl', 'name']);
   });
 });

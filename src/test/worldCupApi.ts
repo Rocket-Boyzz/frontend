@@ -12,6 +12,7 @@ export function stubWorldCupApi(overrides: Partial<WorldCupApi> = {}, random?: (
   return {
     getWorldCups: vi.spyOn(worldCupApi, 'getWorldCups').mockImplementation(api.getWorldCups),
     getWorldCup: vi.spyOn(worldCupApi, 'getWorldCup').mockImplementation(api.getWorldCup),
-    submitPick: vi.spyOn(worldCupApi, 'submitPick').mockImplementation(api.submitPick),
+    submitResult: vi.spyOn(worldCupApi, 'submitResult').mockImplementation(api.submitResult),
+    getRanking: vi.spyOn(worldCupApi, 'getRanking').mockImplementation(api.getRanking),
   };
 }

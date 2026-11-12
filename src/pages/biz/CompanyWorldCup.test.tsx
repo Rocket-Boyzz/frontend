@@ -7,8 +7,9 @@ import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 import { stubCompanyWorldCupApi } from '../../test/companyWorldCupApi';
 
 /*
- * TC 시나리오 없음: ROC-285 — 기업이 후보를 고르고 제목을 넣어 월드컵을 등록하면 "진행 중"으로 목록에 추가되고,
- * 내리기로 내림이 된다. 후보 8개 미만·제목 없음은 등록할 수 없다. 데이터는 목업 API(ADR 2026-11-10-worldcup-mock-first)다.
+ * TC 시나리오 없음: ROC-285·ROC-297 — 기업이 후보 8개를 고르고 제목을 넣어 월드컵을 등록하면 "진행 중"으로 목록에 추가되고,
+ * 내리기로 내림이 되며, 월드컵마다 우승 랭킹을 볼 수 있다. 후보 8개가 아니거나 제목이 없으면 등록할 수 없고, 제목 30자·소개 40자를
+ * 넘게 쓸 수 없다(공통 ADR-070). 데이터는 목업 API(ADR 2026-11-10-worldcup-mock-first)다.
  */
 
 const SERVER_ERROR = new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: '서버 오류' });
@@ -81,15 +82,30 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
 
     const list = listPanel();
     expect(within(list).getByText('가온식품 라면 8강')).toBeInTheDocument();
-    expect(within(list).getByText('10.25 등록 · 8강 · 참여 96회')).toBeInTheDocument();
+    expect(within(list).getByText('10.25 등록 · 8강 · 완료 96판')).toBeInTheDocument();
     expect(within(list).getByText('진행 중')).toBeInTheDocument();
+    expect(
+      within(list).getByRole('button', { name: '가온식품 라면 8강 랭킹 보기' }),
+    ).toHaveAttribute('aria-expanded', 'false');
     expect(
       within(list).getByRole('button', { name: '가온식품 라면 8강 내리기' }),
     ).toBeInTheDocument();
     expect(within(list).getByText(/내린 월드컵은 소비자 화면에서 바로 빠지고/)).toBeInTheDocument();
   });
 
-  it('후보를 고를 때마다 선택 수를 우리 회사·기존으로 나눠 보이고, 8개 미만이면 안내하고 등록할 수 없다', async () => {
+  it('ROC-297: 만들기 안내는 후보 8개 고정으로 바뀌고 "첫 판은 우리 회사 상품과 기존 상품을 맞붙여요"는 없다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+
+    const panel = createPanel();
+    expect(
+      within(panel).getByText('후보는 8개예요. 진열 중인 우리 회사 상품만 넣을 수 있어요.'),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText(/맞붙여요/)).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/8개 이상/)).not.toBeInTheDocument();
+  });
+
+  it('후보를 고를 때마다 선택 수를 우리 회사·기존으로 나눠 보이고, 8개가 아니면 "후보를 8개 선택하세요."를 보이고 등록할 수 없다', async () => {
     stubCompanyWorldCupApi();
     await renderLoaded();
 
@@ -98,7 +114,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     expect(chip(OWN[0])).toHaveAttribute('aria-pressed', 'true');
     const summary = within(createPanel()).getByRole('status');
     expect(summary).toHaveTextContent('선택 3개 (우리 회사 1 · 기존 2)');
-    expect(summary).toHaveTextContent('후보를 8개 이상 선택하세요.');
+    expect(summary).toHaveTextContent('후보를 8개 선택하세요.');
     expect(within(createPanel()).getByText('1개 선택')).toBeInTheDocument();
     expect(within(createPanel()).getByText('2개 선택')).toBeInTheDocument();
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
@@ -109,9 +125,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     await renderLoaded();
 
     pick(...FIGMA_PICKS.slice(0, 7));
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent(
-      '후보를 8개 이상 선택하세요.',
-    );
+    expect(within(createPanel()).getByRole('status')).toHaveTextContent('후보를 8개 선택하세요.');
     pick(FIGMA_PICKS[7]);
 
     const summary = within(createPanel()).getByRole('status');
@@ -149,24 +163,95 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('후보를 9~15개 고르면 8강으로 등록되고, 16개를 고르면 더 고를 수 없다', async () => {
+  it('ROC-297: 후보는 8개까지만 고를 수 있다. 8개를 고르면 나머지 후보는 비활성이고, 하나를 빼면 다시 고를 수 있다', async () => {
     stubCompanyWorldCupApi();
     await renderLoaded();
 
-    pick(...OWN.slice(0, 2), ...EXISTING.slice(0, 7));
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('선택 9개');
-    typeTitle('제목');
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('8강 대진 생성');
-    expect(
-      within(createPanel()).getByText('선택한 9개 중 8개가 판마다 무작위로 대진에 올라가요.'),
-    ).toBeInTheDocument();
+    pick(...FIGMA_PICKS);
 
-    pick(...OWN.slice(2), ...EXISTING.slice(7));
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('선택 16개');
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('16강 대진 생성');
-    // 16개를 다 골랐으니 고르지 않은 후보가 없다. 하나를 빼면 다시 고를 수 있다.
+    expect(chip(OWN[2])).toBeDisabled();
+    expect(chip(EXISTING[6])).toBeDisabled();
+    expect(within(createPanel()).getByRole('status')).toHaveTextContent('선택 8개');
+    expect(within(createPanel()).queryByText(/최대 \d+개/)).not.toBeInTheDocument();
     fireEvent.click(chip(OWN[0]));
-    expect(chip(OWN[0])).toBeEnabled();
+    expect(chip(OWN[2])).toBeEnabled();
+    expect(within(createPanel()).getByRole('status')).toHaveTextContent('후보를 8개 선택하세요.');
+  });
+
+  it('ROC-297: 제목·소개 입력칸 아래에 글자 수를 "n / 30자"·"n / 40자"로 보인다(앞뒤 공백 제외, 이모지는 한 글자)', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+    const panel = within(createPanel());
+    expect(panel.getByText('0 / 30자')).toBeInTheDocument();
+    expect(panel.getByText('0 / 40자')).toBeInTheDocument();
+
+    typeTitle('  가온식품 면 요리 8강  ');
+    fireEvent.change(panel.getByRole('textbox', { name: '소개 (선택)' }), {
+      target: { value: '🍜🍜라면' },
+    });
+
+    expect(panel.getByText('12 / 30자')).toBeInTheDocument();
+    expect(panel.getByText('4 / 40자')).toBeInTheDocument();
+  });
+
+  it('ROC-297: 제목이 30자를 넘으면 입력은 자르지 않고 오류 상태와 "카드에 2줄까지 보여요. n자를 줄여 주세요."를 보이며 등록을 막는다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+    pick(...FIGMA_PICKS);
+    const title = within(createPanel()).getByRole('textbox', { name: /^제목/ });
+
+    typeTitle('가'.repeat(35));
+
+    // 한글 조합 중에도 입력이 끊기지 않도록 값을 그대로 둔다.
+    expect(title).toHaveValue('가'.repeat(35));
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    const message = within(createPanel()).getByText(
+      '카드에 2줄까지 보여요. 5자를 줄여 주세요. (35 / 30자)',
+    );
+    expect(message).toBeInTheDocument();
+    expect(title.getAttribute('aria-describedby')).toContain(message.id);
+    expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
+    // 막은 이유는 요약 줄에 보이고 등록하기 버튼이 그 요약을 설명으로 연결한다.
+    const summary = within(createPanel()).getByRole('status');
+    expect(summary).toHaveTextContent('제목·소개가 카드에 2줄을 넘어요.');
+    expect(submitButton().getAttribute('aria-describedby')).toBe(summary.id);
+
+    typeTitle('가'.repeat(30));
+
+    expect(title).not.toHaveAttribute('aria-invalid');
+    expect(within(createPanel()).getByText('30 / 30자')).toBeInTheDocument();
+    expect(submitButton()).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('ROC-297: 소개가 40자를 넘어도 같다. 40자까지는 등록할 수 있고 41자부터 막는다', async () => {
+    const api = stubCompanyWorldCupApi();
+    await renderLoaded();
+    pick(...FIGMA_PICKS);
+    typeTitle('제목');
+    const description = within(createPanel()).getByRole('textbox', { name: '소개 (선택)' });
+
+    fireEvent.change(description, { target: { value: '나'.repeat(41) } });
+
+    expect(description).toHaveValue('나'.repeat(41));
+    expect(description).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      within(createPanel()).getByText('카드에 2줄까지 보여요. 1자를 줄여 주세요. (41 / 40자)'),
+    ).toBeInTheDocument();
+    fireEvent.click(submitButton());
+    expect(api.createWorldCup).not.toHaveBeenCalled();
+
+    fireEvent.change(description, { target: { value: '나'.repeat(40) } });
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(api.createWorldCup).toHaveBeenCalledTimes(1));
+  });
+
+  it('ROC-297: 상단 설명은 "등록하면 소비자 ‘상품 월드컵’ 목록에 보여요."이고 없어진 기업 등록 탭을 말하지 않는다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+
+    expect(screen.getByText(/등록하면 소비자 ‘상품 월드컵’ 목록에 보여요\./)).toBeInTheDocument();
+    expect(screen.queryByText(/기업 등록 탭/)).not.toBeInTheDocument();
   });
 
   it('등록하면 진행 중으로 목록 맨 위에 추가되고 폼은 비워지며 등록했다고 알린다', async () => {
@@ -194,7 +279,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     const items = within(listPanel()).getAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText('가온식품 면 요리 8강')).toBeInTheDocument();
-    expect(within(items[0]).getByText('11.11 등록 · 8강 · 참여 0회')).toBeInTheDocument();
+    expect(within(items[0]).getByText('11.11 등록 · 8강 · 완료 0판')).toBeInTheDocument();
     expect(within(items[0]).getByText('진행 중')).toBeInTheDocument();
     expect(within(items[1]).getByText('가온식품 라면 8강')).toBeInTheDocument();
     expect(within(createPanel()).getByRole('textbox', { name: /^제목/ })).toHaveValue('');
@@ -242,11 +327,11 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
                 id: 'x',
                 title: input.title,
                 description: '',
-                organizer: 'company',
                 roundSize: 8,
-                status: 'active',
+                status: 'open',
                 createdAt: '2026-11-11T03:00:00Z',
-                participationCount: 0,
+                closedAt: null,
+                completedCount: 0,
               });
           }),
       },
@@ -279,6 +364,10 @@ describe('등록한 월드컵 내리기(ROC-285)', () => {
     expect(api.closeWorldCup).toHaveBeenCalledWith('d4000000-0000-4000-8000-000000000001');
     expect(within(listPanel()).queryByText('진행 중')).not.toBeInTheDocument();
     expect(within(listPanel()).queryByRole('button', { name: /내리기/ })).not.toBeInTheDocument();
+    // 내린 월드컵도 랭킹은 볼 수 있다.
+    expect(
+      within(listPanel()).getByRole('button', { name: '가온식품 라면 8강 랭킹 보기' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -401,7 +490,7 @@ describe('상품 월드컵 만들기 화면의 상태(ROC-285)', () => {
   });
 
   it('등록한 월드컵이 없으면 안내를 보이고 만들기 폼은 그대로 쓸 수 있다', async () => {
-    stubCompanyWorldCupApi({ initialWorldCups: [] });
+    stubCompanyWorldCupApi({ initialSeeds: [] });
     await renderLoaded();
 
     expect(await within(listPanel()).findByText(/^등록한 월드컵이 없어요./)).toBeInTheDocument();
@@ -429,5 +518,99 @@ describe('상품 월드컵 만들기 화면의 상태(ROC-285)', () => {
     await renderLoaded();
 
     expect(server?.calls ?? []).toHaveLength(0);
+  });
+});
+
+describe('월드컵별 우승 랭킹 보기(ROC-297)', () => {
+  const RANKING_BUTTON = '가온식품 라면 8강 랭킹 보기';
+
+  it('랭킹 보기를 누르면 그 월드컵 행 아래에 후보 8개의 우승 랭킹이 우승 횟수 순으로 펼쳐진다', async () => {
+    const api = stubCompanyWorldCupApi();
+    await renderLoaded();
+    expect(api.getRanking).not.toHaveBeenCalled();
+
+    fireEvent.click(within(listPanel()).getByRole('button', { name: RANKING_BUTTON }));
+
+    expect(await within(listPanel()).findByText('96판 중 우승 횟수 순이에요')).toBeInTheDocument();
+    expect(api.getRanking).toHaveBeenCalledWith(
+      'd4000000-0000-4000-8000-000000000001',
+      expect.anything(),
+    );
+    const rows = within(listPanel()).getAllByRole('listitem').slice(1);
+    expect(rows).toHaveLength(8);
+    expect(within(rows[0]).getByText('불향 마라 비빔면')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('우승 24회')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('25%')).toBeInTheDocument();
+    expect(within(rows[7]).getByText('매콤 우동 컵')).toBeInTheDocument();
+    expect(within(rows[7]).getByText('우승 0회')).toBeInTheDocument();
+    // 눌렀던 버튼은 접기로 바뀐다.
+    expect(
+      within(listPanel()).getByRole('button', { name: '가온식품 라면 8강 랭킹 접기' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('랭킹 접기를 누르면 랭킹이 닫힌다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+    fireEvent.click(within(listPanel()).getByRole('button', { name: RANKING_BUTTON }));
+    await within(listPanel()).findByText('96판 중 우승 횟수 순이에요');
+
+    fireEvent.click(
+      within(listPanel()).getByRole('button', { name: '가온식품 라면 8강 랭킹 접기' }),
+    );
+
+    expect(within(listPanel()).queryByText('우승 랭킹')).not.toBeInTheDocument();
+    expect(within(listPanel()).getByRole('button', { name: RANKING_BUTTON })).toBeInTheDocument();
+  });
+
+  it('랭킹을 받는 동안 자리표시와 불러오는 중 안내를 보인다', async () => {
+    stubCompanyWorldCupApi({}, { getRanking: () => new Promise(() => undefined) });
+    await renderLoaded();
+
+    fireEvent.click(within(listPanel()).getByRole('button', { name: RANKING_BUTTON }));
+
+    expect(await within(listPanel()).findByText('우승 랭킹을 불러오는 중')).toBeInTheDocument();
+    expect(
+      within(listPanel()).getByRole('heading', { level: 3, name: '우승 랭킹' }),
+    ).toBeInTheDocument();
+  });
+
+  it('랭킹 조회가 실패하면 오류와 다시 시도를 그 행 아래에 보이고, 다시 시도하면 랭킹이 나온다', async () => {
+    const stubs = stubCompanyWorldCupApi();
+    const realGetRanking = stubs.getRanking.getMockImplementation();
+    let attempts = 0;
+    stubs.getRanking.mockImplementation((worldCupId, signal) => {
+      attempts += 1;
+      return attempts === 1 || !realGetRanking
+        ? Promise.reject(SERVER_ERROR)
+        : realGetRanking(worldCupId, signal);
+    });
+    await renderLoaded();
+
+    fireEvent.click(within(listPanel()).getByRole('button', { name: RANKING_BUTTON }));
+
+    const alert = await within(listPanel()).findByRole('alert');
+    expect(alert).toHaveTextContent('우승 랭킹을 불러오지 못했어요');
+    // 목록과 내리기는 그대로다.
+    expect(
+      within(listPanel()).getByRole('button', { name: '가온식품 라면 8강 내리기' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
+
+    expect(await within(listPanel()).findByText('96판 중 우승 횟수 순이에요')).toBeInTheDocument();
+  });
+
+  it('내린 월드컵도 랭킹을 볼 수 있다', async () => {
+    stubCompanyWorldCupApi();
+    await renderLoaded();
+    fireEvent.click(screen.getByRole('button', { name: '가온식품 라면 8강 내리기' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: '내리기' }));
+    await waitFor(() => expect(within(listPanel()).getByText('내림')).toBeInTheDocument());
+
+    fireEvent.click(within(listPanel()).getByRole('button', { name: RANKING_BUTTON }));
+
+    expect(await within(listPanel()).findByText('96판 중 우승 횟수 순이에요')).toBeInTheDocument();
   });
 });

@@ -32,6 +32,8 @@ export interface MockWorldCup {
   summary: WorldCupSummary;
   /** MOCK_CANDIDATES에서 고른 후보의 위치. */
   candidateIndexes: readonly number[];
+  /** 처음부터 쌓여 있는 우승 횟수. candidateIndexes와 같은 순서이고, 합이 완료된 판 수다. */
+  seedWinCounts: readonly number[];
 }
 
 export const MOCK_WORLD_CUPS: readonly MockWorldCup[] = [
@@ -40,29 +42,31 @@ export const MOCK_WORLD_CUPS: readonly MockWorldCup[] = [
       id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a01',
       title: '상품 월드컵 8강',
       description: '여러 상품이 둘씩 맞붙어요.',
-      organizer: 'operator',
       roundSize: MOCK_WORLD_CUP_SIZE,
     },
     candidateIndexes: [0, 4, 8, 10, 1, 5, 9, 6],
+    // 24판. Figma 상품 월드컵 · 결과 (우승 · 랭킹) 719:4017의 예시 값이다.
+    seedWinCounts: [5, 4, 0, 7, 0, 3, 2, 3],
   },
   {
     summary: {
       id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a02',
       title: '겨울 간식 8강',
       description: '따끈한 간식 상품이 둘씩 맞붙어요.',
-      organizer: 'operator',
       roundSize: MOCK_WORLD_CUP_SIZE,
     },
     candidateIndexes: [3, 7, 2, 9, 5, 1, 0, 8],
+    seedWinCounts: [6, 4, 3, 2, 2, 1, 1, 0],
   },
   {
     summary: {
       id: 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a03',
       title: '면 요리 8강',
-      description: '기업이 등록한 면 요리 상품이 둘씩 맞붙어요.',
-      organizer: 'company',
+      description: '면 요리 상품이 둘씩 맞붙어요.',
       roundSize: MOCK_WORLD_CUP_SIZE,
     },
     candidateIndexes: [4, 5, 6, 7, 2, 1, 3, 0],
+    // 아직 한 판도 끝나지 않은 월드컵. 랭킹은 후보 8개를 0회로 모두 보인다.
+    seedWinCounts: [0, 0, 0, 0, 0, 0, 0, 0],
   },
 ];

@@ -1,10 +1,20 @@
 import { ApiError } from './apiError';
+import { buildWorldCupRanking } from './worldCupRanking';
+import { WORLD_CUP_ERROR_CODES } from './worldCupErrorCodes';
 import { MOCK_CANDIDATES, MOCK_WORLD_CUPS } from './worldCupMockData';
-import type { WorldCupApi, WorldCupCandidate, WorldCupDetail } from './worldCups';
+import type {
+  WorldCupApi,
+  WorldCupCandidate,
+  WorldCupDetail,
+  WorldCupRanking,
+  WorldCupResult,
+  WorldCupResultReceipt,
+} from './worldCups';
 
 /*
- * 상품 월드컵 목업 구현(ADR 2026-11-10-worldcup-mock-first). 실제 /api/v1은 부르지 않는다.
- * 규칙: 후보 8개, 대진 순서는 요청마다 무작위, 같은 소비자의 중복 참여 허용(참여 기록을 남기지 않는다).
+ * 상품 월드컵 목업 구현(ADR 2026-11-10-worldcup-mock-first, 공통 ADR-070). 실제 /api/v1은 부르지 않는다.
+ * 규칙: 후보 8개 고정, 대진 순서는 요청마다 무작위, 같은 소비자의 중복 참여 허용.
+ * 결과는 이 구현 인스턴스의 메모리에만 쌓여 새로고침하면 처음 값으로 돌아간다. 같은 결과 id는 한 번만 센다.
  * 후보 상품·월드컵 목 데이터는 worldCupMockData.ts에 둔다(홈 픽스처는 쓰지 않는다).
  */
 
@@ -40,15 +50,45 @@ function wait(latencyMs: number): Promise<void> {
 function notFoundError(): ApiError {
   return new ApiError({
     status: 404,
-    code: 'WORLDCUP_NOT_FOUND',
+    code: WORLD_CUP_ERROR_CODES.notFound,
     message: '월드컵을 찾을 수 없어요.',
   });
+}
+
+/** 월드컵 하나에 쌓인 결과. */
+interface ResultTally {
+  winCounts: Map<string, number>;
+  completedCount: number;
+  savedIds: Set<string>;
 }
 
 export function createMockWorldCupApi({
   latencyMs = MOCK_LATENCY_MS,
   random = Math.random,
 }: MockWorldCupApiOptions = {}): WorldCupApi {
+  const tallies = new Map<string, ResultTally>(
+    MOCK_WORLD_CUPS.map(({ summary, candidateIndexes, seedWinCounts }) => [
+      summary.id,
+      {
+        winCounts: new Map(
+          candidateIndexes.map((candidateIndex, position) => [
+            MOCK_CANDIDATES[candidateIndex].id,
+            seedWinCounts[position],
+          ]),
+        ),
+        completedCount: seedWinCounts.reduce((sum, count) => sum + count, 0),
+        savedIds: new Set<string>(),
+      },
+    ]),
+  );
+
+  function findCup(worldCupId: string) {
+    const cup = MOCK_WORLD_CUPS.find(({ summary }) => summary.id === worldCupId);
+    const tally = tallies.get(worldCupId);
+    if (!cup || !tally) throw notFoundError();
+    return { cup, tally };
+  }
+
   return {
     async getWorldCups() {
       await wait(latencyMs);
@@ -56,16 +96,43 @@ export function createMockWorldCupApi({
     },
     async getWorldCup(worldCupId: string): Promise<WorldCupDetail> {
       await wait(latencyMs);
-      const cup = MOCK_WORLD_CUPS.find(({ summary }) => summary.id === worldCupId);
-      if (!cup) throw notFoundError();
+      const { cup } = findCup(worldCupId);
       return {
         ...cup.summary,
         candidates: shuffle(cup.candidateIndexes.map(toCandidate), random),
       };
     },
-    async submitPick() {
-      // 선택 이벤트 계약이 없어 어디에도 보내지 않고 기록하지도 않는다(중복 참여 허용).
-      await wait(0);
+    async submitResult(
+      worldCupId: string,
+      { id, winnerProductId }: WorldCupResult,
+    ): Promise<WorldCupResultReceipt> {
+      await wait(latencyMs);
+      const { cup, tally } = findCup(worldCupId);
+      const isCandidate = cup.candidateIndexes.some(
+        (candidateIndex) => MOCK_CANDIDATES[candidateIndex].id === winnerProductId,
+      );
+      if (!isCandidate) {
+        throw new ApiError({
+          status: 400,
+          code: 'INVALID_INPUT',
+          message: '이 월드컵의 후보가 아닌 상품이에요.',
+        });
+      }
+      // 같은 id는 한 번만 저장한다(중복은 성공으로 돌려준다).
+      if (tally.savedIds.has(id)) return { saved: [], duplicates: [id] };
+      tally.savedIds.add(id);
+      tally.winCounts.set(winnerProductId, (tally.winCounts.get(winnerProductId) ?? 0) + 1);
+      tally.completedCount += 1;
+      return { saved: [id], duplicates: [] };
+    },
+    async getRanking(worldCupId: string): Promise<WorldCupRanking> {
+      await wait(latencyMs);
+      const { cup, tally } = findCup(worldCupId);
+      return buildWorldCupRanking(
+        cup.candidateIndexes.map(toCandidate),
+        tally.winCounts,
+        tally.completedCount,
+      );
     },
   };
 }

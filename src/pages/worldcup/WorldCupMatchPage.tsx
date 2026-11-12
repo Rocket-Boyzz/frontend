@@ -1,16 +1,15 @@
 import { Link } from 'react-router';
-import type { WorldCupCandidate, WorldCupOrganizer } from '../../api/worldCups';
+import type { WorldCupCandidate } from '../../api/worldCups';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { ProductImage } from '../../components/shop/ProductImage';
 import { Button } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
-import { ORGANIZER_LABEL, WORLD_CUP_MAIN_CLASS, WORLD_CUP_SCREEN_ID } from './worldCupLayout';
+import { WORLD_CUP_MAIN_CLASS, WORLD_CUP_SCREEN_ID } from './worldCupLayout';
 import { roundLabel, type WorldCupMatch } from './worldCupGame';
 
 export interface WorldCupMatchPageProps {
   worldCupTitle: string;
-  organizer: WorldCupOrganizer;
   /** 지금 라운드의 후보 수(8강이면 8). */
   roundSize: number;
   /** 지금 경기 번호(1부터)와 라운드의 경기 수. */
@@ -53,11 +52,11 @@ function PickCard({ candidate, onPick }: PickCardProps) {
 /**
  * 상품 월드컵 대결(Figma 173:1561 데스크톱·173:1727 모바일). 둘 중 하나를 고르면 다음 경기로 넘어간다.
  * 월드컵 이름과 진행 막대는 데스크톱에만 있다(모바일 프레임은 라운드 글자만). 모바일은 카드를 2열로 놓고 VS·나가기가 없다.
- * Figma의 "고른 결과는 이름 없이 집계돼요"는 선택을 어디에도 보내지 않는 동안(ADR 2026-11-10-worldcup-mock-first) 사실이 아니라 두지 않았다.
+ * Figma의 "고른 결과는 이름 없이 집계돼요"는 대결마다 고른 결과를 보내지 않고(판이 끝날 때 우승 1건만 보낸다, ADR-070) 사실이 아니라 두지 않았다.
+ * 월드컵을 만든 쪽(운영진·기업)은 대결에도 표시하지 않는다.
  */
 export function WorldCupMatchPage({
   worldCupTitle,
-  organizer,
   roundSize,
   matchNumber,
   matchCount,
@@ -68,9 +67,7 @@ export function WorldCupMatchPage({
   return (
     <main data-screen-id={WORLD_CUP_SCREEN_ID} className={WORLD_CUP_MAIN_CLASS}>
       <header className="flex flex-col items-center gap-3.5 text-center xl:gap-1.5">
-        <p className="text-body-sm text-sub max-xl:hidden">
-          {worldCupTitle} · {ORGANIZER_LABEL[organizer]}
-        </p>
+        <p className="text-body-sm text-sub max-xl:hidden">{worldCupTitle}</p>
         <div className="flex items-center gap-2">
           <p aria-live="polite" className="text-body-sm-strong text-fg2">
             {roundLabel(roundSize)} · {matchNumber} / {matchCount}

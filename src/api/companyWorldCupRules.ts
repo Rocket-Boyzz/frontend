@@ -1,18 +1,19 @@
 /*
- * 기업 상품 월드컵 목업 규칙(companyWorldCups.ts 머리 주석). 목업 구현(companyWorldCupMock)과 화면이 함께 쓰는 값이라,
+ * 상품 월드컵 규칙(공통 ADR-070). 소비자·기업 목업 구현과 기업 화면이 함께 쓰는 값이라,
  * companyWorldCups.ts와 목업 구현이 서로를 불러 생기는 순환을 피하려고 따로 둔다.
  */
 
-/** 월드컵 후보 수의 하한. 요구사항 정의서 §8: "후보를 8개 이상 선택하세요." */
-export const MIN_WORLD_CUP_CANDIDATES = 8;
-/** 월드컵 후보 수의 상한(목업 규칙). */
-export const MAX_WORLD_CUP_CANDIDATES = 16;
+/** 월드컵 후보 수. 8강 고정이라 정확히 8개다(ADR-070 결정 4). */
+export const WORLD_CUP_CANDIDATE_COUNT = 8;
+/** 제목 최대 글자 수. 소비자 목록 카드에서 2줄을 넘지 않는 길이다(ADR-070 결정 11). */
+export const WORLD_CUP_TITLE_MAX_LENGTH = 30;
+/** 소개 최대 글자 수. */
+export const WORLD_CUP_DESCRIPTION_MAX_LENGTH = 40;
 
-/** 후보 수에 맞는 대진 크기: 후보 수 이하에서 가장 큰 2의 거듭제곱. 후보 수가 하한 미만이면 0이다. */
-export function roundSizeForCandidateCount(count: number): number {
-  if (count < MIN_WORLD_CUP_CANDIDATES) return 0;
-  const capped = Math.min(count, MAX_WORLD_CUP_CANDIDATES);
-  let size = MIN_WORLD_CUP_CANDIDATES;
-  while (size * 2 <= capped) size *= 2;
-  return size;
+/**
+ * 글자 수. 앞뒤 공백을 빼고, 공백을 포함해, 유니코드 코드 포인트 단위로 센다(ADR-070 결정 11, ADR-066·068과 같다).
+ * String.length는 UTF-16 단위라 이모지 같은 글자를 둘로 세서 쓰지 않는다.
+ */
+export function countCodePoints(text: string): number {
+  return Array.from(text.trim()).length;
 }

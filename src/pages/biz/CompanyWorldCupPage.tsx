@@ -30,7 +30,7 @@ export interface CompanyWorldCupPageProps {
  * 기업 상품 월드컵 만들기(FR-044, Figma 상품 월드컵 만들기 (기업) · 기본 174:4933). 왼쪽 만들기 폼, 오른쪽 등록한 월드컵 목록.
  * 데스크톱(1280 이상)은 두 패널을 나란히(왼쪽 600), 그보다 좁으면 위아래로 쌓는다. 모바일 Figma 프레임이 없어
  * 다른 기업 화면(BizAdminPage)의 모바일 여백·제목 크기·안내 숨김 방식을 따랐다.
- * 설명 문구가 "등록하면 소비자 '상품 월드컵'의 기업 등록 탭에 보여요"인데, 소비자 화면과의 실제 데이터 연결은 아직 없다(범위 밖, 목업).
+ * 설명 문구가 "등록하면 소비자 '상품 월드컵' 목록에 보여요"인데, 소비자 화면과의 실제 데이터 연결은 아직 없다(범위 밖, 목업).
  */
 export function CompanyWorldCupPage({
   candidates = [],
@@ -61,7 +61,7 @@ export function CompanyWorldCupPage({
         <h1 className="text-h2 text-fg xl:text-h1">{ROUTES.bizWorldCup.screenName}</h1>
         <p className="text-body-sm text-sub max-xl:hidden">
           우리 회사 상품을 넣은 월드컵을 만들어 소비자 선호를 확인해요. 등록하면 소비자 ‘상품
-          월드컵’의 기업 등록 탭에 보여요.
+          월드컵’ 목록에 보여요.
         </p>
       </div>
       <div className="flex flex-col gap-3.5 xl:flex-row xl:items-start xl:gap-4">
