@@ -229,7 +229,7 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.queryByRole('dialog', { name: '가상 주문·결제' })).not.toBeInTheDocument();
     const dialog = screen.getByRole('dialog', { name: '가상 주문이 완료됐어요' });
     expect(within(dialog).getByText('VO-1')).toBeInTheDocument();
-    // 가격 평가 저장 위치가 정해지지 않아(FR-028 Should) 영역을 두지 않는다.
+    // 가격 평가는 마이페이지 주문 카드 하단에서만 받으므로 모달에 영역을 두지 않는다(ROC-315).
     expect(within(dialog).queryByText(/가격 평가/)).not.toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '쇼핑 계속하기' }));

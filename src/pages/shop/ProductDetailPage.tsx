@@ -463,7 +463,7 @@ function ProductBody({
           />
         )}
       </ExitPresence>
-      {/* 가격 평가(FR-028 Should)는 저장 위치가 정해지지 않아 priceRatingItems를 넘기지 않는다(영역 없음). */}
+      {/* 주문 완료 모달에는 가격 평가 영역이 없다. 가격 평가는 마이페이지 배송 완료 주문 카드 하단에서만 받는다(ROC-315). */}
       <ExitPresence show={canPurchase && Boolean(completedOrder)}>
         {canPurchase && completedOrder && (
           <OrderCompleteModal open order={completedOrder} onClose={handleCloseOrderComplete} />
