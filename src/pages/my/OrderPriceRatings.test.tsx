@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VirtualOrder, VirtualOrderItem } from '../../api/virtualOrders';
@@ -297,11 +298,47 @@ describe('OrderCard 하단 가격 평가 위치', () => {
     expect(Boolean(total.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
       true,
     );
-    expect(card.lastElementChild).toBe(section);
-    expect(section).toHaveClass('border-t', 'border-line3');
+    // 구분선(border-t)이 있는 바깥 묶음(제목 + 스크롤 영역)이 카드의 맨 아래다.
+    const wrapper = section.parentElement as HTMLElement;
+    expect(card.lastElementChild).toBe(wrapper);
+    expect(wrapper).toHaveClass('border-t', 'border-line3', 'min-w-0');
     // 마이페이지 어디에도 이 안내 문구가 없다.
     expect(screen.queryByText(/이름 없이 집계/)).not.toBeInTheDocument();
     expect(screen.queryByText(/응답하지 않아도 주문은 완료/)).not.toBeInTheDocument();
+  });
+
+  it('여러 상품의 묶음은 가로로 나열하고, 그 영역에만 가로 스크롤을 두며 키보드로 포커스할 수 있다', () => {
+    renderCard(orderOf([item('콜라'), item('김밥'), item('감자칩')]), 'arrived');
+
+    const card = screen.getByRole('article');
+    const area = within(card).getByRole('group', { name: '이 가격, 어떠세요? (선택)' });
+    expect(area).toHaveClass('flex', 'gap-3', 'overflow-x-auto', 'scroll-px-3');
+    expect(area).not.toHaveClass('flex-col');
+    expect(area).toHaveAttribute('tabindex', '0');
+    expect(
+      within(area)
+        .getAllByRole('group')
+        .map((bundle) => bundle.querySelector('p')?.textContent),
+    ).toEqual(['콜라', '김밥', '감자칩']);
+    // 카드와 그 바깥에는 가로 스크롤을 두지 않는다.
+    expect(card.className).not.toMatch(/overflow-x/);
+  });
+
+  it('Tab 순서는 영역 → 첫 묶음의 답 3개 → 다음 묶음의 답 순서다', async () => {
+    renderCard(orderOf([item('콜라'), item('김밥')]), 'arrived');
+    const area = screen.getByRole('group', { name: '이 가격, 어떠세요? (선택)' });
+
+    area.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(
+      within(row('콜라')).getByRole('button', { name: '비싸다' }),
+    );
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(
+      within(row('김밥')).getByRole('button', { name: '비싸다' }),
+    );
   });
 
   it('배송 중인 카드에는 붙이지 않는다', () => {

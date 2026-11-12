@@ -41,6 +41,16 @@ describe('화면 상태 미리보기 목록', () => {
     expect(screen.queryByText(/가격 평가|이 가격, 어떠세요/)).not.toBeInTheDocument();
   });
 
+  it('ROC-315 my-page-price-rating-many 상태는 가격 평가 묶음 6개를 한 가로 스크롤 영역 안에 그린다', () => {
+    const state = SCREEN_STATES.find((item) => item.id === 'my-page-price-rating-many');
+    expect(state?.figmaNodes).toEqual(['791:5560']);
+    renderInRouter(<>{state?.render()}</>);
+
+    const area = screen.getByRole('group', { name: /이 가격, 어떠세요/ });
+    expect(area).toHaveClass('overflow-x-auto');
+    expect(within(area).getAllByRole('group')).toHaveLength(6);
+  });
+
   it('ROC-247 admin-review-detail 상태는 테스트 가격 줄에 판매 가격만 보인다(Figma 143:221)', () => {
     const state = SCREEN_STATES.find((item) => item.id === 'admin-review-detail');
     expect(state?.figmaNodes).toEqual(['143:166']);

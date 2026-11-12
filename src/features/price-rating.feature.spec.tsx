@@ -15,6 +15,8 @@ const ORDER_ID = '6a1f0c2d-3b4e-4f5a-8b6c-7d8e9f0a1b02';
 const PRODUCT_IDS = {
   A: '0b7c6f4e-1d2a-4c3b-9e8f-7a6b5c4d3e01',
   B: '0b7c6f4e-1d2a-4c3b-9e8f-7a6b5c4d3e02',
+  C: '0b7c6f4e-1d2a-4c3b-9e8f-7a6b5c4d3e03',
+  D: '0b7c6f4e-1d2a-4c3b-9e8f-7a6b5c4d3e04',
 } as const;
 const OLD_ORDER_TIME = '2026-10-28T05:22:00.000Z';
 const RATING_LABELS = ['비싸다', '적절하다', '싸다'];
@@ -27,7 +29,7 @@ interface ItemSpec {
   rating: string | null;
 }
 
-/** 서버가 돌려줄 주문 한 건. 상품 이름은 "상품 A"·"상품 B"다. */
+/** 서버가 돌려줄 주문 한 건. 상품 이름은 "상품 A"·"상품 B"처럼 키 글자로 붙인다. */
 function orderPayload(items: ItemSpec[], createdAt: string) {
   return {
     id: ORDER_ID,
@@ -117,6 +119,22 @@ function ratingRow(card: HTMLElement, name: string) {
 
 const STILL_ASKING: ItemSpec = { key: 'A', type: 'upcoming', rating: null };
 
+function stillAsking(...keys: ProductKey[]): ItemSpec[] {
+  return keys.map((key) => ({ key, type: 'upcoming', rating: null }));
+}
+
+/** 가격 평가 묶음을 담은 가로 스크롤 영역(제목으로 이름 붙은 포커스 가능한 group). */
+function scrollArea(card: HTMLElement) {
+  return ratingSection(card) as HTMLElement;
+}
+
+function bundleNames(card: HTMLElement) {
+  return within(scrollArea(card))
+    .getAllByRole('group')
+    .map((bundle) => bundle.getAttribute('aria-labelledby'))
+    .map((id) => document.getElementById(id ?? '')?.textContent);
+}
+
 /** earlier가 later보다 문서 순서로 앞인지. */
 function isBefore(earlier: Element, later: Element) {
   return Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -138,7 +156,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   });
 
   Scenario(
-    '아직 답하지 않은 테스트 상품은 배송 완료 카드 맨 아래에서 상품당 한 줄로 묻는다',
+    '아직 답하지 않은 테스트 상품은 배송 완료 카드 맨 아래에서 상품마다 묶음으로 묻는다',
     ({ Given, When, Then, And }) => {
       let card: HTMLElement;
 
@@ -151,14 +169,14 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       When('C1이 주문 내역 화면을 보면', async () => {
         card = await openOrderHistory();
       });
-      Then('O1 카드의 결제 금액 줄 아래에 테스트 상품 A의 가격 평가 한 줄이 보이고', () => {
+      Then('O1 카드의 결제 금액 줄 아래에 테스트 상품 A의 가격 평가 묶음이 보이고', () => {
         const total = within(card).getByText('결제 금액 (가상) · 실제 지출 0원');
         const section = ratingSection(card);
         expect(section).toBeInTheDocument();
         expect(isBefore(total, section as HTMLElement)).toBe(true);
         expect(ratingRow(section as HTMLElement, '상품 A')).toBeVisible();
       });
-      And('그 줄에는 상품 이름과 답 3개가 있고', () => {
+      And('그 묶음에는 상품 이름과 답 3개가 있고', () => {
         const row = ratingRow(ratingSection(card) as HTMLElement, '상품 A');
         expect(within(row).getByText('상품 A')).toBeInTheDocument();
         expect(
@@ -167,13 +185,74 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
             .map((button) => button.textContent),
         ).toEqual(RATING_LABELS);
       });
-      And('기존 상품 B의 가격 평가 줄은 없다', () => {
+      And('기존 상품 B의 가격 평가 묶음은 없다', () => {
         expect(
           within(ratingSection(card) as HTMLElement).queryByRole('group', { name: '상품 B' }),
         ).not.toBeInTheDocument();
       });
     },
   );
+
+  Scenario(
+    '여러 상품의 가격 평가 묶음은 가로로 나란히 놓이고 그 영역만 가로 스크롤된다',
+    ({ Given, When, Then, And }) => {
+      let card: HTMLElement;
+
+      Given(
+        '소비자 C1이 아직 가격 평가하지 않은 테스트 상품 A·C·D를 산 도착한 가상 주문 O1이 있고',
+        () => {
+          setOrder(stillAsking('A', 'C', 'D'));
+        },
+      );
+      When('C1이 주문 내역 화면을 보면', async () => {
+        card = await openOrderHistory();
+      });
+      Then('상품 A·C·D의 묶음이 한 영역 안에 이 순서로 나란히 있고', () => {
+        expect(bundleNames(card)).toEqual(['상품 A', '상품 C', '상품 D']);
+        // 세로로 쌓지 않고 가로(flex 행)로 나열한다.
+        expect(scrollArea(card)).toHaveClass('flex');
+        expect(scrollArea(card)).not.toHaveClass('flex-col');
+      });
+      And('그 영역만 가로로 스크롤되고 카드는 가로로 스크롤되지 않고', () => {
+        expect(scrollArea(card)).toHaveClass('overflow-x-auto');
+        expect(card.className).not.toMatch(/overflow-x-(auto|scroll)/);
+        // 바깥 묶음(제목 + 영역)이 카드 폭보다 넓어지지 않게 min-w-0이다.
+        expect(scrollArea(card).parentElement).toHaveClass('min-w-0');
+      });
+      And('그 영역은 키보드로 포커스할 수 있다', () => {
+        scrollArea(card).focus();
+        expect(scrollArea(card)).toHaveAttribute('tabindex', '0');
+        expect(scrollArea(card)).toHaveFocus();
+        expect(scrollArea(card)).toHaveAccessibleName('이 가격, 어떠세요? (선택)');
+      });
+    },
+  );
+
+  Scenario('Tab으로 묶음 사이를 옮겨 다닐 수 있다', ({ Given, When, Then, And }) => {
+    let card: HTMLElement;
+
+    Given(
+      '소비자 C1이 아직 가격 평가하지 않은 테스트 상품 A·C를 산 도착한 가상 주문 O1이 있고',
+      () => {
+        setOrder(stillAsking('A', 'C'));
+      },
+    );
+    And('C1이 주문 내역 화면을 보고 있고', async () => {
+      card = await openOrderHistory();
+    });
+    When('C1이 상품 A의 마지막 답에서 Tab을 누르면', async () => {
+      within(ratingRow(card, '상품 A')).getByRole('button', { name: '싸다' }).focus();
+      await userEvent.tab();
+    });
+    Then('상품 C 묶음의 첫 답에 포커스가 가고', () => {
+      expect(
+        within(ratingRow(card, '상품 C')).getByRole('button', { name: '비싸다' }),
+      ).toHaveFocus();
+    });
+    And('그 답은 가로 스크롤 영역 안에 있다', () => {
+      expect(scrollArea(card).contains(document.activeElement)).toBe(true);
+    });
+  });
 
   ScenarioOutline(
     '물을 상품이 없는 배송 완료 카드에는 가격 평가를 붙이지 않는다',
@@ -221,7 +300,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
   });
 
   Scenario(
-    '답을 키보드로 고르면 한 번 제출하고 확인을 보인 뒤 그 줄이 사라진다',
+    '답을 키보드로 고르면 한 번 제출하고 확인을 보인 뒤 그 묶음이 사라진다',
     ({ Given, When, Then, And }) => {
       let card: HTMLElement;
 
@@ -245,7 +324,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
           body: { productId: PRODUCT_IDS.A, rating: 'fair' },
         });
       });
-      And('상품 A 줄에 응답했다는 확인이 보이고', async () => {
+      And('상품 A 묶음에 응답했다는 확인이 보이고', async () => {
         const row = ratingRow(card, '상품 A');
         expect(await within(row).findByText('응답했어요')).toBeInTheDocument();
         expect(within(row).getByRole('button', { name: '적절하다' })).toHaveAttribute(
@@ -264,7 +343,34 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     },
   );
 
-  Scenario('제출이 실패하면 줄을 그대로 두고 다시 고를 수 있다', ({ Given, When, Then, And }) => {
+  Scenario('제출한 묶음이 사라지면 남은 묶음이 왼쪽으로 당겨진다', ({ Given, When, Then, And }) => {
+    let card: HTMLElement;
+
+    Given(
+      '소비자 C1이 아직 가격 평가하지 않은 테스트 상품 A·C를 산 도착한 가상 주문 O1이 있고',
+      () => {
+        setOrder(stillAsking('A', 'C'));
+      },
+    );
+    And('C1이 주문 내역 화면을 보고 있고', async () => {
+      card = await openOrderHistory();
+    });
+    When('C1이 상품 A의 가격 평가에서 "싸다"를 키보드로 고르면', async () => {
+      await chooseWithKeyboard(card, '상품 A', '싸다');
+    });
+    Then('잠시 뒤 상품 A 묶음이 사라지고', async () => {
+      await waitFor(
+        () => expect(within(card).queryByRole('group', { name: '상품 A' })).not.toBeInTheDocument(),
+        { timeout: PRICE_RATING_CONFIRM_HOLD_MS + 1500 },
+      );
+    });
+    And('상품 C 묶음이 영역의 첫 묶음이 된다', () => {
+      expect(bundleNames(card)).toEqual(['상품 C']);
+      expect(within(scrollArea(card)).getAllByRole('group')[0]).toHaveAccessibleName('상품 C');
+    });
+  });
+
+  Scenario('제출이 실패하면 묶음을 그대로 두고 다시 고를 수 있다', ({ Given, When, Then, And }) => {
     let card: HTMLElement;
 
     Given(
@@ -285,7 +391,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     When('C1이 상품 A의 가격 평가에서 "싸다"를 키보드로 고르면', async () => {
       await chooseWithKeyboard(card, '상품 A', '싸다');
     });
-    Then('상품 A 줄이 그대로 남고', async () => {
+    Then('상품 A 묶음이 그대로 남고', async () => {
       await waitFor(() => expect(ratingRequests()).toHaveLength(1));
       await screen.findByRole('alert');
       expect(ratingRow(card, '상품 A')).toBeInTheDocument();

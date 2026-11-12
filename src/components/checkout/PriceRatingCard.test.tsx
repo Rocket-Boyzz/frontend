@@ -15,8 +15,8 @@ function renderCard(props: Partial<PriceRatingCardProps> = {}) {
   return { onSelect, row: screen.getByRole('group', { name: '콜라향 제로 탄산수' }) };
 }
 
-// TC 시나리오 없음: ROC-315 — 가격 평가 한 줄(상품 이름 + 답 3개)의 모양과 상태. 흐름(제출·확인·사라짐)은 price-rating.feature가 확인한다.
-describe('PriceRatingCard 가격 평가 한 줄(ROC-315)', () => {
+// TC 시나리오 없음: ROC-315 — 가격 평가 묶음(상품 이름 + 답 3개)의 모양과 상태. 흐름(제출·확인·사라짐·가로 나열)은 price-rating.feature가 확인한다.
+describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
   it('상품 이름과 답 3개(비싸다·적절하다·싸다)만 보인다', () => {
     const { row } = renderCard();
 
@@ -92,11 +92,17 @@ describe('PriceRatingCard 가격 평가 한 줄(ROC-315)', () => {
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('fair');
   });
 
-  it('안내가 없을 때는 비어 있는 알림 영역이 간격을 차지하지 않는다(empty:hidden)', () => {
+  it('안내가 없을 때도 안내 자리(최소 높이 18)를 남겨 안내가 나타나도 묶음 높이가 바뀌지 않는다', () => {
     const { row } = renderCard();
 
-    const live = row.querySelector('[aria-live="polite"]');
+    const live = row.querySelector('[aria-live="polite"]') as HTMLElement;
     expect(live).toBeEmptyDOMElement();
-    expect(live).toHaveClass('empty:hidden');
+    expect(live.parentElement).toHaveClass('min-h-4.5');
+  });
+
+  it('묶음은 폭 240(w-60)으로 줄어들지 않는 타일이라 가로 나열에 쓸 수 있다', () => {
+    const { row } = renderCard();
+
+    expect(row).toHaveClass('w-60', 'shrink-0', 'bg-sunk', 'rounded-md', 'p-3');
   });
 });

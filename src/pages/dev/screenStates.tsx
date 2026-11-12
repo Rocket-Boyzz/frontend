@@ -219,6 +219,31 @@ const MY_PAGE_PRICE_RATING: MyPageProps = {
 };
 
 /**
+ * SCR-012 가격 평가 묶음이 카드 폭을 넘는 예시(ROC-315, Figma 791:5560): 첫째 주문에 테스트 상품 여섯 개가 아직 가격 평가 전이라
+ * 묶음 영역(폭 1118)에만 가로 스크롤이 생긴다. 모바일 390(카드 폭 326)에서는 둘만 있어도 같은 상태다(Figma 787:5171).
+ */
+const MY_PAGE_PRICE_RATING_MANY: MyPageProps = {
+  ...MY_PAGE_PRICE_RATING,
+  orders: MY_PAGE_PRICE_RATING.orders?.map((order, orderIndex) =>
+    orderIndex === 0
+      ? {
+          ...order,
+          items: [
+            ...order.items,
+            ...['불향 마라 비빔면', '달콤 바삭 쿠키', '단짠 견과 믹스', '곤약 쌀국수'].map(
+              (productName, index) => ({
+                ...order.items[0],
+                productId: `dev-price-rating-extra-${index}`,
+                productName,
+              }),
+            ),
+          ],
+        }
+      : order,
+  ),
+};
+
+/**
  * SCR-011 내려간 상품 안내 예시(ROC-296, Figma 753:4752·753:4770): 주문 하나, 둘째 상품이 진열에서 내려갔다.
  * 그 줄을 누르면 이동하지 않고 Toast가 뜬다.
  */
@@ -870,6 +895,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       'SCR-012 마이페이지 · 배송 완료 카드 하단 가격 평가(답을 고르면 확인 뒤 사라짐, 제출 직후 787:5015·787:5301)',
     figmaNodes: ['787:4863', '787:5171', '787:5015', '787:5301'],
     render: () => myScreen(<MyPage {...MY_PAGE_PRICE_RATING} />),
+  },
+  {
+    id: 'my-page-price-rating-many',
+    screenId: 'SCR-011',
+    title: 'SCR-012 마이페이지 · 가격 평가 묶음이 넘쳐 영역 안에서 가로 스크롤(테스트 상품 6개)',
+    figmaNodes: ['791:5560'],
+    render: () => myScreen(<MyPage {...MY_PAGE_PRICE_RATING_MANY} />),
   },
   {
     id: 'my-page-hidden-product',

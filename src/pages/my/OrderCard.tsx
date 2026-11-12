@@ -50,7 +50,7 @@ function acceptPriceRating() {
  * 데스크톱(xl 이상)은 왼쪽 장면, 오른쪽 제목·설명·진행 막대·품목 줄·결제 금액 줄의 2단이다(TWO_COLUMN_CARD_CLASS). 문서 순서는 그대로다.
  * 도착한 주문은 배송 진행 영역을 치우고 배송 완료 모습이다(공통 ADR-071, ROC-296): "배송 완료"(status/ok)와 도착 날짜,
  * 상품마다 한 줄(OrderItemRow: 이미지·이름·개당 가격 × 수량·소계), 결제 금액 줄은 목록 아래 그대로다. 글자 품목 줄은 이 목록으로 합쳐진다.
- * 배송 완료 카드의 맨 아래(결제 금액 줄 아래, 구분선 아래)에는 아직 가격 평가하지 않은 테스트 상품마다 가격 평가 한 줄을 둔다(OrderPriceRatings, ROC-315).
+ * 배송 완료 카드의 맨 아래(결제 금액 줄 아래, 구분선 아래)에는 아직 가격 평가하지 않은 테스트 상품마다 가격 평가 묶음(상품 이름 + 답 3개)을 가로로 나열한다(OrderPriceRatings, ROC-315). 카드 폭을 넘으면 그 영역에만 가로 스크롤이 생긴다.
  * 물을 상품이 없으면 아무것도 붙이지 않는다. 배송 중인 카드에는 붙이지 않는다.
  * 처음 그릴 때 이미 도착한 주문은 곧바로 배송 완료 모습이고, 화면을 연 채 도착한 주문은 도착 장면을 2초 보인 뒤 바뀐다(useIsDeliveryProgressHidden).
  * 연 채 바뀔 때만 배송 완료 모습이 부드럽게 나타난다(동작 줄이기 설정이면 애니메이션 없이 바뀐다).
@@ -83,7 +83,7 @@ export const OrderCard = memo(function OrderCard({
       <div
         className={cx('flex flex-wrap items-center gap-x-2', !isProgressHidden && HEAD_SPAN_CLASS)}
       >
-        {/* tabIndex -1: 가격 평가 줄이 사라질 때 포커스를 돌려받는 자리(OrderPriceRatings). 탭 순서에는 들지 않는다. */}
+        {/* tabIndex -1: 가격 평가 묶음이 사라질 때 포커스를 돌려받는 자리(OrderPriceRatings). 탭 순서에는 들지 않는다. */}
         <h3 tabIndex={-1} className="text-body-strong whitespace-nowrap text-fg">
           주문번호 {order.orderNo}
         </h3>
