@@ -79,7 +79,7 @@ export function isTooLong(title: string, description: string): boolean {
 export function findWorldCupFormIssue(
   title: string,
   summary: WorldCupSelectionSummary,
-  description = '',
+  description: string,
 ): WorldCupFormIssue | undefined {
   if (summary.total !== WORLD_CUP_CANDIDATE_COUNT) return 'tooFew';
   if (summary.ownCount < 1) return 'noOwn';

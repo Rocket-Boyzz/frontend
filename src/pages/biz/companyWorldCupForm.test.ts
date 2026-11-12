@@ -55,20 +55,20 @@ describe('findWorldCupFormIssue', () => {
     summarizeSelection(candidates(4, 12), ids(own, existing));
 
   it('ROC-297: 후보가 8개가 아니면 후보 부족이 제목보다 먼저고, 안내는 "후보를 8개 선택하세요."다', () => {
-    expect(findWorldCupFormIssue('', summary(2, 5))).toBe('tooFew');
+    expect(findWorldCupFormIssue('', summary(2, 5), '')).toBe('tooFew');
     expect(WORLD_CUP_FORM_ISSUE_MESSAGE.tooFew).toBe('후보를 8개 선택하세요.');
   });
 
   it('ROC-285: 후보가 8개여도 우리 회사 상품이 없으면 등록할 수 없다', () => {
-    expect(findWorldCupFormIssue('제목', summary(0, 8))).toBe('noOwn');
+    expect(findWorldCupFormIssue('제목', summary(0, 8), '')).toBe('noOwn');
   });
 
   it.each(['', '   '])('ROC-285: 후보가 충분해도 제목이 "%s"이면 등록할 수 없다', (title) => {
-    expect(findWorldCupFormIssue(title, summary(2, 6))).toBe('noTitle');
+    expect(findWorldCupFormIssue(title, summary(2, 6), '')).toBe('noTitle');
   });
 
   it('ROC-285: 후보 8개·우리 회사 상품 1개 이상·제목이 있으면 막을 이유가 없다', () => {
-    expect(findWorldCupFormIssue('가온식품 면 요리 8강', summary(2, 6))).toBeUndefined();
+    expect(findWorldCupFormIssue('가온식품 면 요리 8강', summary(2, 6), '')).toBeUndefined();
   });
 });
 
@@ -141,13 +141,13 @@ describe('isTooLong · findWorldCupFormIssue의 글자 수 검사', () => {
   });
 
   it('ROC-297: 후보·우리 회사 상품 다음, 제목 없음보다 먼저 글자 수 초과를 막는 이유로 든다', () => {
-    expect(findWorldCupFormIssue('가'.repeat(31), full)).toBe('tooLong');
+    expect(findWorldCupFormIssue('가'.repeat(31), full, '')).toBe('tooLong');
     expect(findWorldCupFormIssue('제목', full, '나'.repeat(41))).toBe('tooLong');
     expect(WORLD_CUP_FORM_ISSUE_MESSAGE.tooLong).toBe('제목·소개가 카드에 2줄을 넘어요.');
     // 후보가 모자라면 그 이유가 먼저다.
-    expect(findWorldCupFormIssue('가'.repeat(31), summarizeSelection(candidates(4, 12), []))).toBe(
-      'tooFew',
-    );
+    expect(
+      findWorldCupFormIssue('가'.repeat(31), summarizeSelection(candidates(4, 12), []), ''),
+    ).toBe('tooFew');
     expect(findWorldCupFormIssue('제목', full, '나'.repeat(40))).toBeUndefined();
   });
 });
