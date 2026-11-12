@@ -101,7 +101,12 @@ describe('LegalPage 개인정보 처리방침(SCR-035)', () => {
     expect(LEGAL_EFFECTIVE_DATE).toBe('2026년 11월 13일');
     expect(screen.queryByText(/확인 필요/)).not.toBeInTheDocument();
     expect(screen.getByText('내일의 장 운영팀')).toBeInTheDocument();
+    expect(LEGAL_CONTACT_EMAIL).toBe('naeilmarket.team@gmail.com');
     expect(screen.getByText(LEGAL_CONTACT_EMAIL)).toBeInTheDocument();
+    expect(screen.getByText(/^회원 탈퇴는 .*에 처리합니다/)).toHaveTextContent(
+      '영업일 기준 7일 안',
+    );
+    expect(screen.queryByText(/즉시|국외로 옮겨지지 않|복구할 수 없/)).not.toBeInTheDocument();
     expect(screen.queryByText('전화')).not.toBeInTheDocument();
     expect(screen.getAllByText('대한민국(서울 리전)')).toHaveLength(1);
     expect(screen.queryByText(/마이페이지의 ‘내 정보 수정’/)).not.toBeInTheDocument();
@@ -249,9 +254,15 @@ describe('LegalPage 이용약관(SCR-036)', () => {
       screen.getByText(`이 약관은 ${LEGAL_EFFECTIVE_DATE}부터 시행합니다.`),
     ).toBeInTheDocument();
     expect(screen.getByText(`서비스 이용에 관한 문의: ${LEGAL_CONTACT_EMAIL}`)).toBeInTheDocument();
-    expect(screen.getByText(/^탈퇴는 .*로 요청하면 처리합니다/)).toHaveTextContent(
-      LEGAL_CONTACT_EMAIL,
-    );
+    // 즉시 처리가 아니라 처리 기한이 있고, 기업은 정지, 소비자는 탈퇴 상태로 처리한다.
+    const withdrawal = screen.getByText(/^탈퇴는 .*로 요청하면 .*에 처리합니다/);
+    expect(withdrawal).toHaveTextContent(LEGAL_CONTACT_EMAIL);
+    expect(withdrawal).toHaveTextContent('영업일 기준 7일 안');
+    expect(
+      screen.getByText(/기업 회원의 탈퇴 요청은 계정 이용을 정지하는 방식/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/즉시/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/개인을 알아볼 수 없는 통계/)).not.toBeInTheDocument();
     expect(screen.queryByText(/확인 필요/)).not.toBeInTheDocument();
   });
 });

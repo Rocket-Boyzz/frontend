@@ -1,5 +1,10 @@
 import type { LegalDocument } from './legalDocument';
-import { LEGAL_CONTACT_EMAIL, LEGAL_EFFECTIVE_DATE, LEGAL_OPERATOR_NAME } from './legalContact';
+import {
+  LEGAL_CONTACT_EMAIL,
+  LEGAL_EFFECTIVE_DATE,
+  LEGAL_OPERATOR_NAME,
+  LEGAL_WITHDRAWAL_DEADLINE,
+} from './legalContact';
 
 /**
  * SCR-036 이용약관 본문. 골격은 Figma 619:3654(데스크톱 문서 본문 624:3674)를 따르고,
@@ -66,8 +71,9 @@ export const TERMS_DOCUMENT: LegalDocument = {
           items: [
             '소비자 회원은 카카오·네이버·Google 계정으로 로그인한 뒤 닉네임, 연령대, 성별을 입력해 가입합니다.',
             '기업 회원은 회사명, 사업자등록번호, 로그인 아이디, 비밀번호를 입력해 가입합니다. 이미 가입된 사업자등록번호로는 다시 가입할 수 없습니다.',
-            `탈퇴는 ${LEGAL_CONTACT_EMAIL}로 요청하면 처리합니다. 별도의 탈퇴 화면은 없습니다.`,
-            '탈퇴를 요청한 계정은 그 즉시 로그인할 수 없게 됩니다. 그 계정의 이용 기록은 개인을 알아볼 수 없는 통계에만 쓰이며, 서비스 운영 종료 시 다른 개인정보와 함께 파기합니다.',
+            `탈퇴는 ${LEGAL_CONTACT_EMAIL}로 요청하면 ${LEGAL_WITHDRAWAL_DEADLINE}에 처리합니다. 별도의 탈퇴 화면은 없습니다.`,
+            '소비자 회원은 탈퇴를 처리하면 그 계정으로 로그인할 수 없게 됩니다. 기업 회원의 탈퇴 요청은 계정 이용을 정지하는 방식으로 처리하며, 정보는 서비스 운영 종료 시 파기합니다.',
+            '탈퇴한 계정의 이용 기록은 연령대·성별로 묶은 통계를 만드는 데에만 쓰고, 개인을 알아볼 수 있는 형태로 다른 회원이나 기업에 보여 주지 않습니다. 자세한 내용은 개인정보 처리방침을 확인해 주세요.',
           ],
         },
       ],
@@ -91,7 +97,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
           items: [
             '운영자는 기준에 맞지 않는 테스트 상품의 진열을 반려하고, 그 사유를 알립니다.',
             '금지어 검사에 걸린 상품은 진열을 요청할 수 없습니다.',
-            '이 조의 의무를 어긴 계정은 이용을 정지할 수 있습니다.',
+            '이 조의 의무를 어긴 계정은 이용을 제한할 수 있습니다.',
           ],
         },
       ],

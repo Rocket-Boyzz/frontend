@@ -10,4 +10,7 @@ export const LEGAL_EFFECTIVE_DATE = '2026년 11월 13일';
 export const LEGAL_OPERATOR_NAME = '내일의 장 운영팀';
 
 /** 개인정보 문의·회원 탈퇴 요청·서비스 이용 문의를 받는 이메일. */
-export const LEGAL_CONTACT_EMAIL = 'thkdanny20@gmail.com';
+export const LEGAL_CONTACT_EMAIL = 'naeilmarket.team@gmail.com';
+
+/** 탈퇴 요청의 처리 기한. 백엔드에 탈퇴 API가 없어 운영자가 계정 상태를 바꾸므로 즉시가 아니라 기한으로 적는다. */
+export const LEGAL_WITHDRAWAL_DEADLINE = '요청을 받은 날부터 영업일 기준 7일 안';
