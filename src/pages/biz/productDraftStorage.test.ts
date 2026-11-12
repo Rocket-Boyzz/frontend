@@ -136,3 +136,31 @@ describe('ROC-44 로그아웃·세션 만료·새 로그인 때 임시 저장을
     clearSession();
   });
 });
+
+describe('ROC-306 임시 저장과 함께 두는 대표 이미지 생성 그룹 id', () => {
+  const GROUP_ID = '3f2b6c1e-0000-4000-8000-000000000001';
+
+  it('그룹 id를 함께 담고 그대로 읽는다', () => {
+    saveProductDraft(VALUES, () => new Date('2026-11-12T01:00:00Z'), undefined, GROUP_ID);
+
+    expect(loadProductDraft()).toEqual({
+      values: VALUES,
+      savedAt: '2026-11-12T01:00:00.000Z',
+      generationGroupId: GROUP_ID,
+    });
+  });
+
+  it('그룹 id가 없으면 키를 만들지 않는다(이전에 저장한 값과 같은 모양)', () => {
+    saveProductDraft(VALUES);
+
+    const stored = JSON.parse(window.localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY) ?? '{}');
+    expect(Object.keys(stored).sort()).toEqual(['savedAt', 'values']);
+    expect(loadProductDraft()).not.toHaveProperty('generationGroupId');
+  });
+
+  it('uuid 모양이 아닌 그룹 id는 버린다', () => {
+    saveProductDraft(VALUES, undefined, undefined, 'not-a-uuid');
+
+    expect(loadProductDraft()).not.toHaveProperty('generationGroupId');
+  });
+});

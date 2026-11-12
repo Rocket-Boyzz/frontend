@@ -1087,6 +1087,47 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
     expect(await screen.findByText(/^가격 참고\(같은 소분류 기준\)/)).toBeInTheDocument();
   });
 
+  it('ROC-306: 임시 저장에 대표 이미지 생성 그룹 id를 함께 담고, 다시 열면 같은 그룹 id로 접수한다', async () => {
+    installApi();
+    const submit = vi.fn().mockResolvedValue({
+      jobId: 'job-img-1',
+      type: 'image_draft',
+      status: 'CREATED',
+      statusUrl: '/api/v1/ai-jobs/job-img-1',
+      attemptNo: 1,
+      remainingRetries: 2,
+    });
+    const imageGenerationApi = {
+      submit,
+      getJob: vi
+        .fn()
+        .mockResolvedValue({ jobId: 'job-img-1', type: 'image_draft', status: 'RUNNING' }),
+    };
+    const first = renderContainer(
+      <ProductCreateContainer imageGenerationApi={imageGenerationApi} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    await fillDirectForm();
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+    const stored = JSON.parse(window.localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY) ?? 'null');
+    expect(stored.generationGroupId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    first.unmount();
+
+    renderContainer(<ProductCreateContainer imageGenerationApi={imageGenerationApi} />);
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    await screen.findByText(/^임시 저장한 내용을 불러왔어요/);
+    fireEvent.click(screen.getByRole('button', { name: /AI로 만들기/ }));
+
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0][0]).toMatchObject({
+      generationGroupId: stored.generationGroupId,
+      name: '버터풍미 오징어채',
+      categoryId: 101,
+    });
+  });
+
   it('탭을 떠날 때 자동 보관한 값이 있으면 임시 저장 값보다 우선한다(방금 떠난 화면이 더 나중 것)', async () => {
     installApi();
     const first = renderDirect();
