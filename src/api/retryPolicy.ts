@@ -13,6 +13,9 @@ export const RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
  */
 export const STOP_COOLDOWN_MS = 30_000;
 
+/** 임시 큐에 둔 지 이만큼 지난 전송 건은 보내지 않고 버린다(행동 이벤트·월드컵 결과 공통). 지표 기간과 맞지 않는 오래된 행동이 늦게 들어가지 않게 한다. */
+export const MAX_EVENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 const TOO_MANY_REQUESTS_STATUS = 429;
 
 /** 다시 보내면 성공할 수 있는 실패: 연결 실패·시간 초과, 5xx, 429. */
