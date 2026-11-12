@@ -1,9 +1,29 @@
 import { unexpectedResponseError } from './apiError';
+import { isNonEmptyString, isRecord } from './metricsGuards';
 
 /** 한 쪽 조회 결과. nextCursor가 null이면 마지막 쪽이다. */
 export interface CursorPage<T> {
   items: T[];
   nextCursor: string | null;
+}
+
+/**
+ * `{ items, nextCursor }` 응답을 읽는다. 항목 하나라도 모양이 다르면 일부만 보이지 않게 쪽 전체를 형식 오류(UNEXPECTED_RESPONSE)로 본다.
+ * nextCursor가 없거나 빈 문자열이면 마지막 쪽이다(빈 문자열 cursor를 그대로 보내면 서버가 생략으로 읽어 첫 쪽이 다시 온다).
+ */
+export function parseCursorPage<T>(
+  data: unknown,
+  status: number,
+  readItem: (value: unknown) => T | null,
+): CursorPage<T> {
+  if (!isRecord(data) || !Array.isArray(data.items)) throw unexpectedResponseError(status);
+  const items: T[] = [];
+  for (const value of data.items) {
+    const item = readItem(value);
+    if (item === null) throw unexpectedResponseError(status);
+    items.push(item);
+  }
+  return { items, nextCursor: isNonEmptyString(data.nextCursor) ? data.nextCursor : null };
 }
 
 /**

@@ -5,6 +5,7 @@ import { CATEGORIES_QUERY_KEY } from '../../api/categories';
 import { createStaticAuthSource } from '../../auth/staticAuthSource';
 import { HOME_CODES, mockHomeSectionOrder } from '../../test/homeSectionOrder';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../../test/mockApi';
+import { stubWorldCupApi } from '../../test/worldCupApi';
 import {
   createTestQueryClient,
   LOCATION_TEST_ID,
@@ -155,6 +156,8 @@ describe('ConsumerHomeContainer(SCR-005) (ROC-191)', () => {
   });
 
   it('ROC-271: 월드컵 참여하기를 누르면 상품 월드컵 목록으로 간다(상품 조회를 더 부르지 않는다)', async () => {
+    // 월드컵 목록은 실제 API(GET /world-cups)를 부르므로 이 테스트의 가짜 서버가 받지 않게 자리에서 바꾼다(ROC-291).
+    stubWorldCupApi();
     renderHome();
 
     await screen.findByRole('region', { name: FIRST_TITLE });

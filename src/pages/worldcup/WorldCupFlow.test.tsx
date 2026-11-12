@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
-import { createMockWorldCupApi } from '../../api/worldCupMock';
+import { createFakeWorldCupApi } from '../../test/worldCupFake';
 import { createResultQueueStore } from '../../api/worldCupResultDelivery';
 import { clearSession, signIn } from '../../auth/session';
 import { makeAccessToken } from '../../test/accessTokens';
@@ -361,7 +361,7 @@ describe('상품 월드컵 진행(ROC-271)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('월드컵을 불러오지 못했어요');
     stubs.getWorldCup.mockImplementation(
-      createMockWorldCupApi({ latencyMs: 0, random: FIXED_RANDOM }).getWorldCup,
+      createFakeWorldCupApi({ latencyMs: 0, random: FIXED_RANDOM }).getWorldCup,
     );
     fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
 

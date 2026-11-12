@@ -1,18 +1,19 @@
 import { vi } from 'vitest';
-import { createMockCompanyWorldCupApi } from '../api/companyWorldCupMock';
+import { createFakeCompanyWorldCupApi } from './companyWorldCupFake';
 import { companyWorldCupApi, type CompanyWorldCupApi } from '../api/companyWorldCups';
 
-type MockOptions = NonNullable<Parameters<typeof createMockCompanyWorldCupApi>[0]>;
+type MockOptions = NonNullable<Parameters<typeof createFakeCompanyWorldCupApi>[0]>;
 
 /**
- * 화면이 쓰는 companyWorldCupApi를 지연 없는 목업(또는 일부만 바꾼 구현)으로 바꾼다. 테스트가 끝나면 vi.restoreAllMocks로 되돌린다.
- * 월드컵은 아직 실제 API가 없어(ADR 2026-11-10-worldcup-mock-first) HTTP 가짜 서버(mockApi) 대신 인터페이스 자리에서 바꾼다.
+ * 화면이 쓰는 companyWorldCupApi를 지연 없는 가짜 구현(또는 일부만 바꾼 구현)으로 바꾼다. 테스트가 끝나면 vi.restoreAllMocks로 되돌린다.
+ * 화면 테스트는 응답 모양이 아니라 화면 동작을 보므로 HTTP 가짜 서버(mockApi) 대신 인터페이스 자리에서 바꾼다.
+ * 실제 HTTP 호출·응답 확인은 src/api/companyWorldCups.test.ts가 한다.
  */
 export function stubCompanyWorldCupApi(
   options: MockOptions = {},
   overrides: Partial<CompanyWorldCupApi> = {},
 ) {
-  const base = createMockCompanyWorldCupApi({
+  const base = createFakeCompanyWorldCupApi({
     latencyMs: 0,
     now: () => new Date('2026-11-11T03:00:00Z'),
     ...options,

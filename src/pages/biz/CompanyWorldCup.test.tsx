@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
-import { MOCK_EXISTING_CANDIDATES, MOCK_OWN_CANDIDATES } from '../../api/companyWorldCupMockData';
+import { FAKE_EXISTING_CANDIDATES, FAKE_OWN_CANDIDATES } from '../../test/companyWorldCupFakeData';
 import { errorBody, mockApi } from '../../test/mockApi';
 import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 import { stubCompanyWorldCupApi } from '../../test/companyWorldCupApi';
@@ -9,7 +9,7 @@ import { stubCompanyWorldCupApi } from '../../test/companyWorldCupApi';
 /*
  * TC 시나리오 없음: ROC-285·ROC-297 — 기업이 후보 8개를 고르고 제목을 넣어 월드컵을 등록하면 "진행 중"으로 목록에 추가되고,
  * 내리기로 내림이 되며, 월드컵마다 우승 랭킹을 볼 수 있다. 후보 8개가 아니거나 제목이 없으면 등록할 수 없고, 제목 30자·소개 40자를
- * 넘게 쓸 수 없다(공통 ADR-070). 데이터는 목업 API(ADR 2026-11-10-worldcup-mock-first)다.
+ * 넘게 쓸 수 없다(공통 ADR-070). 화면 테스트용 가짜 API(src/test/companyWorldCupFake.ts)다.
  */
 
 const SERVER_ERROR = new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: '서버 오류' });
@@ -51,8 +51,8 @@ function pick(...names: string[]) {
   for (const name of names) fireEvent.click(chip(name));
 }
 
-const OWN = MOCK_OWN_CANDIDATES.map(({ name }) => name);
-const EXISTING = MOCK_EXISTING_CANDIDATES.map(({ name }) => name);
+const OWN = FAKE_OWN_CANDIDATES.map(({ name }) => name);
+const EXISTING = FAKE_EXISTING_CANDIDATES.map(({ name }) => name);
 /** Figma 174:4933의 선택: 우리 회사 2 + 기존 6 = 8강. */
 const FIGMA_PICKS = [...OWN.slice(0, 2), ...EXISTING.slice(0, 6)];
 
@@ -272,8 +272,8 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
       title: '가온식품 면 요리 8강',
       description: '신상 면 요리와 인기 라면이 맞붙어요.',
       candidateIds: [
-        ...MOCK_OWN_CANDIDATES.slice(0, 2),
-        ...MOCK_EXISTING_CANDIDATES.slice(0, 6),
+        ...FAKE_OWN_CANDIDATES.slice(0, 2),
+        ...FAKE_EXISTING_CANDIDATES.slice(0, 6),
       ].map(({ id }) => id),
     });
     const items = within(listPanel()).getAllByRole('listitem');
@@ -463,7 +463,7 @@ describe('상품 월드컵 만들기 화면의 상태(ROC-285)', () => {
       attempts += 1;
       if (attempts === 1) return Promise.reject(SERVER_ERROR);
       return Promise.resolve(
-        MOCK_OWN_CANDIDATES.concat(MOCK_EXISTING_CANDIDATES).map((candidate) => ({ ...candidate })),
+        FAKE_OWN_CANDIDATES.concat(FAKE_EXISTING_CANDIDATES).map((candidate) => ({ ...candidate })),
       ).then((candidates) => (signal?.aborted ? [] : candidates));
     });
     renderScreen();

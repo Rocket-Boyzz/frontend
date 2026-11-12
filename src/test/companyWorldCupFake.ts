@@ -1,39 +1,40 @@
-import { ApiError } from './apiError';
+import { ApiError } from '../api/apiError';
 import {
-  MOCK_COMPANY_WORLD_CUP_SEEDS,
-  MOCK_EXISTING_CANDIDATES,
-  MOCK_OWN_CANDIDATES,
-  type MockCompanyWorldCupSeed,
-} from './companyWorldCupMockData';
+  FAKE_COMPANY_WORLD_CUP_SEEDS,
+  FAKE_EXISTING_CANDIDATES,
+  FAKE_OWN_CANDIDATES,
+  type FakeCompanyWorldCupSeed,
+} from './companyWorldCupFakeData';
 import type {
   CompanyWorldCup,
   CompanyWorldCupApi,
   CompanyWorldCupCandidate,
   CreateCompanyWorldCupInput,
-} from './companyWorldCups';
+} from '../api/companyWorldCups';
 import {
   countCodePoints,
   WORLD_CUP_CANDIDATE_COUNT,
   WORLD_CUP_DESCRIPTION_MAX_LENGTH,
   WORLD_CUP_TITLE_MAX_LENGTH,
-} from './companyWorldCupRules';
-import { WORLD_CUP_ERROR_CODES } from './worldCupErrorCodes';
-import { buildWorldCupRanking } from './worldCupRanking';
+} from '../api/companyWorldCupRules';
+import { WORLD_CUP_ERROR_CODES } from '../api/worldCupErrorCodes';
+import { buildWorldCupRanking } from './worldCupFakeRanking';
 
 /*
- * 기업 상품 월드컵 목업 구현(ADR 2026-11-10-worldcup-mock-first, 공통 ADR-070). 실제 /api/v1은 부르지 않는다.
- * 규칙은 companyWorldCups.ts 머리 주석을 따른다. 등록·내리기는 이 구현 인스턴스의 메모리에만 반영되어 새로고침하면 처음 목록으로 돌아간다.
- * 소비자 월드컵 목록(worldCupMock)과는 아직 이어지지 않는다(범위 밖, ROC-291에서 연결).
+ * 화면 테스트용 가짜 기업 월드컵 API(ADR 2026-11-10-worldcup-mock-first의 목업 구현을 ROC-291에서 이곳으로 옮겼다).
+ * 실제 앱은 이 파일을 쓰지 않는다(companyWorldCupApi는 /api/v1을 부른다). src/test/companyWorldCupApi.ts가 companyWorldCupApi 자리에 끼운다.
+ * 등록·내리기는 이 구현 인스턴스의 메모리에만 반영된다. 서버 규칙(후보 8개·길이 제한)은 화면 오류 안내 테스트에 쓰려고 같게 흉내 낸다.
+ * 소비자 월드컵 가짜(worldCupFake)와는 이어지지 않는다.
  */
 
 /** 실제 요청처럼 로딩 상태가 잠깐 보이게 하는 응답 지연(ms). */
-export const MOCK_COMPANY_LATENCY_MS = 200;
+export const FAKE_COMPANY_LATENCY_MS = 200;
 
-interface MockCompanyWorldCupApiOptions {
+interface FakeCompanyWorldCupApiOptions {
   /** 응답 지연(ms). 테스트는 0을 넘긴다. */
   latencyMs?: number;
   /** 처음 등록돼 있는 월드컵과 후보·우승 횟수. 빈 배열이면 "등록한 월드컵 없음" 상태다. */
-  initialSeeds?: readonly MockCompanyWorldCupSeed[];
+  initialSeeds?: readonly FakeCompanyWorldCupSeed[];
   /** 우리 회사 진열 중 테스트 상품. 빈 배열이면 "진열 중인 상품 없음" 상태다. */
   ownCandidates?: readonly CompanyWorldCupCandidate[];
   existingCandidates?: readonly CompanyWorldCupCandidate[];
@@ -67,7 +68,7 @@ interface StoredWorldCup {
   winCounts: ReadonlyMap<string, number>;
 }
 
-function toStored({ worldCup, candidateIds, winCounts }: MockCompanyWorldCupSeed): StoredWorldCup {
+function toStored({ worldCup, candidateIds, winCounts }: FakeCompanyWorldCupSeed): StoredWorldCup {
   return {
     worldCup: { ...worldCup },
     candidateIds: [...candidateIds],
@@ -75,14 +76,14 @@ function toStored({ worldCup, candidateIds, winCounts }: MockCompanyWorldCupSeed
   };
 }
 
-export function createMockCompanyWorldCupApi({
-  latencyMs = MOCK_COMPANY_LATENCY_MS,
-  initialSeeds = MOCK_COMPANY_WORLD_CUP_SEEDS,
-  ownCandidates = MOCK_OWN_CANDIDATES,
-  existingCandidates = MOCK_EXISTING_CANDIDATES,
+export function createFakeCompanyWorldCupApi({
+  latencyMs = FAKE_COMPANY_LATENCY_MS,
+  initialSeeds = FAKE_COMPANY_WORLD_CUP_SEEDS,
+  ownCandidates = FAKE_OWN_CANDIDATES,
+  existingCandidates = FAKE_EXISTING_CANDIDATES,
   now = () => new Date(),
   createId = () => crypto.randomUUID(),
-}: MockCompanyWorldCupApiOptions = {}): CompanyWorldCupApi {
+}: FakeCompanyWorldCupApiOptions = {}): CompanyWorldCupApi {
   let stored: StoredWorldCup[] = initialSeeds.map(toStored);
 
   function findStored(worldCupId: string): StoredWorldCup {
