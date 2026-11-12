@@ -6,6 +6,8 @@ import {
   createVirtualOrder,
   getVirtualOrder,
   getVirtualOrdersPage,
+  PRICE_RATING_ALREADY_SUBMITTED_CODE,
+  submitPriceRating,
   VIRTUAL_ORDERS_PATH,
 } from './virtualOrders';
 
@@ -26,6 +28,8 @@ const CREATED_ORDER = {
       quantity: 2,
       imageUrl: 'https://cdn.example.com/products/mara.jpg',
       productStatus: 'listed',
+      productType: 'existing',
+      priceRating: null,
     },
   ],
   createdAt: '2026-10-30T01:02:03.456Z',
@@ -264,5 +268,107 @@ describe('가상 주문 품목의 상품 이미지·진열 상태(ROC-296, backe
     const order = await createVirtualOrder(REQUEST, IDEMPOTENCY_KEY);
 
     expect(order.items[0]).toMatchObject({ imageUrl: null, productStatus: 'listed' });
+  });
+});
+
+describe('가상 주문 품목의 상품 유형·가격 평가(ROC-315, backend ROC-314 응답 그대로)', () => {
+  const ITEM = CREATED_ORDER.items[0];
+
+  it.each([
+    ['existing', null],
+    ['upcoming', null],
+    ['upcoming', 'expensive'],
+    ['upcoming', 'fair'],
+    ['upcoming', 'cheap'],
+  ] as const)('상품 유형 %s·가격 평가 %s을 그대로 읽는다', async (productType, priceRating) => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { ...CREATED_ORDER, items: [{ ...ITEM, productType, priceRating }] },
+    }));
+
+    const order = await getVirtualOrder('o-1');
+
+    expect(order.items[0]).toMatchObject({ productType, priceRating });
+  });
+
+  it.each([
+    ['productType이 없음', { productType: undefined, priceRating: null }],
+    ['productType이 모르는 값', { productType: 'test', priceRating: null }],
+    ['priceRating 키가 없음', { productType: 'upcoming', priceRating: undefined }],
+    ['priceRating이 모르는 값', { productType: 'upcoming', priceRating: 'good' }],
+  ])('품목 모양이 다르면(%s) UNEXPECTED_RESPONSE 오류를 던진다', async (_, fields) => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { ...CREATED_ORDER, items: [{ ...ITEM, ...fields }] },
+    }));
+
+    await expect(getVirtualOrder('o-1')).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
+  });
+});
+
+describe('가격 평가 저장 API (ROC-315, 공통 ADR-073)', () => {
+  const ORDER_ID = CREATED_ORDER.id;
+  const SAVED = {
+    virtualOrderId: ORDER_ID,
+    productId: PRODUCT_ID,
+    rating: 'fair',
+    createdAt: '2026-11-12T01:00:00Z',
+  };
+
+  it('POST /virtual-orders/{id}/price-ratings 로 상품 id와 답만 보내고 Idempotency-Key는 붙이지 않는다', async () => {
+    server = mockApi(() => ({ status: 201, data: SAVED }));
+
+    await submitPriceRating(ORDER_ID, { productId: PRODUCT_ID, rating: 'fair' });
+
+    const [call] = server.calls;
+    expect(call).toMatchObject({
+      method: 'POST',
+      url: `/virtual-orders/${ORDER_ID}/price-ratings`,
+      body: { productId: PRODUCT_ID, rating: 'fair' },
+    });
+    expect(call.headers.get(IDEMPOTENCY_KEY_HEADER)).toBeUndefined();
+  });
+
+  it('201 본문(감싸지 않은 객체)을 확인해 돌려준다', async () => {
+    server = mockApi(() => ({ status: 201, data: SAVED }));
+
+    await expect(
+      submitPriceRating(ORDER_ID, { productId: PRODUCT_ID, rating: 'fair' }),
+    ).resolves.toEqual(SAVED);
+  });
+
+  it.each([
+    ['rating이 모르는 값', { ...SAVED, rating: 'good' }],
+    ['productId가 없음', { ...SAVED, productId: undefined }],
+    ['본문이 없음', undefined],
+  ])('응답 모양이 다르면(%s) UNEXPECTED_RESPONSE 오류를 던진다', async (_, data) => {
+    server = mockApi(() => ({ status: 201, data }));
+
+    await expect(
+      submitPriceRating(ORDER_ID, { productId: PRODUCT_ID, rating: 'fair' }),
+    ).rejects.toMatchObject({ code: CLIENT_ERROR_CODES.unexpectedResponse });
+  });
+
+  it('409 PRICE_RATING_ALREADY_SUBMITTED는 code와 details.rating을 담은 ApiError로 던진다', async () => {
+    server = mockApi(() => ({
+      status: 409,
+      data: errorBody(PRICE_RATING_ALREADY_SUBMITTED_CODE, '이미 제출했습니다.', {
+        rating: 'cheap',
+      }),
+    }));
+
+    const error = await submitPriceRating(ORDER_ID, {
+      productId: PRODUCT_ID,
+      rating: 'fair',
+    }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 409,
+      code: 'PRICE_RATING_ALREADY_SUBMITTED',
+      details: { rating: 'cheap' },
+    });
   });
 });

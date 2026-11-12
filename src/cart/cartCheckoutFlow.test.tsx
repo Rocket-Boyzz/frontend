@@ -94,6 +94,8 @@ function createdFor(call: MockApiCall, orderNo = '20261109-000001'): MockApiRepl
     quantity,
     imageUrl: null,
     productStatus: 'listed',
+    productType: 'existing',
+    priceRating: null,
   }));
   return {
     status: 201,

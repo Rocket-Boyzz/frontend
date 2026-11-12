@@ -31,6 +31,8 @@ function makeOrder(index: number) {
         quantity: 1,
         imageUrl: null,
         productStatus: 'listed',
+        productType: 'existing',
+        priceRating: null,
       },
     ],
     createdAt: '2026-11-05T03:00:00Z',

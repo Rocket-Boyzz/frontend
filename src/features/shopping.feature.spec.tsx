@@ -119,6 +119,8 @@ function serveShop(products: readonly TestProduct[], { orderReplies = [] }: Serv
           quantity,
           imageUrl: null,
           productStatus: 'listed',
+          productType: 'existing',
+          priceRating: null,
         };
       });
       return {
@@ -169,6 +171,8 @@ function makeOrder(index: number, product: TestProduct, quantity: number, create
         quantity,
         imageUrl: null,
         productStatus: 'listed',
+        productType: 'existing',
+        priceRating: null,
       },
     ],
     createdAt,

@@ -14,6 +14,8 @@ const ITEM: VirtualOrderItem = {
   quantity: 2,
   imageUrl: null,
   productStatus: 'listed',
+  productType: 'existing',
+  priceRating: null,
 };
 
 describe('주문 내역 표시 규칙(ROC-39)', () => {
