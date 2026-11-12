@@ -23,6 +23,9 @@ function stubSlotHeight() {
       : original.call(this);
   };
   return {
+    setHeight(next: number) {
+      height = next;
+    },
     resizeTo(next: number) {
       height = next;
       act(() => callbacks.forEach((callback) => callback()));
@@ -63,6 +66,14 @@ describe('AuthPanelConsumer 그림 높이 맞춤 (ROC-277)', () => {
     // 더 큰 칸에서도 키우지 않는다.
     stub.resizeTo(560);
     expect(stageOf(container).stage.style.scale).toBe('');
+  });
+
+  it('ROC-277: 첫 렌더 직후, ResizeObserver 알림이 오기 전에도 배율이 칸 높이에 맞는다(첫 프레임부터 축소)', () => {
+    stub.setHeight(260);
+
+    const { container } = render(<AuthPanelConsumer title="제목" sub="설명" />);
+
+    expect(stageOf(container).stage.style.scale).toBe('0.65');
   });
 
   it('ROC-277: 칸이 400보다 작으면 칸 높이/400 배율로 위쪽 가운데 기준 축소한다', () => {
