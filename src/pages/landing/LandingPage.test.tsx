@@ -8,16 +8,50 @@ function hrefsOf(name: string | RegExp) {
 }
 
 describe('LandingPage(SCR-001)', () => {
-  it('소비자 시작 버튼은 모두 /login, 기업 서비스 버튼은 모두 /biz/login 으로 간다(화면 흐름도 §2-1)', () => {
+  it('소비자 시작 버튼은 모두 /login 으로 가고, 기업 서비스로 가는 길은 헤더 버튼과 바닥글 링크뿐이다(ROC-310, 화면 흐름도 §2-1)', () => {
     renderInRouter(<LandingPage />);
 
-    expect(hrefsOf(/^가상 쇼핑 시작/)).toEqual(['/login', '/login', '/login']);
+    // 히어로(데스크톱)와 모바일 하단 고정 버튼. "어떤 방식으로 시작할까요?" 섹션의 소비자 카드는 없다.
+    expect(hrefsOf(/^가상 쇼핑 시작/)).toEqual(['/login', '/login']);
     expect(hrefsOf('시작하기')).toEqual(['/login']);
     expect(hrefsOf('로그인')).toEqual(['/login']);
-    expect(hrefsOf(/^기업 서비스 시작/)).toEqual(['/biz/login', '/biz/login', '/biz/login']);
-    expect(hrefsOf(/기업용 서비스/)).toEqual(['/biz/login', '/biz/login', '/biz/login']);
+    expect(screen.queryByRole('link', { name: /^기업 서비스 시작/ })).not.toBeInTheDocument();
+
+    const header = screen.getByRole('banner');
+    const footer = screen.getByRole('contentinfo');
+    expect(within(header).getByRole('link', { name: '기업용 서비스' })).toHaveAttribute(
+      'href',
+      '/biz/login',
+    );
+    expect(within(footer).getByRole('link', { name: '기업용 서비스' })).toHaveAttribute(
+      'href',
+      '/biz/login',
+    );
+    // 히어로의 "기업용 서비스 →" 링크는 지웠다.
+    expect(hrefsOf(/기업용 서비스/)).toEqual(['/biz/login', '/biz/login']);
+    expect(screen.queryByText(/기업용 서비스 →/)).not.toBeInTheDocument();
     // 기업 소개 띠의 "이미 회원이에요 · 기업 로그인 ›" 링크는 사용자 요청으로 지웠다.
     expect(screen.queryByText(/이미 회원이에요/)).not.toBeInTheDocument();
+  });
+
+  it('ROC-310: "어떤 방식으로 시작할까요?" 섹션(소비자·기업 시작 카드)을 두지 않는다', () => {
+    renderInRouter(<LandingPage />);
+
+    expect(screen.queryByText(/어떤 방식으로 시작할까요/)).not.toBeInTheDocument();
+    expect(screen.queryByText('소비자로 시작하기')).not.toBeInTheDocument();
+    expect(screen.queryByText('기업으로 시작하기')).not.toBeInTheDocument();
+  });
+
+  it('ROC-310: 기업 소개 띠는 남기고(데스크톱·모바일 모두) 그 안에는 진입 링크를 두지 않는다', () => {
+    renderInRouter(<LandingPage />);
+
+    const titles = screen.getAllByRole('heading', { level: 2, name: /기업이라면/ });
+    expect(titles).toHaveLength(2);
+    for (const title of titles) {
+      const band = title.closest('section');
+      expect(band).not.toBeNull();
+      expect(within(band as HTMLElement).queryAllByRole('link')).toHaveLength(0);
+    }
   });
 
   it('ROC-254: 바닥글의 이용약관·개인정보 처리방침은 /terms·/privacy로 가고, 모바일에서도 바닥글이 보인다', () => {
