@@ -157,7 +157,7 @@ describe('ROC-53 기업 관리자 페이지 탭(/biz/admin)', () => {
         );
         expect(panel().getByRole('button', { name: '만드는 중…' })).toBeDisabled();
         await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
-        expect(panel().getByText(/^실행 ID run-/)).toBeInTheDocument();
+        expect(panel().queryByText(/실행 ID/)).not.toBeInTheDocument();
         await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
 
         // 한 줄 결론은 리포트 칸이 아니라 판정 카드 위 카드에 있다(ROC-229).

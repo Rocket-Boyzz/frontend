@@ -10,7 +10,6 @@ import type {
   InsightChecks,
   InsightEvidence,
   InsightEvidenceUnit,
-  InsightJob,
   InsightResult,
 } from './insightTypes';
 
@@ -125,7 +124,7 @@ export type InsightFailureKind = 'failed' | 'paused' | 'noData';
 
 /**
  * 오류 코드별 안내(ROC-220). AI_BUDGET_EXCEEDED는 생성 일시 중단(재시도 없음), NO_DATA는 표본 부족(데이터 없음) 안내,
- * 그 밖(INSIGHT_FAILED·이전 코드 INSIGHT_VALIDATION_FAILED·AI_UNAVAILABLE·모르는 코드)은 실행 ID·재시도·대시보드 경로(AC-12).
+ * 그 밖(INSIGHT_FAILED·이전 코드 INSIGHT_VALIDATION_FAILED·AI_UNAVAILABLE·모르는 코드)은 재시도·대시보드 경로(AC-12).
  */
 export function failureKind(code: string): InsightFailureKind {
   if (code === 'AI_BUDGET_EXCEEDED') return 'paused';
@@ -134,23 +133,16 @@ export function failureKind(code: string): InsightFailureKind {
 }
 
 /**
- * 화면은 결과의 traceId·generatedAt을 읽는다. 지금 서버는 이 값을 결과 안이 아니라 작업 응답 최상위·기록 목록에 주므로
+ * 화면은 결과의 generatedAt을 읽는다. 지금 서버는 이 값을 결과 안이 아니라 작업 응답 최상위·기록 목록에 주므로
  * 그 값을 결과에 채운다. 결과 안에 이미 있는 값(이전 모양)은 그대로 둔다.
  */
 export function withResultMeta(
   result: InsightResult,
-  meta: { traceId?: string; generatedAt?: string },
+  meta: { generatedAt?: string },
 ): InsightResult {
-  const traceId = result.traceId ?? meta.traceId;
   const generatedAt = result.generatedAt ?? meta.generatedAt;
   return {
     ...result,
-    ...(traceId !== undefined && { traceId }),
     ...(generatedAt !== undefined && { generatedAt }),
   };
-}
-
-/** 실행 ID(traceId). 작업 응답 → 완료 결과(이전 모양) → 오류 details 순서로 찾는다. */
-export function traceIdOf(job: InsightJob): string | undefined {
-  return job.traceId ?? job.result?.traceId ?? job.error?.details?.traceId;
 }

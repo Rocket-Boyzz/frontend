@@ -54,7 +54,6 @@ const MOCK_LIMITS = [
 ];
 const MOCK_SOURCE = ['네이버 쇼핑인사이트', '네이버 검색광고'];
 const MOCK_COMPUTED_AT = '2026-11-03T00:00:00Z';
-const MOCK_TRACE_ID = 'f890e2cc-8bbf-4623-8962-2a8886f14d0d';
 
 function weekly(ratios: ReadonlyArray<number | null>): TrendWeeklyPoint[] {
   return MOCK_WEEK_STARTS.map((period, index) => ({ period, ratio: ratios[index] ?? null }));
@@ -476,7 +475,6 @@ const BASIC_TREND = trendResult({
 /** 기본 결과(Figma 172:3147). 가격 참고는 중앙값·25~75% 구간이다(공통 ADR-035). */
 export const MOCK_IDEA_ANALYSIS_RESULT: IdeaAnalysisResult = {
   oneLiner: '트러플 향을 더한 짜장 봉지라면',
-  traceId: MOCK_TRACE_ID,
   category: {
     id: 111,
     path: ['식품', '라면/면류', '봉지라면'],
@@ -707,7 +705,6 @@ const PARTIAL_TREND = trendResult({
 /** 일부 결과 없음(Figma 172:3362): 꿀감자칩은 값 없음, 버터감자칩은 값이 적어 판단하지 않음. */
 export const MOCK_IDEA_ANALYSIS_PARTIAL: IdeaAnalysisResult = {
   oneLiner: '꿀과 버터를 입힌 감자칩',
-  traceId: 'cd88ac81-bc9b-4c0a-b23f-c82a4d074a9b',
   category: {
     id: 131,
     path: ['식품', '스낵/과자', '일반스낵'],
@@ -788,7 +785,6 @@ const TEMPLATE_TREND = trendResult({
 /** 템플릿 문장(Figma 486:4428): 숫자와 근거는 같고, 문장만 서버가 정한 틀이다. */
 export const MOCK_IDEA_ANALYSIS_TEMPLATE: IdeaAnalysisResult = {
   oneLiner: '쫄깃한 떡볶이',
-  traceId: '57c013eb-4549-4a55-a9e9-bf8fbf696758',
   category: {
     id: 141,
     path: ['식품', '냉동/간편조리식품', '떡볶이'],
@@ -904,15 +900,13 @@ export function createMockIdeaAnalysisApi() {
     if (!job) return Promise.reject(new Error(`목 작업이 없습니다: ${jobId}`));
     job.pollCount += 1;
     if (job.pollCount <= MOCK_RUNNING_POLL_COUNT) {
-      return delay({ jobId, type: 'idea_analysis', status: 'RUNNING', traceId: MOCK_TRACE_ID });
+      return delay({ jobId, type: 'idea_analysis', status: 'RUNNING' });
     }
-    // 서버 result에는 traceId가 없고 작업 응답의 traceId를 쓴다(그래서 result에서는 비운다).
     return delay({
       jobId,
       type: 'idea_analysis',
       status: 'COMPLETED',
-      traceId: MOCK_TRACE_ID,
-      result: { ...MOCK_IDEA_ANALYSIS_RESULT, traceId: undefined, oneLiner: job.oneLiner },
+      result: { ...MOCK_IDEA_ANALYSIS_RESULT, oneLiner: job.oneLiner },
     });
   }
 

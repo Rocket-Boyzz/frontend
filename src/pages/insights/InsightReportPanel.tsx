@@ -188,10 +188,6 @@ export function InsightReportPanel({
               body="검사를 통과할 때까지 최대 3번 다시 쓰기 때문에 30초에서 3분쯤 걸릴 수 있어요. 이 화면을 나가도 계속 만들어요."
             />
           </div>
-          {/* 실행 ID는 생성 중에도 보인다(FR-041, ADR-019). Figma 511:4702에는 자리가 없어 보조 글자로 둔다. */}
-          {view.traceId && (
-            <p className="text-caption break-all text-cap">실행 ID {view.traceId}</p>
-          )}
         </StatePanel>
       );
     case 'noData':
@@ -252,7 +248,6 @@ function DetailErrorPanel({
 }) {
   const titleId = useId();
   const retryWait = useRetryWaitLink(failure, history?.canCreateToday ?? true);
-  const selected = history?.items.find((item) => item.id === history.selectedId);
   return (
     <section
       aria-labelledby={titleId}
@@ -263,7 +258,6 @@ function DetailErrorPanel({
         history={history}
         now={now}
         onCreate={onCreate}
-        traceId={selected?.traceId}
         {...retryWait.head}
       />
       {retryWait.failure && (

@@ -61,7 +61,6 @@ import {
   MOCK_BUDGET_EXCEEDED,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
-  MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
   MOCK_INSIGHT_HISTORY,
   MOCK_INSIGHT_NOW,
@@ -316,7 +315,6 @@ const bizResubmitScreen = (props: Partial<ProductCreatePageProps> = {}) => (
  * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const IDEA_ONE_LINER = MOCK_IDEA_ANALYSIS_RESULT.oneLiner;
-const IDEA_TRACE_ID = MOCK_IDEA_ANALYSIS_RESULT.traceId;
 const bizIdeaInputScreen = (props: Parameters<typeof IdeaInputPreview>[0] = {}) => (
   <BusinessLayout companyName="가온식품" onLogout={noop}>
     <IdeaInputPreview {...props} />
@@ -1306,7 +1304,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () =>
       bizIdeaInputScreen({
         initialOneLiner: IDEA_ONE_LINER,
-        analysis: { status: 'running', agents: mockAgentStatuses(2), traceId: IDEA_TRACE_ID },
+        analysis: { status: 'running', agents: mockAgentStatuses(2) },
       }),
   },
   {
@@ -1321,7 +1319,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         analysis: {
           status: 'running',
           agents: agentStatusesForRunning('RUNNING'),
-          traceId: IDEA_TRACE_ID,
         },
       }),
   },
@@ -1343,14 +1340,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-idea-ai-error',
     screenId: 'SCR-017',
-    title: '아이디어 사전 분석 입력 · AI 오류(실행 ID·다시 시도·바로 만들기, Figma에 없음)',
+    title: '아이디어 사전 분석 입력 · AI 오류(다시 시도·바로 만들기, Figma에 없음)',
     figmaNodes: [],
     render: () =>
       bizIdeaFailedScreen({
         code: 'AI_UNAVAILABLE',
         message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
         requestId: 'req_7f3c21',
-        details: { traceId: 'run-q8w2e5r1t9' },
       }),
   },
   {
@@ -1364,7 +1360,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         code: 'WAIT_EXPIRED',
         message: '네이버 조회 결과를 받지 못했습니다.',
         requestId: 'req_7f3c21',
-        details: { traceId: IDEA_TRACE_ID },
       }),
   },
   {
@@ -1377,7 +1372,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         code: 'INTERNAL_ERROR',
         message: '서버 내부 오류가 발생했습니다.',
         requestId: 'req_7f3c21',
-        details: { traceId: IDEA_TRACE_ID },
       }),
   },
   {
@@ -2157,17 +2151,17 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-running',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 리포트 생성 중(RUNNING, 실행 ID)',
+    title: 'AI 인사이트 · 리포트 생성 중(RUNNING)',
     figmaNodes: ['511:4702'],
     render: () =>
       bizInsightsScreen({
-        insight: insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
+        insight: insightJob({ status: 'RUNNING' }),
       }),
   },
   {
     id: 'biz-insights-created',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 접수 직후(CREATED, 실행 ID 없음)',
+    title: 'AI 인사이트 · 접수 직후(CREATED)',
     figmaNodes: ['511:4702'],
     render: () => bizInsightsScreen({ insight: insightJob({ status: 'CREATED' }) }),
   },
@@ -2222,7 +2216,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
             history,
             insight: insightJob({
               status: 'FAILED',
-              traceId: MOCK_RUNNING_TRACE_ID,
               error: MOCK_VALIDATION_FAILED,
             }),
           })
@@ -2241,7 +2234,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         isRetryWaiting: true,
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_VALIDATION_FAILED,
         }),
       }),
@@ -2272,7 +2264,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'COMPLETED',
-          traceId: MOCK_INSIGHT_RESULT.traceId,
           result: MOCK_INSIGHT_RESULT,
         }),
       }),
@@ -2280,13 +2271,12 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-failed',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 리포트 생성 실패(INSIGHT_VALIDATION_FAILED, 실행 ID·다시 시도)',
+    title: 'AI 인사이트 · 리포트 생성 실패(INSIGHT_VALIDATION_FAILED, 다시 시도)',
     figmaNodes: ['122:2965'],
     render: () =>
       bizInsightsScreen({
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_VALIDATION_FAILED,
         }),
       }),
@@ -2295,13 +2285,12 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     id: 'biz-insights-generation-failed',
     screenId: 'SCR-023',
     title:
-      'AI 인사이트 · 그 외 실패(INSIGHT_FAILED, 생성 중 오류 일반 안내 + 운영자 확인 문구, Figma에 두 갈래 프레임 없음 — 122:2965 구성)',
+      'AI 인사이트 · 그 외 실패(INSIGHT_FAILED, 생성 중 오류 일반 안내, Figma에 두 갈래 프레임 없음 — 122:2965 구성)',
     figmaNodes: ['122:2965'],
     render: () =>
       bizInsightsScreen({
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_INSIGHT_FAILED,
         }),
       }),
@@ -2315,7 +2304,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_AI_UNAVAILABLE,
         }),
       }),
@@ -2337,7 +2325,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsHistoryScreen(MOCK_INSIGHT_PAST_HISTORY, {
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_VALIDATION_FAILED,
         }),
       }),
@@ -2394,10 +2381,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-023',
     title: 'AI 인사이트 · 표본 부족 생성 중(경고 유지)',
     figmaNodes: ['382:4010'],
-    render: () =>
-      bizInsightsSmallSampleScreen(
-        insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
-      ),
+    render: () => bizInsightsSmallSampleScreen(insightJob({ status: 'RUNNING' })),
   },
   {
     id: 'biz-insights-small-sample-completed',
@@ -2405,13 +2389,10 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: 'AI 인사이트 · 표본 부족 리포트 완료(경고 유지)',
     figmaNodes: ['382:4127'],
     render: () => {
-      // Figma 382:4253 실행 ID
-      const traceId = 'run-s4m2l9p7q1';
       return bizInsightsSmallSampleScreen(
         insightJob({
           status: 'COMPLETED',
-          traceId,
-          result: mockSmallSampleInsightResult(DEV_SMALL_SAMPLE_METRICS!, traceId),
+          result: mockSmallSampleInsightResult(DEV_SMALL_SAMPLE_METRICS!),
         }),
       );
     },
@@ -2426,7 +2407,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'COMPLETED',
-          traceId: 'run-adr061-normal',
           generatedAt: '2026-11-10T00:12:00Z',
           result: ADR_061_NORMAL_RESULT,
         }),
@@ -2442,7 +2422,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsSmallSampleScreen(
         insightJob({
           status: 'COMPLETED',
-          traceId: 'run-adr061-small',
           generatedAt: '2026-11-10T00:12:00Z',
           result: ADR_061_SMALL_SAMPLE_RESULT,
         }),
@@ -2458,7 +2437,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'COMPLETED',
-          traceId: 'run-adr061-partial',
           generatedAt: '2026-11-10T00:12:00Z',
           // 서버 응답은 항목이 빠지거나 타입이 다를 수 있어 일부러 어긋난 값을 넣는다.
           result: {

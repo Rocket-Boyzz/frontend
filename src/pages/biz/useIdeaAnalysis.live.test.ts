@@ -153,9 +153,9 @@ describe('ROC-42 2초 조회와 상태 전이(CREATED → RUNNING → COMPLETED�
   it('접수 직후 CREATED로 보이고, 2초가 지난 뒤 처음 조회하며, 이후 서버 상태를 따른다', async () => {
     const api = apiReturning(
       job({ status: 'CREATED' }),
-      job({ status: 'RUNNING', traceId: 'run-1' }),
-      job({ status: 'RUNNING', traceId: 'run-1' }),
-      job({ status: 'COMPLETED', traceId: 'run-1', result: MOCK_IDEA_ANALYSIS_RESULT }),
+      job({ status: 'RUNNING' }),
+      job({ status: 'RUNNING' }),
+      job({ status: 'COMPLETED', result: MOCK_IDEA_ANALYSIS_RESULT }),
     );
     const hook = renderAnalysis(api);
 
@@ -173,11 +173,7 @@ describe('ROC-42 2초 조회와 상태 전이(CREATED → RUNNING → COMPLETED�
     expect(hook.result.current.state).toEqual({ status: 'running', jobStatus: 'CREATED' });
 
     await nextPoll();
-    expect(hook.result.current.state).toEqual({
-      status: 'running',
-      jobStatus: 'RUNNING',
-      traceId: 'run-1',
-    });
+    expect(hook.result.current.state).toEqual({ status: 'running', jobStatus: 'RUNNING' });
     await nextPoll();
     expect(api.getJob).toHaveBeenCalledTimes(3);
     await nextPoll();
@@ -189,9 +185,7 @@ describe('ROC-42 2초 조회와 상태 전이(CREATED → RUNNING → COMPLETED�
   it.each(['WAIT_EXPIRED', 'AI_UNAVAILABLE', 'CATEGORY_UNMAPPED', 'INTERNAL_ERROR'])(
     'FAILED의 오류 code %s를 그대로 넘기고 더 조회하지 않는다',
     async (code) => {
-      const api = apiReturning(
-        job({ status: 'FAILED', traceId: 'run-3', error: { code, message: 'm' } }),
-      );
+      const api = apiReturning(job({ status: 'FAILED', error: { code, message: 'm' } }));
       const hook = renderAnalysis(api);
 
       await startAndAccept(hook);
@@ -200,7 +194,7 @@ describe('ROC-42 2초 조회와 상태 전이(CREATED → RUNNING → COMPLETED�
 
       expect(hook.result.current.state).toMatchObject({
         status: 'failed',
-        error: { code, details: { traceId: 'run-3' } },
+        error: { code },
       });
       expect(api.getJob).toHaveBeenCalledTimes(1);
     },
@@ -426,7 +420,7 @@ describe('ROC-42 진행 중인 작업 보관(naeil.biz.ideaJob)과 새로고침 
     saveIdeaJob(SAVED_JOB);
     const getJob = vi
       .fn<IdeaAnalysisApi['getJob']>()
-      .mockResolvedValueOnce(job({ jobId: 'job-9', status: 'RUNNING', traceId: 'run-9' }))
+      .mockResolvedValueOnce(job({ jobId: 'job-9', status: 'RUNNING' }))
       .mockResolvedValueOnce(
         job({ jobId: 'job-9', status: 'COMPLETED', result: MOCK_IDEA_ANALYSIS_RESULT }),
       );
@@ -442,11 +436,7 @@ describe('ROC-42 진행 중인 작업 보관(naeil.biz.ideaJob)과 새로고침 
 
     expect(api.submit).not.toHaveBeenCalled();
     expect(getJob).toHaveBeenCalledWith('job-9');
-    expect(hook.result.current.state).toEqual({
-      status: 'running',
-      jobStatus: 'RUNNING',
-      traceId: 'run-9',
-    });
+    expect(hook.result.current.state).toEqual({ status: 'running', jobStatus: 'RUNNING' });
 
     await nextPoll();
     expect(outcome).toMatchObject({ oneLiner: MOCK_IDEA_ANALYSIS_RESULT.oneLiner });

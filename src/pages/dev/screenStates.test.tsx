@@ -53,7 +53,7 @@ describe('화면 상태 미리보기 목록', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       '리포트를 만들지 못했어요. 생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
     );
-    expect(screen.getByText('운영자가 실행 ID로 원인을 확인할 수 있어요.')).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID|운영자/)).not.toBeInTheDocument();
     failed.unmount();
     renderInRouter(<>{find('biz-insights-no-data-job-failed')?.render()}</>);
     expect(screen.getByText('아직 이 기간에 조회한 소비자가 없어요')).toBeInTheDocument();

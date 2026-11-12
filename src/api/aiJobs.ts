@@ -54,21 +54,16 @@ export function readAiJobError(value: unknown): AiJobError | undefined {
   };
   if (typeof value.requestId === 'string') error.requestId = value.requestId;
   if (isRecord(value.details)) {
-    // 화면이 실행 ID로 그대로 보이므로 문자열이 아닌 traceId는 버린다.
-    const { traceId, ...rest } = value.details;
-    error.details = typeof traceId === 'string' ? { ...rest, traceId } : rest;
+    // 실행 ID(traceId)는 화면에 보이지 않아 오류에 싣지 않는다. 서버가 보내도 응답은 거부하지 않는다.
+    const details = { ...value.details };
+    delete details.traceId;
+    error.details = details;
   }
   return error;
 }
 
 /** FAILED인데 error가 없는 응답. 명세에 없는 경우라 화면 기본 문구를 쓰게 message를 비운다. */
 export const UNKNOWN_JOB_ERROR: AiJobError = { code: 'UNKNOWN_ERROR', message: '' };
-
-/** 작업 응답의 traceId를 오류에 붙여 화면이 실행 ID를 보이게 한다. 오류에 이미 있으면 그것을 쓴다. */
-export function withTraceId(error: AiJobError, traceId: string | undefined): AiJobError {
-  if (!traceId || error.details?.traceId) return error;
-  return { ...error, details: { ...error.details, traceId } };
-}
 
 /**
  * 접수·조회 요청 자체가 실패했을 때(400·503·연결 실패)의 오류. 문구는 getApiErrorMessage 규칙을 따른다.

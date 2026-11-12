@@ -102,14 +102,11 @@ export function IdeaResultPage({
       />
 
       <section aria-labelledby={titleId} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1 xl:flex-row xl:items-center xl:justify-between xl:gap-3">
-          <div className="flex flex-col gap-1">
-            <p className="text-body-sm text-sub">1차 분석 결과 · 외부 관심도</p>
-            <h2 id={titleId} className="text-h1 text-fg">
-              {result.oneLiner}
-            </h2>
-          </div>
-          {result.traceId && <p className="text-caption text-cap">실행 ID {result.traceId}</p>}
+        <div className="flex flex-col gap-1">
+          <p className="text-body-sm text-sub">1차 분석 결과 · 외부 관심도</p>
+          <h2 id={titleId} className="text-h1 text-fg">
+            {result.oneLiner}
+          </h2>
         </div>
         <p className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-body-sm text-fg2">
           <span>{categoryPathText(result.category.path)}</span>

@@ -27,14 +27,14 @@ function region(name: string | RegExp) {
 }
 
 describe('ROC-197 SCR-018 아이디어 사전 분석 결과(2026-11-05 새 시안)', () => {
-  it('1차 경로의 2단계(분석 결과)를 현재로 보이고, 소개·실행 ID·분류·조회 기간을 머리에 보인다', () => {
+  it('1차 경로의 2단계(분석 결과)를 현재로 보이고, 소개·분류·조회 기간을 머리에 보이고 실행 ID는 보이지 않는다(ROC-313)', () => {
     const { container } = renderPage();
 
     expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('1차 · 분석 결과');
     const head = region('트러플 향을 더한 짜장 봉지라면');
     expect(head).toHaveTextContent('1차 분석 결과 · 외부 관심도');
-    expect(head).toHaveTextContent('실행 ID f890e2cc-8bbf-4623-8962-2a8886f14d0d');
+    expect(head).not.toHaveTextContent('실행 ID');
     expect(head).toHaveTextContent('식품 > 라면/면류 > 봉지라면');
     expect(head).toHaveTextContent('최근 8주 (09/07~11/01 주 단위)');
     expect(head).not.toHaveTextContent('제외한 말');

@@ -1422,7 +1422,7 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
   const COMPLETED_BODY = {
     ...RUNNING_BODY,
     status: 'COMPLETED',
-    result: { ...MOCK_IDEA_ANALYSIS_RESULT, traceId: undefined },
+    result: MOCK_IDEA_ANALYSIS_RESULT,
   };
 
   async function advance(ms: number) {
@@ -1463,11 +1463,10 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
 
     expect(server.calls.filter((call) => call.url === '/ai-jobs/job-1')).toHaveLength(3);
     expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
-    // 실행 ID는 작업 응답의 traceId를 결과에 붙인 값이다.
-    expect(JSON.parse(window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY) ?? 'null')).toEqual({
-      ...MOCK_IDEA_ANALYSIS_RESULT,
-      traceId: 'run-1',
-    });
+    // 서버가 작업 응답에 실어 보내는 traceId(실행 ID)는 결과에 붙이지 않는다(ROC-313).
+    expect(JSON.parse(window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY) ?? 'null')).toEqual(
+      MOCK_IDEA_ANALYSIS_RESULT,
+    );
     expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
   });
 
@@ -1490,7 +1489,8 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     const chips = agentChips();
     expect(chips.filter((text) => text.startsWith('진행 중'))).toHaveLength(3);
     expect(chips.some((text) => text.startsWith('완료'))).toBe(false);
-    expect(screen.getByText(/실행 ID run-1/)).toBeInTheDocument();
+    expect(screen.getByText('보통 20초 안에 끝나요')).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID/)).not.toBeInTheDocument();
   });
 
   it('분석 중에는 다시 시작할 수 없다(서버가 중복 요청을 막지 않는다)', async () => {
@@ -1551,7 +1551,7 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     },
   );
 
-  it('작업 FAILED는 실행 ID와 함께 보이고 다시 시도·바로 만들기로 갈 수 있다', async () => {
+  it('작업 FAILED는 실행 ID 없이 보이고 다시 시도·바로 만들기로 갈 수 있다(ROC-313)', async () => {
     vi.useFakeTimers();
     installApi({
       ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
@@ -1571,7 +1571,8 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(AI_JOB_POLL_INTERVAL_MS);
 
     expect(screen.getByText(/네이버 조회 결과를 제때 받지 못해/)).toBeInTheDocument();
-    expect(screen.getByText('run-failed')).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID/)).not.toBeInTheDocument();
+    expect(screen.queryByText('run-failed')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '상품 페이지 바로 만들기' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeEnabled();
     expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();

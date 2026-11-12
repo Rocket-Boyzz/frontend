@@ -16,10 +16,12 @@ import {
   MOCK_INSIGHT_PAST_HISTORY,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
-  MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
 } from './insightMocks';
 import type { InsightPanelState } from './insightTypes';
+
+// 서버는 작업 응답에 실행 ID(traceId)를 계속 보낸다. 화면에는 보이지 않아야 한다(ROC-313).
+const TRACE_ID = 'run-a7k3m9x2p4';
 
 const REPORT_META: InsightReportPanelProps['reportMeta'] = {
   uniqueViewers: 214,
@@ -54,7 +56,7 @@ const COMPLETED: InsightPanelState = {
   job: {
     jobId: 'job-1',
     status: 'COMPLETED',
-    traceId: 'run-q8w2e5r1t9',
+    traceId: TRACE_ID,
     result: MOCK_INSIGHT_RESULT,
   },
 };
@@ -70,10 +72,10 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     expect(onCreate).toHaveBeenCalledOnce();
   });
 
-  it('ROC-229 생성 중(RUNNING)이면 "생성 중" 표시·안내 문구·실행 ID를 보이고 버튼은 누를 수 없다(Figma 511:4702)', () => {
+  it('ROC-229 생성 중(RUNNING)이면 "생성 중" 표시·안내 문구를 보이고 실행 ID는 보이지 않으며 버튼은 누를 수 없다(Figma 511:4702, ROC-313)', () => {
     const { panel } = renderPanel({
       kind: 'job',
-      job: { jobId: 'job-1', status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID },
+      job: { jobId: 'job-1', status: 'RUNNING', traceId: TRACE_ID },
     });
     expect(panel.getByRole('button', { name: '만드는 중…' })).toBeDisabled();
     expect(panel.getByText('생성 중')).toBeInTheDocument();
@@ -83,12 +85,12 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
         '검사를 통과할 때까지 최대 3번 다시 쓰기 때문에 30초에서 3분쯤 걸릴 수 있어요. 이 화면을 나가도 계속 만들어요.',
       ),
     ).toBeInTheDocument();
-    // 실행 ID는 생성 중에도 보인다(FR-041). Figma 511:4702에는 없지만 요구사항을 따른다.
-    expect(panel.getByText('실행 ID run-a7k3m9x2p4')).toBeInTheDocument();
+    expect(panel.queryByText(/실행 ID/)).not.toBeInTheDocument();
+    expect(panel.queryByText(new RegExp(TRACE_ID))).not.toBeInTheDocument();
     expect(panel.queryByRole('list', { name: '리포트 생성 단계' })).not.toBeInTheDocument();
   });
 
-  it('접수 직후(CREATED)에 실행 ID가 아직 없으면 안내만 보인다', () => {
+  it('접수 직후(CREATED)에는 안내만 보인다', () => {
     const { panel } = renderPanel({ kind: 'job', job: { jobId: 'job-1', status: 'CREATED' } });
     expect(panel.getByText('AI가 리포트를 만들고 있어요')).toBeInTheDocument();
     expect(panel.queryByText(/실행 ID/)).not.toBeInTheDocument();
@@ -99,9 +101,9 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
 
     fireEvent.click(panel.getByRole('button', { name: '새로 만들기' }));
     expect(onCreate).toHaveBeenCalledOnce();
-    // 생성 기록이 없으면(연결 전) 기록 고르기 없이 실행 ID만 보인다.
+    // 생성 기록이 없으면(연결 전) 기록 고르기가 없고, 실행 ID는 보이지 않는다(ROC-313).
     expect(panel.queryByLabelText('생성 기록')).not.toBeInTheDocument();
-    expect(panel.getByText('실행 ID run-q8w2e5r1t9')).toBeInTheDocument();
+    expect(panel.queryByText(/실행 ID/)).not.toBeInTheDocument();
     expect(
       panel.getByText(
         '서버 판정을 근거로 쓴 리포트입니다. 문장 속 수치는 모두 대시보드 데이터에서 가져왔고, AI는 수치를 계산하지 않습니다. 가상 구매 결과라 실제 구매보다 높게 나올 수 있습니다.',
@@ -160,7 +162,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
         .getAllByRole('listitem')
         .map((chip) => chip.textContent),
     ).toEqual(['스키마', '인용 수치', '금지 표현', '소표본 근거', '판정 일치']);
-    expect(aside.getByText('실행 ID run-q8w2e5r1t9')).toBeInTheDocument();
+    expect(aside.queryByText(/실행 ID/)).not.toBeInTheDocument();
     expect(aside.getByText('2026-10-26 09:12 생성')).toBeInTheDocument();
   });
 
@@ -186,21 +188,22 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
     expect(panel.getByRole('alert')).toHaveTextContent('리포트를 만들지 못했어요.');
   });
 
-  it('실패(INSIGHT_VALIDATION_FAILED)면 인사이트 대신 실행 ID·다시 시도·대시보드 경로를 보인다(AC-12, Figma 122:2965)', () => {
+  it('실패(INSIGHT_VALIDATION_FAILED)면 인사이트 대신 다시 시도·대시보드 경로를 보이고 실행 ID·운영자 확인 문구는 없다(AC-12, Figma 122:2965, ROC-313)', () => {
     const { onRetry, panel } = renderPanel({
       kind: 'job',
       job: {
         jobId: 'job-1',
         status: 'FAILED',
-        traceId: MOCK_RUNNING_TRACE_ID,
+        traceId: TRACE_ID,
         error: MOCK_VALIDATION_FAILED,
       },
     });
     expect(panel.getByRole('alert')).toHaveTextContent(
       '리포트를 만들지 못했어요. 생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
     );
-    expect(panel.getByText('실행 ID run-a7k3m9x2p4 — 문의할 때 알려 주세요.')).toBeInTheDocument();
-    expect(panel.getByText('운영자가 실행 ID로 원인을 확인할 수 있어요.')).toBeInTheDocument();
+    expect(panel.queryByText(/실행 ID/)).not.toBeInTheDocument();
+    expect(panel.queryByText(/운영자/)).not.toBeInTheDocument();
+    expect(panel.queryByText(new RegExp(TRACE_ID))).not.toBeInTheDocument();
     const retries = panel.getAllByRole('button', { name: '다시 시도' });
     expect(retries).toHaveLength(2);
     fireEvent.click(retries[1]);
@@ -276,18 +279,18 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       job: {
         jobId: 'job-1',
         status: 'FAILED',
-        traceId: MOCK_RUNNING_TRACE_ID,
+        traceId: TRACE_ID,
         error: MOCK_INSIGHT_FAILED,
       },
     };
 
-    it('생성 중 오류 일반 안내와 운영자 확인 문구를 보이고 코드·서버 문구·시도 횟수는 보이지 않는다', () => {
+    it('생성 중 오류 일반 안내를 보이고 실행 ID·운영자 확인 문구·코드·서버 문구·시도 횟수는 보이지 않는다(ROC-313)', () => {
       const { panel } = renderPanel(FAILED_JOB);
       expect(panel.getByRole('alert')).toHaveTextContent(
         '리포트를 만들지 못했어요. 생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       );
-      expect(panel.getByText('운영자가 실행 ID로 원인을 확인할 수 있어요.')).toBeInTheDocument();
-      expect(panel.queryByText('운영자에게 실패 알림을 보냈어요.')).not.toBeInTheDocument();
+      expect(panel.queryByText(/실행 ID/)).not.toBeInTheDocument();
+      expect(panel.queryByText(/운영자/)).not.toBeInTheDocument();
       expect(panel.queryByText(/INSIGHT_FAILED/)).not.toBeInTheDocument();
       expect(panel.queryByText(MOCK_INSIGHT_FAILED.message)).not.toBeInTheDocument();
       expect(panel.queryByText(/데이터 없음|3번/)).not.toBeInTheDocument();
@@ -313,7 +316,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(panel.getByRole('alert')).toHaveTextContent('생성 중 오류가 발생했어요.');
     });
 
-    it('실행 ID가 없으면 운영자 확인 문구도 두지 않는다(확인할 단서가 없다)', () => {
+    it('서버가 실행 ID를 주지 않아도 운영자 확인 문구는 없다', () => {
       const { panel } = renderPanel({
         kind: 'job',
         job: {
@@ -394,7 +397,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
   describe('ROC-229 생성 기록(Figma 507:4691·517:5036)', () => {
     const NOW = new Date(MOCK_INSIGHT_NOW);
 
-    it('고른 기간의 기록을 최신순으로 고를 수 있고, 고른 기록의 실행 ID를 머리에 보인다', () => {
+    it('고른 기간의 기록을 최신순으로 고를 수 있다', () => {
       const onSelect = vi.fn();
       const { panel } = renderPanel(COMPLETED, {
         now: NOW,
@@ -644,7 +647,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       job: {
         jobId: 'job-9',
         status: 'FAILED' as const,
-        traceId: MOCK_RUNNING_TRACE_ID,
+        traceId: TRACE_ID,
         error: MOCK_VALIDATION_FAILED,
       },
     };
@@ -664,25 +667,23 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
       expect(alert).toHaveTextContent(
         '새 리포트를 만들지 못했어요. 아래는 지난 리포트예요. 생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       );
-      // 안내는 리포트 안내문(REPORT_NOTICE)·1번 항목보다 앞, 머리(실행 ID 줄)보다 뒤다.
+      // 안내는 리포트 안내문(REPORT_NOTICE)·1번 항목보다 앞, 머리(생성 기록 고르기)보다 뒤다.
       const order = (a: Element, b: Element) =>
         a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-      expect(order(panel.getByText('실행 ID run-q8w2e5r1t9'), alert)).toBeTruthy();
+      expect(order(panel.getByLabelText('생성 기록'), alert)).toBeTruthy();
       expect(order(alert, panel.getByText(/^서버 판정을 근거로 쓴 리포트입니다/))).toBeTruthy();
       expect(order(alert, panel.getByRole('heading', { level: 4, name: /관심도/ }))).toBeTruthy();
       // 실패 안내는 한 번만 보인다(리포트 칸 위·아래로 나뉘지 않는다).
       expect(panel.getAllByRole('alert')).toHaveLength(1);
     });
 
-    it('사유·실행 ID·운영자 알림·판정 카드 문구와 다시 시도·대시보드 링크를 보인다(AC-12)', () => {
+    it('사유·판정 카드 문구와 다시 시도·대시보드 링크를 보이고 실행 ID·운영자 확인 문구는 없다(AC-12, ROC-313)', () => {
       const { onRetry, panel } = renderPanel(withFailure(failure), {
         now: NOW,
         history: PAST,
       });
-      expect(
-        panel.getByText('실행 ID run-a7k3m9x2p4 — 문의할 때 알려 주세요.'),
-      ).toBeInTheDocument();
-      expect(panel.getByText('운영자가 실행 ID로 원인을 확인할 수 있어요.')).toBeInTheDocument();
+      expect(panel.queryByText(/실행 ID/)).not.toBeInTheDocument();
+      expect(panel.queryByText(/운영자/)).not.toBeInTheDocument();
       expect(
         panel.getByText('위 판정 카드와 대시보드 탭의 지표는 그대로 볼 수 있어요.'),
       ).toBeInTheDocument();
@@ -845,7 +846,7 @@ describe('ROC-61 AI 인사이트 리포트 칸', () => {
 
     it('생성 중에도 경고를 보인다', () => {
       const { panel } = renderPanel(
-        { kind: 'job', job: { jobId: 'job-1', status: 'RUNNING', traceId: 'run-1' } },
+        { kind: 'job', job: { jobId: 'job-1', status: 'RUNNING' } },
         { reportMeta: SMALL_META, isSmallSample: true },
       );
       expect(panel.getByText(WARNING)).toBeInTheDocument();

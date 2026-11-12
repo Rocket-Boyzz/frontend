@@ -66,11 +66,10 @@ afterEach(() => {
 });
 
 describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)', () => {
-  it('접수하면 진행 중이 되고, 2초마다 조회해 완료하면 초안과 실행 ID를 돌려준다', async () => {
-    const api = apiReturning(
-      job({ status: 'RUNNING' }),
-      job({ status: 'COMPLETED', traceId: 'run-demo02', result: RESULT }),
-    );
+  it('접수하면 진행 중이 되고, 2초마다 조회해 완료하면 초안을 돌려준다(작업 응답의 실행 ID는 붙이지 않는다, ROC-313)', async () => {
+    // 서버 응답에는 traceId가 계속 오므로 타입에 없는 값을 변수로 넘긴다.
+    const completedJob = { ...job({ status: 'COMPLETED', result: RESULT }), traceId: 'run-demo02' };
+    const api = apiReturning(job({ status: 'RUNNING' }), completedJob);
     const { result } = renderHook(() => useIntroDraft(api));
     let outcome: IntroDraftOutcome | null | undefined;
 
@@ -88,11 +87,8 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
 
     await nextPoll();
     expect(api.getJob).toHaveBeenCalledTimes(2);
-    expect(result.current.state).toEqual({
-      status: 'completed',
-      result: { ...RESULT, traceId: 'run-demo02' },
-    });
-    expect(outcome).toEqual({ status: 'completed', result: { ...RESULT, traceId: 'run-demo02' } });
+    expect(result.current.state).toEqual({ status: 'completed', result: RESULT });
+    expect(outcome).toEqual({ status: 'completed', result: RESULT });
   });
 
   it('진행 중에 다시 시작해도 접수하지 않는다(중복 클릭 방지)', async () => {
@@ -110,11 +106,10 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
     expect(second).toBeNull();
   });
 
-  it('작업이 FAILED면 서버 error와 실행 ID를 담아 실패로 두고, 끝난 뒤에는 다시 시작할 수 있다', async () => {
+  it('작업이 FAILED면 서버 error를 담아 실패로 두고, 끝난 뒤에는 다시 시작할 수 있다', async () => {
     const api = apiReturning(
       job({
         status: 'FAILED',
-        traceId: 'run-demo03',
         error: { code: 'AI_UNAVAILABLE', message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.' },
       }),
       job({ status: 'COMPLETED', result: RESULT }),
@@ -131,7 +126,6 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
       error: {
         code: 'AI_UNAVAILABLE',
         message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
-        details: { traceId: 'run-demo03' },
       },
     });
 
@@ -164,7 +158,7 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
   });
 
   it('FAILED인데 error가 없으면 기본 문구를 쓰게 비운 오류로 둔다', async () => {
-    const api = apiReturning(job({ status: 'FAILED', traceId: 'run-1' }));
+    const api = apiReturning(job({ status: 'FAILED' }));
     const { result } = renderHook(() => useIntroDraft(api));
 
     act(() => {
@@ -175,7 +169,7 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
 
     expect(result.current.state).toEqual({
       status: 'failed',
-      error: { code: 'UNKNOWN_ERROR', message: '', details: { traceId: 'run-1' } },
+      error: { code: 'UNKNOWN_ERROR', message: '' },
     });
   });
 
@@ -316,10 +310,8 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
     expect(api.getJob).not.toHaveBeenCalled();
   });
 
-  it('ROC-262: 접수한 뒤 5분 안에 끝나지 않으면 조회를 멈추고 마지막 실행 ID와 함께 실패로 둔다', async () => {
-    const getJob = vi
-      .fn<IntroDraftApi['getJob']>()
-      .mockResolvedValue(job({ status: 'RUNNING', traceId: 'run-slow' }));
+  it('ROC-262: 접수한 뒤 5분 안에 끝나지 않으면 조회를 멈추고 실패로 둔다', async () => {
+    const getJob = vi.fn<IntroDraftApi['getJob']>().mockResolvedValue(job({ status: 'RUNNING' }));
     const api: IntroDraftApi = { submit: vi.fn().mockResolvedValue(ACCEPTED), getJob };
     const { result } = renderHook(() => useIntroDraft(api));
     let outcome: IntroDraftOutcome | null | undefined;
@@ -341,7 +333,6 @@ describe('ROC-262 설명 초안 작업 상태(ADR-013 202 + 2초 간격 조회)'
       error: {
         code: INTRO_DRAFT_POLL_TIMEOUT_CODE,
         message: '초안을 만드는 데 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.',
-        details: { traceId: 'run-slow' },
       },
     });
     expect(outcome).toMatchObject({ status: 'failed' });

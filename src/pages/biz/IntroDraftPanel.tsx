@@ -19,7 +19,7 @@ export interface IntroDraftPanelProps {
  * 오른쪽 열 "2차 · 설명 초안 에이전트" 카드(Figma agents 193:3491·193:3691·50:524·50:789). 한 줄 에이전트 행(Agent Row)에
  * 대기·진행 중·완료·오류를 보이고, 실패하면 아래에 "다시 시도"를 둔다.
  * 모바일 프레임(53:1312)에는 이 카드가 없어(사용자 결정 2026-11-10) 모바일에서는 상태와 관계없이 숨긴다.
- * 모바일은 상세 설명 칸 아래 안내(진행 문구, 실패 시 서버 문구·실행 ID·직접 작성 안내)와 "설명 초안 만들기" 버튼으로 다시 시도한다.
+ * 모바일은 상세 설명 칸 아래 안내(진행 문구, 실패 시 서버 문구·직접 작성 안내)와 "설명 초안 만들기" 버튼으로 다시 시도한다.
  */
 export function IntroDraftPanel({ state, onRetry }: IntroDraftPanelProps) {
   const headingId = useId();

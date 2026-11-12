@@ -1,4 +1,4 @@
-import { failureKind, isInsightVerified, traceIdOf, withResultMeta } from './insightFormat';
+import { failureKind, isInsightVerified, withResultMeta } from './insightFormat';
 import { INSIGHT_POLL_TIMEOUT_CODE } from './useInsightJob';
 import type {
   AiError,
@@ -23,7 +23,7 @@ const GENERATION_FAILED_MESSAGE = '생성 중 오류가 발생했어요. 잠시 
 /** 접수 응답·조회 요청이 문구 없이 실패했을 때 */
 const UNKNOWN_FAILURE_MESSAGE = '잠시 후 다시 시도해 주세요.';
 
-type FailedView = { kind: 'failed'; message: string; traceId?: string };
+type FailedView = { kind: 'failed'; message: string };
 type PausedView = { kind: 'paused'; message: string };
 
 /** 새로 만들기 실패 안내를 그리는 상태(실패·예산 상한) */
@@ -31,7 +31,7 @@ export type InsightFailureView = FailedView | PausedView;
 
 export type InsightView =
   | { kind: 'idle' }
-  | { kind: 'running'; status: Extract<AiJobStatus, 'CREATED' | 'RUNNING'>; traceId?: string }
+  | { kind: 'running'; status: Extract<AiJobStatus, 'CREATED' | 'RUNNING'> }
   /** failure: 지난 리포트를 보이는 중 새로 만들기가 실패했을 때(ROC-63). 안내는 리포트 머리 아래에 둔다. */
   | { kind: 'report'; result: InsightResult; failure?: InsightFailureView }
   | FailedView
@@ -48,15 +48,11 @@ export type InsightView =
   /** 고른 기록의 결과를 불러오지 못함(ROC-229). 기록 고르기·새로 만들기는 남긴다. */
   | { kind: 'detailError'; error: AiError; failure?: InsightFailureView };
 
-function errorView(
-  error: AiError,
-  traceId: string | undefined,
-  isJobFailure: boolean,
-): InsightView {
+function errorView(error: AiError, isJobFailure: boolean): InsightView {
   const kind = failureKind(error.code);
   if (kind === 'paused') return { kind, message: error.message };
   if (kind === 'noData') return { kind, canRetry: true };
-  return { kind, message: failureMessage(error, isJobFailure), traceId };
+  return { kind, message: failureMessage(error, isJobFailure) };
 }
 
 /**
@@ -70,8 +66,8 @@ function failureMessage(error: AiError, isJobFailure: boolean): string {
     : GENERATION_FAILED_MESSAGE;
 }
 
-function failedView(traceId: string | undefined): InsightView {
-  return { kind: 'failed', message: GENERATION_FAILED_MESSAGE, traceId };
+function failedView(): InsightView {
+  return { kind: 'failed', message: GENERATION_FAILED_MESSAGE };
 }
 
 function isFailureView(view: InsightView): view is InsightFailureView {
@@ -111,22 +107,21 @@ export function insightViewOf(state: InsightPanelState, hasCollectedData: boolea
     if (report.kind === 'report' && isFailureView(failure)) return { ...report, failure };
     return failure;
   }
-  if (state.kind === 'rejected') return errorView(state.error, state.error.details?.traceId, false);
+  if (state.kind === 'rejected') return errorView(state.error, false);
   const { job } = state;
-  const traceId = traceIdOf(job);
   switch (job.status) {
     case 'CREATED':
     case 'RUNNING':
-      return { kind: 'running', status: job.status, traceId };
+      return { kind: 'running', status: job.status };
     case 'COMPLETED':
       return job.result && isInsightVerified(job.result)
         ? { kind: 'report', result: withResultMeta(job.result, job) }
-        : failedView(traceId);
+        : failedView();
     case 'FAILED':
-      return job.error ? errorView(job.error, traceId, true) : failedView(traceId);
+      return job.error ? errorView(job.error, true) : failedView();
     default:
       // 명세에 없는 상태가 오면 화면이 깨지지 않게 실패로 보인다.
-      return failedView(traceId);
+      return failedView();
   }
 }
 
@@ -184,13 +179,12 @@ export function resolveInsightPanelState(
   if (selected.status === 'error') {
     return { kind: 'detailError', error: selected.error, ...(failure && { failure }) };
   }
-  // 상세 응답은 저장된 결과 JSON뿐이라 실행 ID·생성 시각은 목록의 기록에서 가져온다.
+  // 상세 응답은 저장된 결과 JSON뿐이라 생성 시각은 목록의 기록에서 가져온다.
   const item = history.items.find((record) => record.id === selectedId);
   const result = withResultMeta(selected.result, item ?? {});
   const reportJob: InsightJob = {
     jobId: selectedId,
     status: 'COMPLETED',
-    ...(result.traceId !== undefined && { traceId: result.traceId }),
     result,
   };
   return failure

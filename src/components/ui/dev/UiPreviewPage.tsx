@@ -222,7 +222,6 @@ function NoticeSection() {
       <Notice
         tone="error"
         requestId="req_7f3c21"
-        traceId="run-q8w2e5r1t9"
         actions={
           <>
             <Button variant="default" size="sm">

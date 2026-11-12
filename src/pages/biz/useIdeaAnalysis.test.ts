@@ -43,7 +43,7 @@ afterEach(() => {
 describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', () => {
   it('접수 후 2초마다 조회하고, 서버 상태(CREATED → RUNNING)대로 보이다가 완료 결과를 돌려준다', async () => {
     const api = apiReturning(
-      job({ status: 'RUNNING', traceId: 'run-a1b2c3' }),
+      job({ status: 'RUNNING' }),
       job({ status: 'COMPLETED', result: MOCK_IDEA_ANALYSIS_RESULT }),
     );
     const { result } = renderHook(() => useIdeaAnalysis(api));
@@ -58,11 +58,7 @@ describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', (
 
     await nextPoll();
     expect(api.getJob).toHaveBeenCalledWith('job-1');
-    expect(result.current.state).toEqual({
-      status: 'running',
-      jobStatus: 'RUNNING',
-      traceId: 'run-a1b2c3',
-    });
+    expect(result.current.state).toEqual({ status: 'running', jobStatus: 'RUNNING' });
 
     await nextPoll();
     expect(result.current.state).toEqual({
@@ -86,11 +82,13 @@ describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', (
     expect(result.current.state).toEqual({ status: 'failed', error });
   });
 
-  it('ROC-197: 서버 result에는 없는 실행 ID(traceId)를 작업 응답에서 가져와 결과와 오류에 붙인다', async () => {
-    const serverResult = { ...MOCK_IDEA_ANALYSIS_RESULT, traceId: undefined };
-    const completed = apiReturning(
-      job({ status: 'COMPLETED', traceId: 'run-from-job', result: serverResult }),
-    );
+  it('ROC-313: 서버가 작업 응답에 실어 보내는 실행 ID(traceId)는 결과·진행 상태·오류에 붙이지 않는다', async () => {
+    // 서버 응답에는 traceId가 계속 오므로 타입에 없는 값을 변수로 넘긴다.
+    const completedJob = {
+      ...job({ status: 'COMPLETED', result: MOCK_IDEA_ANALYSIS_RESULT }),
+      traceId: 'run-from-job',
+    };
+    const completed = apiReturning(completedJob);
     const first = renderHook(() => useIdeaAnalysis(completed));
     act(() => {
       void first.result.current.start('트러플 향을 더한 짜장 봉지라면');
@@ -99,16 +97,17 @@ describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', (
     await nextPoll();
     expect(first.result.current.state).toEqual({
       status: 'completed',
-      result: { ...serverResult, traceId: 'run-from-job' },
+      result: MOCK_IDEA_ANALYSIS_RESULT,
     });
 
-    const failed = apiReturning(
-      job({
+    const failedJob = {
+      ...job({
         status: 'FAILED',
-        traceId: 'run-failed',
         error: { code: 'WAIT_EXPIRED', message: '시간 초과' },
       }),
-    );
+      traceId: 'run-failed',
+    };
+    const failed = apiReturning(failedJob);
     const second = renderHook(() => useIdeaAnalysis(failed));
     act(() => {
       void second.result.current.start('트러플 향을 더한 짜장 봉지라면');
@@ -117,7 +116,7 @@ describe('ROC-41 1차 분석 작업 상태(ADR-013 202 + 2초 간격 조회)', (
     await nextPoll();
     expect(second.result.current.state).toEqual({
       status: 'failed',
-      error: { code: 'WAIT_EXPIRED', message: '시간 초과', details: { traceId: 'run-failed' } },
+      error: { code: 'WAIT_EXPIRED', message: '시간 초과' },
     });
   });
 

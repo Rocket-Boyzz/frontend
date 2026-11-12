@@ -7,7 +7,6 @@ import {
   readAiJobError,
   startPollDeadline,
   toAiJobError,
-  withTraceId,
 } from './aiJobs';
 import { ApiError, RETRY_LATER_MESSAGE } from './apiError';
 
@@ -24,14 +23,14 @@ describe('ROC-262 AI 작업 공통 규칙', () => {
     expect(isAiJobStatus(status)).toBe(false);
   });
 
-  it('실패한 작업의 error는 code가 있어야 읽고, 문자열이 아닌 traceId는 버린다', () => {
+  it('실패한 작업의 error는 code가 있어야 읽고, 실행 ID(traceId)는 응답을 거부하지 않되 오류에 싣지 않는다', () => {
     expect(readAiJobError({ message: '실패' })).toBeUndefined();
     expect(
       readAiJobError({
         code: 'AI_UNAVAILABLE',
         message: '실패',
         requestId: 'req_1',
-        details: { traceId: 7, attempts: 3 },
+        details: { traceId: 'run-1', attempts: 3 },
       }),
     ).toEqual({
       code: 'AI_UNAVAILABLE',
@@ -39,15 +38,6 @@ describe('ROC-262 AI 작업 공통 규칙', () => {
       requestId: 'req_1',
       details: { attempts: 3 },
     });
-  });
-
-  it('작업 응답의 traceId는 오류에 실행 ID가 없을 때만 붙인다', () => {
-    const error = { code: 'AI_UNAVAILABLE', message: '' };
-    expect(withTraceId(error, 'run-1').details?.traceId).toBe('run-1');
-    expect(withTraceId({ ...error, details: { traceId: 'run-0' } }, 'run-1').details?.traceId).toBe(
-      'run-0',
-    );
-    expect(withTraceId(error, undefined)).toBe(error);
   });
 
   it('5xx는 다시 시도 문구를 쓰되, 지정한 코드는 서버 문구를 그대로 쓴다', () => {

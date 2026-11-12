@@ -96,7 +96,6 @@ function parseJob(data: unknown, status: number): IntroDraftJob {
     !isNonEmptyString(data.jobId) ||
     data.type !== INTRO_DRAFT_TYPE ||
     !isAiJobStatus(data.status) ||
-    (data.traceId !== undefined && typeof data.traceId !== 'string') ||
     (data.createdAt !== undefined && typeof data.createdAt !== 'string')
   ) {
     throw unexpectedResponseError(status);
@@ -106,7 +105,6 @@ function parseJob(data: unknown, status: number): IntroDraftJob {
     type: INTRO_DRAFT_TYPE,
     status: data.status,
   };
-  if (data.traceId !== undefined) job.traceId = data.traceId;
   if (data.createdAt !== undefined) job.createdAt = data.createdAt;
 
   if (data.status === 'COMPLETED') {

@@ -14,7 +14,6 @@ import {
   MOCK_INSIGHT_PAST_HISTORY,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
-  MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
 } from './insightMocks';
 import { InsightsTab, type InsightsTabProps } from './InsightsTab';
@@ -25,7 +24,7 @@ const [ALL] = MOCK_DASHBOARD_PERIODS;
 
 const COMPLETED: InsightPanelState = {
   kind: 'job',
-  job: { jobId: 'job-1', status: 'COMPLETED', traceId: 'run-1', result: MOCK_INSIGHT_RESULT },
+  job: { jobId: 'job-1', status: 'COMPLETED', result: MOCK_INSIGHT_RESULT },
 };
 
 const BASE: InsightsTabProps = {
@@ -200,7 +199,7 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
       renderTab({
         insight: {
           kind: 'job',
-          job: { jobId: 'job-1', status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID },
+          job: { jobId: 'job-1', status: 'RUNNING' },
         },
       });
       expect(screen.queryByRole('region', { name: '한 줄 결론' })).not.toBeInTheDocument();
@@ -248,7 +247,6 @@ describe('ROC-61 SCR-023 AI 인사이트 탭(Figma 119:2023)', () => {
           job: {
             jobId: 'job-9',
             status: 'FAILED',
-            traceId: MOCK_RUNNING_TRACE_ID,
             error: MOCK_VALIDATION_FAILED,
           },
         },

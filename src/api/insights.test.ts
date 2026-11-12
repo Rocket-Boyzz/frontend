@@ -140,7 +140,7 @@ describe('ROC-62 인사이트 작업 조회 GET /ai-jobs/{jobId}', () => {
     expect(job).not.toHaveProperty('traceId');
   });
 
-  it('완료 응답은 결과와 최상위 traceId·generatedAt·regenerableAt·insightId를 읽는다', async () => {
+  it('완료 응답은 결과와 최상위 generatedAt·regenerableAt·insightId를 읽고 traceId(실행 ID)는 읽지 않는다(ROC-313)', async () => {
     server = mockApi(() => ({
       status: 200,
       data: {
@@ -160,7 +160,6 @@ describe('ROC-62 인사이트 작업 조회 GET /ai-jobs/{jobId}', () => {
       jobId: 'job-1',
       type: 'insight',
       status: 'COMPLETED',
-      traceId: 'run-1',
       createdAt: '2026-10-26T00:00:00Z',
       generatedAt: '2026-10-26T00:12:00Z',
       regenerableAt: '2026-10-26T15:00:00Z',
@@ -236,7 +235,7 @@ describe('ROC-62 인사이트 작업 조회 GET /ai-jobs/{jobId}', () => {
     expect(job.result).toEqual(partial);
   });
 
-  it('실패 응답의 error(code·message·details.traceId·attempts)를 읽는다', async () => {
+  it('실패 응답의 error(code·message·details.attempts)를 읽고 traceId(실행 ID)는 읽지 않는다(ROC-313)', async () => {
     server = mockApi(() => ({
       status: 200,
       data: {
@@ -252,15 +251,18 @@ describe('ROC-62 인사이트 작업 조회 GET /ai-jobs/{jobId}', () => {
       },
     }));
 
-    await expect(getInsightJob('job-1')).resolves.toMatchObject({
+    const job = await getInsightJob('job-1');
+
+    expect(job).toMatchObject({
       status: 'FAILED',
-      traceId: 'run-9',
       error: {
         code: 'INSIGHT_FAILED',
         message: '인사이트를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
-        details: { traceId: 'run-9', attempts: 3 },
+        details: { attempts: 3 },
       },
     });
+    expect(job).not.toHaveProperty('traceId');
+    expect(job.error?.details).not.toHaveProperty('traceId');
   });
 
   it('이전 실패 코드(INSIGHT_VALIDATION_FAILED·AI_UNAVAILABLE)와 NO_DATA도 코드 그대로 읽는다', async () => {
@@ -327,7 +329,7 @@ describe('ROC-62 인사이트 작업 조회 GET /ai-jobs/{jobId}', () => {
 });
 
 describe('ROC-62 생성 기록 목록 GET /company/products/{productId}/insights?from&to', () => {
-  it('기간을 쿼리로 보내고 기록·canCreateToday·regenerableAt을 읽는다', async () => {
+  it('기간을 쿼리로 보내고 기록·canCreateToday·regenerableAt을 읽는다(기록의 traceId는 읽지 않는다)', async () => {
     server = mockApi(() => ({
       status: 200,
       data: {
@@ -350,7 +352,7 @@ describe('ROC-62 생성 기록 목록 GET /company/products/{productId}/insights
     });
     expect(list).toEqual({
       items: [
-        { id: 'ins-2', generatedAt: '2026-10-26T00:12:00Z', traceId: 'run-2' },
+        { id: 'ins-2', generatedAt: '2026-10-26T00:12:00Z' },
         { id: 'ins-1', generatedAt: '2026-10-25T00:12:00Z' },
       ],
       canCreateToday: false,

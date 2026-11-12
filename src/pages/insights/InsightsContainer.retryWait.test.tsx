@@ -53,7 +53,6 @@ function failingApi(): InsightJobApi & { submit: ReturnType<typeof vi.fn> } {
       jobId,
       type: 'insight',
       status: 'FAILED',
-      traceId: 'run-1',
       error: { code: 'INSIGHT_FAILED', message: '서버 문구' },
     }),
   };
