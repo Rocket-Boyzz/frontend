@@ -157,3 +157,22 @@ describe('OrderItemRow(ROC-296)', () => {
     expect(name).toHaveClass('break-words');
   });
 });
+
+describe('OrderItemRow 마크업(ROC-296 리뷰 반영)', () => {
+  it.each([
+    ['진열 중(링크)', LISTED, 'a'],
+    ['내려간 상품(버튼)', HIDDEN, 'button'],
+  ])('%s 줄 안에는 phrasing content만 있다(div·p 없음)', (_, item, tag) => {
+    renderRow(item);
+
+    const control = screen.getByRole(tag === 'a' ? 'link' : 'button');
+    expect(control.querySelector('div, p, ul, li')).toBeNull();
+  });
+
+  it('소계 칸은 시안(Figma 751:165) 폭 72px(w-18) 오른쪽 정렬이고, 큰 금액은 넘치지 않고 늘어난다(min-w-18)', () => {
+    renderRow({ ...LISTED, presentedPrice: 1_234_567, quantity: 99 });
+
+    const price = screen.getByText('122,222,133원');
+    expect(price).toHaveClass('min-w-18', 'text-right', 'whitespace-nowrap', 'shrink-0');
+  });
+});

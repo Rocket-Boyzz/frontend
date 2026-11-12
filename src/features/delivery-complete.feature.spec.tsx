@@ -185,7 +185,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario }) => {
 
       Then('O1 카드에 배송 완료 문구와 도착 날짜가 보인다', () => {
         expect(within(orderCard()).getByText('배송 완료')).toBeInTheDocument();
-        // 주문 한국 시간 2026-10-28 14:22 + 14초 = 같은 날
+        // 도착 날짜는 주문 날짜(한국 시간 2026-10-28)다
         expect(within(orderCard()).getByText(/10\.28 도착/)).toBeInTheDocument();
       });
 

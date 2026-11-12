@@ -1,7 +1,6 @@
 import type { VirtualOrderItem } from '../../api/virtualOrders';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { formatReviewDateTime } from '../admin/reviewFormat';
-import { deliveredAtOf } from './deliveryStatus';
 
 /*
  * 주문 내역(SCR-011) 표시 규칙. 날짜는 Asia/Seoul 기준(api-convention).
@@ -28,16 +27,20 @@ export function formatOrderTime(createdAt: string): OrderTime {
 }
 
 /**
- * 도착 날짜(주문 시각 + 14초, 공통 ADR-071 결정 4)를 한국 시각 날짜로 나눈다. 시안은 데스크톱 "2026.10.28 도착", 모바일 "10.28 도착"이다(머리 줄 날짜와 같은 규칙).
- * year는 모바일에서 보이지 않고, rest는 "10.28"이다. 시각은 보이지 않는다. 주문 시각을 읽을 수 없으면 null이다.
- * 자정 직전(23:59:50)에 주문하면 14초를 더해 다음 날 날짜가 될 수 있다. ADR의 "도착 날짜 = 주문 시각 + 14초"를 그대로 따른다.
+ * 도착 날짜. 주문 날짜 그대로다(공통 ADR-071 결정 4: 가상 배송은 14초 만에 끝나 사실상 주문한 날이라 주문 날짜로 고정).
+ * 한국 시각(Asia/Seoul) 날짜를 머리 줄과 같은 규칙으로 연도와 월.일로 나눈다. 시안은 데스크톱 "2026.10.28 도착", 모바일 "10.28 도착"이다.
+ * year는 모바일에서 보이지 않고, rest는 "10.28"이다. 시각은 보이지 않는다. dateTime은 time 요소용 날짜("2026-10-28").
+ * 한국 시간 자정 직전(23:59:55)에 주문해도 주문한 날 그대로다. 주문 시각을 읽을 수 없으면 null이다.
  */
 export function formatArrivalDate(createdAt: string): (OrderTime & { dateTime: string }) | null {
-  const arrivedAt = deliveredAtOf(createdAt);
-  if (!arrivedAt) return null;
-  const iso = arrivedAt.toISOString();
-  const { year, rest } = formatOrderTime(iso);
-  return { year, rest: rest.split(' ')[0], dateTime: iso };
+  if (Number.isNaN(Date.parse(createdAt))) return null;
+  const { year, rest } = formatOrderTime(createdAt);
+  const monthDay = rest.split(' ')[0];
+  return {
+    year,
+    rest: monthDay,
+    dateTime: `${year.replace('.', '')}-${monthDay.replace('.', '-')}`,
+  };
 }
 
 /** 상품 줄의 "개당 가격 × 수량"(시안 Order Item Row, 예: "1,500원 × 2개"). 개당 가격은 주문 당시 제시 가격이다. */

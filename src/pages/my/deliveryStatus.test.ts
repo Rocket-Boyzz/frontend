@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   DELIVERY_STAGE_AFTER_MS,
   DELIVERY_STAGES,
-  deliveredAtOf,
   deliveryStageOf,
   isDelivered,
 } from './deliveryStatus';
@@ -68,23 +67,5 @@ describe('가상 배송 단계(ROC-39, 공통 ADR-051: 주문 시각과 현재 �
   it('도착 여부(SCR-012 도착 상품 반응 질문이 재사용)는 14초부터 true다', () => {
     expect(isDelivered(CREATED_AT, nowAfter(14 * SECOND - 1))).toBe(false);
     expect(isDelivered(CREATED_AT, nowAfter(14 * SECOND))).toBe(true);
-  });
-});
-
-describe('도착 날짜 계산(ROC-296, 공통 ADR-071 결정 4: 주문 시각 + 14초)', () => {
-  it('도착 시각은 주문 시각에 도착 단계 시작 시간(14초)을 더한 값이다', () => {
-    expect(deliveredAtOf(CREATED_AT)?.toISOString()).toBe('2026-10-28T05:22:14.000Z');
-    expect(deliveredAtOf(CREATED_AT)?.getTime()).toBe(CREATED_MS + DELIVERY_STAGE_AFTER_MS.arrived);
-  });
-
-  it('자정 직전에 주문해도 14초를 더한 실제 시각을 돌려준다(날짜가 넘어갈 수 있다)', () => {
-    // 한국 시간 23:59:50 = 14:59:50Z
-    expect(deliveredAtOf('2026-10-28T14:59:50.000Z')?.toISOString()).toBe(
-      '2026-10-28T15:00:04.000Z',
-    );
-  });
-
-  it('주문 시각을 읽을 수 없으면 null이다', () => {
-    expect(deliveredAtOf('not-a-date')).toBeNull();
   });
 });

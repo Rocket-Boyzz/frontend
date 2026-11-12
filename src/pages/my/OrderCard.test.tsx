@@ -126,15 +126,15 @@ describe('OrderCard 배송 완료 모습(ROC-296, 공통 ADR-071, Figma Order Ca
     vi.unstubAllGlobals();
   });
 
-  it('"배송 완료"(status/ok 초록)와 도착 날짜(주문 시각 + 14초)를 머리 줄 아래에 보인다', () => {
+  it('"배송 완료"(status/ok 초록)와 도착 날짜(주문 날짜)를 머리 줄 아래에 보인다', () => {
     renderCard('arrived');
 
     const label = screen.getByText('배송 완료');
     expect(label).toHaveClass('text-panel', 'text-ok');
     const date = screen.getByText(/10\.28 도착/);
     expect(date.tagName).toBe('TIME');
-    // 2026-10-28 05:22:00Z + 14초
-    expect(date).toHaveAttribute('dateTime', '2026-10-28T05:22:14.000Z');
+    // 2026-10-28 05:22:00Z = 한국 10.28. 도착 날짜는 주문 날짜 그대로다.
+    expect(date).toHaveAttribute('dateTime', '2026-10-28');
     // 연도는 모바일(xl 미만)에서 뺀다. 머리 줄 날짜와 같은 규칙이다(시안 "2026.10.28 도착" / "10.28 도착").
     expect(within(date).getByText('2026.')).toHaveClass('max-xl:hidden');
     expect(date).toHaveTextContent('2026.10.28 도착');

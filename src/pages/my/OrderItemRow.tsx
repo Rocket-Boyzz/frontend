@@ -28,15 +28,22 @@ function RowContent({ item }: { item: VirtualOrderItem }) {
   return (
     <>
       {/* 이름이 옆에 있어 이미지는 장식이다. imageUrl이 null이거나 불러오지 못하면 ProductImage가 대체 이미지(바탕만)를 그린다. */}
-      <ProductImage imageUrl={item.imageUrl ?? ''} alt="" size="S" className="w-16 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-body break-words text-fg">{item.productName}</p>
-        <p className="text-caption text-cap">{formatOrderItemUnit(item)}</p>
-      </div>
-      {/* 소계(개당 가격 × 수량). 기존 품목 줄의 금액과 같은 값이다(orderFormat.formatOrderItemLine). */}
-      <p className="text-body-strong shrink-0 whitespace-nowrap text-fg">
+      <ProductImage
+        as="span"
+        imageUrl={item.imageUrl ?? ''}
+        alt=""
+        size="S"
+        className="w-16 shrink-0"
+      />
+      {/* 링크·버튼 안이라 phrasing content(span)만 쓰고 block·flex로 배치한다. */}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-body block break-words text-fg">{item.productName}</span>
+        <span className="text-caption block text-cap">{formatOrderItemUnit(item)}</span>
+      </span>
+      {/* 소계(개당 가격 × 수량). 기존 품목 줄의 금액과 같은 값이다(orderFormat.formatOrderItemLine). 폭 72(w-18) 오른쪽 정렬은 Figma 751:165이고, 큰 금액은 min-w로 넘치지 않고 늘어난다. */}
+      <span className="text-body-strong block min-w-18 shrink-0 text-right whitespace-nowrap text-fg">
         {formatPrice(item.presentedPrice * item.quantity)}
-      </p>
+      </span>
       <Icon name="next" size={16} className="shrink-0 text-cap" />
     </>
   );

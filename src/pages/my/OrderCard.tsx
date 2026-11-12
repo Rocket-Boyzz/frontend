@@ -56,20 +56,22 @@ export const OrderCard = memo(function OrderCard({
   onUnavailableProduct = ignoreUnavailableProduct,
 }: OrderCardProps) {
   const time = formatOrderTime(order.createdAt);
-  const isDelivered = useIsDeliveryProgressHidden(stage);
+  const isProgressHidden = useIsDeliveryProgressHidden(stage);
   // 처음 그릴 때 이미 배송 완료였으면 나타나는 애니메이션 없이 곧바로 보인다(과정을 재생하지 않는다).
-  const [wasDeliveredAtFirstRender] = useState(isDelivered);
+  const [wasProgressHiddenAtFirstRender] = useState(isProgressHidden);
   const isReducedMotion = usePrefersReducedMotion();
-  const arrival = isDelivered ? formatArrivalDate(order.createdAt) : null;
+  const arrival = isProgressHidden ? formatArrivalDate(order.createdAt) : null;
 
   return (
     <article
       className={cx(
         'flex flex-col gap-3 rounded-md border border-line bg-surface p-4',
-        !isDelivered && TWO_COLUMN_CARD_CLASS,
+        !isProgressHidden && TWO_COLUMN_CARD_CLASS,
       )}
     >
-      <div className={cx('flex flex-wrap items-center gap-x-2', !isDelivered && HEAD_SPAN_CLASS)}>
+      <div
+        className={cx('flex flex-wrap items-center gap-x-2', !isProgressHidden && HEAD_SPAN_CLASS)}
+      >
         <h3 className="text-body-strong whitespace-nowrap text-fg">주문번호 {order.orderNo}</h3>
         <p className="min-w-px flex-1 text-right text-caption text-cap">
           <time dateTime={order.createdAt}>
@@ -85,15 +87,17 @@ export const OrderCard = memo(function OrderCard({
           )}
         </p>
       </div>
-      {!isDelivered && (
+      {!isProgressHidden && (
         <DeliveryProgress stage={stage} createdAt={order.createdAt} fixedNow={fixedNow} />
       )}
-      {isDelivered ? (
+      {isProgressHidden ? (
         <div
           data-testid="delivered-block"
           className={cx(
             'flex flex-col gap-3',
-            !wasDeliveredAtFirstRender && !isReducedMotion && 'motion-safe:animate-delivered-in',
+            !wasProgressHiddenAtFirstRender &&
+              !isReducedMotion &&
+              'motion-safe:animate-delivered-in',
           )}
         >
           <p className="flex items-center gap-2">
@@ -119,7 +123,10 @@ export const OrderCard = memo(function OrderCard({
         </ul>
       )}
       <div
-        className={cx('flex items-center justify-between gap-3', !isDelivered && TOTAL_SLOT_CLASS)}
+        className={cx(
+          'flex items-center justify-between gap-3',
+          !isProgressHidden && TOTAL_SLOT_CLASS,
+        )}
       >
         <p className="text-body-sm text-sub">결제 금액 (가상) · 실제 지출 0원</p>
         <p className="text-body-strong text-fg">{formatPrice(order.totalAmount)}</p>

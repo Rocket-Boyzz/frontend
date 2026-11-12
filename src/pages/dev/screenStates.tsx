@@ -171,10 +171,6 @@ const detailScreen = (page: ReactNode) =>
 const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
 
 /**
- * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
- * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문이 상품 담는 중에 들어선 지 2초 뒤).
- */
-/**
  * 배송 완료 모습의 상품 이미지 예시(Figma 753:4441): 상품 줄 이미지는 Image/Product Default(47:22)이고, 첫째 주문의 둘째 줄 하나만 imageUrl이 없는 대체 이미지다.
  * 주문 예시(MOCK_VIRTUAL_ORDERS)는 이미지가 모두 null이라 미리보기에서만 이미지를 채운다.
  */
@@ -187,6 +183,10 @@ const DEV_ORDERS = MOCK_VIRTUAL_ORDERS.map((order, orderIndex) => ({
   })),
 }));
 
+/**
+ * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
+ * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문이 상품 담는 중에 들어선 지 2초 뒤).
+ */
 const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
   orders: DEV_ORDERS,
