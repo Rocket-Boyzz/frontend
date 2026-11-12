@@ -2,7 +2,7 @@ import { type ChangeEvent, type DragEvent, useRef } from 'react';
 import iconImage from '../../assets/biz/icon-image-28.svg';
 import iconImageError from '../../assets/biz/icon-image-error-28.svg';
 import { Button } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { cx, FOCUS_RING, PRODUCT_PHOTO_EDGE_CLASS } from '../../components/ui/classNames';
 import { formatByteSize } from '../../utils/formatByteSize';
 import type { ProductImageState } from './productCreateTypes';
 import {
@@ -121,7 +121,7 @@ export function ProductImageField({
               <img
                 src={previewUrl}
                 alt=""
-                className="size-full rounded-[inherit] object-cover outline outline-1 -outline-offset-1 outline-image-edge"
+                className={cx('size-full rounded-[inherit] object-cover', PRODUCT_PHOTO_EDGE_CLASS)}
               />
             ) : null}
           </div>

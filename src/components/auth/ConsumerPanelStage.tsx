@@ -7,7 +7,7 @@ import iconCart from '../../assets/auth/icon-cart-18.svg';
 import iconCheck from '../../assets/auth/icon-check-14.svg';
 import iconTap from '../../assets/auth/icon-tap-40.svg';
 import sampleProduct from '../../assets/auth/sample-product.jpg';
-import { cx } from '../ui/classNames';
+import { cx, PRODUCT_PHOTO_EDGE_CLASS } from '../ui/classNames';
 
 /*
  * Figma Auth Panel/Consumer의 stage(206:118, 508×400) 장식 그림.
@@ -90,7 +90,8 @@ export function ConsumerPanelStage({ className }: { className?: string }) {
               alt=""
               width={52}
               height={52}
-              className="size-13 shrink-0 rounded-xl object-cover"
+              // 흰 카드 위 샘플 상품 사진이라 상품 사진과 같은 안쪽 1px 외곽선을 둔다(ROC-277). 크기·모서리는 Figma 그대로다.
+              className={cx('size-13 shrink-0 rounded-xl object-cover', PRODUCT_PHOTO_EDGE_CLASS)}
             />
             <div className="flex flex-col gap-0.5 whitespace-nowrap">
               <span className="text-body-strong text-fg">버터풍미 오징어채</span>
