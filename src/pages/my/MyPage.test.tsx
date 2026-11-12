@@ -203,6 +203,62 @@ describe('MyPage(SCR-011, ROC-39·ROC-293) 가상 배송 진행(공통 ADR-051, 
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('ROC-293: 화면을 연 채 도착해 도착 장면을 본 주문도 마이페이지에 다시 들어오면(다시 마운트) 배송 진행이 숨겨진다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FIRST_CREATED_MS + DELIVERY_STAGE_AFTER_MS.arrived - 1000);
+    const orders = [MOCK_VIRTUAL_ORDERS[0]];
+    const first = renderInRouter(<MyPage profile={PROFILE} orders={orders} />);
+    expect(stageTitle(orderCards()[0])).toBe('배송 중');
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(within(orderCards()[0]).getByTestId('delivery-scene')).toHaveAttribute(
+      'data-stage',
+      'arrived',
+    );
+    first.unmount();
+
+    renderInRouter(<MyPage profile={PROFILE} orders={orders} />);
+
+    const [card] = orderCards();
+    expect(within(card).queryByTestId('delivery-scene')).not.toBeInTheDocument();
+    expect(within(card).queryByTestId('delivery-progress')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('list', { name: '배송 진행' })).not.toBeInTheDocument();
+    // 주문 내역은 그대로다.
+    expect(card).toHaveTextContent('주문번호 20261028-000002');
+    expect(within(card).getByText('8,600원')).toBeInTheDocument();
+  });
+
+  it('ROC-293: 도착한 주문만 있어 타이머가 꺼진 채 오래 열려 있다가 이미 도착한 새 주문이 들어와도 그 카드는 배송 진행을 한 번도 그리지 않는다', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(FIRST_CREATED_MS + 3_600_000);
+    const old: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0] };
+    const { rerender } = renderInRouter(<MyPage profile={PROFILE} orders={[old]} />);
+    expect(vi.getTimerCount()).toBe(0);
+
+    // 30분 뒤 다시 불러온 목록에 20초 전 주문(이미 도착)이 들어온다. 화면의 현재 시각이 마운트 때에 멈춰 있으면
+    // 새 카드가 첫 그림에서 주문 완료로 그려졌다가 도착 장면이 남는다.
+    vi.setSystemTime(FIRST_CREATED_MS + 3_600_000 + 30 * 60_000);
+    const fresh: VirtualOrder = {
+      ...MOCK_VIRTUAL_ORDERS[1],
+      id: 'fresh-order',
+      orderNo: '20261111-000001',
+      createdAt: new Date(Date.now() - 20_000).toISOString(),
+    };
+    rerender(
+      <MemoryRouter>
+        <MyPage profile={PROFILE} orders={[fresh, old]} />
+      </MemoryRouter>,
+    );
+
+    const [freshCard] = orderCards();
+    expect(freshCard).toHaveTextContent('주문번호 20261111-000001');
+    expect(within(freshCard).queryByTestId('delivery-scene')).not.toBeInTheDocument();
+    expect(within(freshCard).queryByTestId('delivery-progress')).not.toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('now를 넘기면 타이머를 돌리지 않는다', () => {
     vi.useFakeTimers();
     renderInRouter(

@@ -44,7 +44,7 @@ export interface MyPageProps {
    * 이 화면은 props로 받은 값만 그린다. 조회·페이지네이션(cursor)은 MyPageContainer가 연결한다(ROC-40).
    */
   orders?: readonly VirtualOrder[];
-  /** 가상 배송 단계를 정할 현재 시각. 없으면 지금 시각을 쓰고 1초마다 갱신한다. 넘기면 고정하고 갱신하지 않는다(테스트·화면 상태 미리보기). */
+  /** 가상 배송 단계를 정할 현재 시각. 없으면 지금 시각을 쓰고 다음 단계 전환 시각에 맞춰 갱신한다. 넘기면 고정하고 갱신하지 않는다(테스트·화면 상태 미리보기). */
   now?: number | Date;
   /** 주문 목록을 불러오는 중(Figma에 없는 상태). */
   isLoading?: boolean;
@@ -145,7 +145,7 @@ interface OrderListProps {
 
 /**
  * 주문 카드 목록. 가상 배송 단계를 계산할 현재 시각(useDeliveryNow)을 여기서 들고 있어서, 도착하지 않은 주문이 있는 동안
- * 1초마다 이 목록만 다시 그려지고 MyPage(프로필 카드 등)는 그대로다(공통 ADR-051 결정 3).
+ * 다음 단계 전환 시각마다 이 목록만 다시 그려지고 MyPage(프로필 카드 등)는 그대로다(공통 ADR-051 결정 3, 전환 시각에 맞춘 갱신은 ROC-293).
  * 카드는 memo라 단계가 바뀐 카드만 다시 그려진다. now를 넘기면 시각이 고정되고 타이머는 없다(배송 중 지도도 그 시각에 멈춘다).
  */
 function OrderList({ orders, now }: OrderListProps) {
