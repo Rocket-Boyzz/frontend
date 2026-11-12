@@ -29,6 +29,8 @@ function makeOrder(index: number) {
         productName: '콜라',
         presentedPrice: 3000,
         quantity: 1,
+        imageUrl: null,
+        productStatus: 'listed',
       },
     ],
     createdAt: '2026-11-05T03:00:00Z',

@@ -522,6 +522,8 @@ describe('바로 구매 주문 연동 (ROC-34)', () => {
           productName: '불맛 마라 비빔면',
           presentedPrice: 4500,
           quantity: 2,
+          imageUrl: null,
+          productStatus: 'listed',
         },
       ],
       createdAt: '2026-10-30T01:02:03.456Z',

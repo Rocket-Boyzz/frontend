@@ -7,6 +7,8 @@ const ITEM: VirtualOrderItem = {
   productName: '콜라향 제로 탄산수',
   presentedPrice: 1500,
   quantity: 2,
+  imageUrl: null,
+  productStatus: 'listed',
 };
 
 describe('주문 내역 표시 규칙(ROC-39)', () => {

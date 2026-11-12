@@ -112,7 +112,14 @@ function serveShop(products: readonly TestProduct[], { orderReplies = [] }: Serv
       const items = body.items.map(({ productId, quantity }) => {
         const product = products.find((candidate) => candidate.id === productId);
         if (!product) throw new Error(`없는 상품 주문: ${productId}`);
-        return { productId, productName: product.name, presentedPrice: product.price, quantity };
+        return {
+          productId,
+          productName: product.name,
+          presentedPrice: product.price,
+          quantity,
+          imageUrl: null,
+          productStatus: 'listed',
+        };
       });
       return {
         status: 201,
@@ -160,6 +167,8 @@ function makeOrder(index: number, product: TestProduct, quantity: number, create
         productName: product.name,
         presentedPrice: product.price,
         quantity,
+        imageUrl: null,
+        productStatus: 'listed',
       },
     ],
     createdAt,
