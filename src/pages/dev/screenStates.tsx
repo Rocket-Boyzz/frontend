@@ -174,10 +174,45 @@ const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
  * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
  * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문이 상품 담는 중에 들어선 지 2초 뒤).
  */
+/**
+ * 배송 완료 모습의 상품 이미지 예시(Figma 753:4441): 상품 줄 이미지는 Image/Product Default(47:22)이고, 첫째 주문의 둘째 줄 하나만 imageUrl이 없는 대체 이미지다.
+ * 주문 예시(MOCK_VIRTUAL_ORDERS)는 이미지가 모두 null이라 미리보기에서만 이미지를 채운다.
+ */
+const DEV_PLACEHOLDER_ITEM_INDEX = 1;
+const DEV_ORDERS = MOCK_VIRTUAL_ORDERS.map((order, orderIndex) => ({
+  ...order,
+  items: order.items.map((item, index) => ({
+    ...item,
+    imageUrl: orderIndex === 0 && index === DEV_PLACEHOLDER_ITEM_INDEX ? null : devProductImage,
+  })),
+}));
+
 const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
-  orders: MOCK_VIRTUAL_ORDERS,
+  orders: DEV_ORDERS,
   now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.packing + 2_000,
+};
+
+/** SCR-011 배송 완료 예시(ROC-296, Figma 753:4441·753:4608): 두 주문 모두 도착한 뒤다. */
+const MY_PAGE_DELIVERED: MyPageProps = {
+  ...MY_PAGE_DEFAULT,
+  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.arrived + 60_000,
+};
+
+/**
+ * SCR-011 내려간 상품 안내 예시(ROC-296, Figma 753:4752·753:4770): 주문 하나, 둘째 상품이 진열에서 내려갔다.
+ * 그 줄을 누르면 이동하지 않고 Toast가 뜬다.
+ */
+const MY_PAGE_HIDDEN_PRODUCT: MyPageProps = {
+  ...MY_PAGE_DELIVERED,
+  orders: [
+    {
+      ...DEV_ORDERS[0],
+      items: DEV_ORDERS[0].items.map((item, index) =>
+        index === DEV_PLACEHOLDER_ITEM_INDEX ? { ...item, productStatus: 'hidden' as const } : item,
+      ),
+    },
+  ],
 };
 
 /**
@@ -760,6 +795,20 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '마이페이지·주문 내역 · 기본',
     figmaNodes: ['108:1264', '108:1396'],
     render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} />),
+  },
+  {
+    id: 'my-page-delivered',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 배송 완료',
+    figmaNodes: ['753:4441', '753:4608'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DELIVERED} />),
+  },
+  {
+    id: 'my-page-hidden-product',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 내려간 상품 안내(둘째 상품 줄을 누르면 Toast)',
+    figmaNodes: ['753:4752', '753:4770'],
+    render: () => myScreen(<MyPage {...MY_PAGE_HIDDEN_PRODUCT} />),
   },
   {
     id: 'my-page-delivery-stages',
