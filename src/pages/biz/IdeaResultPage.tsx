@@ -123,14 +123,15 @@ export function IdeaResultPage({
         <>
           <OverallInterpretation trend={trend} />
           <StrengthsWeaknessesActions trend={trend} />
-          <IdeaMetricsTable trend={trend} productName={leafName} />
-          <IdeaNaverSection trend={trend} elements={result.elements} />
+          <IdeaMetricsTable trend={trend} productName={leafName} sectionNumber={3} />
+          <IdeaNaverSection trend={trend} elements={result.elements} sectionNumber={4} />
         </>
       ) : (
         <Notice>{NO_TREND_NOTICE}</Notice>
       )}
 
-      <IdeaPriceSection view={price} />
+      {/* 섹션 번호는 1~5가 이어질 때만 붙인다(조회할 요소가 없어 해석·지표·네이버 섹션이 없으면 5만 남지 않게 뺀다). */}
+      <IdeaPriceSection view={price} sectionNumber={trend ? 5 : undefined} />
       <ReadingNote trend={trend} />
 
       <section

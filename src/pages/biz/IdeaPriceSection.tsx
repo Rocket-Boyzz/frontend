@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { cx } from '../../components/ui/classNames';
 import { StatTile } from './AnalysisBadges';
+import { SectionHead } from './SectionHead';
 import type { PriceView } from './ideaAnalysisView';
 
 /*
@@ -14,16 +15,21 @@ import type { PriceView } from './ideaAnalysisView';
 const NOTE =
   '우리 서비스에 진열된 같은 세부 카테고리 기존 상품의 가격입니다. 참고용이며, 테스트 가격은 다음 단계에서 기업이 정합니다.';
 
-export function IdeaPriceSection({ view }: { view: PriceView }) {
+export function IdeaPriceSection({
+  view,
+  sectionNumber,
+}: {
+  view: PriceView;
+  /** 섹션 머리의 동그라미 번호(ROC-320). 없으면 번호를 그리지 않는다. */
+  sectionNumber?: number;
+}) {
   const headingId = useId();
   return (
     <section
       aria-labelledby={headingId}
       className="flex flex-col gap-3 rounded-md border border-line bg-surface p-5"
     >
-      <h2 id={headingId} className="text-panel text-fg">
-        카테고리 가격 참고
-      </h2>
+      <SectionHead number={sectionNumber} titleId={headingId} title="카테고리 가격 참고" />
 
       {view.status === 'unavailable' ? (
         <p className="text-body-sm text-sub">{view.message}</p>
