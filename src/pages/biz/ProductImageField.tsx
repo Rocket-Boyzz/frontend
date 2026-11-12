@@ -116,7 +116,14 @@ export function ProductImageField({
           className="flex items-center gap-1.5 rounded-md border border-line-control bg-surface p-4"
         >
           <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-sunk">
-            {previewUrl ? <img src={previewUrl} alt="" className="size-full object-cover" /> : null}
+            {previewUrl ? (
+              // 상품 사진 외곽선(ROC-277). 틀(rounded-sm)의 모서리를 따라가게 rounded-[inherit].
+              <img
+                src={previewUrl}
+                alt=""
+                className="size-full rounded-[inherit] object-cover outline outline-1 -outline-offset-1 outline-image-edge"
+              />
+            ) : null}
           </div>
           <div
             className="flex min-w-0 flex-1 flex-col gap-0.5"

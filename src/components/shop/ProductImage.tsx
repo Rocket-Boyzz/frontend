@@ -49,7 +49,8 @@ export function ProductImage({
           src={imageUrl}
           alt={alt}
           onError={() => setFailedUrl(imageUrl)}
-          className="size-full object-cover"
+          // 흰 바탕 위 밝은 사진의 가장자리를 1px 안쪽 외곽선으로 구분한다(ROC-277). 둥근 틀 모서리를 따라가게 rounded-[inherit].
+          className="size-full rounded-[inherit] object-cover outline outline-1 -outline-offset-1 outline-image-edge"
         />
       ) : (
         placeholder

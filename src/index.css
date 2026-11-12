@@ -96,6 +96,13 @@
   --color-map-park: #d3ecd9;
   --color-map-water: #cfe0fb;
 
+  /*
+   * 상품 사진의 1px 안쪽 외곽선 색(ROC-277, Figma에 없는 시각 변화). 흰 바탕에 놓인 밝은 사진의 가장자리가 번지지 않게 검정 10%를 쓴다.
+   * 외곽선은 사진 안쪽에 그려져(-outline-offset-1) 사진 크기·배치를 바꾸지 않는다. 로고·일러스트·배너 같은 상품 사진이 아닌 이미지에는 쓰지 않는다.
+   * 예: outline outline-1 -outline-offset-1 outline-image-edge
+   */
+  --color-image-edge: rgb(0 0 0 / 0.1);
+
   /* 모달 딤. Foundations 변수가 없어 SCR-008 장바구니 모달 프레임의 scrim(100:367) 값을 옮겼다. */
   --color-scrim: rgb(18 23 38 / 0.45);
 
