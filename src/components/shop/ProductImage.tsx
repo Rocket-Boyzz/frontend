@@ -17,6 +17,11 @@ interface ProductImageProps {
    * 판매자 미리보기(SCR-019 193:3489)는 규격을 알리려고 "이미지 / 대표 이미지 1:1"을 넘긴다.
    */
   placeholder?: ReactNode;
+  /**
+   * 바깥 요소. 기본 div. 버튼·링크 안처럼 phrasing content만 넣을 수 있는 자리에서는 'span'을 준다(block으로 그려 모양은 같다).
+   * span일 때 placeholder에는 phrasing content만 넣는다.
+   */
+  as?: 'div' | 'span';
 }
 
 /**
@@ -31,15 +36,16 @@ export function ProductImage({
   size = 'L',
   className,
   placeholder,
+  as: Tag = 'div',
 }: ProductImageProps) {
   // 실패한 주소를 기억해, 다른 상품으로 바뀌면(주소가 달라지면) 다시 불러온다.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showImage = imageUrl !== '' && failedUrl !== imageUrl;
 
   return (
-    <div
+    <Tag
       className={cx(
-        'aspect-square overflow-hidden bg-sunk',
+        'block aspect-square overflow-hidden bg-sunk',
         size === 'S' ? 'rounded-sm' : 'rounded-md',
         className,
       )}
@@ -55,6 +61,6 @@ export function ProductImage({
       ) : (
         placeholder
       )}
-    </div>
+    </Tag>
   );
 }

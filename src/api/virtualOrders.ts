@@ -5,7 +5,8 @@ import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
 
 /*
  * 가상 주문 API(백엔드 API 명세 §8, backend VirtualOrderController 기준). 실제 결제·배송은 없다(BR-001).
- * 목록·상세(GET)는 본인 주문만 돌려주고 주문 당시 스냅샷(상품명·가격·수량)이라 이미지·상품 링크는 없다.
+ * 목록·상세(GET)는 본인 주문만 돌려준다. 상품명·가격·수량은 주문 당시 스냅샷이고, 품목의 imageUrl(지금 대표 이미지)·productStatus(지금 진열 상태)는
+ * 주문 당시 값이 아니라 현재 상품 값이다(backend ROC-309). 목록·상세·주문 생성(201) 응답이 같은 품목 모양을 쓴다.
  * 소비자만 부를 수 있다(기업·운영자 403 CONSUMER_ONLY, 탈퇴 계정 403 ACCOUNT_WITHDRAWN).
  * 오류: 400 INVALID_INPUT(details.fields), 400 INVALID_QUANTITY(1~99개), 400 PRODUCT_NOT_LISTED(진열 중이 아님).
  *
@@ -26,6 +27,9 @@ export interface VirtualOrderRequest {
   payLabel: string;
 }
 
+/** 품목이 가리키는 상품의 지금 진열 상태(product.status). 'hidden'이면 진열에서 내려가 상세로 갈 수 없다. */
+export type OrderItemProductStatus = 'listed' | 'hidden';
+
 export interface VirtualOrderItem {
   productId: string;
   /** 주문 당시 상품명. */
@@ -33,6 +37,10 @@ export interface VirtualOrderItem {
   /** 주문 당시 제시 가격(원). */
   presentedPrice: number;
   quantity: number;
+  /** 상품 대표 이미지의 공개 주소. 대표 이미지가 없으면 null이다. 지금 대표 이미지라 주문 당시 이미지와 다를 수 있다. */
+  imageUrl: string | null;
+  /** 상품의 지금 진열 상태. 내려간 상품도 주문 내역에는 남는다. */
+  productStatus: OrderItemProductStatus;
 }
 
 export interface VirtualOrder {
@@ -54,13 +62,19 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
 
+function isProductStatus(value: unknown): value is OrderItemProductStatus {
+  return value === 'listed' || value === 'hidden';
+}
+
 function readItem(value: unknown): VirtualOrderItem | null {
   if (
     !isRecord(value) ||
     !isNonEmptyString(value.productId) ||
     typeof value.productName !== 'string' ||
     !Number.isInteger(value.presentedPrice) ||
-    !Number.isInteger(value.quantity)
+    !Number.isInteger(value.quantity) ||
+    (value.imageUrl !== null && typeof value.imageUrl !== 'string') ||
+    !isProductStatus(value.productStatus)
   ) {
     return null;
   }
@@ -70,6 +84,8 @@ function readItem(value: unknown): VirtualOrderItem | null {
     // Number.isInteger는 타입을 좁히지 않아 위에서 확인한 값을 숫자로 적는다.
     presentedPrice: value.presentedPrice as number,
     quantity: value.quantity as number,
+    imageUrl: value.imageUrl as string | null,
+    productStatus: value.productStatus,
   };
 }
 

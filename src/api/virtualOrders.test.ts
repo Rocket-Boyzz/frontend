@@ -19,7 +19,14 @@ const CREATED_ORDER = {
   totalAmount: 9000,
   payLabel: '새벽카드',
   items: [
-    { productId: PRODUCT_ID, productName: '불맛 마라 비빔면', presentedPrice: 4500, quantity: 2 },
+    {
+      productId: PRODUCT_ID,
+      productName: '불맛 마라 비빔면',
+      presentedPrice: 4500,
+      quantity: 2,
+      imageUrl: 'https://cdn.example.com/products/mara.jpg',
+      productStatus: 'listed',
+    },
   ],
   createdAt: '2026-10-30T01:02:03.456Z',
 };
@@ -192,5 +199,70 @@ describe('가상 주문 목록·상세 API (ROC-40)', () => {
     server = mockApi(() => ({ status, data: errorBody(code, '안내') }));
 
     await expect(getVirtualOrder(CREATED_ORDER.id)).rejects.toMatchObject({ status, code });
+  });
+});
+
+describe('가상 주문 품목의 상품 이미지·진열 상태(ROC-296, backend ROC-309 응답 그대로)', () => {
+  const IMAGE_URL = 'https://cdn.example.com/products/chips.jpg';
+
+  function orderWithItem(extra: Record<string, unknown>) {
+    return { ...CREATED_ORDER, items: [{ ...CREATED_ORDER.items[0], ...extra }] };
+  }
+
+  async function readFirstItem(extra: Record<string, unknown>) {
+    server = mockApi(() => ({ status: 200, data: orderWithItem(extra) }));
+    const order = await getVirtualOrder(CREATED_ORDER.id);
+    return order.items[0];
+  }
+
+  it('ROC-296: imageUrl과 productStatus를 응답 그대로 읽는다', async () => {
+    await expect(readFirstItem({ imageUrl: IMAGE_URL, productStatus: 'hidden' })).resolves.toEqual(
+      expect.objectContaining({ imageUrl: IMAGE_URL, productStatus: 'hidden' }),
+    );
+  });
+
+  it('ROC-296: 대표 이미지가 없으면 imageUrl은 null이다', async () => {
+    await expect(readFirstItem({ imageUrl: null, productStatus: 'listed' })).resolves.toEqual(
+      expect.objectContaining({ imageUrl: null, productStatus: 'listed' }),
+    );
+  });
+
+  it.each([
+    ['imageUrl이 없음', { imageUrl: undefined }],
+    ['imageUrl이 문자열도 null도 아님', { imageUrl: 42 }],
+    ['productStatus가 없음', { productStatus: undefined }],
+    ['productStatus가 모르는 값', { productStatus: 'deleted' }],
+  ])('ROC-296: %s이면 UNEXPECTED_RESPONSE 오류를 던진다', async (_, extra) => {
+    server = mockApi(() => ({ status: 200, data: orderWithItem(extra) }));
+
+    await expect(getVirtualOrder(CREATED_ORDER.id)).rejects.toMatchObject({
+      code: CLIENT_ERROR_CODES.unexpectedResponse,
+      status: 200,
+    });
+  });
+
+  it('ROC-296: 주문 목록 조회도 같은 필드를 읽는다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [orderWithItem({ imageUrl: IMAGE_URL, productStatus: 'listed' })],
+        nextCursor: null,
+      },
+    }));
+
+    const page = await getVirtualOrdersPage();
+
+    expect(page.items[0].items[0]).toMatchObject({ imageUrl: IMAGE_URL, productStatus: 'listed' });
+  });
+
+  it('ROC-296: 주문 생성(201) 응답도 같은 필드를 읽는다', async () => {
+    server = mockApi(() => ({
+      status: 201,
+      data: orderWithItem({ imageUrl: null, productStatus: 'listed' }),
+    }));
+
+    const order = await createVirtualOrder(REQUEST, IDEMPOTENCY_KEY);
+
+    expect(order.items[0]).toMatchObject({ imageUrl: null, productStatus: 'listed' });
   });
 });
