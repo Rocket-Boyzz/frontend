@@ -138,12 +138,11 @@
   --color-hero-to: #5b5bea; /* hero 그라데이션 끝 */
   --color-hero-sub: #c7cbf5; /* hero·모바일 기업 브랜드 영역의 보조 문구 */
   --color-hero-index: #8e93d9; /* hero 아래 '01 / DISCOVER TOMORROW' */
-  --color-illust-indigo: #eef0ff; /* 참여 단계 01 그림 바탕, 시작 영역 그라데이션 끝 */
+  --color-illust-indigo: #eef0ff; /* 참여 단계 01 그림 바탕 */
   --color-illust-apricot: #fff1e3; /* 참여 단계 02 그림 바탕 */
   --color-illust-lavender: #ecebff; /* 참여 단계 03 그림 바탕 */
   --color-illust-violet: #8b8bf5; /* 그림 속 상품 카드 */
   --color-illust-gray: #c9cce0; /* 그림 속 상품 카드 */
-  --color-start-from: #fff4e8; /* 시작 영역 그라데이션 시작 */
 
   /*
    * SCR-009 가상 카드(새벽·노을·한입카드, 128:1599·128:1602·128:1605) 그라데이션. Foundations 변수가 없어 프레임 값을 옮겼다.

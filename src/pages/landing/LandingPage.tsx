@@ -96,15 +96,6 @@ function Hero() {
             <Link to={ROUTES.consumerLogin.path} className={buttonClassName({ variant: 'point' })}>
               가상 쇼핑 시작하기
             </Link>
-            <Link
-              to={ROUTES.bizLogin.path}
-              className={cx(
-                'flex items-center rounded-md border border-on-ink/30 bg-on-ink/8 px-5 py-3 text-body-strong whitespace-nowrap text-on-ink hover:state-dim',
-                FOCUS_RING,
-              )}
-            >
-              기업용 서비스 →
-            </Link>
           </div>
           {/* 모바일은 이 자리 앞에 로고 그림이 온다(아래 order). */}
           <ul className="order-last flex flex-wrap gap-x-2.5 gap-y-1.5 text-caption text-on-ink xl:order-none xl:flex-nowrap xl:gap-4.5 xl:text-body-sm-strong">
@@ -198,13 +189,16 @@ const LANDING_EXAMPLE_KPIS: ReactionMockCardProps['kpis'] = [
   { label: '가상 구매', value: '57건' },
 ];
 
-/** 기업 소개 띠(데스크톱 208:3028, 모바일 209:2951). 두 배치의 내용이 달라 각각 그린다. */
+/**
+ * 기업 소개 띠(데스크톱 208:3028, 모바일 209:2951). 두 배치의 내용이 달라 각각 그린다.
+ * 진입 버튼은 두지 않는다(ROC-310: 기업 서비스 진입은 헤더 버튼과 바닥글 링크뿐). 데스크톱은 맨 아래 구역이라 바닥글과 96px 띄운다.
+ */
 function BusinessBand() {
   return (
     <>
       <section
         aria-labelledby="landing-biz-title"
-        className={cx(CONTAINER, 'hidden pt-6 pb-18 xl:block')}
+        className={cx(CONTAINER, 'hidden pt-6 pb-24 xl:block')}
       >
         <div className="relative flex items-center gap-12 overflow-hidden rounded-hero bg-ink p-14">
           <GridLines />
@@ -237,16 +231,6 @@ function BusinessBand() {
                 </li>
               ))}
             </ol>
-            {/*
-              Figma(208:3077)의 "이미 회원이에요 · 기업 로그인 ›" 글자 링크는 사용자 요청으로 지웠다.
-              버튼만 남아 같은 자리(설명 단계 아래 간격 20, 왼쪽 정렬, 내용 너비)에 둔다.
-            */}
-            <Link
-              to={ROUTES.bizLogin.path}
-              className={buttonClassName({ variant: 'primary', className: 'self-start' })}
-            >
-              기업 서비스 시작하기
-            </Link>
           </div>
           <ReactionMockCard
             className="relative w-110 shrink-0 self-stretch"
@@ -280,65 +264,9 @@ function BusinessBand() {
             ))}
           </ul>
           <p className="text-caption text-on-ink opacity-50">예시 데이터</p>
-          <Link
-            to={ROUTES.bizLogin.path}
-            className={buttonClassName({ variant: 'primary', className: 'w-full' })}
-          >
-            기업 서비스 시작하기
-          </Link>
         </div>
       </section>
     </>
-  );
-}
-
-/** 시작 방식 고르기(208:2935). 데스크톱만. */
-function StartChoice() {
-  return (
-    <section
-      aria-labelledby="landing-start-title"
-      className={cx(CONTAINER, 'hidden pb-24 xl:block')}
-    >
-      <div className="flex items-center gap-8 rounded-3xl bg-linear-to-r from-start-from to-illust-indigo p-12">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <p className="text-body-sm-strong text-primary">지금 시작해 볼까요?</p>
-          <h2 id="landing-start-title" className="text-display-section whitespace-nowrap text-fg">
-            내일의 장,
-            <br />
-            어떤 방식으로 시작할까요?
-          </h2>
-          <p className="text-body text-sub">
-            소비자는 신상품을 먼저 경험하고, 기업은 그 반응으로 가능성을 확인해요.
-          </p>
-        </div>
-        <div className="flex w-75 shrink-0 flex-col gap-2.5 rounded-card border-2 border-point bg-surface p-6">
-          <p className="text-badge text-primary">FOR SHOPPERS</p>
-          <h3 className="text-h3 text-fg">소비자로 시작하기</h3>
-          <p className="text-body-sm text-sub">
-            쇼핑하고, 비교하고, 마음에 드는 신상품을 골라 보세요.
-          </p>
-          <Link
-            to={ROUTES.consumerLogin.path}
-            className={buttonClassName({ variant: 'point', className: 'w-full' })}
-          >
-            가상 쇼핑 시작
-          </Link>
-        </div>
-        <div className="flex w-75 shrink-0 flex-col gap-2.5 rounded-card border border-line3 bg-surface p-6">
-          <p className="text-badge text-primary">FOR BUSINESSES</p>
-          <h3 className="text-h3 text-fg">기업으로 시작하기</h3>
-          <p className="text-body-sm text-sub">
-            상품 아이디어를 페이지로 만들고 출시 전 반응을 확인하세요.
-          </p>
-          <Link
-            to={ROUTES.bizLogin.path}
-            className={buttonClassName({ variant: 'primary', className: 'w-full' })}
-          >
-            기업 서비스 시작
-          </Link>
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -393,7 +321,6 @@ export function LandingPage({ showLoggedOutToast = false }: LandingPageProps) {
         <TrustStrip />
         <HowItWorks />
         <BusinessBand />
-        <StartChoice />
       </main>
       <PublicFooter />
       {/* 모바일 하단 고정 버튼(209:2905) */}
