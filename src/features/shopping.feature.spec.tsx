@@ -875,7 +875,9 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       '{word} 카드에 품목 상품 {word} 수량 {int}와 합계 {any}원이 보인다',
       (_, __: string, name: string, quantity: number, total: string) => {
         const [card] = screen.getAllByRole('article');
-        expect(card).toHaveTextContent(`상품 ${name} × ${quantity}`);
+        // 도착한 주문은 배송 완료 모습이라 품목이 상품 줄이다: 이름, "개당 가격 × 수량개"(ROC-296, 공통 ADR-071).
+        expect(card).toHaveTextContent(`상품 ${name}`);
+        expect(card).toHaveTextContent(`× ${quantity}개`);
         expect(card).toHaveTextContent(formatPrice(parseWon(total)));
       },
     );

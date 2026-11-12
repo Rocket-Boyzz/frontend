@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { MemoryRouter } from 'react-router';
@@ -68,18 +69,23 @@ describe('MyPage(SCR-011, ROC-39) 주문 목록', () => {
     expect(cards[1]).toHaveTextContent('주문번호 20261028-000001');
   });
 
-  it('카드에 주문 시각(한국 시각)·결제 수단(가상)·품목 줄·합계를 보여 준다', () => {
+  it('카드에 주문 시각(한국 시각)·결제 수단(가상)·상품 줄(이름·개당 가격 × 수량·소계)·합계를 보여 준다', () => {
     renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} />);
 
     const [first, second] = orderCards();
     expect(first).toHaveTextContent('2026.10.28 14:22 · 새벽카드 (가상)');
-    expect(within(first).getByText('콜라향 제로 탄산수 × 2 · 3,000원')).toBeInTheDocument();
-    expect(within(first).getByText('버터꿀 감자칩 × 1 · 1,700원')).toBeInTheDocument();
-    expect(within(first).getByText('떡갈비 냉동 김밥 × 1 · 3,900원')).toBeInTheDocument();
+    // 도착한 주문은 배송 완료 모습이라 품목이 상품 줄(Order Item Row)로 보인다(ROC-296).
+    const rows = within(first).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('콜라향 제로 탄산수1,500원 × 2개3,000원');
+    expect(rows[1]).toHaveTextContent('버터꿀 감자칩1,700원 × 1개1,700원');
+    expect(rows[2]).toHaveTextContent('떡갈비 냉동 김밥3,900원 × 1개3,900원');
     expect(within(first).getByText('결제 금액 (가상) · 실제 지출 0원')).toBeInTheDocument();
     expect(within(first).getByText('8,600원')).toBeInTheDocument();
     expect(second).toHaveTextContent('2026.10.28 13:01 · 간편결제 (가상)');
-    expect(within(second).getByText('버터꿀 감자칩 × 2 · 3,400원')).toBeInTheDocument();
+    expect(within(second).getAllByRole('listitem')[1]).toHaveTextContent(
+      '버터꿀 감자칩1,700원 × 2개3,400원',
+    );
     expect(within(second).getByText('8,300원')).toBeInTheDocument();
   });
 
@@ -102,7 +108,7 @@ describe('MyPage(SCR-011, ROC-39) 주문 목록', () => {
     expect(orderCards()[0]).toHaveTextContent('2026.10.29 01:30');
   });
 
-  it('상세 화면으로 가는 링크는 만들지 않고, 더 보기 버튼은 다음 페이지가 있을 때만 둔다', () => {
+  it('주문 상세 화면으로 가는 링크는 만들지 않고(상품 줄 링크는 상품 상세로 간다), 더 보기 버튼은 다음 페이지가 있을 때만 둔다', () => {
     renderInRouter(<MyPage profile={PROFILE} orders={MOCK_VIRTUAL_ORDERS} now={NOW_DELIVERED} />);
 
     expect(screen.queryByRole('link', { name: /주문번호/ })).not.toBeInTheDocument();
@@ -161,9 +167,12 @@ describe('MyPage(SCR-011, ROC-39·ROC-293) 가상 배송 진행(공통 ADR-051, 
     expect(
       within(second).queryByText('문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.'),
     ).not.toBeInTheDocument();
-    // 머리 줄·품목 줄·금액은 그대로다(FR-049).
+    // 곧바로 배송 완료 모습이다(ROC-296). 머리 줄·상품 줄·금액은 그대로 보인다(FR-049).
     expect(second).toHaveTextContent('주문번호 20261028-000001');
-    expect(within(second).getByText('버터꿀 감자칩 × 2 · 3,400원')).toBeInTheDocument();
+    expect(within(second).getByText('배송 완료')).toBeInTheDocument();
+    expect(within(second).getAllByRole('listitem')[1]).toHaveTextContent(
+      '버터꿀 감자칩1,700원 × 2개3,400원',
+    );
     expect(within(second).getByText('8,300원')).toBeInTheDocument();
   });
 
@@ -426,5 +435,46 @@ describe('MyPage(SCR-011, ROC-39) 상태', () => {
     renderInRouter(<MyPage profile={PROFILE} error={{}} />);
 
     expect(screen.getByText(/주문 내역을 불러오지 못했어요/)).toBeInTheDocument();
+  });
+});
+
+describe('MyPage 내려간 상품 안내(ROC-296 사용자 결정: Toast, Figma 내려간 상품 안내 753:4752)', () => {
+  function orderWithHiddenFirstItem(): VirtualOrder {
+    const base = MOCK_VIRTUAL_ORDERS[0];
+    return {
+      ...base,
+      items: base.items.map((item, index) =>
+        index === 0 ? { ...item, productStatus: 'hidden' as const } : item,
+      ),
+    };
+  }
+
+  it('내려간 상품 줄을 누르면 이동하지 않고 "지금은 판매하지 않는 상품이에요"를 알린다', async () => {
+    const user = userEvent.setup();
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={[orderWithHiddenFirstItem()]} now={NOW_DELIVERED} />,
+    );
+    // 알림 영역은 항상 있고 처음에는 비어 있다.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    const rows = within(screen.getByRole('list', { name: '주문 상품' })).getAllByRole('listitem');
+
+    await user.click(within(rows[0]).getByRole('button'));
+
+    expect(screen.getByRole('status')).toHaveTextContent('지금은 판매하지 않는 상품이에요');
+    // 진열 중인 나머지 줄은 링크로 남아 있다.
+    expect(within(rows[1]).getByRole('link')).toBeInTheDocument();
+    // 이미지·이름·가격·수량은 그대로 보인다.
+    expect(rows[0]).toHaveTextContent('콜라향 제로 탄산수1,500원 × 2개3,000원');
+  });
+
+  it('진열 중인 상품만 있으면 안내는 뜨지 않는다', async () => {
+    const user = userEvent.setup();
+    renderInRouter(
+      <MyPage profile={PROFILE} orders={[MOCK_VIRTUAL_ORDERS[0]]} now={NOW_DELIVERED} />,
+    );
+
+    await user.click(within(orderCards()[0]).getAllByRole('link')[0]);
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 });

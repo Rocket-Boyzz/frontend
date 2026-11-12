@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
@@ -7,7 +8,7 @@ import {
   type LoadError,
   LoadErrorNotice,
 } from '../../components/shop/LoadErrorNotice';
-import { Button, buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
+import { Button, buttonClassName, SkeletonGroup, Skeleton, Toast } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { deliveryStageOf } from './deliveryStatus';
@@ -22,6 +23,15 @@ export const DEFAULT_ORDERS_LOAD_ERROR =
 
 /** "주문 더 보기" 실패 안내의 제목. 받은 주문은 그대로 보이므로 목록 전체 실패와 구분한다. Figma에 없는 문구다. */
 const LOAD_MORE_ERROR_TITLE = '주문을 더 불러오지 못했어요';
+
+/** 내려간 상품 줄을 눌렀을 때의 안내(ROC-296 사용자 결정, Figma 내려간 상품 안내 753:4752). */
+const UNAVAILABLE_PRODUCT_MESSAGE = '지금은 판매하지 않는 상품이에요';
+
+/**
+ * 안내 Toast 위치. 모바일(xl 미만)은 하단 탭(61px = h-15.25) 위로 16px 띄우고(77px = 19.25), 데스크톱은 Toast 기본 위치(아래 48px)다.
+ * Figma 753:4752(데스크톱 하단 48)·753:4770(모바일 하단 탭 위 16)과 같다.
+ */
+const UNAVAILABLE_PRODUCT_TOAST_PLACEMENT = 'inset-x-4 bottom-19.25 xl:bottom-12';
 
 /** 불러오는 중 자리표시 카드 수(Figma 기본 프레임의 카드 수). */
 const LOADING_CARD_COUNT = 2;
@@ -154,18 +164,32 @@ function OrderList({ orders, now }: OrderListProps) {
     now,
   );
   const fixedNow = now === undefined ? undefined : new Date(now).getTime();
+  const [isUnavailableToastOpen, setIsUnavailableToastOpen] = useState(false);
+  const showUnavailableToast = useCallback(() => setIsUnavailableToastOpen(true), []);
+  const closeUnavailableToast = useCallback(() => setIsUnavailableToastOpen(false), []);
   return (
-    <ul className="flex flex-col gap-4 xl:gap-6">
-      {orders.map((order) => (
-        <li key={order.id}>
-          <OrderCard
-            order={order}
-            stage={deliveryStageOf(order.createdAt, currentTime)}
-            fixedNow={fixedNow}
-          />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-col gap-4 xl:gap-6">
+        {orders.map((order) => (
+          <li key={order.id}>
+            <OrderCard
+              order={order}
+              stage={deliveryStageOf(order.createdAt, currentTime)}
+              fixedNow={fixedNow}
+              onUnavailableProduct={showUnavailableToast}
+            />
+          </li>
+        ))}
+      </ul>
+      {/* 내려간 상품 줄(productStatus 'hidden')을 누르면 이동하지 않고 알린다. 알림 영역(role="status")은 항상 그려 둔다. */}
+      <Toast
+        open={isUnavailableToastOpen}
+        message={UNAVAILABLE_PRODUCT_MESSAGE}
+        showIcon={false}
+        onClose={closeUnavailableToast}
+        placementClassName={UNAVAILABLE_PRODUCT_TOAST_PLACEMENT}
+      />
+    </>
   );
 }
 
@@ -192,7 +216,8 @@ function OrdersSkeleton() {
 
 /**
  * SCR-011 마이페이지·주문 내역(Figma 기본 108:1264, 주문 없음 108:1340, 모바일 108:1396). 소비자 헤더·하단 탭은 레이아웃이 그린다.
- * 내 정보 카드와 가상 주문 목록을 보여 준다. 주문 상세 화면은 따로 없고 카드 안 품목 줄이 FR-049의 "주문 당시 상품명·가격·수량"이다.
+ * 내 정보 카드와 가상 주문 목록을 보여 준다. 주문 상세 화면은 따로 없고 카드 안 품목이 FR-049의 "주문 당시 상품명·가격·수량"이다.
+ * 도착한 주문 카드는 배송 완료 모습(상품 줄 목록, 줄 전체가 상품 상세 링크, ROC-296)이다. 내려간 상품 줄은 안내 Toast를 띄운다.
  * 로딩·오류 상태는 Figma에 없어 기존 소비자 화면(장보기)의 자리표시·오류 안내 컴포넌트로 만들었다.
  * 가상 배송 진행(단계별 장면·진행 막대, ROC-293)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
  * 미응답 가격 평가 카드(SCR-012)·후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
