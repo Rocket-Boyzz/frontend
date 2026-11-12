@@ -6,8 +6,13 @@ import { cx, FOCUS_RING } from '../ui/classNames';
 /** 1280px 이상 데스크톱 배치(1440 프레임의 내용 너비 1152 + 좌우 여백). 그보다 좁으면 모바일 390 배치를 쓴다. */
 export const PUBLIC_CONTAINER = 'mx-auto box-content max-w-288 px-4';
 
+/**
+ * 글자 링크. 글자 줄 높이가 약 20이라 그대로 두면 클릭·포커스 영역이 24보다 낮다(WCAG 2.2 목표 크기 24).
+ * min-h-6과 inline-flex·items-center로 세로 영역만 24 이상으로 늘리고 글자는 가운데에 둔다.
+ * 글자·간격·헤더 높이는 그대로다(헤더 안쪽 높이가 24보다 커서 높이가 늘지 않는다).
+ */
 const NAV_LINK = cx(
-  'rounded-xs text-body-sm-strong whitespace-nowrap text-fg2 hover:text-fg',
+  'inline-flex min-h-6 items-center rounded-xs text-body-sm-strong whitespace-nowrap text-fg2 hover:text-fg',
   FOCUS_RING,
 );
 

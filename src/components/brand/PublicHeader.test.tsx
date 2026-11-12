@@ -33,6 +33,19 @@ describe('PublicHeader(랜딩 SCR-001·약관 SCR-035·036 공통 상단)', () =
     expect(biz.className).not.toMatch(/hidden/);
   });
 
+  it('ROC-318: 링크의 클릭·포커스 영역은 세로로 24px 이상이고 글자는 가운데에 둔다(WCAG 2.2 목표 크기)', () => {
+    renderInRouter(<PublicHeader />);
+
+    for (const name of ['기업용 서비스', '로그인']) {
+      // 글자(13px, 줄 높이 약 20)는 그대로 두고 영역만 늘린다. inline-flex·items-center로 글자를 세로 가운데에 둔다.
+      expect(screen.getByRole('link', { name })).toHaveClass(
+        'inline-flex',
+        'items-center',
+        'min-h-6',
+      );
+    }
+  });
+
   it('ROC-318: 헤더 높이는 최소 높이(모바일 58·데스크톱 72)만 정하고, 글자를 키우면 줄바꿈해 가로로 넘치지 않는다', () => {
     renderInRouter(<PublicHeader />);
 
