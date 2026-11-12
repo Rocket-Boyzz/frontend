@@ -3,11 +3,11 @@ import type { PriceRating } from '../../api/virtualOrders';
 import { Icon, TabChip } from '../ui';
 import { cx } from '../ui/classNames';
 
-/** 답 3개. 순서와 문구는 FR-028·Figma Price Rating(94:142)·Price Rating Row(ROC-315). */
+/** 답 3개. 순서는 FR-028·Figma Price Rating Bundle(ROC-315), 문구 "비싸요/적당해요/싸요"는 2026-11-12 사용자 결정이다(PoC 문구와 같다, Guide D19의 "비싸다/적절하다/싸다 통일"을 바꿈). */
 const PRICE_RATING_OPTIONS: ReadonlyArray<{ value: PriceRating; label: string }> = [
-  { value: 'expensive', label: '비싸다' },
-  { value: 'fair', label: '적절하다' },
-  { value: 'cheap', label: '싸다' },
+  { value: 'expensive', label: '비싸요' },
+  { value: 'fair', label: '적당해요' },
+  { value: 'cheap', label: '싸요' },
 ];
 
 /** 묶음 하나의 진행 상태. idle=아직 고르지 않음, submitting=보내는 중, confirmed=저장됨(곧 사라짐), error=저장하지 못함(다시 고를 수 있음). */
@@ -29,7 +29,7 @@ const SUBMITTING_MESSAGE = '보내는 중…';
 const CONFIRMED_MESSAGE = '응답했어요';
 
 /**
- * 가격 평가 묶음(Figma Price Rating Row, ROC-315): 상품 이름 + 답 3개. 마이페이지 배송 완료 주문 카드 하단이 상품마다 하나씩 가로로 나열한다(공통 ADR-071 결정 10).
+ * 가격 평가 묶음(Figma Price Rating Bundle 791:258, ROC-315): 상품 이름 + 답 3개. 마이페이지 배송 완료 주문 카드 하단이 상품마다 하나씩 가로로 나열한다(공통 ADR-071 결정 10).
  * 폭 240(w-60)·안쪽 여백 12·bg/sunken의 작은 타일이라 부르는 쪽(OrderPriceRatings)이 가로 스크롤 영역 안에 줄지어 놓는다.
  * 타일 맨 아래 안내 자리(최소 높이 18)는 늘 비워 두고 보내는 중·저장됨·실패 안내를 보인다. 자리가 이미 있어 안내가 나타나도 높이가 바뀌지 않는다.
  * 답을 고르면 바로 제출한다(고른 칩은 눌린 모양). 보내는 중에는 칩이 aria-disabled라 포커스를 잃지 않고, 저장됐다는 확인은 화면 읽기 프로그램에 알린다.

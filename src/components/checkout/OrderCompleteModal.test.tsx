@@ -60,7 +60,7 @@ describe('OrderCompleteModal(SCR-010) — ROC-33', () => {
     expect(within(dialog).queryByText(/가격 평가/)).not.toBeInTheDocument();
     expect(within(dialog).queryByText(/이 가격, 어떠세요/)).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('group')).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: /비싸다|적절하다|싸다/ })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /비싸요|적당해요|싸요/ })).toBeNull();
   });
 
   it('쇼핑 계속하기는 onClose를 부르고, 주문 내역 보기는 주문 내역으로 간다', () => {

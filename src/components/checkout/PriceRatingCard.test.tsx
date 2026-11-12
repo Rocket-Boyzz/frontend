@@ -17,7 +17,7 @@ function renderCard(props: Partial<PriceRatingCardProps> = {}) {
 
 // TC 시나리오 없음: ROC-315 — 가격 평가 묶음(상품 이름 + 답 3개)의 모양과 상태. 흐름(제출·확인·사라짐·가로 나열)은 price-rating.feature가 확인한다.
 describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
-  it('상품 이름과 답 3개(비싸다·적절하다·싸다)만 보인다', () => {
+  it('상품 이름과 답 3개(비싸요·적당해요·싸요)만 보인다', () => {
     const { row } = renderCard();
 
     expect(within(row).getByText('콜라향 제로 탄산수')).toBeInTheDocument();
@@ -25,7 +25,7 @@ describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
       within(row)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['비싸다', '적절하다', '싸다']);
+    ).toEqual(['비싸요', '적당해요', '싸요']);
     within(row)
       .getAllByRole('button')
       .forEach((button) => expect(button).toHaveAttribute('aria-pressed', 'false'));
@@ -41,7 +41,7 @@ describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
   it('답을 누르면 그 답으로 onSelect를 부른다', () => {
     const { onSelect, row } = renderCard();
 
-    fireEvent.click(within(row).getByRole('button', { name: '싸다' }));
+    fireEvent.click(within(row).getByRole('button', { name: '싸요' }));
 
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('cheap');
   });
@@ -49,11 +49,11 @@ describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
   it('고른 답은 눌린 모양이다', () => {
     const { row } = renderCard({ value: 'fair' });
 
-    expect(within(row).getByRole('button', { name: '적절하다' })).toHaveAttribute(
+    expect(within(row).getByRole('button', { name: '적당해요' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(within(row).getByRole('button', { name: '싸다' })).toHaveAttribute(
+    expect(within(row).getByRole('button', { name: '싸요' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -64,7 +64,7 @@ describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
 
     expect(row).toHaveAttribute('aria-busy', 'true');
     expect(within(row).getByText('보내는 중…')).toBeInTheDocument();
-    const chip = within(row).getByRole('button', { name: '싸다' });
+    const chip = within(row).getByRole('button', { name: '싸요' });
     expect(chip).toHaveAttribute('aria-disabled', 'true');
     expect(chip).not.toBeDisabled();
     fireEvent.click(chip);
@@ -77,7 +77,7 @@ describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
     const confirm = within(row).getByText('응답했어요');
     expect(confirm.closest('[aria-live="polite"]')).not.toBeNull();
     expect(confirm.querySelector('[data-icon="check"]')).not.toBeNull();
-    fireEvent.click(within(row).getByRole('button', { name: '싸다' }));
+    fireEvent.click(within(row).getByRole('button', { name: '싸요' }));
     expect(onSelect).not.toHaveBeenCalled();
   });
 
@@ -88,7 +88,7 @@ describe('PriceRatingCard 가격 평가 묶음(ROC-315)', () => {
     });
 
     expect(within(row).getByRole('alert')).toHaveTextContent('저장하지 못했어요');
-    fireEvent.click(within(row).getByRole('button', { name: '적절하다' }));
+    fireEvent.click(within(row).getByRole('button', { name: '적당해요' }));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('fair');
   });
 

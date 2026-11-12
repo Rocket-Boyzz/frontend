@@ -109,7 +109,7 @@ describe('OrderPriceRatings 제출', () => {
     const { onSubmit } = deferredSubmit();
     renderRatings(orderOf([item('콜라')]), onSubmit);
 
-    choose('콜라', '적절하다');
+    choose('콜라', '적당해요');
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
       orderId: 'order-1',
@@ -118,18 +118,18 @@ describe('OrderPriceRatings 제출', () => {
     });
     expect(row('콜라')).toHaveAttribute('aria-busy', 'true');
     expect(within(row('콜라')).getByText('보내는 중…')).toBeInTheDocument();
-    expect(within(row('콜라')).getByRole('button', { name: '적절하다' })).toHaveAttribute(
+    expect(within(row('콜라')).getByRole('button', { name: '적당해요' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    choose('콜라', '싸다');
+    choose('콜라', '싸요');
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
   it('저장되면 확인을 보이고, 그 시간이 지나면 그 줄이 사라지고 다른 줄은 남는다', async () => {
     const { onSubmit, resolve } = deferredSubmit();
     renderRatings(orderOf([item('콜라'), item('김밥')]), onSubmit);
-    choose('콜라', '싸다');
+    choose('콜라', '싸요');
 
     await act(async () => resolve());
 
@@ -147,7 +147,7 @@ describe('OrderPriceRatings 제출', () => {
 
   it('모든 줄에 답하면 구분선 영역(제목 포함)까지 사라진다', async () => {
     renderRatings(orderOf([item('콜라')]));
-    choose('콜라', '비싸다');
+    choose('콜라', '비싸요');
     await act(async () => {});
 
     act(() => {
@@ -160,7 +160,7 @@ describe('OrderPriceRatings 제출', () => {
   it('주문 목록이 먼저 갱신돼 priceRating이 채워져도 확인을 보이는 동안 줄이 남는다', async () => {
     const { onSubmit, resolve } = deferredSubmit();
     const { rerender } = renderRatings(orderOf([item('콜라')]), onSubmit);
-    choose('콜라', '적절하다');
+    choose('콜라', '적당해요');
     await act(async () => resolve());
 
     rerender(ratings(orderOf([item('콜라', { priceRating: 'fair' })]), onSubmit));
@@ -179,7 +179,7 @@ describe('OrderPriceRatings 제출', () => {
       .mockImplementationOnce(first.onSubmit)
       .mockResolvedValueOnce(undefined);
     renderRatings(orderOf([item('콜라')]), onSubmit);
-    choose('콜라', '싸다');
+    choose('콜라', '싸요');
 
     await act(async () => first.reject(new Error('서버 오류')));
 
@@ -190,7 +190,7 @@ describe('OrderPriceRatings 제출', () => {
         expect(button).toHaveAttribute('aria-pressed', 'false');
         expect(button).not.toHaveAttribute('aria-disabled', 'true');
       });
-    choose('콜라', '적절하다');
+    choose('콜라', '적당해요');
     await act(async () => {});
     expect(onSubmit).toHaveBeenCalledTimes(2);
     expect(onSubmit).toHaveBeenLastCalledWith({
@@ -206,8 +206,8 @@ describe('OrderPriceRatings 제출', () => {
     const onSubmit = vi.fn<SubmitPriceRating>(() => Promise.resolve());
     renderRatings(orderOf([item('콜라'), item('김밥')]), onSubmit);
 
-    choose('콜라', '싸다');
-    choose('김밥', '비싸다');
+    choose('콜라', '싸요');
+    choose('김밥', '비싸요');
     await act(async () => {});
 
     expect(
@@ -220,21 +220,21 @@ describe('OrderPriceRatings 제출', () => {
 
   it('줄이 사라질 때 포커스가 그 안에 있었으면 남은 줄의 첫 답으로 옮긴다', async () => {
     renderRatings(orderOf([item('콜라'), item('김밥')]));
-    within(row('콜라')).getByRole('button', { name: '싸다' }).focus();
-    choose('콜라', '싸다');
+    within(row('콜라')).getByRole('button', { name: '싸요' }).focus();
+    choose('콜라', '싸요');
     await act(async () => {});
 
     act(() => {
       vi.advanceTimersByTime(PRICE_RATING_CONFIRM_HOLD_MS);
     });
 
-    expect(within(row('김밥')).getByRole('button', { name: '비싸다' })).toHaveFocus();
+    expect(within(row('김밥')).getByRole('button', { name: '비싸요' })).toHaveFocus();
   });
 
   it('남은 줄이 없으면 포커스를 주문번호 제목으로 옮겨 길을 잃지 않게 한다', async () => {
     renderRatings(orderOf([item('콜라')]));
-    within(row('콜라')).getByRole('button', { name: '적절하다' }).focus();
-    choose('콜라', '적절하다');
+    within(row('콜라')).getByRole('button', { name: '적당해요' }).focus();
+    choose('콜라', '적당해요');
     await act(async () => {});
 
     act(() => {
@@ -251,7 +251,7 @@ describe('OrderPriceRatings 제출', () => {
         <OrderPriceRatings order={orderOf([item('콜라')])} onSubmit={() => Promise.resolve()} />
       </article>,
     );
-    choose('콜라', '적절하다');
+    choose('콜라', '적당해요');
     screen.getByRole('button', { name: '밖의 버튼' }).focus();
     await act(async () => {});
 
@@ -265,7 +265,7 @@ describe('OrderPriceRatings 제출', () => {
   it('제출 도중에 카드가 사라져도(언마운트) 오류 없이 끝난다', async () => {
     const { onSubmit, resolve } = deferredSubmit();
     const { unmount } = renderRatings(orderOf([item('콜라')]), onSubmit);
-    choose('콜라', '적절하다');
+    choose('콜라', '적당해요');
     unmount();
 
     await act(async () => resolve());
@@ -331,13 +331,13 @@ describe('OrderCard 하단 가격 평가 위치', () => {
     area.focus();
     await userEvent.tab();
     expect(document.activeElement).toBe(
-      within(row('콜라')).getByRole('button', { name: '비싸다' }),
+      within(row('콜라')).getByRole('button', { name: '비싸요' }),
     );
     await userEvent.tab();
     await userEvent.tab();
     await userEvent.tab();
     expect(document.activeElement).toBe(
-      within(row('김밥')).getByRole('button', { name: '비싸다' }),
+      within(row('김밥')).getByRole('button', { name: '비싸요' }),
     );
   });
 

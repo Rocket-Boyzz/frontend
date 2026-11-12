@@ -37,7 +37,7 @@ export type OrderItemProductStatus = 'listed' | 'hidden';
 /** 상품 유형. 'upcoming'은 기업이 등록한 테스트(출시 예정) 상품이고, 가격 평가는 이 상품만 받는다. */
 export type OrderItemProductType = 'existing' | 'upcoming';
 
-/** 가격 평가 답(FR-028): 비싸다 / 적절하다 / 싸다. */
+/** 가격 평가 답(FR-028): 비싸요 / 적당해요 / 싸요. */
 export type PriceRating = 'expensive' | 'fair' | 'cheap';
 
 export interface VirtualOrderItem {

@@ -19,7 +19,7 @@ const PRODUCT_IDS = {
   D: '0b7c6f4e-1d2a-4c3b-9e8f-7a6b5c4d3e04',
 } as const;
 const OLD_ORDER_TIME = '2026-10-28T05:22:00.000Z';
-const RATING_LABELS = ['비싸다', '적절하다', '싸다'];
+const RATING_LABELS = ['비싸요', '적당해요', '싸요'];
 
 type ProductKey = keyof typeof PRODUCT_IDS;
 
@@ -241,12 +241,12 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       card = await openOrderHistory();
     });
     When('C1이 상품 A의 마지막 답에서 Tab을 누르면', async () => {
-      within(ratingRow(card, '상품 A')).getByRole('button', { name: '싸다' }).focus();
+      within(ratingRow(card, '상품 A')).getByRole('button', { name: '싸요' }).focus();
       await userEvent.tab();
     });
     Then('상품 C 묶음의 첫 답에 포커스가 가고', () => {
       expect(
-        within(ratingRow(card, '상품 C')).getByRole('button', { name: '비싸다' }),
+        within(ratingRow(card, '상품 C')).getByRole('button', { name: '비싸요' }),
       ).toHaveFocus();
     });
     And('그 답은 가로 스크롤 영역 안에 있다', () => {
@@ -295,7 +295,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     });
     Then('O1 카드에 가격 평가가 붙지 않는다', () => {
       expect(ratingSection(card)).not.toBeInTheDocument();
-      expect(within(card).queryByRole('button', { name: '적절하다' })).not.toBeInTheDocument();
+      expect(within(card).queryByRole('button', { name: '적당해요' })).not.toBeInTheDocument();
     });
   });
 
@@ -313,8 +313,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       And('C1이 주문 내역 화면을 보고 있고', async () => {
         card = await openOrderHistory();
       });
-      When('C1이 상품 A의 가격 평가에서 "적절하다"를 키보드로 고르면', async () => {
-        await chooseWithKeyboard(card, '상품 A', '적절하다');
+      When('C1이 상품 A의 가격 평가에서 "적당해요"를 키보드로 고르면', async () => {
+        await chooseWithKeyboard(card, '상품 A', '적당해요');
       });
       Then('가격 평가 제출 요청이 상품 A와 답 fair로 한 번 보내지고', async () => {
         await waitFor(() => expect(ratingRequests()).toHaveLength(1));
@@ -327,7 +327,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
       And('상품 A 묶음에 응답했다는 확인이 보이고', async () => {
         const row = ratingRow(card, '상품 A');
         expect(await within(row).findByText('응답했어요')).toBeInTheDocument();
-        expect(within(row).getByRole('button', { name: '적절하다' })).toHaveAttribute(
+        expect(within(row).getByRole('button', { name: '적당해요' })).toHaveAttribute(
           'aria-pressed',
           'true',
         );
@@ -355,8 +355,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     And('C1이 주문 내역 화면을 보고 있고', async () => {
       card = await openOrderHistory();
     });
-    When('C1이 상품 A의 가격 평가에서 "싸다"를 키보드로 고르면', async () => {
-      await chooseWithKeyboard(card, '상품 A', '싸다');
+    When('C1이 상품 A의 가격 평가에서 "싸요"를 키보드로 고르면', async () => {
+      await chooseWithKeyboard(card, '상품 A', '싸요');
     });
     Then('잠시 뒤 상품 A 묶음이 사라지고', async () => {
       await waitFor(
@@ -388,8 +388,8 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     And('C1이 주문 내역 화면을 보고 있고', async () => {
       card = await openOrderHistory();
     });
-    When('C1이 상품 A의 가격 평가에서 "싸다"를 키보드로 고르면', async () => {
-      await chooseWithKeyboard(card, '상품 A', '싸다');
+    When('C1이 상품 A의 가격 평가에서 "싸요"를 키보드로 고르면', async () => {
+      await chooseWithKeyboard(card, '상품 A', '싸요');
     });
     Then('상품 A 묶음이 그대로 남고', async () => {
       await waitFor(() => expect(ratingRequests()).toHaveLength(1));
@@ -402,15 +402,15 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     And('C1이 상품 A의 답을 다시 고를 수 있다', async () => {
       ratingReply = undefined;
       const row = ratingRow(card, '상품 A');
-      expect(within(row).getByRole('button', { name: '적절하다' })).not.toHaveAttribute(
+      expect(within(row).getByRole('button', { name: '적당해요' })).not.toHaveAttribute(
         'aria-disabled',
         'true',
       );
-      expect(within(row).getByRole('button', { name: '싸다' })).toHaveAttribute(
+      expect(within(row).getByRole('button', { name: '싸요' })).toHaveAttribute(
         'aria-pressed',
         'false',
       );
-      await chooseWithKeyboard(card, '상품 A', '적절하다');
+      await chooseWithKeyboard(card, '상품 A', '적당해요');
       await waitFor(() => expect(ratingRequests()).toHaveLength(2));
       expect(await within(row).findByText('응답했어요')).toBeInTheDocument();
     });
