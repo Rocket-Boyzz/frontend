@@ -1,28 +1,16 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
-import type { WorldCupOrganizer, WorldCupSummary } from '../../api/worldCups';
+import type { WorldCupSummary } from '../../api/worldCups';
 import { EmptyState } from '../../components/shop/EmptyState';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
-import { buttonClassName, SkeletonGroup, Skeleton, TabChip } from '../../components/ui';
+import { buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
-import {
-  ORGANIZER_LABEL,
-  WORLD_CUP_MAIN_CLASS,
-  WORLD_CUP_SCREEN_ID,
-  WORLD_CUP_TITLE,
-} from './worldCupLayout';
+import { WORLD_CUP_MAIN_CLASS, WORLD_CUP_SCREEN_ID, WORLD_CUP_TITLE } from './worldCupLayout';
 import { worldCupPlayPath } from './worldCupPaths';
 
-/** 목록 탭. 앞에서부터 보이는 순서이고, 월드컵이 없는 탭도 숨기지 않는다(Figma 173:1538은 두 탭). */
-const TABS: ReadonlyArray<{ organizer: WorldCupOrganizer; label: string }> = [
-  { organizer: 'operator', label: '운영진 제작' },
-  { organizer: 'company', label: '기업 등록' },
-];
-
 /*
- * Figma에는 있지만 구현하지 않은 문구(ADR 2026-11-10-worldcup-mock-first, 선택 이벤트·집계 계약 없음):
- * 부제·하단 안내의 "고르는 순간이 선호 데이터가 돼요", "고른 결과는 이름 없이 집계돼요"는 지금 선택을 어디에도 보내지 않아 사실이 아니다.
- * 카드의 "참여 N회"는 집계 API가 없어 보이지 않는다.
+ * Figma에는 있지만 구현하지 않은 문구: 부제·하단 안내의 "고르는 순간이 선호 데이터가 돼요", "고른 결과는 이름 없이 집계돼요"는
+ * 대결마다 고른 결과를 보내지 않는 지금(우승 결과 1건만 보낸다, 공통 ADR-070) 사실이 아니다. 카드의 "참여 N회"는 목록 응답에 없어 보이지 않는다.
+ * 월드컵은 기업만 만들고 소비자 화면은 만든 쪽에 따른 구분(탭·표시)이 없다(ADR-070 후속, Figma 173:1498에서 탭 제거).
  */
 const INTRO_MESSAGE = '둘 중 더 나왔으면 하는 상품을 골라 주세요.';
 
@@ -39,9 +27,11 @@ function WorldCupCard({ worldCup }: { worldCup: WorldCupSummary }) {
       <span className="rounded-full bg-tint px-2 py-0.5 text-badge text-primary-ink">
         {worldCup.roundSize}강
       </span>
-      <h2 className="text-h3 text-fg">{worldCup.title}</h2>
-      <p className="text-body-sm text-sub">{worldCup.description}</p>
-      <p className="text-caption text-cap">{ORGANIZER_LABEL[worldCup.organizer]}</p>
+      {/* 제목 30자·소개 40자는 두 줄을 넘지 않는 길이지만 서버 값이 길어도 카드가 늘어나지 않게 2줄 말줄임을 건다(ADR-070 결정 11). */}
+      <h2 className="line-clamp-2 text-h3 break-words text-fg">{worldCup.title}</h2>
+      {worldCup.description && (
+        <p className="line-clamp-2 text-body-sm break-words text-sub">{worldCup.description}</p>
+      )}
       <Link
         to={worldCupPlayPath(worldCup.id)}
         aria-label={`${worldCup.title} 참여하기`}
@@ -70,7 +60,7 @@ function PageTitle() {
 }
 
 /**
- * 상품 월드컵 목록(Figma 173:1498 데스크톱·199:2600 모바일). 운영진 제작·기업 등록 탭으로 거르고 월드컵마다 참여하기로 대결을 시작한다.
+ * 상품 월드컵 목록(Figma 173:1498 데스크톱·199:2600 모바일). 진행 중인 월드컵을 한 목록으로 보이고 월드컵마다 참여하기로 대결을 시작한다.
  * 불러오는 중·조회 오류·참여할 월드컵 없음(173:1683)을 모두 그린다. 오류·불러오는 중은 Figma에 없어 기존 공통 컴포넌트로 만들었다.
  */
 export function WorldCupListPage({
@@ -79,8 +69,6 @@ export function WorldCupListPage({
   error,
   onRetry,
 }: WorldCupListPageProps) {
-  const [selectedOrganizer, setSelectedOrganizer] = useState<WorldCupOrganizer>('operator');
-
   function renderBody() {
     if (error)
       return (
@@ -113,32 +101,13 @@ export function WorldCupListPage({
         </EmptyState>
       );
     }
-    const shownWorldCups = worldCups.filter(({ organizer }) => organizer === selectedOrganizer);
     return (
       <>
-        <div className="flex gap-2 max-xl:justify-center">
-          {TABS.map(({ organizer, label }) => (
-            <TabChip
-              key={organizer}
-              selected={organizer === selectedOrganizer}
-              onClick={() => setSelectedOrganizer(organizer)}
-            >
-              {label} {worldCups.filter((worldCup) => worldCup.organizer === organizer).length}
-            </TabChip>
+        <ul className="grid gap-3.5 xl:grid-cols-3 xl:gap-4">
+          {worldCups.map((worldCup) => (
+            <WorldCupCard key={worldCup.id} worldCup={worldCup} />
           ))}
-        </div>
-        {shownWorldCups.length === 0 ? (
-          // Figma에 없는 상태. 탭에 월드컵이 없으면 안내만 보인다.
-          <p className="text-body text-sub max-xl:text-center">
-            이 탭에는 참여할 월드컵이 아직 없어요.
-          </p>
-        ) : (
-          <ul className="grid gap-3.5 xl:grid-cols-3 xl:gap-4">
-            {shownWorldCups.map((worldCup) => (
-              <WorldCupCard key={worldCup.id} worldCup={worldCup} />
-            ))}
-          </ul>
-        )}
+        </ul>
         <p className="text-caption text-cap max-xl:text-center xl:hidden">{INTRO_MESSAGE}</p>
       </>
     );

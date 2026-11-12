@@ -4,6 +4,7 @@ import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadError
 import { Button, Modal, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { MODAL_INITIAL_FOCUS_PROPS } from '../../components/ui/modalInitialFocus';
+import { CompanyWorldCupRankingBlock } from './CompanyWorldCupRankingBlock';
 import { formatMonthDay, quoteTitleWithObjectParticle } from './companyWorldCupForm';
 import type { CloseWorldCup } from './companyWorldCupTypes';
 
@@ -14,17 +15,18 @@ const PANEL_CLASS =
 const CLOSE_FAILED_MESSAGE = '월드컵을 내리지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 /*
- * 안내(Figma 174:5005) 그대로. "월드컵 선호 결과는 대시보드에 표시하지 않아요"는 선호 지표(FR-045)가 범위 밖이라는 뜻과도 맞는다.
+ * 안내(Figma 174:5005). 모이는 것은 판마다 우승 결과 1건이라(공통 ADR-070) "선택 기록"을 "우승 결과"로, 보관한 결과가 랭킹에 계속
+ * 포함된다는 말을 더했다. "월드컵 결과는 대시보드에 표시하지 않아요"는 결정 1(대시보드에 넣지 않는다)과 같다.
  */
 const NOTE_MESSAGE =
-  '내린 월드컵은 소비자 화면에서 바로 빠지고, 모인 선택 기록은 보관돼요. 월드컵 선호 결과는 대시보드에 표시하지 않아요.';
+  '내린 월드컵은 소비자 화면에서 바로 빠지고, 모인 우승 결과는 보관돼 랭킹에 계속 포함돼요. 월드컵 결과는 대시보드에 표시하지 않아요.';
 
 /**
- * 상태 배지(Figma Badge 29:41). 진행 중은 ok-tint·ok(174:4998)이다.
+ * 상태 배지(Figma Badge 29:41). 진행 중(open)은 ok-tint·ok(174:4998)이다.
  * 내림은 Figma에 변형이 없어 상품 관리의 진열 중단 배지(ProductStatusBadge)와 같은 모양(sunk2·cap)으로 뒀다.
  */
 const STATUS_BADGE: Record<CompanyWorldCupStatus, { label: string; className: string }> = {
-  active: { label: '진행 중', className: 'bg-ok-tint text-ok' },
+  open: { label: '진행 중', className: 'bg-ok-tint text-ok' },
   closed: { label: '내림', className: 'bg-sunk2 text-cap' },
 };
 
@@ -38,39 +40,58 @@ export interface CompanyWorldCupListPanelProps {
 
 function WorldCupRow({
   worldCup,
+  isRankingOpen,
+  onToggleRanking,
   onAskClose,
 }: {
   worldCup: CompanyWorldCup;
+  isRankingOpen: boolean;
+  onToggleRanking: (worldCupId: string) => void;
   onAskClose: (worldCup: CompanyWorldCup) => void;
 }) {
   const badge = STATUS_BADGE[worldCup.status];
+  const rankingId = useId();
+  const rankingAction = isRankingOpen ? '랭킹 접기' : '랭킹 보기';
   return (
-    <li className="flex items-center gap-3 border-t border-line3 py-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-body-strong break-words text-fg">{worldCup.title}</p>
-        <p className="text-caption text-cap">
-          {formatMonthDay(worldCup.createdAt)} 등록 · {worldCup.roundSize}강 · 참여{' '}
-          {worldCup.participationCount}회
-        </p>
-      </div>
-      <span
-        className={cx(
-          'inline-flex shrink-0 rounded-xs px-1.5 py-0.5 text-badge whitespace-nowrap',
-          badge.className,
-        )}
-      >
-        {badge.label}
-      </span>
-      {worldCup.status === 'active' && (
+    <li className="border-t border-line3">
+      <div className="flex items-center gap-3 py-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="text-body-strong break-words text-fg">{worldCup.title}</p>
+          <p className="text-caption text-cap">
+            {formatMonthDay(worldCup.createdAt)} 등록 · {worldCup.roundSize}강 · 완료{' '}
+            {worldCup.completedCount}판
+          </p>
+        </div>
+        <span
+          className={cx(
+            'inline-flex shrink-0 rounded-xs px-1.5 py-0.5 text-badge whitespace-nowrap',
+            badge.className,
+          )}
+        >
+          {badge.label}
+        </span>
         <Button
           size="sm"
           className="shrink-0"
-          aria-label={`${worldCup.title} 내리기`}
-          onClick={() => onAskClose(worldCup)}
+          aria-label={`${worldCup.title} ${rankingAction}`}
+          aria-expanded={isRankingOpen}
+          aria-controls={isRankingOpen ? rankingId : undefined}
+          onClick={() => onToggleRanking(worldCup.id)}
         >
-          내리기
+          {rankingAction}
         </Button>
-      )}
+        {worldCup.status === 'open' && (
+          <Button
+            size="sm"
+            className="shrink-0"
+            aria-label={`${worldCup.title} 내리기`}
+            onClick={() => onAskClose(worldCup)}
+          >
+            내리기
+          </Button>
+        )}
+      </div>
+      {isRankingOpen && <CompanyWorldCupRankingBlock worldCupId={worldCup.id} id={rankingId} />}
     </li>
   );
 }
@@ -113,7 +134,7 @@ function CloseConfirmModal({
         if (!isClosing) onCancel();
       }}
       title={`${quoteTitleWithObjectParticle(worldCup.title)} 내릴까요?`}
-      description="소비자 화면에서 바로 빠지고, 모인 선택 기록은 보관돼요. 내린 월드컵은 다시 올릴 수 없어요."
+      description="소비자 화면에서 바로 빠지고, 모인 우승 결과는 보관돼요. 내린 월드컵은 다시 올릴 수 없어요."
       actions={
         <>
           <Button onClick={onCancel} aria-disabled={isClosing} {...MODAL_INITIAL_FOCUS_PROPS}>
@@ -140,8 +161,9 @@ function CloseConfirmModal({
 }
 
 /**
- * 등록한 월드컵 패널(Figma 174:4975). 항목은 제목, "10.25 등록 · 8강 · 참여 96회", 상태 배지, 내리기 버튼이다.
- * 내린 월드컵은 "내림"으로 목록에 남고 내리기 버튼이 없다(목업 규칙, api/companyWorldCups.ts).
+ * 등록한 월드컵 패널(Figma 174:4975). 항목은 제목, "10.25 등록 · 8강 · 완료 96판", 상태 배지, 랭킹 보기·내리기 버튼이다.
+ * "랭킹 보기"를 누르면 행 아래에 그 월드컵의 우승 랭킹이 펼쳐진다(Figma 721:5736, 공통 ADR-070). 내린 월드컵도 볼 수 있다.
+ * 내린 월드컵은 "내림"으로 목록에 남고 내리기 버튼이 없다(ADR-070 결정 8).
  * 불러오는 중·오류·등록한 월드컵 없음은 Figma에 없어 공통 컴포넌트로 만들었다.
  */
 export function CompanyWorldCupListPanel({
@@ -153,6 +175,8 @@ export function CompanyWorldCupListPanel({
 }: CompanyWorldCupListPanelProps) {
   const titleId = useId();
   const [closeTargetId, setCloseTargetId] = useState<string | undefined>();
+  // 랭킹을 펼친 월드컵. 여러 건을 동시에 펼칠 수 있다.
+  const [openRankingIds, setOpenRankingIds] = useState<readonly string[]>([]);
   const [isClosing, setIsClosing] = useState(false);
   const [closeError, setCloseError] = useState<LoadError | undefined>();
   const closeTarget = worldCups.find(({ id }) => id === closeTargetId);
@@ -169,6 +193,14 @@ export function CompanyWorldCupListPanel({
       titleRef.current?.focus();
     }
   }, [closeTargetId]);
+
+  function toggleRanking(worldCupId: string) {
+    setOpenRankingIds((current) =>
+      current.includes(worldCupId)
+        ? current.filter((id) => id !== worldCupId)
+        : [...current, worldCupId],
+    );
+  }
 
   function openClose(worldCup: CompanyWorldCup) {
     setCloseError(undefined);
@@ -216,7 +248,13 @@ export function CompanyWorldCupListPanel({
         ) : (
           <ul>
             {worldCups.map((worldCup) => (
-              <WorldCupRow key={worldCup.id} worldCup={worldCup} onAskClose={openClose} />
+              <WorldCupRow
+                key={worldCup.id}
+                worldCup={worldCup}
+                isRankingOpen={openRankingIds.includes(worldCup.id)}
+                onToggleRanking={toggleRanking}
+                onAskClose={openClose}
+              />
             ))}
           </ul>
         )}

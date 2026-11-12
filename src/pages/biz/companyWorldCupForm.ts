@@ -1,14 +1,10 @@
-import {
-  MAX_WORLD_CUP_CANDIDATES,
-  MIN_WORLD_CUP_CANDIDATES,
-  roundSizeForCandidateCount,
-} from '../../api/companyWorldCupRules';
+import { WORLD_CUP_CANDIDATE_COUNT } from '../../api/companyWorldCupRules';
 import type { CompanyWorldCupCandidate } from '../../api/companyWorldCups';
 import { hasFinalConsonant } from '../../utils/koreanParticle';
 
 /*
- * 기업 상품 월드컵 만들기 폼(FR-044, ROC-285)의 순수 규칙. 후보 수 규칙은 목업 규칙이라 api/companyWorldCups.ts를 따른다.
- * 계산할 수 있는 값(고른 수·대진 크기·막는 이유)은 상태로 두지 않고 고른 id와 제목에서 구한다.
+ * 기업 상품 월드컵 만들기 폼(FR-044, ROC-285)의 순수 규칙. 후보는 정확히 8개(8강 고정, 공통 ADR-070)다.
+ * 계산할 수 있는 값(고른 수·막는 이유)은 상태로 두지 않고 고른 id와 제목에서 구한다.
  */
 
 export interface WorldCupSelectionSummary {
@@ -16,8 +12,6 @@ export interface WorldCupSelectionSummary {
   total: number;
   ownCount: number;
   existingCount: number;
-  /** 대진 크기("8강"의 8). 후보가 8개 미만이면 0이다. */
-  roundSize: number;
 }
 
 export function summarizeSelection(
@@ -30,16 +24,15 @@ export function summarizeSelection(
     total: selected.length,
     ownCount,
     existingCount: selected.length - ownCount,
-    roundSize: roundSizeForCandidateCount(selected.length),
   };
 }
 
 /** 등록을 막는 이유. 안내는 앞에 있는 것 하나만 보인다. */
 export type WorldCupFormIssue = 'tooFew' | 'noOwn' | 'noTitle';
 
-/** 막는 이유별 안내 문구. tooFew는 요구사항 정의서 §8 원문이다. */
+/** 막는 이유별 안내 문구. 8개 고정이라 tooFew는 "후보를 8개 선택하세요."다(요구사항 §8의 "8개 이상"을 ADR-070이 8개로 좁혔다). */
 export const WORLD_CUP_FORM_ISSUE_MESSAGE: Record<WorldCupFormIssue, string> = {
-  tooFew: `후보를 ${MIN_WORLD_CUP_CANDIDATES}개 이상 선택하세요.`,
+  tooFew: `후보를 ${WORLD_CUP_CANDIDATE_COUNT}개 선택하세요.`,
   noOwn: '우리 회사 상품을 1개 이상 선택하세요.',
   noTitle: '제목을 입력하세요.',
 };
@@ -49,16 +42,16 @@ export function findWorldCupFormIssue(
   title: string,
   summary: WorldCupSelectionSummary,
 ): WorldCupFormIssue | undefined {
-  if (summary.total < MIN_WORLD_CUP_CANDIDATES) return 'tooFew';
+  if (summary.total !== WORLD_CUP_CANDIDATE_COUNT) return 'tooFew';
   if (summary.ownCount < 1) return 'noOwn';
   if (!title.trim()) return 'noTitle';
   return undefined;
 }
 
-/** 고른 후보를 바꾼다. 고르지 않은 후보는 뒤에 더하고(상한이면 그대로), 고른 후보는 뺀다. */
+/** 고른 후보를 바꾼다. 고르지 않은 후보는 뒤에 더하고(이미 8개면 그대로), 고른 후보는 뺀다. */
 export function toggleCandidate(selectedIds: readonly string[], id: string): string[] {
   if (selectedIds.includes(id)) return selectedIds.filter((selectedId) => selectedId !== id);
-  if (selectedIds.length >= MAX_WORLD_CUP_CANDIDATES) return [...selectedIds];
+  if (selectedIds.length >= WORLD_CUP_CANDIDATE_COUNT) return [...selectedIds];
   return [...selectedIds, id];
 }
 

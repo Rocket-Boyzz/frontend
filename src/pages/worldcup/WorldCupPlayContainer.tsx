@@ -1,21 +1,18 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import type { WorldCupDetail, WorldCupPick } from '../../api/worldCups';
+import { WORLD_CUP_CANDIDATE_COUNT } from '../../api/companyWorldCupRules';
+import type { WorldCupDetail } from '../../api/worldCups';
 import { EmptyState } from '../../components/shop/EmptyState';
 import { LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { buttonClassName, Skeleton, SkeletonGroup } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
-import {
-  currentMatch,
-  isPlayableBracketSize,
-  matchCount,
-  pickWinner,
-  startGame,
-} from './worldCupGame';
+import { currentMatch, matchCount, pickWinner, startGame } from './worldCupGame';
 import { WORLD_CUP_MAIN_CLASS, WORLD_CUP_SCREEN_ID } from './worldCupLayout';
 import { WorldCupMatchPage } from './WorldCupMatchPage';
 import { WorldCupResultPage } from './WorldCupResultPage';
+import { useFlushWorldCupResults } from './useFlushWorldCupResults';
 import { useWorldCupPlay } from './useWorldCupPlay';
+import { useWorldCupResult } from './useWorldCupResult';
 
 function PlayFrame({ children }: { children: ReactNode }) {
   return (
@@ -43,20 +40,27 @@ function MatchSkeleton() {
 interface WorldCupPlayProps {
   worldCup: WorldCupDetail;
   onRestart: () => void;
-  onPick: (pick: WorldCupPick) => void;
 }
 
 /** 진행 상태를 들고 대결과 결과를 번갈아 그린다. 다시 하기로 새 대진을 받으면 key가 바뀌어 처음부터 다시 시작한다. */
-function WorldCupPlay({ worldCup, onRestart, onPick }: WorldCupPlayProps) {
+function WorldCupPlay({ worldCup, onRestart }: WorldCupPlayProps) {
   const [game, setGame] = useState(() => startGame(worldCup.candidates));
-  // 같은 경기에서 카드를 빠르게 두 번 눌러도 선택은 한 번만 제출한다(다시 그리기 전에는 game이 그대로라 막아야 한다).
-  const submittedMatchRef = useRef<string | null>(null);
+  const { submit, ranking, isRankingLoading, rankingError, retryRanking } = useWorldCupResult(
+    worldCup.id,
+  );
+  // 같은 경기에서 카드를 빠르게 두 번 눌러도 선택은 한 번만 처리한다(다시 그리기 전에는 game이 그대로라 막아야 한다).
+  // 우승 결과를 보내는 일도 결승 경기를 한 번만 처리하므로 한 판에 한 번만 나간다.
+  const pickedMatchRef = useRef<string | null>(null);
 
   if (game.champion) {
     return (
       <WorldCupResultPage
         worldCupTitle={worldCup.title}
         champion={game.champion}
+        ranking={ranking}
+        isRankingLoading={isRankingLoading}
+        rankingError={rankingError}
+        onRetryRanking={retryRanking}
         onRestart={onRestart}
       />
     );
@@ -68,26 +72,18 @@ function WorldCupPlay({ worldCup, onRestart, onPick }: WorldCupPlayProps) {
   return (
     <WorldCupMatchPage
       worldCupTitle={worldCup.title}
-      organizer={worldCup.organizer}
       roundSize={game.round.length}
       matchNumber={game.matchIndex + 1}
       matchCount={matchCount(game)}
       match={match}
       onPick={(winner) => {
         const matchKey = `${game.round.length}:${game.matchIndex}`;
-        if (submittedMatchRef.current === matchKey) return;
-        submittedMatchRef.current = matchKey;
-        const loser = match.find((candidate) => candidate.id !== winner.id);
-        if (loser) {
-          onPick({
-            worldCupId: worldCup.id,
-            roundSize: game.round.length,
-            matchNumber: game.matchIndex + 1,
-            winnerProductId: winner.id,
-            loserProductId: loser.id,
-          });
-        }
-        setGame(pickWinner(game, winner.id));
+        if (pickedMatchRef.current === matchKey) return;
+        pickedMatchRef.current = matchKey;
+        const next = pickWinner(game, winner.id);
+        // 대결마다 보내지 않고 결승까지 마친 판의 우승 상품 1건만 보낸다(공통 ADR-070).
+        if (next.champion) submit(next.champion.id);
+        setGame(next);
       }}
     />
   );
@@ -95,17 +91,18 @@ function WorldCupPlay({ worldCup, onRestart, onPick }: WorldCupPlayProps) {
 
 /**
  * 상품 월드컵 진행(ROC-271): 대진 조회 → 대결 → 라운드 진행 → 우승 결과. 데이터는 worldCupApi(지금은 목업)에서 받는다.
- * 없는 월드컵·후보 수가 맞지 않는 월드컵은 목록으로 돌아가는 안내를, 조회 실패는 다시 시도를 보여 준다.
- * 월드컵 화면에서는 impression을 보내지 않고, 선택은 submitPick으로만 넘긴다(이벤트는 계약이 정해질 때까지 보내지 않는다).
+ * 없는 월드컵·후보가 8개가 아닌 월드컵은 목록으로 돌아가는 안내를, 조회 실패는 다시 시도를 보여 준다.
+ * 월드컵 화면에서는 impression을 보내지 않는다. 결승까지 마친 판의 우승 결과만 한 번 보내고(useWorldCupResult), 중간에 그만둔 판은 보내지 않는다.
  */
 export function WorldCupPlayContainer() {
   const { worldCupId = '' } = useParams();
-  const { worldCup, isLoading, error, isNotFound, playId, retry, restart, submitPick } =
+  const { worldCup, isLoading, error, isNotFound, playId, retry, restart } =
     useWorldCupPlay(worldCupId);
+  useFlushWorldCupResults();
 
   if (isLoading) return <MatchSkeleton />;
 
-  if (isNotFound || (worldCup && !isPlayableBracketSize(worldCup.candidates.length))) {
+  if (isNotFound || (worldCup && worldCup.candidates.length !== WORLD_CUP_CANDIDATE_COUNT)) {
     return (
       <PlayFrame>
         <EmptyState
@@ -132,5 +129,5 @@ export function WorldCupPlayContainer() {
     );
   }
 
-  return <WorldCupPlay key={playId} worldCup={worldCup} onRestart={restart} onPick={submitPick} />;
+  return <WorldCupPlay key={playId} worldCup={worldCup} onRestart={restart} />;
 }

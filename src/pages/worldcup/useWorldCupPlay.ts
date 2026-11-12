@@ -1,7 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toApiError } from '../../api/apiError';
-import { worldCupApi, type WorldCupDetail, type WorldCupPick } from '../../api/worldCups';
+import { worldCupApi, type WorldCupDetail } from '../../api/worldCups';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
 import { toLoadError } from '../../components/shop/loadError';
 
@@ -25,11 +25,9 @@ interface WorldCupPlay {
   retry: () => void;
   /** 같은 월드컵을 새 대진으로 다시 한다. */
   restart: () => void;
-  /** 경기 결과 제출. 실패해도 진행을 멈추지 않는다(화면에 알리지 않는다). */
-  submitPick: (pick: WorldCupPick) => void;
 }
 
-/** 월드컵 한 판의 대진 조회와 선택 제출(ROC-271). 데이터는 worldCupApi(지금은 목업)에서 받는다. */
+/** 월드컵 한 판의 대진 조회(ROC-271). 데이터는 worldCupApi(지금은 목업)에서 받는다. 결과 제출은 useWorldCupResult가 한다. */
 export function useWorldCupPlay(worldCupId: string): WorldCupPlay {
   const [playId, setPlayId] = useState(0);
   const query = useQuery({
@@ -40,9 +38,6 @@ export function useWorldCupPlay(worldCupId: string): WorldCupPlay {
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-  });
-  const { mutate } = useMutation({
-    mutationFn: (pick: WorldCupPick) => worldCupApi.submitPick(pick),
   });
 
   const isNotFound = query.error !== null && toApiError(query.error).status === 404;
@@ -55,6 +50,5 @@ export function useWorldCupPlay(worldCupId: string): WorldCupPlay {
     playId,
     retry: () => void query.refetch(),
     restart: () => setPlayId((current) => current + 1),
-    submitPick: mutate,
   };
 }

@@ -11,8 +11,8 @@ import {
 } from './companyWorldCupForm';
 
 /*
- * TC 시나리오 없음: ROC-285 — 월드컵 후보를 8개 이상 골라야 하고(요구사항 §8), 제목이 있어야 등록할 수 있다.
- * 후보 수 규칙(상한 16, 우리 회사 상품 1개 이상, 대진 크기)은 목업 규칙이다(api/companyWorldCups.ts).
+ * TC 시나리오 없음: ROC-285·ROC-297 — 월드컵 후보를 정확히 8개 골라야 하고(공통 ADR-070 결정 4), 제목이 있어야 등록할 수 있다.
+ * 우리 회사 상품 1개 이상은 ADR-070 결정 6이다.
  */
 
 function candidates(ownCount: number, existingCount: number): CompanyWorldCupCandidate[] {
@@ -35,25 +35,12 @@ function ids(ownCount: number, existingCount: number): string[] {
 }
 
 describe('summarizeSelection', () => {
-  it('ROC-285: 고른 후보를 우리 회사·기존 상품으로 나눠 세고 대진 크기를 구한다', () => {
+  it('ROC-285: 고른 후보를 우리 회사·기존 상품으로 나눠 센다', () => {
     expect(summarizeSelection(candidates(4, 12), ids(2, 6))).toEqual({
       total: 8,
       ownCount: 2,
       existingCount: 6,
-      roundSize: 8,
     });
-  });
-
-  it.each([
-    [7, 0],
-    [8, 8],
-    [9, 8],
-    [15, 8],
-    [16, 16],
-  ])('ROC-285: 후보 %i개의 대진 크기는 %i강이다(8개 미만은 0)', (count, roundSize) => {
-    const summary = summarizeSelection(candidates(4, 12), ids(4, 12).slice(0, count));
-    expect(summary.total).toBe(count);
-    expect(summary.roundSize).toBe(roundSize);
   });
 
   it('ROC-285: 목록에 없는 id는 세지 않는다(다시 받은 후보에서 사라진 상품)', () => {
@@ -65,9 +52,9 @@ describe('findWorldCupFormIssue', () => {
   const summary = (own: number, existing: number) =>
     summarizeSelection(candidates(4, 12), ids(own, existing));
 
-  it('ROC-285: 후보가 8개 미만이면 후보 부족이 제목보다 먼저다', () => {
+  it('ROC-297: 후보가 8개가 아니면 후보 부족이 제목보다 먼저고, 안내는 "후보를 8개 선택하세요."다', () => {
     expect(findWorldCupFormIssue('', summary(2, 5))).toBe('tooFew');
-    expect(WORLD_CUP_FORM_ISSUE_MESSAGE.tooFew).toBe('후보를 8개 이상 선택하세요.');
+    expect(WORLD_CUP_FORM_ISSUE_MESSAGE.tooFew).toBe('후보를 8개 선택하세요.');
   });
 
   it('ROC-285: 후보가 8개여도 우리 회사 상품이 없으면 등록할 수 없다', () => {
@@ -78,7 +65,7 @@ describe('findWorldCupFormIssue', () => {
     expect(findWorldCupFormIssue(title, summary(2, 6))).toBe('noTitle');
   });
 
-  it('ROC-285: 후보 8개 이상·우리 회사 상품 1개 이상·제목이 있으면 막을 이유가 없다', () => {
+  it('ROC-285: 후보 8개·우리 회사 상품 1개 이상·제목이 있으면 막을 이유가 없다', () => {
     expect(findWorldCupFormIssue('가온식품 면 요리 8강', summary(2, 6))).toBeUndefined();
   });
 });
@@ -89,10 +76,10 @@ describe('toggleCandidate', () => {
     expect(toggleCandidate(['a', 'b'], 'a')).toEqual(['b']);
   });
 
-  it('ROC-285: 후보가 16개면 더 고르지 못하지만 고른 후보는 뺄 수 있다', () => {
-    const full = ids(4, 12);
+  it('ROC-297: 후보가 8개면 더 고르지 못하지만 고른 후보는 뺄 수 있다', () => {
+    const full = ids(2, 6);
     expect(toggleCandidate(full, 'extra')).toEqual(full);
-    expect(toggleCandidate(full, 'own-0')).toHaveLength(15);
+    expect(toggleCandidate(full, 'own-0')).toHaveLength(7);
   });
 });
 

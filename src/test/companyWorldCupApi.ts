@@ -31,5 +31,6 @@ export function stubCompanyWorldCupApi(
     closeWorldCup: vi
       .spyOn(companyWorldCupApi, 'closeWorldCup')
       .mockImplementation(api.closeWorldCup),
+    getRanking: vi.spyOn(companyWorldCupApi, 'getRanking').mockImplementation(api.getRanking),
   };
 }
