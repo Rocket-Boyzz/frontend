@@ -61,3 +61,13 @@ export function deliveryStageOf(createdAt: string, now: number | Date): Delivery
 export function isDelivered(createdAt: string, now: number | Date): boolean {
   return deliveryStageOf(createdAt, now) === 'arrived';
 }
+
+/**
+ * 가상 배송이 도착하는 시각 = 주문 시각 + 도착 단계 시작 시간(14초, 공통 ADR-069 결정 3·ADR-071 결정 4).
+ * 주문 시각을 읽을 수 없으면 null이다. 표시 형식(날짜만·시각 포함)은 화면이 정한다.
+ */
+export function deliveredAtOf(createdAt: string): Date | null {
+  const createdMs = Date.parse(createdAt);
+  if (Number.isNaN(createdMs)) return null;
+  return new Date(createdMs + DELIVERY_STAGE_AFTER_MS.arrived);
+}

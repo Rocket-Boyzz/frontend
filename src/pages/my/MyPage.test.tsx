@@ -6,6 +6,7 @@ import { renderInRouter } from '../../test/renderInRouter';
 import { DELIVERY_STAGE_AFTER_MS } from './deliveryStatus';
 import { MyPage } from './MyPage';
 import { MOCK_VIRTUAL_ORDERS } from './myOrderMocks';
+import { ARRIVED_SCENE_HOLD_MS } from './useIsDeliveryProgressHidden';
 
 const PROFILE = {
   nickname: '장보는곰',
@@ -166,7 +167,7 @@ describe('MyPage(SCR-011, ROC-39·ROC-293) 가상 배송 진행(공통 ADR-051, 
     expect(within(second).getByText('8,300원')).toBeInTheDocument();
   });
 
-  it('now를 넘기지 않으면 화면을 연 채로 전환 시각에 맞춰 단계가 바뀌고, 연 채로 도착하면 도착 장면을 보인 뒤 타이머가 멈춘다', () => {
+  it('now를 넘기지 않으면 화면을 연 채로 전환 시각에 맞춰 단계가 바뀌고, 연 채로 도착하면 도착 장면을 2초 보인 뒤 배송 진행이 사라지고 타이머가 멈춘다', () => {
     vi.useFakeTimers();
     vi.setSystemTime(FIRST_CREATED_MS + 1500);
     const order: VirtualOrder = { ...MOCK_VIRTUAL_ORDERS[0] };
@@ -196,10 +197,17 @@ describe('MyPage(SCR-011, ROC-39·ROC-293) 가상 배송 진행(공통 ADR-051, 
     expect(
       within(card).getByText('문 앞에 도착했어요. 실제로 나간 돈은 0원이에요.'),
     ).toBeInTheDocument();
-    // 장면 전환(이전 장면 치우기, 0.72초)이 끝나면 남는 타이머가 없다.
+    // 도착 장면은 ARRIVED_SCENE_HOLD_MS(2초) 동안 보인 뒤 배송 진행 영역이 사라진다(ROC-296, 공통 ADR-071 결정 1).
     act(() => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(ARRIVED_SCENE_HOLD_MS - 1);
     });
+    expect(within(orderCards()[0]).getByTestId('delivery-progress')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(within(orderCards()[0]).queryByTestId('delivery-progress')).not.toBeInTheDocument();
+    expect(orderCards()[0]).toHaveTextContent('주문번호 20261028-000002');
+    // 숨긴 뒤에는 남는 타이머가 없다.
     expect(vi.getTimerCount()).toBe(0);
   });
 
