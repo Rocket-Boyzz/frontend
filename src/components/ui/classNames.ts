@@ -11,6 +11,15 @@ export const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 /**
+ * 누름 효과(ROC-277, Figma에 없는 시각 변화). 누르는 동안 96%로 살짝 작아지고 놓으면 돌아온다.
+ * 비활성(:disabled, aria-disabled="true")에는 걸지 않는다. <a>에는 :enabled가 없어 not-disabled를 쓴다(링크는 :disabled에 걸리지 않아 항상 통과한다).
+ * 동작 줄이기 설정(prefers-reduced-motion: reduce)이면 모양은 그대로 두고 바뀌지 않는다(motion-safe).
+ * 전환은 크기(scale)와 hover 배경색만 150ms로 맞춘다. 직접 만든 <button>에는 주요 행동 버튼에만 같은 규칙으로 붙인다(PRESS_CLASS를 쓴다).
+ */
+export const PRESS_CLASS =
+  'transition-[scale,background-color] duration-150 ease-out motion-safe:not-disabled:not-aria-disabled:active:scale-[0.96]';
+
+/**
  * 아이콘만 있는 버튼(닫기·뒤로·검색 등)의 모양. 눌리는 영역은 아이콘 크기 + 8px(둘레 4px씩)이다. 24px 아이콘이면 32×32, 20px 아이콘이면 28×28.
  * 같은 크기의 음수 바깥 여백(-m-1)을 줘서 배치에 쓰는 자리는 아이콘 크기 그대로 둔다.
  * hover 규칙 2(흰 바탕 조작 요소 → bg/sunken). 아이콘 색은 쓰는 쪽이 text-* 클래스로 정한다.

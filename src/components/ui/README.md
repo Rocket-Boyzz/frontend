@@ -38,6 +38,14 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | 탭(현재가 아닌 탭)             | `text-cap` → `text-sub`            | 4    |
 | Notice·Toast·Skeleton·Icon     | 없음                               | 5    |
 
+## 누름 효과 (Figma에 없는 시각 변화, ROC-277)
+
+버튼을 누르는 동안 96%로 줄어들고(`scale-[0.96]`) 놓으면 150ms ease-out으로 돌아옵니다. `buttonClassName`(= `Button`, 버튼 모양 링크)에 들어 있고, 직접 만든 `<button>`에는 주요 행동 버튼에만 `classNames.ts`의 `PRESS_CLASS`를 붙입니다(로그인 소셜 버튼, 검색 실행 버튼).
+
+- 비활성(`disabled`, `aria-disabled="true"`)에는 걸리지 않습니다. 링크(`<a>`)에는 `:enabled`가 없으므로 `enabled:` 대신 `not-disabled:not-aria-disabled:`를 씁니다.
+- 동작 줄이기 설정(`prefers-reduced-motion: reduce`)이면 줄어들지 않습니다(`motion-safe:`).
+- 아이콘 버튼·탭·칩·수량 조절·목록 줄·글자 버튼·끌어 놓기 상자에는 붙이지 않습니다. 작은 조작 요소가 눌릴 때마다 흔들려 보이고, 누르는 대상이 주요 행동이 아닙니다.
+
 ## Button (Figma `29:26`)
 
 | props      | 값                                    | 기본값      | 설명                                               |
