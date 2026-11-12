@@ -266,8 +266,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | ----------- | --------------------------------------------------------------------------------------------- |
 | `tone`      | `'note'`(기본) · `'warn'` · `'error'` · `'success'`                                           |
 | `children`  | 문구. 오류는 서버 오류 응답의 `message`를 그대로 넘깁니다(코드별 문구를 컴포넌트에 두지 않음) |
-| `requestId` | 서버 오류의 `requestId`. "요청 ID"로 표시                                                     |
-| `traceId`   | AI 실행 오류의 `details.traceId`. "실행 ID"로 표시                                            |
+| `requestId` | 서버 오류의 `requestId`. "요청 ID"로 표시. AI 실행 ID(`traceId`)는 화면에 보이지 않습니다(ROC-313) |
 | `actions`   | 문구 아래 행동 버튼(재시도·직접 작성 등). `Button size="sm"` 권장                             |
 | `className` | 배치용 클래스                                                                                 |
 | `id`        | 입력칸의 `aria-describedby`로 이 문구를 연결할 때 쓰는 id                                     |
@@ -278,7 +277,6 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 <Notice
   tone="error"
   requestId={error.requestId}
-  traceId={error.details?.traceId}
   actions={
     <Button size="sm" onClick={retry}>
       다시 시도
