@@ -128,15 +128,27 @@ export interface ForbiddenHit {
  */
 export interface ProductImageResponse {
   id: string;
-  /** upload = 기업이 올린 사진, generated = AI로 만들어 적용한 이미지(ROC-306). */
-  imageType: 'upload' | 'generated';
+  imageType: 'upload';
   mimeType: string;
-  /** 생성 이미지는 응답에 크기가 없어 비어 있다. */
-  byteSize?: number;
+  byteSize: number;
   url: string;
-  /** ISO 8601 UTC. 생성 이미지는 응답에 없어 비어 있다. */
-  createdAt?: string;
+  /** ISO 8601 UTC */
+  createdAt: string;
 }
+
+/**
+ * AI로 만들어 적용한 대표 이미지(ROC-306). GET /ai-jobs/{jobId} 완료 결과의 image에서 온다.
+ * 업로드 응답(ProductImageResponse)과 모양이 달라 따로 둔다: 크기·생성 시각이 응답에 없다.
+ */
+export interface GeneratedProductImage {
+  id: string;
+  imageType: 'generated';
+  mimeType: string;
+  url: string;
+}
+
+/** 대표 이미지로 쓰는 이미지. 올린 사진(POST /product-images 응답)이거나 적용한 생성 이미지다. 수정본의 mainProductImageId는 id다. */
+export type ProductMainImage = ProductImageResponse | GeneratedProductImage;
 
 /** 고른 파일. 로컬 미리보기 주소(URL.createObjectURL)는 바꾸거나 지울 때 해제한다(useProductImageUpload). */
 export interface SelectedProductImage {
@@ -157,5 +169,5 @@ export interface SelectedProductImage {
 export type ProductImageState =
   | { status: 'empty' }
   | { status: 'uploading'; selected: SelectedProductImage }
-  | { status: 'uploaded'; selected: SelectedProductImage; image: ProductImageResponse }
+  | { status: 'uploaded'; selected: SelectedProductImage; image: ProductMainImage }
   | { status: 'failed'; selected: SelectedProductImage; error: LoadError };
