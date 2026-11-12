@@ -251,6 +251,62 @@ describe('ROC-306 대표 이미지 생성 작업 상태(ADR-013 202 + 2초 간�
     expect(isImageInputUnchanged(result.current.state, imageInputSignature(REQUEST))).toBe(true);
   });
 
+  it('같은 입력이라는 서버 응답은 다른 입력으로 생성에 성공하면 잊는다(입력을 되돌리면 다시 만들 수 있다)', async () => {
+    const api = apiReturning(job({ status: 'COMPLETED', result: RESULT }));
+    vi.mocked(api.submit).mockRejectedValueOnce(apiError(409, 'IMAGE_INPUT_UNCHANGED'));
+    const { result } = renderHook(() => useImageGeneration(api));
+
+    // 새로고침 뒤 입력 A로 409를 받고, 입력 B로 생성에 성공한다.
+    act(() => {
+      void result.current.start(REQUEST);
+    });
+    await flush();
+    vi.mocked(api.submit).mockResolvedValue(ACCEPTED);
+    act(() => {
+      void result.current.start(CHANGED_REQUEST);
+    });
+    await flush();
+    await nextPoll();
+    expect(result.current.state.unchangedSignature).toBeUndefined();
+
+    // 입력을 A로 되돌리면 서버는 허용하므로 화면도 막지 않는다.
+    expect(isImageInputUnchanged(result.current.state, imageInputSignature(REQUEST))).toBe(false);
+    vi.mocked(api.getJob).mockResolvedValue(job({ status: 'RUNNING' }));
+    act(() => {
+      void result.current.start(REQUEST);
+    });
+    await flush();
+    expect(api.submit).toHaveBeenCalledTimes(3);
+  });
+
+  it('남은 횟수가 0이면 같은 입력이어도 횟수 소진으로 알리고 접수하지 않는다', async () => {
+    const api = apiReturning(
+      job({ status: 'COMPLETED', result: { ...RESULT, attemptNo: 3, remainingRetries: 0 } }),
+    );
+    const { result } = renderHook(() => useImageGeneration(api));
+    act(() => {
+      void result.current.start(REQUEST);
+    });
+    await flush();
+    await nextPoll();
+
+    let outcome: ImageGenerationOutcome | null | undefined;
+    act(() => {
+      void result.current.start(REQUEST).then((value) => (outcome = value));
+    });
+    await flush();
+    let changedOutcome: ImageGenerationOutcome | null | undefined;
+    act(() => {
+      void result.current.start(CHANGED_REQUEST).then((value) => (changedOutcome = value));
+    });
+    await flush();
+
+    expect(api.submit).toHaveBeenCalledTimes(1);
+    expect(outcome).toMatchObject({ status: 'failed', failure: { kind: 'limit' } });
+    expect(changedOutcome).toMatchObject({ status: 'failed', failure: { kind: 'limit' } });
+    expect(result.current.state.failure?.kind).toBe('limit');
+  });
+
   it('적용하면 결과 카드는 닫고 마지막 완료 생성은 남긴다', async () => {
     const api = apiReturning(job({ status: 'COMPLETED', result: RESULT }));
     const { result } = renderHook(() => useImageGeneration(api));

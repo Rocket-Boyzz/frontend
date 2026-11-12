@@ -128,10 +128,17 @@ export function useImageGeneration(
       if (isRunningRef.current) return null;
       const signature = imageInputSignature(request);
 
-      if (
-        lastCompletedRef.current?.signature === signature ||
-        unchangedSignatureRef.current === signature
-      ) {
+      // 그룹 횟수를 다 썼으면 입력이 같든 다르든 서버가 409 IMAGE_GENERATION_LIMIT으로 막는다. 같은 입력 안내보다 먼저 알린다.
+      const completed = lastCompletedRef.current;
+      if (completed && completed.remainingRetries <= 0) {
+        const failure: ImageGenerationFailure = {
+          kind: 'limit',
+          error: { code: 'IMAGE_GENERATION_LIMIT', message: '' },
+        };
+        setState((previous) => ({ ...previous, failure }));
+        return { status: 'failed', failure };
+      }
+      if (completed?.signature === signature || unchangedSignatureRef.current === signature) {
         const failure: ImageGenerationFailure = {
           kind: 'unchanged',
           error: { code: 'IMAGE_INPUT_UNCHANGED', message: '' },
@@ -210,17 +217,20 @@ export function useImageGeneration(
 
           if (job.status === 'COMPLETED' && job.result) {
             const { result } = job;
-            const completed: CompletedImageGeneration = {
+            const nowCompleted: CompletedImageGeneration = {
               signature,
               attemptNo: result.attemptNo,
               remainingRetries: result.remainingRetries,
             };
-            lastCompletedRef.current = completed;
+            lastCompletedRef.current = nowCompleted;
+            // 서버가 같은 입력이라고 막았던 입력은 이 생성이 끝나면 직전 완료 생성이 바뀌어 더는 막히지 않는다.
+            unchangedSignatureRef.current = undefined;
             setState((previous) => ({
               ...previous,
               isRunning: false,
               candidate: result,
-              lastCompleted: completed,
+              lastCompleted: nowCompleted,
+              unchangedSignature: undefined,
               failure: undefined,
             }));
             return { status: 'completed', result };
@@ -254,3 +264,6 @@ export function useImageGeneration(
 
   return { state, start, dismissCandidate, reset };
 }
+
+/** 화면(ProductCreatePage)이 받는 대표 이미지 생성 상태·동작. 컨테이너가 그룹 id와 같은 범위로 들고 있는다. */
+export type ImageGenerationController = ReturnType<typeof useImageGeneration>;
