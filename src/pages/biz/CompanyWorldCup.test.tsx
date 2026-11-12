@@ -1,10 +1,19 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
+import { createStaticAuthSource } from '../../auth/staticAuthSource';
+import { CATEGORIES_QUERY_KEY } from '../../api/categories';
+import type { CompanyWorldCupCandidate } from '../../api/companyWorldCups';
 import { FAKE_EXISTING_CANDIDATES, FAKE_OWN_CANDIDATES } from '../../test/companyWorldCupFakeData';
 import { errorBody, mockApi } from '../../test/mockApi';
-import { renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
+import {
+  createTestQueryClient,
+  renderWithRoute,
+  renderWithRouteSource,
+  TEST_AUTH_STATES,
+} from '../../test/renderWithRoute';
 import { stubCompanyWorldCupApi } from '../../test/companyWorldCupApi';
+import { MIDDLE_CATEGORY_IDS, SHOP_CATEGORY_MOCKS } from '../shop/categoryMocks';
 
 /*
  * TC 시나리오 없음: ROC-285·ROC-297 — 기업이 후보 8개를 고르고 제목을 넣어 월드컵을 등록하면 "진행 중"으로 목록에 추가되고,
@@ -16,8 +25,12 @@ const SERVER_ERROR = new ApiError({ status: 500, code: 'INTERNAL_ERROR', message
 let server: ReturnType<typeof mockApi> | undefined;
 
 beforeEach(() => {
-  // 월드컵 화면은 HTTP를 부르지 않는다. 어떤 요청이든 오면 기록해 두고 테스트가 확인한다.
-  server = mockApi(() => ({ status: 500, data: errorBody('UNEXPECTED', '부르면 안 되는 요청') }));
+  // 월드컵 API는 가짜로 바꾸므로 HTTP를 부르면 안 된다. 분류 목록(GET /categories)만 응답하고, 그 밖의 요청은 기록해 두고 테스트가 확인한다.
+  server = mockApi((call) =>
+    call.url === '/categories'
+      ? { status: 200, data: SHOP_CATEGORY_MOCKS }
+      : { status: 500, data: errorBody('UNEXPECTED', '부르면 안 되는 요청') },
+  );
 });
 
 afterEach(() => {
@@ -444,7 +457,7 @@ describe('상품 월드컵 만들기 화면의 상태(ROC-285)', () => {
     stubCompanyWorldCupApi(
       {},
       {
-        getCandidates: () => new Promise(() => undefined),
+        getOwnCandidates: () => new Promise(() => undefined),
         getMyWorldCups: () => new Promise(() => undefined),
       },
     );
@@ -459,12 +472,12 @@ describe('상품 월드컵 만들기 화면의 상태(ROC-285)', () => {
   it('후보를 불러오지 못하면 오류와 다시 시도를 보이고, 다시 시도하면 폼이 나온다', async () => {
     let attempts = 0;
     const real = stubCompanyWorldCupApi();
-    real.getCandidates.mockImplementation((signal) => {
+    real.getOwnCandidates.mockImplementation((signal) => {
       attempts += 1;
       if (attempts === 1) return Promise.reject(SERVER_ERROR);
-      return Promise.resolve(
-        FAKE_OWN_CANDIDATES.concat(FAKE_EXISTING_CANDIDATES).map((candidate) => ({ ...candidate })),
-      ).then((candidates) => (signal?.aborted ? [] : candidates));
+      return Promise.resolve(FAKE_OWN_CANDIDATES.map((candidate) => ({ ...candidate }))).then(
+        (candidates) => (signal?.aborted ? [] : candidates),
+      );
     });
     renderScreen();
 
@@ -517,7 +530,304 @@ describe('상품 월드컵 만들기 화면의 상태(ROC-285)', () => {
     stubCompanyWorldCupApi();
     await renderLoaded();
 
-    expect(server?.calls ?? []).toHaveLength(0);
+    expect((server?.calls ?? []).filter((call) => call.url !== '/categories')).toHaveLength(0);
+  });
+});
+
+describe('기존 상품 후보 검색·분류·더 보기(ROC-291)', () => {
+  const MANY_EXISTING: CompanyWorldCupCandidate[] = Array.from({ length: 45 }, (_, index) => ({
+    id: `e0000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    name: `기존 후보 ${String(index + 1).padStart(2, '0')}`,
+    kind: 'existing',
+  }));
+
+  function existingGroup() {
+    const group = within(createPanel())
+      .getByText('기존 상품')
+      .closest('[data-candidate-group="existing"]');
+    if (!(group instanceof HTMLElement)) throw new Error('기존 상품 그룹을 찾지 못했습니다.');
+    return group;
+  }
+
+  function searchBox() {
+    return within(createPanel()).getByRole('textbox', { name: '기존 상품 검색' });
+  }
+
+  function renderWithCategories() {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(CATEGORIES_QUERY_KEY, SHOP_CATEGORY_MOCKS);
+    return renderWithRouteSource(
+      '/biz/worldcup',
+      createStaticAuthSource(TEST_AUTH_STATES.company),
+      { queryClient },
+    );
+  }
+
+  it('처음에는 기존 상품 한 쪽(20개)만 보이고 더 보기를 누를 때마다 다음 쪽이 이어 붙는다', async () => {
+    const api = stubCompanyWorldCupApi({ existingCandidates: MANY_EXISTING });
+    renderWithCategories();
+    await screen.findByRole('button', { name: '기존 후보 01' });
+
+    expect(within(existingGroup()).getAllByRole('button', { name: /^기존 후보/ })).toHaveLength(20);
+    expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(existingGroup()).getByRole('button', { name: '더 보기' }));
+    await screen.findByRole('button', { name: '기존 후보 21' });
+    expect(within(existingGroup()).getAllByRole('button', { name: /^기존 후보/ })).toHaveLength(40);
+
+    fireEvent.click(within(existingGroup()).getByRole('button', { name: '더 보기' }));
+    await screen.findByRole('button', { name: '기존 후보 45' });
+    expect(within(existingGroup()).getAllByRole('button', { name: /^기존 후보/ })).toHaveLength(45);
+    // 마지막 쪽이면 더 보기가 사라진다.
+    expect(
+      within(existingGroup()).queryByRole('button', { name: '더 보기' }),
+    ).not.toBeInTheDocument();
+    expect(api.getExistingCandidatesPage.mock.calls.map(([query]) => query.cursor)).toEqual([
+      undefined,
+      '20',
+      '40',
+    ]);
+  });
+
+  it('후보가 한 쪽 안이면 더 보기를 두지 않는다', async () => {
+    stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    expect(
+      within(existingGroup()).queryByRole('button', { name: '더 보기' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('검색창에 입력하면 잠시 기다린 뒤 마지막 입력으로 한 번만 서버에 찾고, 검색어를 지우면 처음 목록으로 돌아온다', async () => {
+    const api = stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+    expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(searchBox(), { target: { value: '라' } });
+    fireEvent.change(searchBox(), { target: { value: '라면' } });
+    // 입력 중에는 요청을 보내지 않는다.
+    expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(2));
+    expect(api.getExistingCandidatesPage.mock.calls[1][0]).toEqual({
+      keyword: '라면',
+      categoryId: undefined,
+      cursor: undefined,
+    });
+    await waitFor(() =>
+      expect(
+        within(existingGroup()).queryByRole('button', { name: '버터꿀 감자칩' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      within(existingGroup()).getByRole('button', { name: '얼큰라면 멀티팩' }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(searchBox(), { target: { value: '' } });
+    expect(await screen.findByRole('button', { name: '버터꿀 감자칩' })).toBeInTheDocument();
+  });
+
+  it('검색어는 앞뒤 공백을 지워 보내고 50자까지만 쓸 수 있다', async () => {
+    const api = stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    expect(searchBox()).toHaveAttribute('maxlength', '50');
+    fireEvent.change(searchBox(), { target: { value: '  라면  ' } });
+
+    await waitFor(() => expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(2));
+    expect(api.getExistingCandidatesPage.mock.calls[1][0].keyword).toBe('라면');
+  });
+
+  it('분류 칩은 전체와 장보기와 같은 중분류를 보이고, 누르면 그 분류로 서버에 다시 찾는다', async () => {
+    const api = stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    const group = existingGroup();
+    expect(within(group).getByRole('button', { name: '전체' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    for (const name of [
+      '냉동/간편조리식품',
+      '스낵/과자',
+      '라면/면류',
+      '밀키트',
+      '아이스크림/빙수',
+    ]) {
+      expect(within(group).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+    }
+
+    fireEvent.click(within(group).getByRole('button', { name: '라면/면류' }));
+
+    await waitFor(() => expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(2));
+    expect(api.getExistingCandidatesPage.mock.calls[1][0]).toEqual({
+      keyword: undefined,
+      categoryId: MIDDLE_CATEGORY_IDS.noodle,
+      cursor: undefined,
+    });
+    expect(within(group).getByRole('button', { name: '라면/면류' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(within(group).getByRole('button', { name: '전체' }));
+    await waitFor(() => expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(3));
+    expect(api.getExistingCandidatesPage.mock.calls[2][0].categoryId).toBeUndefined();
+  });
+
+  it('분류를 불러오지 못하면 분류 칩 줄을 두지 않고 검색과 고르기는 그대로 쓸 수 있다', async () => {
+    server?.restore();
+    server = mockApi(() => ({ status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') }));
+    stubCompanyWorldCupApi();
+    renderScreen();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    expect(searchBox()).toBeInTheDocument();
+    expect(within(existingGroup()).queryByRole('button', { name: '전체' })).not.toBeInTheDocument();
+  });
+
+  it('이미 고른 기존 상품은 검색·분류를 바꿔도 고른 채로 남고 선택 수와 등록 후보에 그대로 들어간다', async () => {
+    const api = stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+    pick(...FIGMA_PICKS);
+
+    fireEvent.change(searchBox(), { target: { value: '컵' } });
+    await waitFor(() => expect(api.getExistingCandidatesPage).toHaveBeenCalledTimes(2));
+    // 새 조건의 결과가 그려진 뒤(고르지 않은 '컵' 상품이 나온 뒤)에 확인한다.
+    expect(
+      await within(existingGroup()).findByRole('button', { name: '참치마요 컵밥' }),
+    ).toBeInTheDocument();
+
+    // 검색 결과에 없는 고른 상품도 그대로 보이고, 선택 요약과 개수는 변하지 않는다.
+    expect(chip('버터꿀 감자칩')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(createPanel()).getByRole('status')).toHaveTextContent(
+      '선택 8개 (우리 회사 2 · 기존 6)',
+    );
+    expect(within(createPanel()).getByText('6개 선택')).toBeInTheDocument();
+
+    typeTitle('가온식품 신상 월드컵');
+    fireEvent.click(submitButton());
+
+    await waitFor(() => expect(api.createWorldCup).toHaveBeenCalledTimes(1));
+    const all = [...FAKE_OWN_CANDIDATES, ...FAKE_EXISTING_CANDIDATES];
+    expect(api.createWorldCup.mock.calls[0][0].candidateIds).toEqual(
+      FIGMA_PICKS.map((name) => all.find((candidate) => candidate.name === name)?.id),
+    );
+  });
+
+  it('고른 상품을 다시 누르면 선택이 풀린다', async () => {
+    stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    pick(EXISTING[0]);
+    expect(chip(EXISTING[0])).toHaveAttribute('aria-pressed', 'true');
+    pick(EXISTING[0]);
+
+    expect(chip(EXISTING[0])).toHaveAttribute('aria-pressed', 'false');
+    expect(within(createPanel()).queryByText('1개 선택')).not.toBeInTheDocument();
+  });
+
+  it('8개를 고르면 아직 고르지 않은 후보 칩은 눌러도 고를 수 없다', async () => {
+    stubCompanyWorldCupApi({ existingCandidates: MANY_EXISTING });
+    renderWithCategories();
+    await screen.findByRole('button', { name: '기존 후보 01' });
+
+    pick(OWN[0], ...MANY_EXISTING.slice(0, 7).map(({ name }) => name));
+
+    expect(chip('기존 후보 08')).toBeDisabled();
+    expect(chip('기존 후보 01')).toBeEnabled();
+  });
+
+  it('조건에 맞는 상품이 없으면 안내를 보이고 더 보기는 없다. 고른 상품과 분류는 그대로다', async () => {
+    stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+    pick(EXISTING[0]);
+
+    fireEvent.change(searchBox(), { target: { value: '없는 상품 이름' } });
+
+    expect(
+      await within(existingGroup()).findByText('조건에 맞는 다른 상품이 없어요.'),
+    ).toBeInTheDocument();
+    expect(
+      within(existingGroup()).queryByRole('button', { name: '더 보기' }),
+    ).not.toBeInTheDocument();
+    expect(chip(EXISTING[0])).toHaveAttribute('aria-pressed', 'true');
+    expect(within(existingGroup()).getByRole('button', { name: '전체' })).toBeInTheDocument();
+  });
+
+  it('기존 상품을 받는 동안 그 자리에 자리표시를 보이고 우리 회사 상품·폼은 그대로 쓸 수 있다', async () => {
+    stubCompanyWorldCupApi({}, { getExistingCandidatesPage: () => new Promise(() => undefined) });
+    renderWithCategories();
+
+    expect(await screen.findByRole('button', { name: OWN[0] })).toBeInTheDocument();
+    expect(within(createPanel()).getByText('기존 상품을 불러오는 중')).toBeInTheDocument();
+    expect(within(createPanel()).getByRole('textbox', { name: /^제목/ })).toBeInTheDocument();
+    pick(OWN[0]);
+    expect(chip(OWN[0])).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('기존 상품을 불러오지 못하면 그 자리에 오류와 다시 시도를 보이고, 다시 시도하면 목록이 나온다', async () => {
+    const stubs = stubCompanyWorldCupApi();
+    const real = stubs.getExistingCandidatesPage.getMockImplementation();
+    let attempts = 0;
+    stubs.getExistingCandidatesPage.mockImplementation((query, signal) => {
+      attempts += 1;
+      return attempts === 1 || !real ? Promise.reject(SERVER_ERROR) : real(query, signal);
+    });
+    renderWithCategories();
+
+    const alert = await within(createPanel()).findByRole('alert');
+    expect(alert).toHaveTextContent('기존 상품을 불러오지 못했어요');
+    // 우리 회사 상품과 폼은 그대로다.
+    expect(await screen.findByRole('button', { name: OWN[0] })).toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
+
+    expect(await screen.findByRole('button', { name: EXISTING[0] })).toBeInTheDocument();
+  });
+
+  it('다음 쪽을 불러오지 못하면 받은 후보는 그대로 두고 더 보기 위에 오류를 보이며, 다시 누르면 이어 받는다', async () => {
+    const stubs = stubCompanyWorldCupApi({ existingCandidates: MANY_EXISTING });
+    const real = stubs.getExistingCandidatesPage.getMockImplementation();
+    let secondPageAttempts = 0;
+    stubs.getExistingCandidatesPage.mockImplementation((query, signal) => {
+      if (query.cursor === '20') {
+        secondPageAttempts += 1;
+        if (secondPageAttempts === 1) return Promise.reject(SERVER_ERROR);
+      }
+      return real ? real(query, signal) : Promise.reject(SERVER_ERROR);
+    });
+    renderWithCategories();
+    await screen.findByRole('button', { name: '기존 후보 01' });
+
+    fireEvent.click(within(existingGroup()).getByRole('button', { name: '더 보기' }));
+
+    expect(await within(existingGroup()).findByRole('alert')).toHaveTextContent(
+      '기존 상품을 불러오지 못했어요',
+    );
+    expect(within(existingGroup()).getAllByRole('button', { name: /^기존 후보/ })).toHaveLength(20);
+
+    fireEvent.click(within(existingGroup()).getByRole('button', { name: '더 보기' }));
+
+    expect(await screen.findByRole('button', { name: '기존 후보 21' })).toBeInTheDocument();
+    expect(within(existingGroup()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('기존 상품이 하나도 없으면 안내를 보인다', async () => {
+    stubCompanyWorldCupApi({ existingCandidates: [] });
+    renderWithCategories();
+    await screen.findByRole('button', { name: OWN[0] });
+
+    expect(
+      await within(existingGroup()).findByText('조건에 맞는 다른 상품이 없어요.'),
+    ).toBeInTheDocument();
   });
 });
 

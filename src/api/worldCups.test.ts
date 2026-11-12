@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { errorBody, mockApi } from '../test/mockApi';
 import { ApiError, CLIENT_ERROR_CODES } from './apiError';
-import { WORLD_CUP_ERROR_CODES } from './worldCupErrorCodes';
 import { worldCupApi } from './worldCups';
 
 const WORLD_CUP_ID = 'a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a01';
@@ -101,6 +100,50 @@ describe('소비자 월드컵 목록 (ROC-291)', () => {
       '/world-cups?size=100&cursor=next-1',
     ]);
     expect(worldCups.map((worldCup) => worldCup.id)).toEqual([WORLD_CUP_ID, OTHER_WORLD_CUP_ID]);
+  });
+
+  it('ROC-291: 쪽 수 한도(10쪽)를 넘도록 이어지면 오류 대신 받은 앞쪽(최신순)까지만 돌려준다', async () => {
+    let page = 0;
+    server = mockApi(() => {
+      page += 1;
+      return {
+        status: 200,
+        data: {
+          items: [
+            { ...ITEM, id: `a2f4c7d0-3b1e-4f6a-9c85-7e0d1b2c3a${String(page).padStart(2, '0')}` },
+          ],
+          nextCursor: `page-${page}`,
+        },
+      };
+    });
+
+    const worldCups = await worldCupApi.getWorldCups();
+
+    expect(page).toBe(10);
+    expect(worldCups).toHaveLength(10);
+    expect(worldCups[0].id).toMatch(/3a01$/);
+  });
+
+  it('ROC-291: 이미 받은 cursor가 되돌아오는 순환은 앞쪽을 돌려주지 않고 형식 오류로 본다', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [ITEM], nextCursor: 'loop' } }));
+
+    const error = await rejectionOf(worldCupApi.getWorldCups());
+
+    expect(error.code).toBe(CLIENT_ERROR_CODES.unexpectedResponse);
+  });
+
+  it('ROC-291: nextCursor 키가 없거나 문자열·null이 아니면 형식 오류로 본다', async () => {
+    for (const data of [
+      { items: [ITEM] },
+      { items: [ITEM], nextCursor: 5 },
+      { items: [ITEM], nextCursor: { next: 'x' } },
+    ]) {
+      server = mockApi(() => ({ status: 200, data }));
+      const error = await rejectionOf(worldCupApi.getWorldCups());
+      expect(error.code).toBe(CLIENT_ERROR_CODES.unexpectedResponse);
+      server.restore();
+    }
+    server = undefined;
   });
 
   it('ROC-291: 진행 중인 월드컵이 없으면 빈 배열을 돌려준다', async () => {
@@ -300,6 +343,28 @@ describe('소비자 월드컵 랭킹 (ROC-291)', () => {
     expect(items[1].product).toEqual({ id: PRODUCT_B, name: '참치마요 컵밥', imageUrl: '' });
   });
 
+  it('ROC-291: 상품에는 id·이름·이미지만 옮기고 브랜드·회사명·상품 유형 같은 모르는 필드는 가져오지 않는다(BR-003)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        completedCount: 1,
+        items: [
+          {
+            ...RANKING.items[0],
+            product: { ...RANKING.items[0].product, brand: '가온식품', productType: 'upcoming' },
+            companyId: 'secret',
+          },
+        ],
+      },
+    }));
+
+    const { items } = await worldCupApi.getRanking(WORLD_CUP_ID);
+
+    expect(server.calls).toHaveLength(1);
+    expect(Object.keys(items[0].product).sort()).toEqual(['id', 'imageUrl', 'name']);
+    expect(Object.keys(items[0]).sort()).toEqual(['product', 'rank', 'winCount', 'winRate']);
+  });
+
   it('ROC-291: 아직 한 판도 없으면 우승 비율 0.0을 0으로 받는다', async () => {
     server = mockApi(() => ({
       status: 200,
@@ -338,16 +403,5 @@ describe('소비자 월드컵 랭킹 (ROC-291)', () => {
       server.restore();
     }
     server = undefined;
-  });
-});
-
-describe('월드컵 오류 코드 (ROC-291)', () => {
-  it('ROC-291: 화면이 구분하는 서버 오류 코드 4개는 backend가 쓰는 이름과 같다', () => {
-    expect(WORLD_CUP_ERROR_CODES).toEqual({
-      candidateCount: 'WORLD_CUP_CANDIDATE_COUNT',
-      invalidCandidate: 'INVALID_WORLD_CUP_CANDIDATE',
-      notFound: 'WORLD_CUP_NOT_FOUND',
-      closed: 'WORLD_CUP_CLOSED',
-    });
   });
 });

@@ -54,35 +54,21 @@ async function rejectionOf(promise: Promise<unknown>): Promise<ApiError> {
 }
 
 describe('기업 월드컵 후보 (ROC-291)', () => {
-  it('ROC-291: type을 upcoming·existing으로 나눠 두 번 받고 우리 회사 상품(own)을 앞에 둔다', async () => {
-    server = mockApi((call) =>
-      call.url.includes('type=upcoming')
-        ? {
-            status: 200,
-            data: {
-              items: [candidateItem(PRODUCT_IDS[0], '불향 마라 비빔면', 'upcoming')],
-              nextCursor: null,
-            },
-          }
-        : {
-            status: 200,
-            data: {
-              items: [candidateItem(PRODUCT_IDS[1], '얼큰라면 멀티팩', 'existing')],
-              nextCursor: null,
-            },
-          },
-    );
+  it('ROC-291: 우리 회사 테스트 상품은 type=upcoming으로 모두 받아 own으로 돌려준다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [candidateItem(PRODUCT_IDS[0], '불향 마라 비빔면', 'upcoming')],
+        nextCursor: null,
+      },
+    }));
 
-    const candidates = await companyWorldCupApi.getCandidates();
+    const candidates = await companyWorldCupApi.getOwnCandidates();
 
-    expect(server.calls.map((call) => [call.method, call.url]).sort()).toEqual([
-      ['GET', '/company/world-cup-candidates?type=existing&size=100'],
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([
       ['GET', '/company/world-cup-candidates?type=upcoming&size=100'],
     ]);
-    expect(candidates).toEqual([
-      { id: PRODUCT_IDS[0], name: '불향 마라 비빔면', kind: 'own' },
-      { id: PRODUCT_IDS[1], name: '얼큰라면 멀티팩', kind: 'existing' },
-    ]);
+    expect(candidates).toEqual([{ id: PRODUCT_IDS[0], name: '불향 마라 비빔면', kind: 'own' }]);
   });
 
   it('ROC-291: 화면에 쓰지 않는 값(가격·이미지·상품 유형)은 가져오지 않는다', async () => {
@@ -94,18 +80,15 @@ describe('기업 월드컵 후보 (ROC-291)', () => {
       },
     }));
 
-    const [first] = await companyWorldCupApi.getCandidates();
+    const [first] = await companyWorldCupApi.getOwnCandidates();
 
-    expect(server.calls).toHaveLength(2);
+    expect(server.calls).toHaveLength(1);
     expect(Object.keys(first).sort()).toEqual(['id', 'kind', 'name']);
   });
 
-  it('ROC-291: 받은 cursor를 그대로 보내 다음 쪽을 이어 받는다', async () => {
-    server = mockApi((call) => {
-      if (!call.url.includes('type=upcoming')) {
-        return { status: 200, data: { items: [], nextCursor: null } };
-      }
-      return call.url.includes('cursor=c-1')
+  it('ROC-291: 우리 회사 상품은 받은 cursor를 그대로 보내 끝까지 이어 받는다', async () => {
+    server = mockApi((call) =>
+      call.url.includes('cursor=c-1')
         ? {
             status: 200,
             data: { items: [candidateItem(PRODUCT_IDS[1], '둘째', 'upcoming')], nextCursor: null },
@@ -113,37 +96,88 @@ describe('기업 월드컵 후보 (ROC-291)', () => {
         : {
             status: 200,
             data: { items: [candidateItem(PRODUCT_IDS[0], '첫째', 'upcoming')], nextCursor: 'c-1' },
-          };
-    });
+          },
+    );
 
-    const candidates = await companyWorldCupApi.getCandidates();
+    const candidates = await companyWorldCupApi.getOwnCandidates();
 
     expect(candidates.map(({ name }) => name)).toEqual(['첫째', '둘째']);
-    expect(server.calls.map((call) => call.url)).toContain(
+    expect(server.calls.map((call) => call.url)).toEqual([
+      '/company/world-cup-candidates?type=upcoming&size=100',
       '/company/world-cup-candidates?type=upcoming&size=100&cursor=c-1',
-    );
+    ]);
   });
 
-  it('ROC-291: 기존 상품이 아주 많으면 앞 쪽까지만 받고 멈춘다(검색·더 보기 화면이 없어 화면이 멈추지 않게)', async () => {
-    let existingPages = 0;
-    server = mockApi((call) => {
-      if (call.url.includes('type=upcoming')) {
-        return { status: 200, data: { items: [], nextCursor: null } };
-      }
-      existingPages += 1;
+  it('ROC-291: 우리 회사 상품이 쪽 수 한도(50쪽)를 넘도록 끝나지 않으면 형식 오류로 본다', async () => {
+    let page = 0;
+    server = mockApi(() => {
+      page += 1;
       return {
         status: 200,
-        data: {
-          items: [candidateItem(PRODUCT_IDS[0], `기존 ${existingPages}`, 'existing')],
-          nextCursor: `page-${existingPages}`,
-        },
+        data: { items: [], nextCursor: `page-${page}` },
       };
     });
 
-    const candidates = await companyWorldCupApi.getCandidates();
+    const error = await rejectionOf(companyWorldCupApi.getOwnCandidates());
 
-    expect(existingPages).toBe(5);
-    expect(candidates).toHaveLength(5);
+    expect(error.code).toBe(CLIENT_ERROR_CODES.unexpectedResponse);
+    expect(page).toBe(50);
+  });
+
+  it('ROC-291: 기존 상품은 type=existing으로 한 쪽(20개)만 받고 nextCursor를 그대로 돌려준다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [candidateItem(PRODUCT_IDS[1], '얼큰라면 멀티팩', 'existing')],
+        nextCursor: 'next-1',
+      },
+    }));
+
+    const page = await companyWorldCupApi.getExistingCandidatesPage({});
+
+    expect(server.calls.map((call) => call.url)).toEqual([
+      '/company/world-cup-candidates?type=existing&size=20',
+    ]);
+    expect(page).toEqual({
+      items: [{ id: PRODUCT_IDS[1], name: '얼큰라면 멀티팩', kind: 'existing' }],
+      nextCursor: 'next-1',
+    });
+  });
+
+  it('ROC-291: 검색어·분류·cursor를 값이 있을 때만 서버 keyword·categoryId·cursor로 보낸다', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [], nextCursor: null } }));
+
+    await companyWorldCupApi.getExistingCandidatesPage({
+      keyword: '라면',
+      categoryId: 4,
+      cursor: 'next-1',
+    });
+    await companyWorldCupApi.getExistingCandidatesPage({ keyword: '', categoryId: undefined });
+
+    expect(server.calls.map((call) => call.url)).toEqual([
+      `/company/world-cup-candidates?type=existing&size=20&keyword=${encodeURIComponent('라면')}&categoryId=4&cursor=next-1`,
+      '/company/world-cup-candidates?type=existing&size=20',
+    ]);
+  });
+
+  it('ROC-291: 기존 상품 쪽을 받을 때 화면을 떠나 취소하면 취소 신호를 넘긴다', async () => {
+    server = mockApi(() => ({ status: 200, data: { items: [], nextCursor: null } }));
+    const controller = new AbortController();
+
+    await companyWorldCupApi.getExistingCandidatesPage({}, controller.signal);
+
+    expect(server.calls[0].signal).toBe(controller.signal);
+  });
+
+  it('ROC-291: 기존 상품 응답에 nextCursor가 없으면 형식 오류로 본다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { items: [candidateItem(PRODUCT_IDS[1], '얼큰라면 멀티팩', 'existing')] },
+    }));
+
+    const error = await rejectionOf(companyWorldCupApi.getExistingCandidatesPage({}));
+
+    expect(error.code).toBe(CLIENT_ERROR_CODES.unexpectedResponse);
   });
 
   it('ROC-291: 정지 기업의 403 ACCOUNT_SUSPENDED를 서버 문구 그대로 던진다', async () => {
@@ -152,9 +186,11 @@ describe('기업 월드컵 후보 (ROC-291)', () => {
       data: errorBody('ACCOUNT_SUSPENDED', '정지된 계정입니다.'),
     }));
 
-    const error = await rejectionOf(companyWorldCupApi.getCandidates());
+    const own = await rejectionOf(companyWorldCupApi.getOwnCandidates());
+    const existing = await rejectionOf(companyWorldCupApi.getExistingCandidatesPage({}));
 
-    expect(error).toMatchObject({ status: 403, code: 'ACCOUNT_SUSPENDED' });
+    expect(own).toMatchObject({ status: 403, code: 'ACCOUNT_SUSPENDED' });
+    expect(existing).toMatchObject({ status: 403, code: 'ACCOUNT_SUSPENDED' });
   });
 });
 
@@ -188,6 +224,44 @@ describe('기업 월드컵 목록 (ROC-291)', () => {
       status: 'closed',
       closedAt: '2026-11-12T05:00:00Z',
     });
+  });
+
+  it('ROC-291: 내 월드컵 목록은 받은 cursor를 그대로 보내 끝까지 이어 받고 서버 순서(최근 등록 먼저)를 지킨다', async () => {
+    server = mockApi((call) =>
+      call.url.includes('cursor=w-1')
+        ? {
+            status: 200,
+            data: {
+              items: [{ ...ITEM, id: 'd4000000-0000-4000-8000-000000000002' }],
+              nextCursor: null,
+            },
+          }
+        : { status: 200, data: { items: [ITEM], nextCursor: 'w-1' } },
+    );
+
+    const worldCups = await companyWorldCupApi.getMyWorldCups();
+
+    expect(server.calls.map((call) => call.url)).toEqual([
+      '/company/world-cups?size=100',
+      '/company/world-cups?size=100&cursor=w-1',
+    ]);
+    expect(worldCups.map(({ id }) => id)).toEqual([
+      WORLD_CUP_ID,
+      'd4000000-0000-4000-8000-000000000002',
+    ]);
+  });
+
+  it('ROC-291: 내 월드컵이 쪽 수 한도(50쪽)를 넘도록 끝나지 않으면 일부만 보이지 않게 형식 오류로 본다', async () => {
+    let page = 0;
+    server = mockApi(() => {
+      page += 1;
+      return { status: 200, data: { items: [ITEM], nextCursor: `page-${page}` } };
+    });
+
+    const error = await rejectionOf(companyWorldCupApi.getMyWorldCups());
+
+    expect(error.code).toBe(CLIENT_ERROR_CODES.unexpectedResponse);
+    expect(page).toBe(50);
   });
 
   it('ROC-291: 등록한 월드컵이 없으면 빈 배열을 돌려준다', async () => {
@@ -311,6 +385,60 @@ describe('기업 월드컵 등록 (ROC-291)', () => {
 
     const keys = server.calls.map((call) => call.headers.get('Idempotency-Key'));
     expect(new Set(keys).size).toBe(3);
+  });
+
+  it('ROC-291: 2xx인데 응답 모양이 틀려 결과를 읽지 못했으면 같은 내용 재전송에 같은 키를 쓴다', async () => {
+    let attempt = 0;
+    server = mockApi(() => {
+      attempt += 1;
+      return attempt === 1
+        ? { status: 201, data: 'ok' }
+        : { status: 201, data: { ...ITEM, completedCount: 0 } };
+    });
+
+    const error = await rejectionOf(companyWorldCupApi.createWorldCup(NEW_INPUT));
+    await companyWorldCupApi.createWorldCup(NEW_INPUT);
+
+    expect(error).toMatchObject({ status: 201, code: CLIENT_ERROR_CODES.unexpectedResponse });
+    const [first, second] = server.calls.map((call) => call.headers.get('Idempotency-Key'));
+    expect(second).toBe(first);
+  });
+
+  it.each([
+    [429, 'TOO_MANY_REQUESTS'],
+    [401, 'UNAUTHORIZED'],
+    [409, 'CONFLICT'],
+  ])('ROC-291: %i %s 업무·인증 오류 뒤에는 다시 보낼 때 새 키를 쓴다', async (status, code) => {
+    let attempt = 0;
+    server = mockApi(() => {
+      attempt += 1;
+      return attempt === 1
+        ? { status, data: errorBody(code, '오류') }
+        : { status: 201, data: { ...ITEM, completedCount: 0 } };
+    });
+
+    await rejectionOf(companyWorldCupApi.createWorldCup(NEW_INPUT));
+    await companyWorldCupApi.createWorldCup(NEW_INPUT);
+
+    const [first, second] = server.calls.map((call) => call.headers.get('Idempotency-Key'));
+    expect(second).not.toBe(first);
+  });
+
+  it('ROC-291: 첫 요청이 끝나기 전에 같은 내용으로 겹쳐 부르면 같은 키를 쓴다', async () => {
+    server = mockApi(() => ({
+      status: 201,
+      data: { ...ITEM, completedCount: 0 },
+      delayMs: 20,
+    }));
+
+    await Promise.all([
+      companyWorldCupApi.createWorldCup(NEW_INPUT),
+      companyWorldCupApi.createWorldCup(NEW_INPUT),
+    ]);
+
+    const [first, second] = server.calls.map((call) => call.headers.get('Idempotency-Key'));
+    expect(server.calls).toHaveLength(2);
+    expect(second).toBe(first);
   });
 
   it('ROC-291: 후보 개수 오류와 후보 규칙 오류를 코드·서버 문구·상세 그대로 던진다', async () => {

@@ -17,11 +17,13 @@ import { isCount, isNonEmptyString, isRecord } from './metricsGuards';
  * 오류 문구는 서버 message를 그대로 쓴다(getApiErrorMessage). 서버 message가 4xx 업무 오류를 사용자에게 보일 문장으로 준다.
  */
 
-export const WORLD_CUPS_PATH = '/world-cups';
+const WORLD_CUPS_PATH = '/world-cups';
 
 /** 목록 한 쪽의 크기(서버 허용 1~100). 소비자 목록은 한 화면에 모두 그려서 가장 크게 받는다. */
-export const WORLD_CUPS_PAGE_SIZE = 100;
-/** 쪽 수 한도. 이 안에 끝나지 않는 목록은 끝나지 않는 응답으로 보고 형식 오류로 처리한다. */
+const WORLD_CUPS_PAGE_SIZE = 100;
+/**
+ * 쪽 수 한도. 목록은 최신순이라 한도(1000개)를 넘으면 오류 대신 앞쪽까지만 보인다. 이미 받은 cursor가 되돌아오는 순환은 오류다.
+ */
 const WORLD_CUPS_PAGE_LIMIT = 10;
 
 /** 목록 카드에 쓰는 월드컵 요약. */
@@ -225,6 +227,7 @@ export const worldCupApi: WorldCupApi = {
         }),
       WORLD_CUPS_PAGE_LIMIT,
       signal,
+      { truncateAtLimit: true },
     ),
   getWorldCup: (worldCupId, signal) =>
     getJson(worldCupPath(worldCupId), parseWorldCupDetail, { signal }),

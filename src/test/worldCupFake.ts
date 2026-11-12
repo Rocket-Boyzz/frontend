@@ -1,6 +1,5 @@
 import { ApiError } from '../api/apiError';
 import { buildWorldCupRanking } from './worldCupFakeRanking';
-import { WORLD_CUP_ERROR_CODES } from '../api/worldCupErrorCodes';
 import { FAKE_CANDIDATES, FAKE_WORLD_CUPS } from './worldCupFakeData';
 import type {
   WorldCupApi,
@@ -51,7 +50,7 @@ function wait(latencyMs: number): Promise<void> {
 function notFoundError(): ApiError {
   return new ApiError({
     status: 404,
-    code: WORLD_CUP_ERROR_CODES.notFound,
+    code: 'WORLD_CUP_NOT_FOUND',
     message: '월드컵을 찾을 수 없어요.',
   });
 }

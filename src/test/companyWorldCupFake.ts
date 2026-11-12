@@ -5,11 +5,11 @@ import {
   FAKE_OWN_CANDIDATES,
   type FakeCompanyWorldCupSeed,
 } from './companyWorldCupFakeData';
-import type {
-  CompanyWorldCup,
-  CompanyWorldCupApi,
-  CompanyWorldCupCandidate,
-  CreateCompanyWorldCupInput,
+import {
+  type CompanyWorldCup,
+  type CompanyWorldCupApi,
+  type CompanyWorldCupCandidate,
+  type CreateCompanyWorldCupInput,
 } from '../api/companyWorldCups';
 import {
   countCodePoints,
@@ -17,7 +17,6 @@ import {
   WORLD_CUP_DESCRIPTION_MAX_LENGTH,
   WORLD_CUP_TITLE_MAX_LENGTH,
 } from '../api/companyWorldCupRules';
-import { WORLD_CUP_ERROR_CODES } from '../api/worldCupErrorCodes';
 import { buildWorldCupRanking } from './worldCupFakeRanking';
 
 /*
@@ -26,6 +25,9 @@ import { buildWorldCupRanking } from './worldCupFakeRanking';
  * 등록·내리기는 이 구현 인스턴스의 메모리에만 반영된다. 서버 규칙(후보 8개·길이 제한)은 화면 오류 안내 테스트에 쓰려고 같게 흉내 낸다.
  * 소비자 월드컵 가짜(worldCupFake)와는 이어지지 않는다.
  */
+
+/** 기존 상품 후보 한 쪽의 크기. 서버 규칙(companyWorldCups.ts)과 같은 20이다. */
+const EXISTING_CANDIDATES_PAGE_SIZE = 20;
 
 /** 실제 요청처럼 로딩 상태가 잠깐 보이게 하는 응답 지연(ms). */
 export const FAKE_COMPANY_LATENCY_MS = 200;
@@ -56,7 +58,7 @@ function badRequest(code: string, message: string): ApiError {
 function notFoundError(): ApiError {
   return new ApiError({
     status: 404,
-    code: WORLD_CUP_ERROR_CODES.notFound,
+    code: 'WORLD_CUP_NOT_FOUND',
     message: '월드컵을 찾을 수 없어요.',
   });
 }
@@ -93,9 +95,23 @@ export function createFakeCompanyWorldCupApi({
   }
 
   return {
-    async getCandidates() {
+    async getOwnCandidates() {
       await wait(latencyMs);
-      return [...ownCandidates, ...existingCandidates].map((candidate) => ({ ...candidate }));
+      return ownCandidates.map((candidate) => ({ ...candidate }));
+    },
+    async getExistingCandidatesPage({ keyword, cursor }) {
+      await wait(latencyMs);
+      // 서버처럼 상품명 부분 일치(대소문자·공백 무시)로 거르고 20개씩 쪽으로 나눈다. 분류(categoryId)는 가짜가 상품의 분류를 몰라 무시한다.
+      const normalized = (keyword ?? '').replace(/\s+/g, '').toLowerCase();
+      const matched = existingCandidates.filter(({ name }) =>
+        name.replace(/\s+/g, '').toLowerCase().includes(normalized),
+      );
+      const start = cursor ? Number(cursor) : 0;
+      const end = start + EXISTING_CANDIDATES_PAGE_SIZE;
+      return {
+        items: matched.slice(start, end).map((candidate) => ({ ...candidate })),
+        nextCursor: end < matched.length ? String(end) : null,
+      };
     },
     async getMyWorldCups() {
       await wait(latencyMs);
@@ -120,23 +136,17 @@ export function createFakeCompanyWorldCupApi({
       }
       if (candidateIds.length !== WORLD_CUP_CANDIDATE_COUNT) {
         throw badRequest(
-          WORLD_CUP_ERROR_CODES.candidateCount,
+          'WORLD_CUP_CANDIDATE_COUNT',
           `후보는 ${WORLD_CUP_CANDIDATE_COUNT}개를 골라 주세요.`,
         );
       }
       const known = [...ownCandidates, ...existingCandidates];
       const picked = candidateIds.map((id) => known.find((candidate) => candidate.id === id));
       if (new Set(candidateIds).size !== candidateIds.length || picked.includes(undefined)) {
-        throw badRequest(
-          WORLD_CUP_ERROR_CODES.invalidCandidate,
-          '월드컵에 넣을 수 없는 상품이 있어요.',
-        );
+        throw badRequest('INVALID_WORLD_CUP_CANDIDATE', '월드컵에 넣을 수 없는 상품이 있어요.');
       }
       if (!picked.some((candidate) => candidate?.kind === 'own')) {
-        throw badRequest(
-          WORLD_CUP_ERROR_CODES.invalidCandidate,
-          '우리 회사 상품을 1개 이상 넣어 주세요.',
-        );
+        throw badRequest('INVALID_WORLD_CUP_CANDIDATE', '우리 회사 상품을 1개 이상 넣어 주세요.');
       }
       const created: CompanyWorldCup = {
         id: createId(),

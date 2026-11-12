@@ -12,7 +12,8 @@ import { parseWorldCupRanking, type WorldCupRanking, type WorldCupSummary } from
  * (ROC-291. 이전 목업은 src/test/companyWorldCupFake.ts로 옮겨 화면 테스트만 쓴다). 월드컵 이벤트는 POST /events로 보내지 않는다.
  * 기업만 부를 수 있고, 정지 기업은 후보·목록·등록·랭킹이 403 ACCOUNT_SUSPENDED다(내리기만 허용).
  *
- *   getCandidates   GET  /company/world-cup-candidates?type=upcoming|existing&size&cursor   type이 필수라 두 번 받는다
+ *   getOwnCandidates / getExistingCandidatesPage   GET /company/world-cup-candidates?type=upcoming|existing&size&cursor&keyword&categoryId
+ *     type이 필수라 따로 받는다. 우리 회사 테스트 상품(upcoming)은 적어서 전부, 기존 상품(existing, 약 400개)은 검색·분류로 좁혀 20개씩 쪽으로 받는다.
  *   getMyWorldCups  GET  /company/world-cups?size&cursor
  *   createWorldCup  POST /company/world-cups   (Idempotency-Key) 201
  *   closeWorldCup   POST /company/world-cups/{worldCupId}/close   200. 이미 내린 월드컵도 200
@@ -50,6 +51,13 @@ export interface CompanyWorldCup extends WorldCupSummary {
   completedCount: number;
 }
 
+/** 기존 상품 후보 조회 조건. 값이 있는 것만 서버에 보낸다. */
+export interface ExistingCandidatesQuery {
+  keyword?: string;
+  categoryId?: number;
+  cursor?: string;
+}
+
 /** 월드컵 등록 요청. */
 export interface CreateCompanyWorldCupInput {
   title: string;
@@ -60,8 +68,16 @@ export interface CreateCompanyWorldCupInput {
 }
 
 export interface CompanyWorldCupApi {
-  /** 월드컵에 넣을 수 있는 상품: 우리 회사 진열 중 테스트 상품과 진열 중 기존 상품. 없으면 빈 배열. */
-  getCandidates: (signal?: AbortSignal) => Promise<CompanyWorldCupCandidate[]>;
+  /** 월드컵에 넣을 수 있는 우리 회사 진열 중 테스트 상품 전체(수가 적다). 없으면 빈 배열. */
+  getOwnCandidates: (signal?: AbortSignal) => Promise<CompanyWorldCupCandidate[]>;
+  /**
+   * 진열 중 기존 상품 후보 한 쪽(약 400개라 검색·분류로 좁히고 쪽 단위로 받는다). keyword는 상품명 부분 일치(50자 이하),
+   * categoryId는 분류로 거른다(backend ROC-312 병합 전에는 서버가 몰라 무시한다). cursor는 이전 쪽의 nextCursor이고 첫 쪽은 비운다.
+   */
+  getExistingCandidatesPage: (
+    query: ExistingCandidatesQuery,
+    signal?: AbortSignal,
+  ) => Promise<CursorPage<CompanyWorldCupCandidate>>;
   /** 이 기업이 등록한 월드컵(내린 것 포함). 최근 등록 순. 없으면 빈 배열. */
   getMyWorldCups: (signal?: AbortSignal) => Promise<CompanyWorldCup[]>;
   /**
@@ -75,33 +91,36 @@ export interface CompanyWorldCupApi {
   getRanking: (worldCupId: string, signal?: AbortSignal) => Promise<WorldCupRanking>;
 }
 
-export const COMPANY_WORLD_CUPS_PATH = '/company/world-cups';
-export const COMPANY_WORLD_CUP_CANDIDATES_PATH = '/company/world-cup-candidates';
+const COMPANY_WORLD_CUPS_PATH = '/company/world-cups';
+const COMPANY_WORLD_CUP_CANDIDATES_PATH = '/company/world-cup-candidates';
 
-/** 한 쪽의 크기(서버 허용 1~100). */
-export const COMPANY_WORLD_CUPS_PAGE_SIZE = 100;
+/** 내 월드컵·우리 회사 상품을 모두 받을 때 한 쪽의 크기(서버 허용 1~100). */
+const ALL_PAGES_SIZE = 100;
+/** 기존 상품 후보 한 쪽의 크기. 처음에는 이만큼만 보이고 "더 보기"로 이어 받는다. */
+const EXISTING_CANDIDATES_PAGE_SIZE = 20;
 /** 내 월드컵을 모두 받을 때의 쪽 수 한도. 넘도록 끝나지 않으면 형식 오류로 본다. */
 const MY_WORLD_CUPS_PAGE_LIMIT = 50;
 /** 우리 회사 테스트 상품을 모두 받을 때의 쪽 수 한도. */
 const OWN_CANDIDATES_PAGE_LIMIT = 50;
-/**
- * 기존 상품 후보를 받는 쪽 수. 진열 중인 기존 상품은 수천 건일 수 있고 후보 선택 화면에 검색·더 보기가 없어서,
- * 앞 쪽(서버 순서: 최근 진열 먼저)까지만 받고 멈춘다. 전체를 받으려다 화면이 오래 걸리거나 오류가 나지 않게 한다.
- */
-export const EXISTING_CANDIDATES_PAGE_LIMIT = 5;
 
 const CREATE_KEY_PREFIX = 'world-cup';
 
 type CandidateType = 'upcoming' | 'existing';
 
-function candidatesPath(type: CandidateType, cursor: string | undefined): string {
-  const params = new URLSearchParams({ type, size: String(COMPANY_WORLD_CUPS_PAGE_SIZE) });
+function candidatesPath(
+  type: CandidateType,
+  size: number,
+  { keyword, categoryId, cursor }: ExistingCandidatesQuery,
+): string {
+  const params = new URLSearchParams({ type, size: String(size) });
+  if (keyword) params.set('keyword', keyword);
+  if (categoryId !== undefined) params.set('categoryId', String(categoryId));
   if (cursor) params.set('cursor', cursor);
   return `${COMPANY_WORLD_CUP_CANDIDATES_PATH}?${params.toString()}`;
 }
 
 function listPath(cursor: string | undefined): string {
-  const params = new URLSearchParams({ size: String(COMPANY_WORLD_CUPS_PAGE_SIZE) });
+  const params = new URLSearchParams({ size: String(ALL_PAGES_SIZE) });
   if (cursor) params.set('cursor', cursor);
   return `${COMPANY_WORLD_CUPS_PATH}?${params.toString()}`;
 }
@@ -120,29 +139,17 @@ function readCandidate(
       : null;
 }
 
-/**
- * 한 종류의 후보를 받는다. stopAtLimit이면 pageLimit쪽에서 멈추고(남은 쪽이 있어도 오류가 아니다),
- * 아니면 끝까지 받고 pageLimit쪽 안에 끝나지 않으면 형식 오류로 본다.
- */
-async function getCandidatesOfType(
+function getCandidatesPage(
   type: CandidateType,
   kind: CompanyWorldCupCandidateKind,
-  { pageLimit, stopAtLimit }: { pageLimit: number; stopAtLimit: boolean },
+  size: number,
+  query: ExistingCandidatesQuery,
   signal?: AbortSignal,
-): Promise<CompanyWorldCupCandidate[]> {
-  let fetched = 0;
-  return collectCursorPages(
-    async (cursor, pageSignal): Promise<CursorPage<CompanyWorldCupCandidate>> => {
-      const page = await getJson(
-        candidatesPath(type, cursor),
-        (data, status) => parseCursorPage(data, status, readCandidate(kind)),
-        { signal: pageSignal },
-      );
-      fetched += 1;
-      return stopAtLimit && fetched >= pageLimit ? { ...page, nextCursor: null } : page;
-    },
-    pageLimit,
-    signal,
+): Promise<CursorPage<CompanyWorldCupCandidate>> {
+  return getJson(
+    candidatesPath(type, size, query),
+    (data, status) => parseCursorPage(data, status, readCandidate(kind)),
+    { signal },
   );
 }
 
@@ -200,8 +207,12 @@ function createWorldCupAttempts(): CompanyWorldCupApi['createWorldCup'] {
 
   return async (input) => {
     const fingerprint = toFingerprint(input);
-    const key =
-      pending?.fingerprint === fingerprint ? pending.key : createIdempotencyKey(CREATE_KEY_PREFIX);
+    // 보내기 전에 대기 상태를 먼저 기록한다. 첫 요청이 끝나기 전에 겹쳐 부른 같은 내용의 호출도 같은 키를 쓴다.
+    const attempt =
+      pending?.fingerprint === fingerprint
+        ? pending
+        : { fingerprint, key: createIdempotencyKey(CREATE_KEY_PREFIX) };
+    pending = attempt;
     const title = input.title.trim();
     const description = input.description.trim();
     try {
@@ -210,12 +221,13 @@ function createWorldCupAttempts(): CompanyWorldCupApi['createWorldCup'] {
         // 소개는 선택이라 비었으면 보내지 않는다(서버는 없음·null·공백뿐을 같게 본다).
         { title, ...(description && { description }), productIds: input.candidateIds },
         parseCompanyWorldCup,
-        { headers: { [IDEMPOTENCY_KEY_HEADER]: key } },
+        { headers: { [IDEMPOTENCY_KEY_HEADER]: attempt.key } },
       );
-      pending = null;
+      // 확정된 결과(성공·업무 오류)에서만 비운다. 그 사이 다른 내용의 대기 상태로 바뀌었으면 건드리지 않는다.
+      if (pending === attempt) pending = null;
       return created;
     } catch (error) {
-      pending = isResultUnknown(toApiError(error)) ? { fingerprint, key } : null;
+      if (pending === attempt && !isResultUnknown(toApiError(error))) pending = null;
       throw error;
     }
   };
@@ -223,23 +235,15 @@ function createWorldCupAttempts(): CompanyWorldCupApi['createWorldCup'] {
 
 /** 지금 화면이 쓰는 구현. /api/v1 기업 월드컵 API를 부른다. 실패하면 ApiError를 던진다. */
 export const companyWorldCupApi: CompanyWorldCupApi = {
-  async getCandidates(signal) {
-    const [own, existing] = await Promise.all([
-      getCandidatesOfType(
-        'upcoming',
-        'own',
-        { pageLimit: OWN_CANDIDATES_PAGE_LIMIT, stopAtLimit: false },
-        signal,
-      ),
-      getCandidatesOfType(
-        'existing',
-        'existing',
-        { pageLimit: EXISTING_CANDIDATES_PAGE_LIMIT, stopAtLimit: true },
-        signal,
-      ),
-    ]);
-    return [...own, ...existing];
-  },
+  getOwnCandidates: (signal) =>
+    collectCursorPages(
+      (cursor, pageSignal) =>
+        getCandidatesPage('upcoming', 'own', ALL_PAGES_SIZE, { cursor }, pageSignal),
+      OWN_CANDIDATES_PAGE_LIMIT,
+      signal,
+    ),
+  getExistingCandidatesPage: (query, signal) =>
+    getCandidatesPage('existing', 'existing', EXISTING_CANDIDATES_PAGE_SIZE, query, signal),
   getMyWorldCups: (signal) =>
     collectCursorPages(
       (cursor, pageSignal) =>

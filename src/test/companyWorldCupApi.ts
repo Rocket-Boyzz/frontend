@@ -20,9 +20,12 @@ export function stubCompanyWorldCupApi(
   });
   const api: CompanyWorldCupApi = { ...base, ...overrides };
   return {
-    getCandidates: vi
-      .spyOn(companyWorldCupApi, 'getCandidates')
-      .mockImplementation(api.getCandidates),
+    getOwnCandidates: vi
+      .spyOn(companyWorldCupApi, 'getOwnCandidates')
+      .mockImplementation(api.getOwnCandidates),
+    getExistingCandidatesPage: vi
+      .spyOn(companyWorldCupApi, 'getExistingCandidatesPage')
+      .mockImplementation(api.getExistingCandidatesPage),
     getMyWorldCups: vi
       .spyOn(companyWorldCupApi, 'getMyWorldCups')
       .mockImplementation(api.getMyWorldCups),

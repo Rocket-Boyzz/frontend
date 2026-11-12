@@ -6,16 +6,19 @@ import { ROUTES } from '../../routes/paths';
 import { CompanyWorldCupCreatePanel } from './CompanyWorldCupCreatePanel';
 import { CompanyWorldCupListPanel } from './CompanyWorldCupListPanel';
 import { quoteTitleWithObjectParticle } from './companyWorldCupForm';
-import type { CloseWorldCup, CreateWorldCup } from './companyWorldCupTypes';
+import type { CloseWorldCup, CreateWorldCup, ExistingCandidatesView } from './companyWorldCupTypes';
 
 /** 등록 알림은 모바일 하단 탭(높이 60)에 가리지 않게 그 위로 띄운다. 데스크톱은 기본 위치(아래 48)다. */
 const TOAST_PLACEMENT = 'inset-x-4 bottom-20 xl:bottom-12';
 
 export interface CompanyWorldCupPageProps {
-  candidates?: readonly CompanyWorldCupCandidate[];
+  /** 우리 회사 진열 중 테스트 상품 후보(전체). */
+  ownCandidates?: readonly CompanyWorldCupCandidate[];
   isCandidatesLoading?: boolean;
   candidatesError?: LoadError;
   onRetryCandidates?: () => void;
+  /** 기존 상품 후보(검색·분류·더 보기). 없으면 기존 상품 영역에 후보가 없는 상태로 그린다. */
+  existingCandidates?: ExistingCandidatesView;
   worldCups?: readonly CompanyWorldCup[];
   isWorldCupsLoading?: boolean;
   worldCupsError?: LoadError;
@@ -33,10 +36,11 @@ export interface CompanyWorldCupPageProps {
  * 설명 문구가 "등록하면 소비자 '상품 월드컵' 목록에 보여요"인데, 등록한 월드컵은 서버가 소비자 목록에 내보낸다(ROC-291, 진행 중인 동안).
  */
 export function CompanyWorldCupPage({
-  candidates = [],
+  ownCandidates = [],
   isCandidatesLoading = false,
   candidatesError,
   onRetryCandidates,
+  existingCandidates,
   worldCups = [],
   isWorldCupsLoading = false,
   worldCupsError,
@@ -66,7 +70,8 @@ export function CompanyWorldCupPage({
       </div>
       <div className="flex flex-col gap-3.5 xl:flex-row xl:items-start xl:gap-4">
         <CompanyWorldCupCreatePanel
-          candidates={candidates}
+          ownCandidates={ownCandidates}
+          existingCandidates={existingCandidates}
           isLoading={isCandidatesLoading}
           error={candidatesError}
           onRetry={onRetryCandidates}
