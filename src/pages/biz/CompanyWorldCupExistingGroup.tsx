@@ -1,7 +1,9 @@
+import { useEffect, useRef } from 'react';
 import type { CompanyWorldCupCandidate } from '../../api/companyWorldCups';
 import { LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { MAX_KEYWORD_LENGTH } from '../../components/shop/productPaths';
 import { Button, Skeleton, SkeletonGroup, TabChip, TextField } from '../../components/ui';
+import { useLoadMoreMessage } from '../shop/useLoadMoreMessage';
 import { CompanyWorldCupCandidateChip } from './CompanyWorldCupCandidateChip';
 import type { ExistingCandidatesView } from './companyWorldCupTypes';
 
@@ -30,6 +32,23 @@ export interface CompanyWorldCupExistingGroupProps {
   onToggle: (candidate: CompanyWorldCupCandidate) => void;
 }
 
+/** 검색어나 분류를 골라 둔 상태인지. */
+function hasCondition({ keyword, categoryId }: ExistingCandidatesView): boolean {
+  return keyword.trim() !== '' || categoryId !== null;
+}
+
+/**
+ * 조건에 맞는 결과를 화면 읽기 프로그램에 알릴 문구(WCAG 4.1.3). 검색어·분류를 골랐을 때만 "검색 결과 N개"를 알리고,
+ * 다음 쪽이 남았으면 "이상"을 붙인다(받은 쪽까지만 센다). 결과가 없으면 화면의 안내와 같은 문구다. 처음 목록은 알리지 않는다.
+ * 불러오는 중이거나 오류면 비운다(오류는 role="alert"가 알린다).
+ */
+function describeResults(view: ExistingCandidatesView, isFiltered: boolean): string {
+  if (view.isLoading || view.error) return '';
+  if (view.candidates.length === 0 && !view.hasMore) return NO_MATCH_MESSAGE;
+  if (!isFiltered) return '';
+  return `검색 결과 ${view.candidates.length}개${view.hasMore ? ' 이상' : ''}`;
+}
+
 function ResultsSkeleton() {
   return (
     <SkeletonGroup label="기존 상품을 불러오는 중" className="flex flex-wrap gap-2">
@@ -55,6 +74,28 @@ export function CompanyWorldCupExistingGroup({
   const selectedIds = new Set(selected.map(({ id }) => id));
   const results = view.candidates.filter(({ id }) => !selectedIds.has(id));
 
+  // "더 보기": 결과를 알림 영역으로 알리고, 마지막 쪽이라 버튼이 사라지면 포커스를 새로 붙은 첫 칩으로 옮긴다(장보기 ShopPage와 같은 방식).
+  const loadMoreMessage = useLoadMoreMessage(view.isLoadingMore, view.candidates.length);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const countBeforeLoadMoreRef = useRef<number | null>(null);
+  function handleLoadMoreClick() {
+    countBeforeLoadMoreRef.current = results.length;
+    view.onLoadMore();
+  }
+  const { hasMore, isLoadingMore } = view;
+  useEffect(() => {
+    const countBefore = countBeforeLoadMoreRef.current;
+    if (isLoadingMore || countBefore === null) return;
+    countBeforeLoadMoreRef.current = null;
+    if (hasMore) return;
+    // 버튼이 사라지면서 포커스가 body로 빠졌을 때만 옮긴다(WCAG 2.4.3). 사용자가 다른 곳으로 옮겼으면 그대로 둔다.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body) return;
+    resultsRef.current?.querySelectorAll<HTMLElement>('button')[countBefore]?.focus();
+  }, [hasMore, isLoadingMore]);
+
+  const resultMessage = describeResults(view, hasCondition(view));
+
   function renderResults() {
     if (view.error) {
       return (
@@ -71,7 +112,7 @@ export function CompanyWorldCupExistingGroup({
     return (
       <>
         {results.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div ref={resultsRef} className="flex flex-wrap gap-2">
             {results.map((candidate) => (
               <CompanyWorldCupCandidateChip
                 key={candidate.id}
@@ -94,7 +135,7 @@ export function CompanyWorldCupExistingGroup({
             className="self-center"
             aria-disabled={view.isLoadingMore || undefined}
             aria-busy={view.isLoadingMore || undefined}
-            onClick={view.onLoadMore}
+            onClick={handleLoadMoreClick}
           >
             더 보기
           </Button>
@@ -156,6 +197,10 @@ export function CompanyWorldCupExistingGroup({
       <div aria-hidden="true" className="h-px bg-line3" />
       <div aria-busy={view.isLoading || undefined} className="flex flex-col gap-2">
         {renderResults()}
+        {/* 알림 영역은 늘 그려 두고 문구만 바꾼다(처음부터 있어야 새 문구가 읽힌다, WCAG 4.1.3). */}
+        <p role="status" className="sr-only">
+          {loadMoreMessage || resultMessage}
+        </p>
       </div>
     </div>
   );

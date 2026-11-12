@@ -75,6 +75,15 @@ function typeTitle(value: string) {
   });
 }
 
+/** 선택 요약 줄(role=status). 기존 상품 결과 알림 영역(sr-only)과 구분한다. */
+function summaryStatus() {
+  const status = within(createPanel())
+    .getAllByRole('status')
+    .find((element) => !element.classList.contains('sr-only'));
+  if (!status) throw new Error('선택 요약 줄을 찾지 못했습니다.');
+  return status;
+}
+
 function submitButton() {
   return within(createPanel()).getByRole('button', { name: '등록하기' });
 }
@@ -125,7 +134,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     pick(OWN[0], EXISTING[0], EXISTING[1]);
 
     expect(chip(OWN[0])).toHaveAttribute('aria-pressed', 'true');
-    const summary = within(createPanel()).getByRole('status');
+    const summary = summaryStatus();
     expect(summary).toHaveTextContent('선택 3개 (우리 회사 1 · 기존 2)');
     expect(summary).toHaveTextContent('후보를 8개 선택하세요.');
     expect(within(createPanel()).getByText('1개 선택')).toBeInTheDocument();
@@ -138,10 +147,10 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     await renderLoaded();
 
     pick(...FIGMA_PICKS.slice(0, 7));
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('후보를 8개 선택하세요.');
+    expect(summaryStatus()).toHaveTextContent('후보를 8개 선택하세요.');
     pick(FIGMA_PICKS[7]);
 
-    const summary = within(createPanel()).getByRole('status');
+    const summary = summaryStatus();
     expect(summary).toHaveTextContent('선택 8개 (우리 회사 2 · 기존 6)');
     expect(summary).toHaveTextContent('제목을 입력하세요.');
     expect(summary).not.toHaveTextContent('8강 대진 생성');
@@ -149,7 +158,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
 
     typeTitle('가온식품 면 요리 8강');
 
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('8강 대진 생성');
+    expect(summaryStatus()).toHaveTextContent('8강 대진 생성');
     expect(submitButton()).not.toHaveAttribute('aria-disabled');
   });
 
@@ -170,9 +179,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     pick(...EXISTING.slice(0, 8));
     typeTitle('제목');
 
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent(
-      '우리 회사 상품을 1개 이상 선택하세요.',
-    );
+    expect(summaryStatus()).toHaveTextContent('우리 회사 상품을 1개 이상 선택하세요.');
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -184,11 +191,11 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
 
     expect(chip(OWN[2])).toBeDisabled();
     expect(chip(EXISTING[6])).toBeDisabled();
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('선택 8개');
+    expect(summaryStatus()).toHaveTextContent('선택 8개');
     expect(within(createPanel()).queryByText(/최대 \d+개/)).not.toBeInTheDocument();
     fireEvent.click(chip(OWN[0]));
     expect(chip(OWN[2])).toBeEnabled();
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent('후보를 8개 선택하세요.');
+    expect(summaryStatus()).toHaveTextContent('후보를 8개 선택하세요.');
   });
 
   it('ROC-297: 제목·소개 입력칸 아래에 글자 수를 "n / 30자"·"n / 40자"로 보인다(앞뒤 공백 제외, 이모지는 한 글자)', async () => {
@@ -225,7 +232,7 @@ describe('상품 월드컵 만들기 화면(ROC-285)', () => {
     expect(title.getAttribute('aria-describedby')).toContain(message.id);
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
     // 막은 이유는 요약 줄에 보이고 등록하기 버튼이 그 요약을 설명으로 연결한다.
-    const summary = within(createPanel()).getByRole('status');
+    const summary = summaryStatus();
     expect(summary).toHaveTextContent('제목·소개가 카드에 2줄을 넘어요.');
     expect(submitButton().getAttribute('aria-describedby')).toBe(summary.id);
 
@@ -521,9 +528,7 @@ describe('상품 월드컵 만들기 화면의 상태(ROC-285)', () => {
     pick(...EXISTING.slice(0, 8));
     typeTitle('제목');
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent(
-      '우리 회사 상품을 1개 이상 선택하세요.',
-    );
+    expect(summaryStatus()).toHaveTextContent('우리 회사 상품을 1개 이상 선택하세요.');
   });
 
   it('화면은 실제 /api/v1을 부르지 않는다', async () => {
@@ -705,9 +710,7 @@ describe('기존 상품 후보 검색·분류·더 보기(ROC-291)', () => {
 
     // 검색 결과에 없는 고른 상품도 그대로 보이고, 선택 요약과 개수는 변하지 않는다.
     expect(chip('버터꿀 감자칩')).toHaveAttribute('aria-pressed', 'true');
-    expect(within(createPanel()).getByRole('status')).toHaveTextContent(
-      '선택 8개 (우리 회사 2 · 기존 6)',
-    );
+    expect(summaryStatus()).toHaveTextContent('선택 8개 (우리 회사 2 · 기존 6)');
     expect(within(createPanel()).getByText('6개 선택')).toBeInTheDocument();
 
     typeTitle('가온식품 신상 월드컵');
@@ -753,7 +756,9 @@ describe('기존 상품 후보 검색·분류·더 보기(ROC-291)', () => {
     fireEvent.change(searchBox(), { target: { value: '없는 상품 이름' } });
 
     expect(
-      await within(existingGroup()).findByText('조건에 맞는 다른 상품이 없어요.'),
+      await within(existingGroup()).findByText('조건에 맞는 다른 상품이 없어요.', {
+        selector: 'p:not([role="status"])',
+      }),
     ).toBeInTheDocument();
     expect(
       within(existingGroup()).queryByRole('button', { name: '더 보기' }),
@@ -826,8 +831,152 @@ describe('기존 상품 후보 검색·분류·더 보기(ROC-291)', () => {
     await screen.findByRole('button', { name: OWN[0] });
 
     expect(
-      await within(existingGroup()).findByText('조건에 맞는 다른 상품이 없어요.'),
+      await within(existingGroup()).findByText('조건에 맞는 다른 상품이 없어요.', {
+        selector: 'p:not([role="status"])',
+      }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('기존 상품 후보 접근성: 포커스와 알림(ROC-291)', () => {
+  const MANY_EXISTING: CompanyWorldCupCandidate[] = Array.from({ length: 45 }, (_, index) => ({
+    id: `e0000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    name: `기존 후보 ${String(index + 1).padStart(2, '0')}`,
+    kind: 'existing',
+  }));
+
+  function existingGroup() {
+    const group = within(createPanel())
+      .getByText('기존 상품')
+      .closest('[data-candidate-group="existing"]');
+    if (!(group instanceof HTMLElement)) throw new Error('기존 상품 그룹을 찾지 못했습니다.');
+    return group;
+  }
+
+  /** 결과가 바뀐 것을 알리는 알림 영역(sr-only). 불러오는 중 자리표시의 status와 구분한다. */
+  function liveRegion() {
+    const region = existingGroup().querySelector('p[role="status"]');
+    if (!region) throw new Error('결과 알림 영역이 없습니다.');
+    return region;
+  }
+
+  function renderWithCategories() {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(CATEGORIES_QUERY_KEY, SHOP_CATEGORY_MOCKS);
+    return renderWithRouteSource(
+      '/biz/worldcup',
+      createStaticAuthSource(TEST_AUTH_STATES.company),
+      { queryClient },
+    );
+  }
+
+  function moreButton() {
+    return within(existingGroup()).getByRole('button', { name: '더 보기' });
+  }
+
+  it('마지막 쪽을 받아 더 보기가 사라지면 포커스가 새로 붙은 첫 후보 칩으로 옮겨진다', async () => {
+    stubCompanyWorldCupApi({ existingCandidates: MANY_EXISTING });
+    renderWithCategories();
+    await screen.findByRole('button', { name: '기존 후보 01' });
+
+    // 아직 다음 쪽이 남았으면 버튼이 그대로라 포커스도 버튼에 남는다.
+    moreButton().focus();
+    fireEvent.click(moreButton());
+    await screen.findByRole('button', { name: '기존 후보 21' });
+    expect(moreButton()).toHaveFocus();
+
+    // 마지막 쪽(41~45)을 받으면 버튼이 사라지고, 포커스는 새로 붙은 첫 칩(41)으로 간다.
+    fireEvent.click(moreButton());
+    const firstNew = await screen.findByRole('button', { name: '기존 후보 41' });
+    await waitFor(() => expect(firstNew).toHaveFocus());
+    expect(
+      within(existingGroup()).queryByRole('button', { name: '더 보기' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('사용자가 포커스를 다른 곳으로 옮겼다면 마지막 쪽을 받아도 포커스를 빼앗지 않는다', async () => {
+    stubCompanyWorldCupApi({ existingCandidates: MANY_EXISTING.slice(0, 25) });
+    renderWithCategories();
+    await screen.findByRole('button', { name: '기존 후보 01' });
+    const title = within(createPanel()).getByRole('textbox', { name: /^제목/ });
+
+    moreButton().focus();
+    fireEvent.click(moreButton());
+    title.focus();
+    await screen.findByRole('button', { name: '기존 후보 21' });
+
+    expect(title).toHaveFocus();
+  });
+
+  it('결과 알림 영역은 처음부터 있고 비어 있다', async () => {
+    stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    expect(liveRegion()).toHaveTextContent('');
+    expect(liveRegion()).toHaveClass('sr-only');
+  });
+
+  it('더 보기를 누르면 "상품을 더 불러오는 중", 끝나면 "20개 더 불러왔어요"를 알린다', async () => {
+    const stubs = stubCompanyWorldCupApi({ existingCandidates: MANY_EXISTING });
+    const real = stubs.getExistingCandidatesPage.getMockImplementation();
+    let finishSecondPage: () => void = () => undefined;
+    stubs.getExistingCandidatesPage.mockImplementation((query, signal) => {
+      if (query.cursor !== '20' || !real)
+        return real?.(query, signal) ?? Promise.reject(SERVER_ERROR);
+      return new Promise((resolve) => {
+        finishSecondPage = () => resolve(real(query, signal));
+      });
+    });
+    renderWithCategories();
+    await screen.findByRole('button', { name: '기존 후보 01' });
+
+    fireEvent.click(moreButton());
+    await waitFor(() => expect(liveRegion()).toHaveTextContent('상품을 더 불러오는 중'));
+
+    await act(async () => {
+      finishSecondPage();
+    });
+    await waitFor(() => expect(liveRegion()).toHaveTextContent('20개 더 불러왔어요'));
+  });
+
+  it('검색하면 결과 수를 알리고, 다음 쪽이 남았으면 "이상"을 붙인다', async () => {
+    stubCompanyWorldCupApi({ existingCandidates: MANY_EXISTING });
+    renderWithCategories();
+    await screen.findByRole('button', { name: '기존 후보 01' });
+
+    fireEvent.change(within(createPanel()).getByRole('textbox', { name: '기존 상품 검색' }), {
+      target: { value: '기존' },
+    });
+
+    await waitFor(() => expect(liveRegion()).toHaveTextContent('검색 결과 20개 이상'));
+  });
+
+  it('검색 결과가 한 쪽 안이면 정확한 수를 알린다', async () => {
+    stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    fireEvent.change(within(createPanel()).getByRole('textbox', { name: '기존 상품 검색' }), {
+      target: { value: '컵' },
+    });
+
+    await waitFor(() => expect(liveRegion()).toHaveTextContent('검색 결과 2개'));
+  });
+
+  it('분류를 고르면 그 결과 수를 알리고, 결과가 없으면 없음을 알린다', async () => {
+    stubCompanyWorldCupApi();
+    renderWithCategories();
+    await screen.findByRole('button', { name: EXISTING[0] });
+
+    fireEvent.click(within(existingGroup()).getByRole('button', { name: '라면/면류' }));
+    // 가짜 API는 분류를 몰라 전체 12개가 그대로 온다.
+    await waitFor(() => expect(liveRegion()).toHaveTextContent('검색 결과 12개'));
+
+    fireEvent.change(within(createPanel()).getByRole('textbox', { name: '기존 상품 검색' }), {
+      target: { value: '없는 상품 이름' },
+    });
+    await waitFor(() => expect(liveRegion()).toHaveTextContent('조건에 맞는 다른 상품이 없어요.'));
   });
 });
 
