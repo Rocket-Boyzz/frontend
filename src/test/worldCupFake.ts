@@ -92,7 +92,10 @@ export function createFakeWorldCupApi({
   return {
     async getWorldCups() {
       await wait(latencyMs);
-      return FAKE_WORLD_CUPS.map(({ summary }) => ({ ...summary }));
+      return FAKE_WORLD_CUPS.map(({ summary, coverProducts }) => ({
+        ...summary,
+        coverProducts: coverProducts.map((product) => ({ ...product })),
+      }));
     },
     async getWorldCup(worldCupId: string): Promise<WorldCupDetail> {
       await wait(latencyMs);
