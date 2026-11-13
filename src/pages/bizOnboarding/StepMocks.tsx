@@ -7,7 +7,7 @@ import { MockButton, MockField, MockScale } from './mockParts';
 
 /*
  * 진행 방식 단계 카드 안의 예시 부품(Figma step card 1~4 안 906:16322~). 모두 장식이다.
- * 모바일 Figma는 같은 카드를 너비 318로 줄여 놓아, 단계마다 데스크톱 카드 너비 대비 비율로 MockScale을 쓴다.
+ * 모바일 Figma는 같은 카드를 너비 318로 줄여 놓아, 단계마다 데스크톱 카드 너비를 넘겨 MockScale로 줄인다(부모가 더 좁으면 그만큼 더 줄어든다).
  */
 
 /** 모바일에서 예시 카드가 차지하는 너비(회색 상자 350 − 좌우 여백 32). */
@@ -30,7 +30,7 @@ function StageCard({ className, children }: { className: string; children: React
 /** 1단계: 아이디어 입력칸 + 에이전트 진행 줄(Field 2개, Agent Row). */
 export function IdeaInputMock() {
   return (
-    <MockScale scale={MOBILE_MOCK_WIDTH / 440}>
+    <MockScale designWidth={440} figmaWidth={MOBILE_MOCK_WIDTH}>
       <StageCard className="w-110">
         <div className="flex items-center justify-between whitespace-nowrap">
           <p className="text-h3 text-fg">1차 아이디어 입력</p>
@@ -55,7 +55,7 @@ const DRAFT_TAGS = ['#고단백', '#1인분', '#전자레인지'] as const;
 /** 2단계: AI 소개문 초안(제안 태그, 소개문, 해시태그, 버튼 2개). */
 export function IntroDraftMock() {
   return (
-    <MockScale scale={MOBILE_MOCK_WIDTH / 460}>
+    <MockScale designWidth={460} figmaWidth={MOBILE_MOCK_WIDTH}>
       <StageCard className="w-115">
         <div className="flex items-center gap-2">
           <p className="text-h3 whitespace-nowrap text-fg">AI 소개문 초안</p>
@@ -93,7 +93,7 @@ const CHECK_ITEMS = [
 /** 3단계: 운영자 검토(승인 대기 배지, 검사 항목 Check Item 3개, 버튼 2개). */
 export function ReviewMock() {
   return (
-    <MockScale scale={MOBILE_MOCK_WIDTH / 440}>
+    <MockScale designWidth={440} figmaWidth={MOBILE_MOCK_WIDTH}>
       <StageCard className="w-110">
         <div className="flex items-center justify-between">
           <p className="text-h3 whitespace-nowrap text-fg">매콤 닭가슴살 컵밥</p>
@@ -161,7 +161,7 @@ function MetricCard({
 /** 4단계: Metric Card 2개 + AI 인사이트 카드. 전체 너비는 2 × 218.4 + 12 = 448.8이다. */
 export function MetricInsightMock() {
   return (
-    <MockScale scale={MOBILE_MOCK_WIDTH / 448.8}>
+    <MockScale designWidth={448.8} figmaWidth={MOBILE_MOCK_WIDTH}>
       <div className="flex w-fit flex-col gap-3">
         <div className="flex gap-3">
           <MetricCard

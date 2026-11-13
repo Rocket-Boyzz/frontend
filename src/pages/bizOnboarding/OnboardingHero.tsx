@@ -188,10 +188,10 @@ export function OnboardingHero() {
         {/* 예시 카드 모음은 장식이라 화면 읽기 프로그램에서 숨긴다. 카드 안의 "예시 데이터" 표기는 눈에 보인다. */}
         <div
           aria-hidden="true"
-          className="relative xl:absolute xl:top-17.5 xl:left-[min(5rem,calc(100%-40rem))] xl:size-155"
+          className="relative w-full xl:absolute xl:top-17.5 xl:left-[min(5rem,calc(100%-40rem))] xl:size-155"
         >
           <div className="xl:absolute xl:top-12.5 xl:left-0">
-            <MockScale scale={REPORT_CARD_MOBILE_WIDTH / REPORT_CARD_WIDTH}>
+            <MockScale designWidth={REPORT_CARD_WIDTH} figmaWidth={REPORT_CARD_MOBILE_WIDTH}>
               <ReportCard />
             </MockScale>
           </div>
