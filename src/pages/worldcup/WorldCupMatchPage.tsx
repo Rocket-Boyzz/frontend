@@ -159,7 +159,7 @@ export function WorldCupMatchPage({
       </section>
 
       <footer className="flex flex-col items-center gap-1">
-        <p className="text-caption text-cap xl:hidden">카드를 눌러 골라 주세요</p>
+        <p className="text-caption text-cap">카드를 눌러 골라 주세요</p>
         <Link
           to={ROUTES.worldCup.path}
           className={cx(

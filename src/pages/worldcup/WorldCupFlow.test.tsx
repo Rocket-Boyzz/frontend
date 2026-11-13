@@ -637,6 +637,10 @@ describe('상품 월드컵 대결 카드 선택(ROC-321)', () => {
     expect(screen.queryByText('둘 중 더 나왔으면 하는 상품은?')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /선택하기|이 상품 선택/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/^(이 상품 선택|선택)$/)).not.toBeInTheDocument();
+    // 선택 방법 안내는 데스크톱·모바일 모두에 보인다(숨기지 않는다).
+    const hint = screen.getByText('카드를 눌러 골라 주세요');
+    expect(hint).not.toHaveClass('xl:hidden');
+    expect(hint).not.toHaveClass('max-xl:hidden');
     // 카드 둘이 곧 선택 버튼이고, 접근 가능한 이름에 상품명이 들어간다.
     expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual([
       '불향 마라 비빔면 선택',
