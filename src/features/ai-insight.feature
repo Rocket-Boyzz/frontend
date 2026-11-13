@@ -67,7 +67,7 @@ Feature: AI 인사이트 검증
   # 설계 기법: 상태 변화 (생성 중 화면)
   # 기준: 화면은 작업 조회를 2초마다 부르고 CREATED·RUNNING이면 생성 중 화면을 보인다(frontend InsightReportPanel, useInsightJob)
   # 기준: 실행 ID(traceId)는 내부 추적 식별자라 응답에 있어도 화면에 보이지 않는다(frontend ROC-313). 요청 ID는 그대로 보인다
-  @TC-AI-002 @P2 @FR-041 @FE @todo
+  @TC-AI-002 @P2 @FR-041 @FE
   Scenario Outline: 리포트를 만드는 동안 생성 중 안내를 보여주고 실행 ID는 보이지 않는다
     Given 인사이트 작업 조회가 상태 <상태>와 실행 ID "trace-001"을 돌려주고
     When 기업 K가 상품 A의 AI 인사이트 탭에서 리포트 만들기를 누르면
@@ -80,7 +80,7 @@ Feature: AI 인사이트 검증
       | CREATED |
       | RUNNING |
 
-  @TC-AI-002 @P2 @FR-041 @FE @todo
+  @TC-AI-002 @P2 @FR-041 @FE
   Scenario: 인사이트 작업이 실패로 끝나면 생성 중 안내 대신 실패 안내를 보여주고 실행 ID는 보이지 않는다
     Given 인사이트 작업 조회가 처음에는 RUNNING을, 다음에는 FAILED와 실행 ID "trace-001"을 돌려주고
     When 기업 K가 상품 A의 AI 인사이트 탭에서 리포트 만들기를 누르면

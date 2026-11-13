@@ -255,6 +255,13 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
     });
   }
 
+  /** `{string}는 보이지 않고`. 화면 어디에도 그 글자가 없다(일부 일치도 없다). */
+  function defineTextHiddenStep(step: StepDefiner) {
+    step('{string}는 보이지 않고', (_, text: string) => {
+      expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
+    });
+  }
+
   /** `{string} 링크가 보인다`. 실패·중단 안내의 링크는 모두 보던 대시보드로 간다. */
   function defineDashboardLinkShownThen(step: StepDefiner) {
     step('{string} 링크가 보인다', (_, name: string) => {
@@ -322,7 +329,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
   }
 
   ScenarioOutline(
-    '리포트를 만드는 동안 생성 중 안내와 실행 ID를 보여준다',
+    '리포트를 만드는 동안 생성 중 안내를 보여주고 실행 ID는 보이지 않는다',
     ({ Given, When, Then, And }, variables) => {
       Given(
         '인사이트 작업 조회가 상태 <상태>와 실행 ID {string}을 돌려주고',
@@ -332,16 +339,14 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       );
       defineCreateReportWhen(When);
       defineTextShownStep(Then);
-      And('{string}이 보이고', async (_, text: string) => {
-        expect(await screen.findByText(text)).toBeInTheDocument();
-      });
+      defineTextHiddenStep(And);
       And('{string} 버튼은 누를 수 없다', (_, name: string) => {
         expect(screen.getByRole('button', { name })).toBeDisabled();
       });
     },
   );
   Scenario(
-    '인사이트 작업이 실패로 끝나면 생성 중 안내 대신 실패 안내와 실행 ID를 보여준다',
+    '인사이트 작업이 실패로 끝나면 생성 중 안내 대신 실패 안내를 보여주고 실행 ID는 보이지 않는다',
     ({ Given, When, Then, And }) => {
       Given(
         '인사이트 작업 조회가 처음에는 RUNNING을, 다음에는 FAILED와 실행 ID {string}을 돌려주고',
@@ -356,7 +361,7 @@ describeFeature(feature, ({ AfterEachScenario, Background, Scenario, ScenarioOut
       );
       defineCreateReportWhen(When);
       defineTextShownStep(Then);
-      defineTextShownStep(And, { exact: true });
+      defineTextHiddenStep(And);
       And('{string}는 보이지 않는다', (_, text: string) => {
         expect(screen.queryByText(text, { exact: false })).not.toBeInTheDocument();
       });
