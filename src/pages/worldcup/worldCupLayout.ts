@@ -16,3 +16,9 @@ export const WORLD_CUP_MAIN_CLASS = cx(
 
 /** 목록·결과 화면 첫 제목의 이름. */
 export const WORLD_CUP_TITLE = ROUTES.worldCup.screenName;
+
+/**
+ * 후보 카드를 고른 뒤 다음 경기로 넘어가기 전 선택 애니메이션을 보여 주는 시간(ROC-321, 300~450ms).
+ * 카드의 전환 길이(WorldCupMatchPage의 duration-300)보다 길어야 끝 모습이 잠깐 머문다. 동작 줄이기 설정이면 기다리지 않는다.
+ */
+export const PICK_ANIMATION_MS = 400;
