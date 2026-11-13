@@ -19,7 +19,7 @@ const NAV_LINK = cx(
 /**
  * 비회원 공개 화면의 상단(랜딩 SCR-001, 개인정보 처리방침·이용약관 SCR-035·036).
  * 데스크톱·모바일 모두 로고와 우측 텍스트 링크 두 개(기업용 서비스 · 로그인)를 둔다.
- * 기업 서비스로 가는 길은 이 링크와 바닥글 링크뿐이다(ROC-310·318).
+ * 기업 서비스로 가는 길은 이 링크와 바닥글 링크뿐이고, 둘 다 기업 온보딩(/biz, SCR-037)으로 간다(ROC-310·318·333).
  * 소비자 가입은 로그인 화면에서 이어지고 강조 버튼은 랜딩 히어로에 있어, 목적지가 같은 "시작하기"는 두지 않는다.
  */
 export function PublicHeader() {
@@ -41,7 +41,7 @@ export function PublicHeader() {
         aria-label="처음 화면 메뉴"
         className="ml-auto flex flex-wrap items-center justify-end gap-x-6 gap-y-2"
       >
-        <Link to={ROUTES.bizLogin.path} className={NAV_LINK}>
+        <Link to={ROUTES.bizOnboarding.path} className={NAV_LINK}>
           기업용 서비스
         </Link>
         <Link to={ROUTES.consumerLogin.path} className={NAV_LINK}>

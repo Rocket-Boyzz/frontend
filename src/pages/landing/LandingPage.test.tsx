@@ -8,7 +8,7 @@ function hrefsOf(name: string | RegExp) {
 }
 
 describe('LandingPage(SCR-001)', () => {
-  it('소비자 시작 버튼은 모두 /login 으로 가고, 기업 서비스로 가는 길은 헤더 링크와 바닥글 링크뿐이다(ROC-310·318, 화면 흐름도 §2-1)', () => {
+  it('소비자 시작 버튼은 모두 /login 으로 가고, 기업 서비스로 가는 길은 헤더 링크와 바닥글 링크뿐이며 둘 다 기업 온보딩(/biz)으로 간다(ROC-310·318·333, 화면 흐름도 §2-1)', () => {
     renderInRouter(<LandingPage />);
 
     // 히어로(데스크톱)와 모바일 하단 고정 버튼. "어떤 방식으로 시작할까요?" 섹션의 소비자 카드는 없다.
@@ -22,14 +22,14 @@ describe('LandingPage(SCR-001)', () => {
     const footer = screen.getByRole('contentinfo');
     expect(within(header).getByRole('link', { name: '기업용 서비스' })).toHaveAttribute(
       'href',
-      '/biz/login',
+      '/biz',
     );
     expect(within(footer).getByRole('link', { name: '기업용 서비스' })).toHaveAttribute(
       'href',
-      '/biz/login',
+      '/biz',
     );
     // 히어로의 "기업용 서비스 →" 링크는 지웠다.
-    expect(hrefsOf(/기업용 서비스/)).toEqual(['/biz/login', '/biz/login']);
+    expect(hrefsOf(/기업용 서비스/)).toEqual(['/biz', '/biz']);
     expect(screen.queryByText(/기업용 서비스 →/)).not.toBeInTheDocument();
     // 기업 소개 띠의 "이미 회원이에요 · 기업 로그인 ›" 링크는 사용자 요청으로 지웠다.
     expect(screen.queryByText(/이미 회원이에요/)).not.toBeInTheDocument();
