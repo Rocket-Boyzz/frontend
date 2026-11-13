@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { BizOnboardingPage } from './BizOnboardingPage';
@@ -113,12 +114,19 @@ describe('BizOnboardingPage(SCR-037)', () => {
     expect(footer).toHaveTextContent('© 2026 내일의 장 · 가상 쇼핑 실험 서비스');
   });
 
-  it('ROC-333: 화면의 수치·문구는 예시이고 리포트 카드에 "예시 데이터"를 표기한다', () => {
+  it('ROC-333: 화면의 수치·문구는 예시이고 첫 화면 리포트 카드에 "예시 데이터"를 정확히 두 곳(카드 부제·히트맵 머리)에 표기한다', () => {
     renderInRouter(<BizOnboardingPage />);
 
-    expect(screen.getByText('테스트 14일차 · 예시 데이터')).toBeInTheDocument();
-    // 히트맵 머리 줄의 "예시 데이터"까지 첫 화면 카드에 두 곳이다.
-    expect(screen.getAllByText('예시 데이터').length).toBeGreaterThanOrEqual(1);
+    const hero = screen.getByRole('heading', { level: 1 }).closest('section') as HTMLElement;
+    // 카드 부제 "테스트 14일차 · 예시 데이터"와, 히트맵 머리 줄 오른쪽의 "예시 데이터" 글자 하나씩이다.
+    expect(within(hero).getAllByText(/예시 데이터/)).toHaveLength(2);
+    expect(within(hero).getByText('테스트 14일차 · 예시 데이터')).toBeInTheDocument();
+    expect(within(hero).getAllByText('예시 데이터')).toHaveLength(1);
+    // 다른 구역의 예시 카드에는 Figma에도 표기가 없다.
+    const rest = document.querySelectorAll('main > section:not(:first-child)');
+    for (const section of rest) {
+      expect(within(section as HTMLElement).queryByText(/예시 데이터/)).not.toBeInTheDocument();
+    }
   });
 
   it('ROC-333: 예시 부품(입력칸·버튼 그림)은 화면 읽기 프로그램에 숨겨 눌리는 버튼이 늘어나지 않는다', () => {
@@ -152,6 +160,46 @@ describe('BizOnboardingPage 로그인한 기업(SCR-037)', () => {
       screen.getByRole('heading', { level: 1, name: '출시는 감이 아니라, 반응으로 정합니다.' }),
     ).toBeInTheDocument();
     expect(hrefsOf('테스트 상품 등록하기')).toEqual(['/biz/login', '/biz/login']);
+  });
+});
+
+describe('BizOnboardingPage 세션 복원 중(SCR-037)', () => {
+  it('ROC-333: 복원 중에는 헤더 오른쪽에 로그인·시작하기·관리자 페이지로 링크를 그리지 않고 보이지 않는 빈 자리만 둔다', () => {
+    renderInRouter(<BizOnboardingPage isAuthPending />);
+
+    const header = screen.getByRole('banner');
+    for (const name of ['로그인', '시작하기', '관리자 페이지로']) {
+      expect(within(header).queryByRole('link', { name })).not.toBeInTheDocument();
+    }
+    // 빈 자리는 비로그인 헤더와 같은 크기를 차지하지만 숨겨져 읽히지 않는다(깜빡임 방지).
+    const placeholder = header.querySelector('span.invisible[aria-hidden="true"]');
+    expect(placeholder).not.toBeNull();
+    // 로고·앵커 메뉴·소비자 서비스·메뉴 버튼은 그대로다.
+    expect(hrefsOf('소비자 서비스', header)).toEqual(['/']);
+    expect(
+      within(header).getByRole('navigation', { name: '기업 온보딩 메뉴' }),
+    ).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: '메뉴' })).toBeInTheDocument();
+    // 본문은 그대로 보인다.
+    expect(hrefsOf('테스트 상품 등록하기')).toEqual(['/biz/login', '/biz/login']);
+  });
+
+  it('ROC-333: 복원이 끝나면 실제 링크로 바뀌고 빈 자리는 사라진다', () => {
+    const { rerender } = renderInRouter(<BizOnboardingPage isAuthPending />);
+    const header = screen.getByRole('banner');
+    // 가입 안내 띠의 "로그인" 링크는 복원 중에도 있어, 헤더 안에서만 확인한다.
+    expect(within(header).queryByRole('link', { name: '로그인' })).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <BizOnboardingPage isCompanySignedIn />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: '관리자 페이지로' })).toHaveAttribute(
+      'href',
+      '/biz/admin',
+    );
+    expect(document.querySelector('header span.invisible')).toBeNull();
   });
 });
 

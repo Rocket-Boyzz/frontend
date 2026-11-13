@@ -470,6 +470,28 @@ describe('기업 온보딩(SCR-037, 공개 화면)', () => {
     },
   );
 
+  it('ROC-333: 세션 복원 중에도 /biz 온보딩은 그리되 헤더 오른쪽은 비우고, 끝나면 비로그인·기업에 맞는 링크로 바뀐다', () => {
+    const { source, setState } = createMutableAuthSource(loading);
+    renderWithRouteSource(ROUTES.bizOnboarding.path, source);
+
+    expectPathname('/biz');
+    expectScreenHeading(ONBOARDING_HEADING);
+    const header = screen.getByRole('banner');
+    for (const name of ['로그인', '시작하기', '관리자 페이지로']) {
+      expect(within(header).queryByRole('link', { name })).not.toBeInTheDocument();
+    }
+
+    act(() => setState(company));
+
+    expectPathname('/biz');
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: '관리자 페이지로' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('banner')).queryByRole('link', { name: '로그인' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('ROC-333: 로그인한 기업의 /biz 헤더는 로그인·시작하기 대신 "관리자 페이지로"(/biz/admin) 하나만 보인다', () => {
     renderWithRoute(ROUTES.bizOnboarding.path, company);
 
