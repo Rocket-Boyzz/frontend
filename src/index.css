@@ -137,24 +137,16 @@
   --color-menu-dim: rgb(18 23 38 / 0.2);
 
   /*
-   * 랜딩(SCR-001 v3 208:2835·209:2866)과 인증 화면 브랜드 영역 전용 색. Foundations 변수가 없어 프레임 값을 옮겼다.
+   * 인증 화면 브랜드 영역·진단 배지 전용 색. Foundations 변수가 없어 프레임 값을 옮겼다(랜딩 v3 전용이던 hero 그라데이션·참여 단계 그림 색은 v4 개편 ROC-332에서 뺐다).
    * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·tint2·point와 값이 같아 그것을 쓴다(indigo/75였던 navy-tint는 tint와 값 차이가 눈에 띄지 않아 tint로 합쳤다).
    */
-  --color-hero-from: #0f1430; /* hero 그라데이션 시작 */
-  --color-hero-via: #2a2a7a; /* hero 그라데이션 중간 */
-  --color-hero-to: #5b5bea; /* hero 그라데이션 끝 */
   --color-hero-sub: #c7cbf5; /* hero·모바일 기업 브랜드 영역의 보조 문구 */
-  --color-hero-index: #8e93d9; /* hero 아래 '01 / DISCOVER TOMORROW' */
-  --color-illust-indigo: #eef0ff; /* 참여 단계 01 그림 바탕 */
-  --color-illust-apricot: #fff1e3; /* 참여 단계 02 그림 바탕 */
-  --color-illust-lavender: #ecebff; /* 참여 단계 03 그림 바탕 */
-  --color-illust-violet: #8b8bf5; /* 그림 속 상품 카드 */
-  --color-illust-gray: #c9cce0; /* 그림 속 상품 카드 */
+  --color-illust-apricot: #fff1e3; /* 분석 배지(AnalysisBadges) 바탕 */
   --color-apricot-50: #fff1e3; /* apricot/50: 랜딩 v4 이용 방법 장면 02 바탕(illust-apricot·warn-tint와 값이 같다) */
 
   /*
    * 기업 온보딩(SCR-037, ROC-333) 전용 색. Foundations 변수가 아니라 프레임이 쓰는 색 변수(sky/navy-950, indigo/100)다.
-   * indigo/300(#a5a8f5)은 chart-main-soft와 값이 같아 그것을 쓴다. hero-from(#0f1430)과 navy-950은 값이 1 차이라 프레임 값을 따로 둔다.
+   * indigo/300(#a5a8f5)은 chart-main-soft와 값이 같아 그것을 쓴다. 인증 화면의 어두운 바탕(#0f1430)과 navy-950은 값이 1 차이라 프레임 값을 따로 둔다.
    */
   --color-navy-950: #0e1430; /* sky/navy-950: 리포트 구성 어두운 띠 */
   --color-chart-heat-2: #d4d6fc; /* indigo/100: 연령대·성별 히트 칸 2단계(1=tint, 3=tint2, 4=primary) */
@@ -464,9 +456,6 @@
   --radius-tile: 10px; /* KPI 칸, 번호 확인 완료 상자 */
   --radius-illust: 14px; /* 참여 단계 그림 바탕, 모바일 로고 받침 */
   --radius-card: 20px; /* 참여 단계·시작 카드, 주문 영수증 */
-  --radius-hero: 28px; /* hero, 기업 소개 띠 */
-  --radius-plate: 36px; /* hero 로고 받침 */
-  --radius-art: 48px; /* hero 로고 유리판 */
   --radius-cta: 7.5px; /* 큰 시작 버튼(Button xl) */
   --radius-panel: 18px; /* 기업 온보딩 리포트 구성 카드·모바일 방식 비교 카드 */
 
@@ -483,10 +472,7 @@
   --shadow-menu-item: 0 2px 6px 0 rgb(26 26 77 / 0.08);
 
   /* 랜딩·인증 화면 그림자. Foundations Effect에 없어 프레임 값을 옮겼다. */
-  --shadow-hero: 0 24px 48px -8px rgb(51 51 153 / 0.25); /* hero */
   --shadow-mock: 0 24px 48px -12px rgb(0 0 0 / 0.35); /* 남색 영역 위 예시 카드 */
-  --shadow-illust: 0 8px 20px 0 rgb(77 77 153 / 0.15); /* 참여 단계 그림 속 카드 */
-  --shadow-plate: 0 16px 32px 0 rgb(0 0 51 / 0.3); /* hero 로고 받침 */
   --shadow-logo: 0 6px 14px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 로고 받침 */
   --shadow-float: 0 18px 36px 0 rgb(26 26 77 / 0.16); /* 소비자 패널 가상 카드·영수증 */
   --shadow-sticker: 0 8px 16px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 칩·스탬프 */
