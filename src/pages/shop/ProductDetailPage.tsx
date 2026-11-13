@@ -393,15 +393,20 @@ function ProductBody({
             aria-labelledby={isTabListVisible ? 'detail-tab-description' : undefined}
             // 모바일에는 탭이 없어 설명을 늘 보여 준다.
             className={cx(
-              'flex flex-col gap-3 xl:pt-6',
+              'flex flex-col items-center gap-6 text-center xl:pt-10',
               activeTab !== 'description' && 'xl:hidden',
             )}
           >
+            {/* ROC-329: 3:4 대표 이미지 → 큰 제목 → 소개 문단, 가운데 정렬. 위쪽 이미지와 같은 그림이고 h1에 상품명이 있어 alt는 비운다. */}
+            <ProductImage
+              imageUrl={product.imageUrl}
+              alt=""
+              ratio="portrait"
+              className="w-full xl:max-w-180"
+            />
+            <h3 className="text-h2 break-keep text-fg xl:text-h1">{product.name}</h3>
             <p className="text-body-sm whitespace-pre-line text-fg2 xl:text-body-lg">
               {product.description}
-            </p>
-            <p className="hidden text-caption text-cap xl:block">
-              소개문은 기업이 입력한 정보로 만든 초안을 기업이 검토·확정한 내용이에요.
             </p>
           </div>
           {activeTab === 'info' && (

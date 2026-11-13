@@ -52,3 +52,31 @@ describe('ProductImage', () => {
     expect(screen.getByText('대표 이미지 1:1')).toBeInTheDocument();
   });
 });
+
+// TC 시나리오 없음: ROC-329 — 상세 '상품 설명' 본문 이미지는 3:4 세로형 틀로 그린다. 비율을 안 고르면 기존 1:1이다.
+describe('ProductImage 비율(ROC-329)', () => {
+  it('기본은 정사각(1:1)이다', () => {
+    const { container } = render(<ProductImage imageUrl="https://img.example/a.png" alt="상품" />);
+    expect(container.firstElementChild).toHaveClass('aspect-square');
+    expect(container.firstElementChild).not.toHaveClass('aspect-3/4');
+  });
+
+  it('ratio="portrait"이면 3:4 세로형 틀이고 사진은 가운데 맞춰 채운다', () => {
+    const { container } = render(
+      <ProductImage imageUrl="https://img.example/a.png" alt="상품" ratio="portrait" />,
+    );
+    expect(container.firstElementChild).toHaveClass('aspect-3/4');
+    expect(container.firstElementChild).not.toHaveClass('aspect-square');
+    expect(screen.getByRole('img', { name: '상품' })).toHaveClass('object-cover');
+  });
+
+  it('세로형도 주소가 없거나 불러오지 못하면 바탕만 남긴다', () => {
+    const { container, rerender } = render(<ProductImage imageUrl="" alt="" ratio="portrait" />);
+    expect(container.firstElementChild).toHaveClass('aspect-3/4', 'bg-sunk');
+    expect(container.firstElementChild).toBeEmptyDOMElement();
+
+    rerender(<ProductImage imageUrl="https://img.example/broken.png" alt="" ratio="portrait" />);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.firstElementChild).toBeEmptyDOMElement();
+  });
+});
