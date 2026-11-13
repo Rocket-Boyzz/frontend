@@ -52,6 +52,8 @@ function makeItem(name: string, overrides: Partial<VirtualOrderItem> = {}): Virt
     quantity: PRODUCT_QUANTITY,
     imageUrl: IMAGE_URL,
     productStatus: 'listed',
+    productType: 'existing',
+    priceRating: null,
     ...overrides,
   };
 }

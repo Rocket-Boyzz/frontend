@@ -13,6 +13,7 @@ import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { deliveryStageOf } from './deliveryStatus';
 import { OrderCard } from './OrderCard';
+import type { SubmitPriceRating } from './OrderPriceRatings';
 import { useDeliveryNow } from './useDeliveryNow';
 
 const SCREEN_ID = 'SCR-011';
@@ -76,6 +77,11 @@ export interface MyPageProps {
    */
   loadMoreError?: LoadError;
   onLogout?: () => void;
+  /**
+   * 배송 완료 카드 하단 가격 평가를 저장하는 일(ROC-315). 없으면 저장된 것으로 다룬다(화면 상태 미리보기).
+   * 부르는 쪽이 POST /virtual-orders/{id}/price-ratings와 주문 목록 갱신을 한다. memo 카드가 풀리지 않게 안정된 함수를 넘긴다.
+   */
+  onSubmitPriceRating?: SubmitPriceRating;
 }
 
 function ProfileCard({ profile, onLogout }: { profile: MyPageProfile; onLogout?: () => void }) {
@@ -151,6 +157,7 @@ function EmptyOrders() {
 interface OrderListProps {
   orders: readonly VirtualOrder[];
   now?: number | Date;
+  onSubmitPriceRating?: SubmitPriceRating;
 }
 
 /**
@@ -158,7 +165,7 @@ interface OrderListProps {
  * 다음 단계 전환 시각마다 이 목록만 다시 그려지고 MyPage(프로필 카드 등)는 그대로다(공통 ADR-051 결정 3, 전환 시각에 맞춘 갱신은 ROC-293).
  * 카드는 memo라 단계가 바뀐 카드만 다시 그려진다. now를 넘기면 시각이 고정되고 타이머는 없다(배송 중 지도도 그 시각에 멈춘다).
  */
-function OrderList({ orders, now }: OrderListProps) {
+function OrderList({ orders, now, onSubmitPriceRating }: OrderListProps) {
   const currentTime = useDeliveryNow(
     orders.map((order) => order.createdAt),
     now,
@@ -177,6 +184,7 @@ function OrderList({ orders, now }: OrderListProps) {
               stage={deliveryStageOf(order.createdAt, currentTime)}
               fixedNow={fixedNow}
               onUnavailableProduct={showUnavailableToast}
+              onSubmitPriceRating={onSubmitPriceRating}
             />
           </li>
         ))}
@@ -220,7 +228,7 @@ function OrdersSkeleton() {
  * 도착한 주문 카드는 배송 완료 모습(상품 줄 목록, 줄 전체가 상품 상세 링크, ROC-296)이다. 내려간 상품 줄은 안내 Toast를 띄운다.
  * 로딩·오류 상태는 Figma에 없어 기존 소비자 화면(장보기)의 자리표시·오류 안내 컴포넌트로 만들었다.
  * 가상 배송 진행(단계별 장면·진행 막대, ROC-293)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
- * 미응답 가격 평가 카드(SCR-012)·후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
+ * 가격 평가(SCR-012)는 배송 완료 주문 카드 맨 아래에서 받는다(OrderPriceRatings, ROC-315). 후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
  */
 export function MyPage({
   profile = {},
@@ -234,6 +242,7 @@ export function MyPage({
   onLoadMore,
   loadMoreError,
   onLogout,
+  onSubmitPriceRating,
 }: MyPageProps) {
   function renderOrders() {
     if (isLoading) {
@@ -266,7 +275,7 @@ export function MyPage({
     return (
       <>
         <OrdersHead showDescription count={hasMore ? undefined : orders.length} />
-        <OrderList orders={orders} now={now} />
+        <OrderList orders={orders} now={now} onSubmitPriceRating={onSubmitPriceRating} />
         {loadMoreError && (
           <LoadErrorNotice
             error={{

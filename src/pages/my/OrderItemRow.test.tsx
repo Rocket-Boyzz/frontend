@@ -17,6 +17,8 @@ const LISTED: VirtualOrderItem = {
   quantity: 2,
   imageUrl: 'https://cdn.example.com/products/cola.jpg',
   productStatus: 'listed',
+  productType: 'existing',
+  priceRating: null,
 };
 const HIDDEN: VirtualOrderItem = { ...LISTED, productStatus: 'hidden' };
 

@@ -38,14 +38,3 @@ export interface CompletedOrder {
   /** 결제 금액(가상, 원). */
   totalAmount: number;
 }
-
-/** 가격 평가 답(FR-028): 비싸다 / 적절하다 / 싸다. 저장·전송 위치는 아직 정해지지 않았다. */
-export type PriceRating = 'expensive' | 'fair' | 'cheap';
-
-/** 가격 평가를 물어볼 상품(테스트 상품만, Figma Price Rating 94:142). 어느 상품을 물을지는 부르는 쪽이 정한다. */
-export interface PriceRatingItem {
-  productId: string;
-  productName: string;
-  /** 주문할 때 본 가격(원). */
-  price: number;
-}

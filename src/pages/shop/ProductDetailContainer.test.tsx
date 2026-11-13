@@ -524,6 +524,8 @@ describe('바로 구매 주문 연동 (ROC-34)', () => {
           quantity: 2,
           imageUrl: null,
           productStatus: 'listed',
+          productType: 'existing',
+          priceRating: null,
         },
       ],
       createdAt: '2026-10-30T01:02:03.456Z',

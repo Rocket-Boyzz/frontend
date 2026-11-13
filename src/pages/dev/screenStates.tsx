@@ -125,7 +125,6 @@ import {
   DEV_COMPLETED_ORDER,
   DEV_CONSUMER_HEADER,
   DEV_HOME_SECTIONS,
-  DEV_PRICE_RATING_ITEMS,
   DEV_PRODUCT_CATEGORY_NAME,
   DEV_PRODUCT_CATEGORY_PATH,
   DEV_PRODUCT_DETAIL,
@@ -205,6 +204,43 @@ const MY_PAGE_DEFAULT: MyPageProps = {
 const MY_PAGE_DELIVERED: MyPageProps = {
   ...MY_PAGE_DEFAULT,
   now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.arrived + 60_000,
+};
+
+/**
+ * SCR-012 가격 평가 예시(ROC-315, Figma 787:4863·787:5171): 도착한 첫째 주문의 테스트 상품 두 개(콜라향 제로 탄산수·떡갈비 냉동 김밥)가 아직 가격 평가 전이다.
+ * 답을 고르면 저장된 것으로 다루고(저장 요청 없음) 확인을 잠깐 보인 뒤 그 줄이 사라지는 것까지 미리 볼 수 있다.
+ */
+const MY_PAGE_PRICE_RATING: MyPageProps = {
+  ...MY_PAGE_DELIVERED,
+  orders: DEV_ORDERS.map((order) => ({
+    ...order,
+    items: order.items.map((item) => ({ ...item, priceRating: null })),
+  })),
+};
+
+/**
+ * SCR-012 가격 평가 묶음이 카드 폭을 넘는 예시(ROC-315, Figma 791:5560): 첫째 주문에 테스트 상품 여섯 개가 아직 가격 평가 전이라
+ * 묶음 영역(폭 1118)에만 가로 스크롤이 생긴다. 모바일 390(카드 폭 326)에서는 둘만 있어도 같은 상태다(Figma 787:5171).
+ */
+const MY_PAGE_PRICE_RATING_MANY: MyPageProps = {
+  ...MY_PAGE_PRICE_RATING,
+  orders: MY_PAGE_PRICE_RATING.orders?.map((order, orderIndex) =>
+    orderIndex === 0
+      ? {
+          ...order,
+          items: [
+            ...order.items,
+            ...['불향 마라 비빔면', '달콤 바삭 쿠키', '단짠 견과 믹스', '곤약 쌀국수'].map(
+              (productName, index) => ({
+                ...order.items[0],
+                productId: `dev-price-rating-extra-${index}`,
+                productName,
+              }),
+            ),
+          ],
+        }
+      : order,
+  ),
 };
 
 /**
@@ -852,6 +888,22 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => myScreen(<MyPage {...MY_PAGE_DELIVERED} />),
   },
   {
+    id: 'my-page-price-rating',
+    // 화면은 마이페이지(SCR-011)이고 Figma 프레임 이름이 SCR-012다(가격 평가 시안).
+    screenId: 'SCR-011',
+    title:
+      'SCR-012 마이페이지 · 배송 완료 카드 하단 가격 평가(답을 고르면 확인 뒤 사라짐, 제출 직후 787:5015·787:5301)',
+    figmaNodes: ['787:4863', '787:5171', '787:5015', '787:5301'],
+    render: () => myScreen(<MyPage {...MY_PAGE_PRICE_RATING} />),
+  },
+  {
+    id: 'my-page-price-rating-many',
+    screenId: 'SCR-011',
+    title: 'SCR-012 마이페이지 · 가격 평가 묶음이 넘쳐 영역 안에서 가로 스크롤(테스트 상품 6개)',
+    figmaNodes: ['791:5560'],
+    render: () => myScreen(<MyPage {...MY_PAGE_PRICE_RATING_MANY} />),
+  },
+  {
     id: 'my-page-hidden-product',
     screenId: 'SCR-011',
     title: '마이페이지·주문 내역 · 내려간 상품 안내(둘째 상품 줄을 누르면 Toast)',
@@ -1253,33 +1305,10 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'order-complete',
     screenId: 'SCR-010',
-    title: '가상 주문 완료 · 가격 평가 미응답(Figma에 없음, 카드 모양은 100:1248)',
-    figmaNodes: [],
-    render: () =>
-      overHome(
-        <OrderCompleteModal
-          open
-          order={DEV_COMPLETED_ORDER}
-          priceRatingItems={DEV_PRICE_RATING_ITEMS}
-          onClose={noop}
-        />,
-      ),
-  },
-  {
-    id: 'order-complete-rated',
-    screenId: 'SCR-010',
-    title: '가상 주문 완료 · 가격 평가 포함(1개 응답)',
+    // Figma 100:1165·103:1225는 가격 평가 영역이 있는 이전안이다(ROC-315). 이 모습은 그 영역만 뺀 것으로, Figma 프레임에 수정 방향 메모가 있다.
+    title: '가상 주문 완료 · 가격 평가 영역 없음(Figma는 영역이 있는 이전안, 영역만 뺀 모습)',
     figmaNodes: ['100:1165', '103:1225'],
-    render: () =>
-      overHome(
-        <OrderCompleteModal
-          open
-          order={DEV_COMPLETED_ORDER}
-          priceRatingItems={DEV_PRICE_RATING_ITEMS}
-          initialPriceRatings={{ [DEV_PRICE_RATING_ITEMS[0].productId]: 'fair' }}
-          onClose={noop}
-        />,
-      ),
+    render: () => overHome(<OrderCompleteModal open order={DEV_COMPLETED_ORDER} onClose={noop} />),
   },
   {
     id: 'biz-login',

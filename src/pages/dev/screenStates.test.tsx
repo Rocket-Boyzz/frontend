@@ -19,6 +19,38 @@ describe('화면 상태 미리보기 목록', () => {
     },
   );
 
+  // TC 시나리오 없음: ROC-315 — 가격 평가 미리보기는 첫째 카드 하단에 테스트 상품 두 줄을, 주문 완료 모달 미리보기는 가격 평가 없이 그린다.
+  it('ROC-315 my-page-price-rating 상태는 카드 하단 가격 평가 두 줄을 그리고, order-complete 상태에는 가격 평가가 없다', () => {
+    const find = (id: string) => SCREEN_STATES.find((item) => item.id === id);
+    expect(find('my-page-price-rating')?.figmaNodes).toEqual([
+      '787:4863',
+      '787:5171',
+      '787:5015',
+      '787:5301',
+    ]);
+    const my = renderInRouter(<>{find('my-page-price-rating')?.render()}</>);
+    const section = screen.getByRole('group', { name: /이 가격, 어떠세요/ });
+    expect(within(section).getAllByRole('group')).toHaveLength(2);
+    expect(within(section).getByRole('group', { name: '콜라향 제로 탄산수' })).toBeInTheDocument();
+    expect(within(section).getByRole('group', { name: '떡갈비 냉동 김밥' })).toBeInTheDocument();
+    my.unmount();
+
+    expect(find('order-complete-rated')).toBeUndefined();
+    renderInRouter(<>{find('order-complete')?.render()}</>);
+    expect(screen.getByRole('dialog', { name: '가상 주문이 완료됐어요' })).toBeInTheDocument();
+    expect(screen.queryByText(/가격 평가|이 가격, 어떠세요/)).not.toBeInTheDocument();
+  });
+
+  it('ROC-315 my-page-price-rating-many 상태는 가격 평가 묶음 6개를 한 가로 스크롤 영역 안에 그린다', () => {
+    const state = SCREEN_STATES.find((item) => item.id === 'my-page-price-rating-many');
+    expect(state?.figmaNodes).toEqual(['791:5560']);
+    renderInRouter(<>{state?.render()}</>);
+
+    const area = screen.getByRole('group', { name: /이 가격, 어떠세요/ });
+    expect(area).toHaveClass('overflow-x-auto');
+    expect(within(area).getAllByRole('group')).toHaveLength(6);
+  });
+
   it('ROC-247 admin-review-detail 상태는 테스트 가격 줄에 판매 가격만 보인다(Figma 143:221)', () => {
     const state = SCREEN_STATES.find((item) => item.id === 'admin-review-detail');
     expect(state?.figmaNodes).toEqual(['143:166']);

@@ -6,6 +6,7 @@ import { usePrefersReducedMotion } from './deliveryScene/usePrefersReducedMotion
 import { DeliveryProgress } from './DeliveryProgress';
 import { formatArrivalDate, formatOrderItemLine, formatOrderTime } from './orderFormat';
 import { OrderItemRow } from './OrderItemRow';
+import { OrderPriceRatings, type SubmitPriceRating } from './OrderPriceRatings';
 import { useIsDeliveryProgressHidden } from './useIsDeliveryProgressHidden';
 import { cx } from '../../components/ui/classNames';
 
@@ -30,10 +31,17 @@ interface OrderCardProps {
   fixedNow?: number;
   /** 내려간 상품 줄을 눌렀을 때(배송 완료 모습). 이동하지 않고 안내를 띄우는 것은 부르는 쪽이 한다. memo가 풀리지 않게 안정된 함수를 넘긴다. */
   onUnavailableProduct?: () => void;
+  /** 배송 완료 카드 하단에서 가격 평가를 저장하는 일(ROC-315). memo가 풀리지 않게 안정된 함수를 넘긴다. */
+  onSubmitPriceRating?: SubmitPriceRating;
 }
 
 /** 내려간 상품 안내를 받는 쪽이 없을 때(단위 테스트·미리보기) 쓰는 빈 함수. */
 function ignoreUnavailableProduct() {}
+
+/** 가격 평가 저장을 받는 쪽이 없을 때(단위 테스트·미리보기) 쓰는 함수. 저장된 것으로 다룬다. */
+function acceptPriceRating() {
+  return Promise.resolve();
+}
 
 /**
  * 주문 카드(Figma Order Card 세트 747:1133, 배송 완료 모습은 Order Card · 배송 완료 753:274).
@@ -42,6 +50,8 @@ function ignoreUnavailableProduct() {}
  * 데스크톱(xl 이상)은 왼쪽 장면, 오른쪽 제목·설명·진행 막대·품목 줄·결제 금액 줄의 2단이다(TWO_COLUMN_CARD_CLASS). 문서 순서는 그대로다.
  * 도착한 주문은 배송 진행 영역을 치우고 배송 완료 모습이다(공통 ADR-071, ROC-296): "배송 완료"(status/ok)와 도착 날짜,
  * 상품마다 한 줄(OrderItemRow: 이미지·이름·개당 가격 × 수량·소계), 결제 금액 줄은 목록 아래 그대로다. 글자 품목 줄은 이 목록으로 합쳐진다.
+ * 배송 완료 카드의 맨 아래(결제 금액 줄 아래, 구분선 아래)에는 아직 가격 평가하지 않은 테스트 상품마다 가격 평가 묶음(상품 이름 + 답 3개)을 가로로 나열한다(OrderPriceRatings, ROC-315). 카드 폭을 넘으면 그 영역에만 가로 스크롤이 생긴다.
+ * 물을 상품이 없으면 아무것도 붙이지 않는다. 배송 중인 카드에는 붙이지 않는다.
  * 처음 그릴 때 이미 도착한 주문은 곧바로 배송 완료 모습이고, 화면을 연 채 도착한 주문은 도착 장면을 2초 보인 뒤 바뀐다(useIsDeliveryProgressHidden).
  * 연 채 바뀔 때만 배송 완료 모습이 부드럽게 나타난다(동작 줄이기 설정이면 애니메이션 없이 바뀐다).
  * 단계 전환 때 단계가 바뀐 카드만 다시 그려지게 memo로 감싼다(order 객체·stage·fixedNow가 같으면 건너뜀).
@@ -54,6 +64,7 @@ export const OrderCard = memo(function OrderCard({
   stage,
   fixedNow,
   onUnavailableProduct = ignoreUnavailableProduct,
+  onSubmitPriceRating = acceptPriceRating,
 }: OrderCardProps) {
   const time = formatOrderTime(order.createdAt);
   const isProgressHidden = useIsDeliveryProgressHidden(stage);
@@ -72,7 +83,10 @@ export const OrderCard = memo(function OrderCard({
       <div
         className={cx('flex flex-wrap items-center gap-x-2', !isProgressHidden && HEAD_SPAN_CLASS)}
       >
-        <h3 className="text-body-strong whitespace-nowrap text-fg">주문번호 {order.orderNo}</h3>
+        {/* tabIndex -1: 가격 평가 묶음이 사라질 때 포커스를 돌려받는 자리(OrderPriceRatings). 탭 순서에는 들지 않는다. */}
+        <h3 tabIndex={-1} className="text-body-strong whitespace-nowrap text-fg">
+          주문번호 {order.orderNo}
+        </h3>
         <p className="min-w-px flex-1 text-right text-caption text-cap">
           <time dateTime={order.createdAt}>
             <span className="max-xl:hidden">{time.year}</span>
@@ -131,6 +145,7 @@ export const OrderCard = memo(function OrderCard({
         <p className="text-body-sm text-sub">결제 금액 (가상) · 실제 지출 0원</p>
         <p className="text-body-strong text-fg">{formatPrice(order.totalAmount)}</p>
       </div>
+      {isProgressHidden && <OrderPriceRatings order={order} onSubmit={onSubmitPriceRating} />}
     </article>
   );
 });
