@@ -108,6 +108,7 @@ describe('ROC-306 대표 이미지 생성 작업 조회 GET /ai-jobs/{jobId}', (
         jobId: 'job-img-1',
         type: 'image_draft',
         status: 'COMPLETED',
+        // 서버는 traceId(실행 ID)를 계속 보내지만 화면이 쓰지 않아 읽지 않는다(ROC-313).
         traceId: 'run-img-1',
         result: {
           image: IMAGE,
@@ -126,7 +127,6 @@ describe('ROC-306 대표 이미지 생성 작업 조회 GET /ai-jobs/{jobId}', (
       jobId: 'job-img-1',
       type: 'image_draft',
       status: 'COMPLETED',
-      traceId: 'run-img-1',
       result: { image: IMAGE, attemptNo: 2, remainingRetries: 1 },
     });
     expect(job.result).not.toHaveProperty('check');
@@ -219,5 +219,38 @@ describe('ROC-306 대표 이미지 생성 작업 조회 GET /ai-jobs/{jobId}', (
       type: 'image_draft',
       status: 'RUNNING',
     });
+  });
+
+  it('traceId는 어떤 모양이어도 응답을 거부하지 않고 읽지 않는다(ROC-313)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { jobId: 'job-img-1', type: 'image_draft', status: 'RUNNING', traceId: 1 },
+    }));
+
+    await expect(getImageGenerationJob('job-img-1')).resolves.toEqual({
+      jobId: 'job-img-1',
+      type: 'image_draft',
+      status: 'RUNNING',
+    });
+  });
+
+  it('실패 error.details의 traceId는 오류에 싣지 않는다(ROC-313)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        jobId: 'job-img-1',
+        type: 'image_draft',
+        status: 'FAILED',
+        error: {
+          code: 'IMAGE_GENERATION_FAILED',
+          message: '',
+          details: { traceId: 'run-img-9', attempts: 3 },
+        },
+      },
+    }));
+
+    const job = await getImageGenerationJob('job-img-1');
+
+    expect(job.error?.details).toEqual({ attempts: 3 });
   });
 });

@@ -5,7 +5,6 @@ import {
   startPollDeadline,
   toAiJobError,
   UNKNOWN_JOB_ERROR,
-  withTraceId,
 } from '../../api/aiJobs';
 import { toApiError } from '../../api/apiError';
 import { shouldRetryQuery } from '../../api/queryRetry';
@@ -183,7 +182,6 @@ export function useImageGeneration(
         }
 
         const deadline = startPollDeadline();
-        let lastTraceId: string | undefined;
         let isFirstPoll = accepted.status === 'COMPLETED' || accepted.status === 'FAILED';
         let consecutiveFailures = 0;
         for (;;) {
@@ -195,7 +193,6 @@ export function useImageGeneration(
             return fail({
               code: IMAGE_GENERATION_POLL_TIMEOUT_CODE,
               message: IMAGE_GENERATION_POLL_TIMEOUT_MESSAGE,
-              ...(lastTraceId && { details: { traceId: lastTraceId } }),
             });
           }
 
@@ -213,7 +210,6 @@ export function useImageGeneration(
           }
           if (isStale()) return null;
           consecutiveFailures = 0;
-          if (job.traceId) lastTraceId = job.traceId;
 
           if (job.status === 'COMPLETED' && job.result) {
             const { result } = job;
@@ -237,7 +233,7 @@ export function useImageGeneration(
           }
           // COMPLETED인데 result가 없으면 보여 줄 이미지가 없어 실패로 다룬다.
           if (job.status === 'FAILED' || job.status === 'COMPLETED') {
-            return fail(withTraceId(job.error ?? UNKNOWN_JOB_ERROR, job.traceId));
+            return fail(job.error ?? UNKNOWN_JOB_ERROR);
           }
         }
       } finally {
