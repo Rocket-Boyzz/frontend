@@ -417,7 +417,8 @@ function HomeSkeleton() {
         ))}
         <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-5 xl:px-7 xl:py-6">
           <Skeleton className="h-10 w-15 shrink-0 xl:h-14 xl:w-21" />
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
+          {/* 모바일은 실제 글 영역(제목 21 + 간격 2 + 설명 18 = 41px)과 같은 높이로 맞춰 카드 높이(73px)가 바뀌지 않게 한다. 데스크톱은 장식(56px)이 더 커서 높이를 정한다. */}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-xl:h-10.25 max-xl:justify-center xl:gap-1">
             <Skeleton className="h-3.5 w-16.75 xl:h-4 xl:w-47" />
             <Skeleton className="h-3 w-41.75 xl:h-3.5 xl:w-74.25" />
           </div>
