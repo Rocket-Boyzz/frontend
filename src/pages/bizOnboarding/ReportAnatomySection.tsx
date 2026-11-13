@@ -153,8 +153,8 @@ export function ReportAnatomySection() {
                     <span className="xl:hidden">{part.mobileTitle}</span>
                     <span className="hidden xl:inline">{part.title}</span>
                   </p>
-                  {/* 설명은 제목보다 흐리다. Figma 코드에는 투명도가 없고 화면(906:16386)에서 흰색의 약 70%로 읽어 옮겼다. */}
-                  <p className="hidden text-body-sm text-on-ink/70 xl:block">{part.description}</p>
+                  {/* 설명은 제목보다 흐리다. Figma 시안의 값은 on-ink 65% 투명도다(모바일 Figma에는 설명이 없다). */}
+                  <p className="hidden text-body-sm text-on-ink/65 xl:block">{part.description}</p>
                 </div>
               </li>
             ))}
