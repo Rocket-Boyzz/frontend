@@ -19,6 +19,22 @@ describe('화면 상태 미리보기 목록', () => {
     },
   );
 
+  // TC 시나리오 없음: ROC-328 — 결제 수단 상세 미리보기는 고른 수단의 상세(결제 앱 3칸·은행 3칸)가 펼쳐진 모습을 그린다.
+  it('ROC-328 checkout-easy-pay·checkout-bank-transfer 상태는 Figma 프레임 순서대로 고른 수단의 상세를 펼쳐 그린다', () => {
+    const find = (id: string) => SCREEN_STATES.find((item) => item.id === id);
+    expect(find('checkout-easy-pay')?.figmaNodes).toEqual(['831:5609', '831:6033']);
+    expect(find('checkout-bank-transfer')?.figmaNodes).toEqual(['831:5816', '831:6080']);
+
+    const easyPay = renderInRouter(<>{find('checkout-easy-pay')?.render()}</>);
+    expect(screen.getByRole('radio', { name: /간편결제/ })).toBeChecked();
+    expect(screen.getByRole('group', { name: '결제 앱 고르기' })).toBeInTheDocument();
+    easyPay.unmount();
+
+    renderInRouter(<>{find('checkout-bank-transfer')?.render()}</>);
+    expect(screen.getByRole('radio', { name: /무통장 입금/ })).toBeChecked();
+    expect(screen.getByRole('group', { name: '은행 고르기' })).toBeInTheDocument();
+  });
+
   // TC 시나리오 없음: ROC-315 — 가격 평가 미리보기는 첫째 카드 하단에 테스트 상품 두 줄을, 주문 완료 모달 미리보기는 가격 평가 없이 그린다.
   it('ROC-315 my-page-price-rating 상태는 카드 하단 가격 평가 두 줄을 그리고, order-complete 상태에는 가격 평가가 없다', () => {
     const find = (id: string) => SCREEN_STATES.find((item) => item.id === id);

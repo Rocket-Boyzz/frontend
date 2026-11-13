@@ -1246,6 +1246,38 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       overHome(<CheckoutModal open items={DEV_CHECKOUT_ITEMS} onClose={noop} initialIsAgreed />),
   },
   {
+    id: 'checkout-easy-pay',
+    screenId: 'SCR-009',
+    title: '가상 주문·결제 · 간편결제 선택(결제 앱 3칸)',
+    figmaNodes: ['831:5609', '831:6033'],
+    render: () =>
+      overHome(
+        <CheckoutModal
+          open
+          items={DEV_CHECKOUT_ITEMS}
+          onClose={noop}
+          initialPaymentMethod="easyPay"
+          initialIsAgreed
+        />,
+      ),
+  },
+  {
+    id: 'checkout-bank-transfer',
+    screenId: 'SCR-009',
+    title: '가상 주문·결제 · 무통장 입금 선택(은행 3칸·가상 계좌)',
+    figmaNodes: ['831:5816', '831:6080'],
+    render: () =>
+      overHome(
+        <CheckoutModal
+          open
+          items={DEV_CHECKOUT_ITEMS}
+          onClose={noop}
+          initialPaymentMethod="bankTransfer"
+          initialIsAgreed
+        />,
+      ),
+  },
+  {
     id: 'checkout-single',
     screenId: 'SCR-009',
     title: '가상 주문·결제 · 상품 상세 바로 구매(1개, Figma에 없음)',
