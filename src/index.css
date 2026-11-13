@@ -152,6 +152,13 @@
   --color-illust-gray: #c9cce0; /* 그림 속 상품 카드 */
 
   /*
+   * 기업 온보딩(SCR-037, ROC-333) 전용 색. Foundations 변수가 아니라 프레임이 쓰는 색 변수(sky/navy-950, indigo/100)다.
+   * indigo/300(#a5a8f5)은 chart-main-soft와 값이 같아 그것을 쓴다. hero-from(#0f1430)과 navy-950은 값이 1 차이라 프레임 값을 따로 둔다.
+   */
+  --color-navy-950: #0e1430; /* sky/navy-950: 리포트 구성 어두운 띠 */
+  --color-chart-heat-2: #d4d6fc; /* indigo/100: 연령대·성별 히트 칸 2단계(1=tint, 3=tint2, 4=primary) */
+
+  /*
    * SCR-009 가상 카드(새벽·노을·한입카드, 128:1599·128:1602·128:1605) 그라데이션. Foundations 변수가 없어 프레임 값을 옮겼다.
    * 왼쪽(from)에서 오른쪽(to)으로 칠한다. 카드 글자는 흰색(text/on-ink)이다.
    */
@@ -244,6 +251,44 @@
   --text-price--letter-spacing: -0.2px;
   --text-price--font-weight: 700;
   /*
+   * 기업 온보딩(SCR-037, ROC-333) 헤드라인. Noto Sans KR Black(900)이다. Foundations 글자 스타일에 없어 프레임 값을 옮겼다. 자간은 크기의 -3%다.
+   * 900 웹폰트는 main.tsx에서 불러온다. xl=56 첫 화면 제목, lg=52 구역 제목(데스크톱), md=44 어두운 띠 제목(데스크톱), sm=34 첫 화면 제목(모바일), xs=28 구역 제목(모바일·어두운 띠).
+   */
+  --text-headline-xl: 3.5rem;
+  --text-headline-xl--line-height: 1.22;
+  --text-headline-xl--letter-spacing: -1.68px;
+  --text-headline-xl--font-weight: 900;
+  --text-headline-lg: 3.25rem;
+  --text-headline-lg--line-height: 1.24;
+  --text-headline-lg--letter-spacing: -1.56px;
+  --text-headline-lg--font-weight: 900;
+  --text-headline-md: 2.75rem;
+  --text-headline-md--line-height: 1.24;
+  --text-headline-md--letter-spacing: -1.32px;
+  --text-headline-md--font-weight: 900;
+  --text-headline-sm: 2.125rem;
+  --text-headline-sm--line-height: 1.24;
+  --text-headline-sm--letter-spacing: -1.02px;
+  --text-headline-sm--font-weight: 900;
+  --text-headline-xs: 1.75rem;
+  --text-headline-xs--line-height: 1.24;
+  --text-headline-xs--letter-spacing: -0.84px;
+  --text-headline-xs--font-weight: 900;
+  /* 온보딩 예시 리포트 카드의 큰 숫자(Black). 28px 지표(kpi-black)와 26px 가격 범위(price-black). */
+  --text-kpi-black: 1.75rem;
+  --text-kpi-black--line-height: 1.2;
+  --text-kpi-black--letter-spacing: 0em;
+  --text-kpi-black--font-weight: 900;
+  --text-price-black: 1.625rem;
+  --text-price-black--line-height: 1.2;
+  --text-price-black--letter-spacing: 0em;
+  --text-price-black--font-weight: 900;
+  /* 기업 온보딩 모바일 질문 목록의 펼침 표시(+·−). 20px Regular. */
+  --text-toggle: 1.25rem;
+  --text-toggle--line-height: 1;
+  --text-toggle--letter-spacing: -0.4px;
+  --text-toggle--font-weight: 400;
+  /*
    * Display 글자 스타일. Foundations 변수 목록에는 없지만 랜딩·인증 화면 프레임이 쓰는 Figma 글자 스타일이다.
    * 자간은 Figma에서 % 단위(-2%·-1%·-0.5%)라 글자 크기에 곱한 px로 옮겼다.
    */
@@ -288,6 +333,7 @@
   --radius-hero: 28px; /* hero, 기업 소개 띠 */
   --radius-plate: 36px; /* hero 로고 받침 */
   --radius-art: 48px; /* hero 로고 유리판 */
+  --radius-panel: 18px; /* 기업 온보딩 리포트 구성 카드·모바일 방식 비교 카드 */
 
   /*
    * 테두리 두께. Foundations 변수에는 없지만 Figma Field Error(30:54)와 Checkbox 상자(29:91)가 같은 1.5px을 쓴다.
@@ -310,6 +356,13 @@
   --shadow-float: 0 18px 36px 0 rgb(26 26 77 / 0.16); /* 소비자 패널 가상 카드·영수증 */
   --shadow-sticker: 0 8px 16px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 칩·스탬프 */
   --shadow-sticker-sm: 0 6px 12px 0 rgb(26 26 77 / 0.12); /* 모바일 소비자 상단 스티커 */
+
+  /* 기업 온보딩(SCR-037, ROC-333) 그림자. Foundations Effect에 없어 프레임 값을 옮겼다. */
+  --shadow-report-card: 0 20px 48px 0 rgb(18 23 38 / 0.14); /* 첫 화면 반응 리포트 카드 */
+  --shadow-live-chip: 0 8px 24px 0 rgb(18 23 38 / 0.12); /* 첫 화면 "방금 …" 칩 */
+  --shadow-stage-card: 0 12px 32px 0 rgb(18 23 38 / 0.08); /* 진행 방식 단계 카드 안의 예시 카드 */
+  --drop-shadow-insight-float: 0 16px 20px rgb(18 23 38 / 0.14); /* 첫 화면 AI 인사이트 카드 */
+  --drop-shadow-insight-stage: 0 12px 16px rgb(18 23 38 / 0.08); /* 4단계 카드 안 AI 인사이트 카드 */
 
   /*
    * 헤더 장바구니 담기 애니메이션(ROC-280). 개수가 늘 때만 쓴다. 아이콘은 살짝 튀며 흔들리고, 배지는 커졌다 돌아온다.

@@ -16,9 +16,9 @@ import { clearProductDraft } from './pages/biz/productDraftStorage';
 import type { AuthSource } from './auth/types';
 import { startWorldCupResultRetry } from './api/worldCupResultDelivery';
 import { startEventTracker } from './events/trackEvent';
-// 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)와, 가상 배송 장면 큰 제목의 Black(900, ROC-293)만 넣는다.
+// 본문 글꼴 Noto Sans KR. Figma가 쓰는 Regular(400)·Bold(700)와, Black(900)만 넣는다.
 // 굵기별 CSS는 글자 범위(unicode-range)별 조각으로 나뉘어 있어, 브라우저는 화면에 쓰인 글자의 조각만 받는다.
-// 900은 주문 카드의 "주문 완료"·"배송 출발" 장면이 보일 때만 그 글자 조각을 받는다.
+// 900은 주문 카드의 "주문 완료"·"배송 출발" 장면(ROC-293)과 기업 온보딩(/biz, ROC-333)의 큰 제목에 쓰며, 그 글자가 보일 때만 조각을 받는다.
 import '@fontsource/noto-sans-kr/400.css';
 import '@fontsource/noto-sans-kr/700.css';
 import '@fontsource/noto-sans-kr/900.css';
