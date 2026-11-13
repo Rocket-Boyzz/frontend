@@ -53,7 +53,7 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 | props      | 값                                    | 기본값      | 설명                                               |
 | ---------- | ------------------------------------- | ----------- | -------------------------------------------------- |
 | `variant`  | `'point'` · `'primary'` · `'default'` | `'default'` | point=주요 행동, primary=로그인·확정, default=보조 |
-| `size`     | `'lg'`(48px) · `'sm'`(36px)           | `'lg'`      |                                                    |
+| `size`     | `'lg'`(48px) · `'sm'`(36px) · `'xl'`(60px) | `'lg'` | xl은 L을 1.25배 키운 큰 시작 버튼(랜딩 SCR-001 v4 첫 화면 `906:5970`, 모서리 `radius-cta` 7.5px, 글자 `text-cta` 18.75px). point·primary 전용이고 랜딩 첫 화면 밖에서는 쓰지 않습니다 |
 | `type`     | `button` 속성                         | `'button'`  | 폼 제출 버튼은 `type="submit"`을 명시              |
 | `disabled` | boolean                               |             | 50% 투명(Figma Disabled), 누를 수 없음             |
 | `aria-disabled` | boolean                          |             | 50% 투명·hover 없음·누를 수 없음. 포커스는 남아 "누를 수 없음"을 알릴 수 있음 |
@@ -305,6 +305,20 @@ Figma에는 `action/primary-hover`(`primary-d`) 말고 hover 값이 없습니다
 
 ```tsx
 <Toast open={isToastOpen} message="로그아웃했어요" onClose={() => setIsToastOpen(false)} />
+```
+
+### ToastBubble (말풍선만)
+
+`Toast`의 말풍선(Figma Toast 모양)만 따로 쓰는 공개 컴포넌트입니다. 알림 영역(`role="status"`)·화면 고정 위치·표시 시간 타이머가 없어서, 화면 안의 정지한 장식(랜딩 이용 방법 02의 "장바구니에 담았어요")처럼 모양만 필요할 때 씁니다. 실제 알림은 `Toast`를 씁니다.
+
+| props      | 설명                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `message`  | 문구                                                                                                |
+| `showIcon` | 앞쪽 체크 표시                                                                                      |
+| `animated` | 등장·퇴장 애니메이션(`animate-pop-in`·`animate-pop-out`) 여부. 기본 true, 정지한 장식이면 `false`   |
+
+```tsx
+<ToastBubble message="장바구니에 담았어요" showIcon animated={false} />
 ```
 
 ## Icon (Figma `Icon/*` `92:55`~`92:83`, `Icon/Trash` `634:138`)
