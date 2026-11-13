@@ -70,6 +70,25 @@ describe('상품 월드컵 목록(ROC-271)', () => {
     expect(screen.queryByText(/참여 \d/)).not.toBeInTheDocument();
   });
 
+  it('ROC-324: 목록 카드마다 대표 상품 이미지 2개(alt는 상품명)와 VS를 서버 순서대로 보인다', async () => {
+    stubWorldCupApi();
+    renderWithRoute('/worldcup', TEST_AUTH_STATES.consumerComplete);
+
+    await screen.findByRole('heading', { level: 2, name: FIRST_CUP_TITLE });
+    const firstCard = screen
+      .getByRole('heading', { level: 2, name: FIRST_CUP_TITLE })
+      .closest('li');
+    expect(firstCard).not.toBeNull();
+    expect(
+      within(firstCard as HTMLElement)
+        .getAllByRole('img')
+        .map((image) => image.getAttribute('alt')),
+    ).toEqual(['떡갈비 냉동 김밥', '불향 마라 비빔면']);
+    expect(screen.getAllByText('VS')).toHaveLength(3);
+    // 대표 상품에는 가격·단위·브랜드를 보이지 않는다(상품명만).
+    expect(within(firstCard as HTMLElement).queryByText(/원|230g/)).not.toBeInTheDocument();
+  });
+
   it('ROC-297: 카드 제목·소개는 2줄에서 말줄임한다', async () => {
     stubWorldCupApi({
       getWorldCups: () =>
@@ -79,6 +98,7 @@ describe('상품 월드컵 목록(ROC-271)', () => {
             title: '아주 긴 제목'.repeat(10),
             description: '아주 긴 소개'.repeat(10),
             roundSize: 8,
+            coverProducts: [],
           },
         ]),
     });
@@ -127,6 +147,7 @@ describe('상품 월드컵 목록(ROC-271)', () => {
           title: '다시 받은 월드컵',
           description: '설명',
           roundSize: 8,
+          coverProducts: [],
         },
       ]),
     );

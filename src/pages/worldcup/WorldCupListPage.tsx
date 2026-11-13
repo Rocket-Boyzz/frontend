@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
-import type { WorldCupSummary } from '../../api/worldCups';
+import type { WorldCupCoverProduct, WorldCupListItem } from '../../api/worldCups';
 import { EmptyState } from '../../components/shop/EmptyState';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
+import { ProductImage } from '../../components/shop/ProductImage';
 import { buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
 import { WORLD_CUP_MAIN_CLASS, WORLD_CUP_SCREEN_ID, WORLD_CUP_TITLE } from './worldCupLayout';
@@ -11,19 +12,63 @@ import { worldCupPlayPath } from './worldCupPaths';
  * Figma에는 있지만 구현하지 않은 문구: 부제·하단 안내의 "고르는 순간이 선호 데이터가 돼요", "고른 결과는 이름 없이 집계돼요"는
  * 대결마다 고른 결과를 보내지 않는 지금(우승 결과 1건만 보낸다, 공통 ADR-070) 사실이 아니다. 카드의 "참여 N회"는 목록 응답에 없어 보이지 않는다.
  * 월드컵은 기업만 만들고 소비자 화면은 만든 쪽에 따른 구분(탭·표시)이 없다(ADR-070 후속, Figma 173:1498에서 탭 제거).
+ * 카드 위쪽의 대표 상품 이미지 2개와 VS는 ROC-324에서 Figma(173:1498·199:2600)에 먼저 그린 뒤 맞췄다. 대표 이미지가 없는 상태는
+ * 같은 파일의 "상품 월드컵 · 목록 · 대표 이미지 없음"(데스크톱·모바일 390) 프레임이다.
  */
 const INTRO_MESSAGE = '둘 중 더 나왔으면 하는 상품을 골라 주세요.';
 
 export interface WorldCupListPageProps {
-  worldCups?: readonly WorldCupSummary[];
+  worldCups?: readonly WorldCupListItem[];
   isLoading?: boolean;
   error?: LoadError;
   onRetry?: () => void;
 }
 
-function WorldCupCard({ worldCup }: { worldCup: WorldCupSummary }) {
+/**
+ * 대표 상품 한 칸(Figma Image/Product Placeholder 100:1161 Size=L). 이미지가 있으면 alt는 상품명이다.
+ * 이미지 주소가 비었거나 불러오지 못하면 바탕(bg/sunken)만 남기는 자리표시이고, 상품명을 아는 칸은 그 이름을 읽어 준다.
+ * 상품 정보가 아예 없는 칸(2개 미만·깨진 원소)은 읽을 내용이 없는 장식이다. 다른 상품 이미지로 대신 채우지 않는다.
+ */
+function CoverSlot({ product }: { product: WorldCupCoverProduct | null | undefined }) {
+  return (
+    <ProductImage
+      imageUrl={product?.imageUrl ?? ''}
+      alt={product?.name ?? ''}
+      placeholder={
+        product?.name ? (
+          <span role="img" aria-label={product.name} className="block size-full" />
+        ) : undefined
+      }
+      className="min-w-0 flex-1"
+    />
+  );
+}
+
+/**
+ * 카드 위쪽의 대표 상품 두 개와 VS(Figma 카드 안 cover 815:5479). 배열 순서가 곧 왼쪽·오른쪽이라 정렬하지 않는다.
+ * VS는 읽는 순서대로 두 이미지 사이에 두고(왼쪽 상품 · VS · 오른쪽 상품) 이음새에 걸치는 지름 28 원(action/point 바탕, text/on-point 11px Bold)이다.
+ */
+function CoverPair({
+  coverProducts,
+}: {
+  coverProducts: WorldCupListItem['coverProducts'] | undefined;
+}) {
+  const [left, right] = coverProducts ?? [];
+  return (
+    <div className="relative flex w-full gap-2">
+      <CoverSlot product={left} />
+      <span className="absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-point text-badge text-on-point">
+        VS
+      </span>
+      <CoverSlot product={right} />
+    </div>
+  );
+}
+
+function WorldCupCard({ worldCup }: { worldCup: WorldCupListItem }) {
   return (
     <li className="flex flex-col items-start gap-2 rounded-md border border-line3 bg-surface p-5">
+      <CoverPair coverProducts={worldCup.coverProducts} />
       <span className="rounded-full bg-tint px-2 py-0.5 text-badge text-primary-ink">
         {worldCup.roundSize}강
       </span>
@@ -46,6 +91,10 @@ function WorldCupCard({ worldCup }: { worldCup: WorldCupSummary }) {
 function CardSkeleton() {
   return (
     <div className="flex flex-col items-start gap-2 rounded-md border border-line3 bg-surface p-5">
+      <div className="flex w-full gap-2">
+        <Skeleton className="aspect-square min-w-0 flex-1 rounded-md" />
+        <Skeleton className="aspect-square min-w-0 flex-1 rounded-md" />
+      </div>
       <Skeleton className="h-4.5 w-8 rounded-full" />
       <Skeleton className="h-5 w-3/5" />
       <Skeleton className="h-3.5 w-4/5" />
