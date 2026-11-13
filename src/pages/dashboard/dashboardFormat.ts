@@ -95,6 +95,11 @@ export function formatCount(count: number, unit = '명'): string {
   return `${NUMBER.format(count)}${unit}`;
 }
 
+/** "100g당 "(ml 카테고리는 "100ml당 "). 가격은 100g(ml)당 원이다. 단위가 응답에 없으면 붙이지 않는다. */
+export function perUnitPrefix(amountUnit: 'g' | 'ml' | undefined): string {
+  return amountUnit ? `100${amountUnit}당 ` : '';
+}
+
 /** 가격 범위 "760 ~ 1,010원"(25~75% 구간 등) */
 export function formatPriceRange(low: number, high: number): string {
   return `${NUMBER.format(low)} ~ ${formatPrice(high)}`;

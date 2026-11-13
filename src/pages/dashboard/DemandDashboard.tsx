@@ -15,6 +15,7 @@ import {
 } from './DashboardProductBar';
 import { JudgementPill } from './DashboardSummary';
 import { PricePositionPanel } from './PricePositionPanel';
+import { PriceSurveyPanel } from './PriceSurveyPanel';
 import { ProductComparisonPanel } from './ProductComparisonPanel';
 import { RateText } from './RateText';
 import { Responsive } from './Responsive';
@@ -122,8 +123,9 @@ export function DemandDashboard(props: DemandDashboardProps) {
               <ProductComparisonPanel metrics={metrics} />
             </div>
             <SegmentPanels metrics={metrics} />
-            <div className="xl:grid xl:grid-cols-2 xl:gap-4">
+            <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:gap-4">
               <PricePositionPanel metrics={metrics} />
+              <PriceSurveyPanel metrics={metrics} testPrice={product.price} />
             </div>
           </>
         ) : (

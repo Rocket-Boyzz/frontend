@@ -2095,6 +2095,8 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       '123:2472',
       '123:2363',
       '123:2494',
+      '125:2478',
+      '125:2532',
     ],
     render: () => bizDashboardScreen(),
   },
@@ -2308,6 +2310,56 @@ export const SCREEN_STATES: readonly ScreenState[] = [
               p75Price: 1010,
               unitPrice: 1653,
               amountUnit: 'g',
+            },
+          }),
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-price-survey-small',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 가격 평가 분포: 응답 12건(30건 미만, 비율과 함께 "표본 적음", 고유 조회자는 충분함, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          proposed: (proposed) => ({
+            ...proposed,
+            priceSurvey: {
+              responses: 12,
+              expensiveCount: 6,
+              fairCount: 4,
+              cheapCount: 2,
+              expensiveRate: 0.5,
+              fairRate: 0.333,
+              cheapRate: 0.167,
+              smallSample: true,
+            },
+          }),
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-price-survey-none',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 가격 평가 분포: 응답 0건("아직 가격 평가 응답이 없습니다.", 수 0·비율 null, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          proposed: (proposed) => ({
+            ...proposed,
+            priceSurvey: {
+              responses: 0,
+              expensiveCount: 0,
+              fairCount: 0,
+              cheapCount: 0,
+              expensiveRate: null,
+              fairRate: null,
+              cheapRate: null,
+              smallSample: true,
             },
           }),
         }),

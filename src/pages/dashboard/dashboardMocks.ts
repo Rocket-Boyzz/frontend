@@ -133,6 +133,11 @@ interface MockBase {
   };
   pricePosition?: ProposedDashboardMetrics['pricePosition'];
   /**
+   * 가격 평가 건수 [비싸다, 적절하다, 싸다](고른 기간이 전체일 때). 없으면 응답 0건이다(서버는 priceSurvey를 늘 객체로 준다, backend ROC-317).
+   * 기간을 줄이면 PERIOD_SCALE로 줄인다.
+   */
+  priceSurvey?: readonly [number, number, number];
+  /**
    * 추이 칸 [고유 조회자, 고유 구매자]를 직접 정할 때. 주별은 진열한 주(월요일)부터, 일별은 진열한 날부터 차례로 둔다.
    * 없으면 첫 상품(Figma 예시) 추이를 조회자·구매자 비율로 줄여 쓴다.
    */
@@ -172,6 +177,8 @@ const BASES: Record<string, MockBase> = {
       testProducts: { conversionRate: 0.239, uniqueViewers: 402 },
     },
     pricePosition: { ...MOCK_PRICE_POSITION },
+    // Figma 125:2478 예시: 52건(비싸다 15 · 적절하다 30 · 싸다 7 → 28.8% · 57.7% · 13.5%)
+    priceSurvey: [15, 30, 7],
   },
   [MOCK_COMPANY_PRODUCTS[1].id]: {
     uniqueViewers: 96,
@@ -187,6 +194,8 @@ const BASES: Record<string, MockBase> = {
       testProducts: null,
     },
     // 가격 위치는 비워 "카드 일부 없음" 모양을 보인다(해당 카드를 그리지 않음).
+    // 12건이라 가격 평가 분포가 소표본(30건 미만)이다.
+    priceSurvey: [6, 5, 1],
   },
   [MOCK_COMPANY_PRODUCTS[2].id]: {
     uniqueViewers: 58,
@@ -361,6 +370,33 @@ function round3(value: number): number {
 
 function rateOf(buyers: number, viewers: number): number | null {
   return viewers > 0 ? round3(buyers / viewers) : null;
+}
+
+/** 가격 평가 소표본 기준 건수(backend rocket.dashboard.small-sample-price-ratings 기본값, 제안). 고유 조회자 기준(30명)과 따로다. */
+const PRICE_SURVEY_SMALL_SAMPLE = 30;
+
+/**
+ * 서버처럼 건수·비율·소표본을 만든다(backend PriceSurveyRule). 비율은 건수 ÷ 응답 수를 셋째 자리로 한 번 반올림하고, 응답이 0건이면 null이다.
+ * 건수가 없으면 응답 0건이다.
+ */
+function priceSurveyOf(
+  counts: readonly [number, number, number] | undefined,
+  scale: number,
+): NonNullable<ProposedDashboardMetrics['priceSurvey']> {
+  const [expensiveCount, fairCount, cheapCount] = (counts ?? [0, 0, 0]).map((count) =>
+    Math.round(count * scale),
+  );
+  const responses = expensiveCount + fairCount + cheapCount;
+  return {
+    responses,
+    expensiveCount,
+    fairCount,
+    cheapCount,
+    expensiveRate: rateOf(expensiveCount, responses),
+    fairRate: rateOf(fairCount, responses),
+    cheapRate: rateOf(cheapCount, responses),
+    smallSample: responses < PRICE_SURVEY_SMALL_SAMPLE,
+  };
 }
 
 /** 윌슨 95% 구간(서버 계산 자리). Figma 예시 구간(71/214 → 27.2~39.7%, 31/96 → 23.8~42.2%)과 같은 값이 나온다. */
@@ -646,6 +682,7 @@ export function mockProductMetrics(
     },
     impression: { uniqueImpressed: impressionViewers, viewRate },
     pricePosition: base.pricePosition,
+    priceSurvey: priceSurveyOf(base.priceSurvey, scale),
     sample: sampleFor(uniqueViewers),
     trendIntervals: trend.flatMap((point) => {
       const interval = wilsonInterval(point.uniqueBuyers, point.uniqueViewers);

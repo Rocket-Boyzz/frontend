@@ -118,6 +118,46 @@ function readPricePosition(value: unknown): ProposedDashboardMetrics['pricePosit
   };
 }
 
+/**
+ * 가격 평가 분포(ROC-201, backend ROC-317·ADR 2026-11-12-price-survey). 서버는 늘 객체로 보내고 응답이 없으면 수 0·비율 null·smallSample true다.
+ * 건수는 정수, 비율은 0~1(서버가 소수 셋째 자리로 한 번 반올림, 응답이 0건이면 null)이라 화면에서 다시 계산하지 않는다.
+ * 서버 약속과 어긋나면(건수 합 ≠ responses, 응답이 있는데 비율 null, 응답이 없는데 비율이 있음) 읽은 값끼리 모순이라 이 블록만 비운다.
+ */
+function readPriceSurvey(value: unknown): ProposedDashboardMetrics['priceSurvey'] {
+  if (
+    !isRecord(value) ||
+    !isCount(value.responses) ||
+    !isCount(value.expensiveCount) ||
+    !isCount(value.fairCount) ||
+    !isCount(value.cheapCount) ||
+    value.expensiveCount + value.fairCount + value.cheapCount !== value.responses ||
+    !isNullableUnitRatio(value.expensiveRate) ||
+    !isNullableUnitRatio(value.fairRate) ||
+    !isNullableUnitRatio(value.cheapRate) ||
+    typeof value.smallSample !== 'boolean'
+  ) {
+    return undefined;
+  }
+  const { responses } = value;
+  const rates = [value.expensiveRate, value.fairRate, value.cheapRate];
+  // 비율은 세 개가 모두 있거나(응답 있음) 모두 null이다(응답 0건).
+  if (rates.some((rate) => (rate !== null) !== responses > 0)) return undefined;
+  return {
+    responses: value.responses,
+    expensiveCount: value.expensiveCount,
+    fairCount: value.fairCount,
+    cheapCount: value.cheapCount,
+    expensiveRate: value.expensiveRate,
+    fairRate: value.fairRate,
+    cheapRate: value.cheapRate,
+    smallSample: value.smallSample,
+  };
+}
+
+function isNullableUnitRatio(value: unknown): value is number | null {
+  return value === null || isUnitRatio(value);
+}
+
 function readSample(value: unknown): ProposedDashboardMetrics['sample'] {
   if (!isRecord(value)) return undefined;
   const judgement = readJudgement(value.judgement);
@@ -302,6 +342,7 @@ export function readProposed(value: unknown): ProposedDashboardMetrics | undefin
     keyTargetGroups: readKeyTargetGroups(value.keyTargetGroups),
     keyTargetGap: readKeyTargetGap(value.keyTargetGap),
     judgements: readJudgements(value.judgements),
+    priceSurvey: readPriceSurvey(value.priceSurvey),
   };
   // 값이 없는 블록은 undefined 키가 아니라 아예 없는 키로 둔다(비교·직렬화가 키 유무를 구분한다).
   return Object.fromEntries(
