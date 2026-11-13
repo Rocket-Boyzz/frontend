@@ -35,3 +35,15 @@ describe('buttonClassName', () => {
     expect(buttonClassName({ className: 'mt-4' }).endsWith(' mt-4')).toBe(true);
   });
 });
+
+describe('buttonClassName xl(ROC-332, 랜딩 큰 시작 버튼)', () => {
+  it('xl은 L(48)의 1.25배인 높이 60·모서리 radius-cta·글자 text-cta이고, lg·sm은 모서리 6을 그대로 쓴다', () => {
+    const xl = buttonClassName({ variant: 'point', size: 'xl' }).split(' ');
+    expect(xl).toEqual(expect.arrayContaining(['h-15', 'px-6.25', 'rounded-cta', 'text-cta']));
+    expect(xl).not.toContain('rounded-sm');
+
+    for (const size of ['lg', 'sm'] as const) {
+      expect(buttonClassName({ variant: 'point', size }).split(' ')).toContain('rounded-sm');
+    }
+  });
+});
