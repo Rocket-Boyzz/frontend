@@ -8,12 +8,13 @@ import { isCount, isNonEmptyString, isRecord } from './metricsGuards';
  * 상품 월드컵 소비자 데이터 접근(공통 ADR-070 제안, backend develop의 ADR consumer-world-cup-api·world-cup-ranking-api 기준).
  * 화면은 아래 WorldCupApi 인터페이스만 알고, worldCupApi는 /api/v1을 부르는 실제 구현이다(ROC-291. 이전 목업은 src/test/worldCupFake.ts로 옮겨 화면 테스트만 쓴다).
  *
- *   getWorldCups   GET  /world-cups?size&cursor            진행 중인 월드컵만. 닫힌 월드컵은 나오지 않는다.
+ *   getWorldCups   GET  /world-cups?size&cursor            진행 중인 월드컵만. 닫힌 월드컵은 나오지 않는다. 항목마다 대표 상품 coverProducts(ROC-323)가 있다.
  *   getWorldCup    GET  /world-cups/{worldCupId}           진행 중이 아니면 404 WORLD_CUP_NOT_FOUND(없는 월드컵과 구분하지 않는다)
  *   submitResult   POST /world-cups/{worldCupId}/results   202 {saved, duplicates}. 닫힌 월드컵 409 WORLD_CUP_CLOSED
  *   getRanking     GET  /world-cups/{worldCupId}/ranking   닫힌 월드컵도 볼 수 있다. 없는 월드컵만 404
  * 소비자만 부를 수 있다(기업·운영자 403 CONSUMER_ONLY). 월드컵 화면에서는 impression을 보내지 않고, 결과는 POST /events로 보내지 않는다.
  * 월드컵은 기업만 만들어서 소비자 응답에는 만든 쪽(organizer)이 없다. 후보에는 브랜드·회사명·상품 유형이 없다(BR-003).
+ * coverProducts는 목록 응답에만 있고 대진 조회(getWorldCup) 응답에는 없다. 그래서 목록 전용 타입(WorldCupListItem)으로 나누고 WorldCupDetail은 요구하지 않는다.
  * 오류 문구는 서버 message를 그대로 쓴다(getApiErrorMessage). 서버 message가 4xx 업무 오류를 사용자에게 보일 문장으로 준다.
  */
 
@@ -41,6 +42,22 @@ export type WorldCupCandidate = Pick<
   ProductSummary,
   'id' | 'name' | 'price' | 'unitLabel' | 'imageUrl'
 >;
+
+/**
+ * 목록 카드에 보이는 대표 상품 한 건. id·이름·대표 이미지 주소만 받는다(backend WorldCupCoverProduct). 브랜드·회사명·상품 유형은 없다(BR-003).
+ * imageUrl은 대표 이미지가 없으면 빈 문자열이다. 백엔드가 주는 것은 대표 이미지뿐이라 다른 상품 이미지로 대신 채우지 않고 화면이 자리표시를 그린다.
+ */
+export type WorldCupCoverProduct = Pick<WorldCupCandidate, 'id' | 'name' | 'imageUrl'>;
+
+/**
+ * 목록 카드 한 건. 목록 응답(GET /world-cups)에만 coverProducts가 있다.
+ * 배열 순서가 곧 카드의 왼쪽·오른쪽이다(서버가 월드컵 id로 고정해 매번 같다). 화면에서 정렬하거나 섞지 않는다.
+ * 후보가 2개 미만이면 있는 만큼(1개 또는 빈 배열), 배포 시차로 키가 없어도 빈 배열로 읽는다. 모양이 깨진 원소는 null로 두어 그 칸만 비우고 자리를 지킨다.
+ * 3개 이상 와도 앞의 2개만 둔다.
+ */
+export interface WorldCupListItem extends WorldCupSummary {
+  coverProducts: readonly (WorldCupCoverProduct | null)[];
+}
 
 /** 진행할 월드컵. candidates는 대진 순서대로이고 앞의 두 개가 첫 경기다. 순서는 요청할 때마다 새로 섞인다. */
 export interface WorldCupDetail extends WorldCupSummary {
@@ -82,7 +99,7 @@ export interface WorldCupRanking {
 
 export interface WorldCupApi {
   /** 지금 참여할 수 있는(진행 중인) 월드컵. 없으면 빈 배열. */
-  getWorldCups: (signal?: AbortSignal) => Promise<WorldCupSummary[]>;
+  getWorldCups: (signal?: AbortSignal) => Promise<WorldCupListItem[]>;
   /** 월드컵 하나와 이번 판의 후보 대진. 없거나 내린 월드컵은 404 WORLD_CUP_NOT_FOUND ApiError. */
   getWorldCup: (worldCupId: string, signal?: AbortSignal) => Promise<WorldCupDetail>;
   /** 한 판의 우승 결과 제출. 실패해도 화면 진행은 멈추지 않는다(재시도·임시 큐는 worldCupResultDelivery). */
@@ -121,6 +138,29 @@ function readSummary(value: unknown): WorldCupSummary | null {
 /** 대표 이미지가 없는 상품은 주소가 비어 올 수 있다. 화면은 빈 문자열을 자리표시로 그린다. */
 function readImageUrl(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+/** 대표 상품 하나. id·이름이 문자열이 아니면 깨진 원소로 보고 null이다(칸만 비우고 월드컵 항목은 버리지 않는다). */
+function readCoverProduct(value: unknown): WorldCupCoverProduct | null {
+  if (!isRecord(value) || !isNonEmptyString(value.id) || typeof value.name !== 'string') {
+    return null;
+  }
+  return { id: value.id, name: value.name, imageUrl: readImageUrl(value.imageUrl) };
+}
+
+/** 카드가 보이는 대표 상품 수. 서버도 2개를 주고, 더 오면 앞의 2개만 쓴다. */
+const COVER_PRODUCT_COUNT = 2;
+
+function readCoverProducts(value: unknown): (WorldCupCoverProduct | null)[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, COVER_PRODUCT_COUNT).map(readCoverProduct);
+}
+
+/** 목록 한 건. 기존 필드가 정상이면 coverProducts가 어떻게 와도 항목은 버리지 않는다(배포 시차 대비). */
+function readListItem(value: unknown): WorldCupListItem | null {
+  const summary = readSummary(value);
+  if (!summary || !isRecord(value)) return null;
+  return { ...summary, coverProducts: readCoverProducts(value.coverProducts) };
 }
 
 function readCandidate(value: unknown): WorldCupCandidate | null {
@@ -222,7 +262,7 @@ export const worldCupApi: WorldCupApi = {
   getWorldCups: (signal) =>
     collectCursorPages(
       (cursor, pageSignal) =>
-        getJson(listPath(cursor), (data, status) => parseCursorPage(data, status, readSummary), {
+        getJson(listPath(cursor), (data, status) => parseCursorPage(data, status, readListItem), {
           signal: pageSignal,
         }),
       WORLD_CUPS_PAGE_LIMIT,

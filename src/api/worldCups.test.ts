@@ -26,6 +26,17 @@ function candidate(id: string, name: string) {
   };
 }
 
+function coverProduct(
+  id: string,
+  name: string,
+  imageUrl: string | null = `https://cdn.test/${id}.png`,
+) {
+  return { id, name, imageUrl };
+}
+
+const COVER_A = coverProduct(PRODUCT_A, '떡갈비 냉동 김밥');
+const COVER_B = coverProduct(PRODUCT_B, '참치마요 컵밥');
+
 const RANKING = {
   completedCount: 8,
   items: [
@@ -69,7 +80,100 @@ describe('소비자 월드컵 목록 (ROC-291)', () => {
 
     expect(server.calls).toHaveLength(1);
     expect(server.calls[0]).toMatchObject({ method: 'GET', url: '/world-cups?size=100' });
-    expect(worldCups).toEqual([ITEM]);
+    // coverProducts 키가 없는 응답(배포 시차)도 항목을 버리지 않고 대표 상품 없음으로 읽는다.
+    expect(worldCups).toEqual([{ ...ITEM, coverProducts: [] }]);
+  });
+
+  it('ROC-324: coverProducts의 id·이름·이미지 주소만 서버 배열 순서 그대로 옮긴다(왼쪽·오른쪽은 서버가 정한다)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { items: [{ ...ITEM, coverProducts: [COVER_B, COVER_A] }], nextCursor: null },
+    }));
+
+    const [worldCup] = await worldCupApi.getWorldCups();
+
+    expect(worldCup.coverProducts).toEqual([COVER_B, COVER_A]);
+  });
+
+  it('ROC-324: 대표 상품에는 브랜드·회사명·상품 유형·가격 같은 다른 값을 가져오지 않는다(BR-003)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [
+          {
+            ...ITEM,
+            coverProducts: [
+              { ...COVER_A, brand: '가온식품', companyName: '가온', kind: 'test', price: 3900 },
+            ],
+          },
+        ],
+        nextCursor: null,
+      },
+    }));
+
+    const [{ coverProducts }] = await worldCupApi.getWorldCups();
+
+    expect(Object.keys(coverProducts[0] ?? {}).sort()).toEqual(['id', 'imageUrl', 'name']);
+  });
+
+  it('ROC-324: 3개 이상 오면 앞의 2개만 쓴다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [{ ...ITEM, coverProducts: [COVER_A, COVER_B, coverProduct('third', '세 번째')] }],
+        nextCursor: null,
+      },
+    }));
+
+    const [{ coverProducts }] = await worldCupApi.getWorldCups();
+
+    expect(coverProducts).toEqual([COVER_A, COVER_B]);
+  });
+
+  it('ROC-324: 대표 상품이 2개 미만이거나 배열이 아니어도 월드컵 항목은 버리지 않는다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [
+          { ...ITEM, id: 'one', coverProducts: [COVER_A] },
+          { ...ITEM, id: 'empty', coverProducts: [] },
+          { ...ITEM, id: 'null', coverProducts: null },
+          { ...ITEM, id: 'object', coverProducts: { 0: COVER_A } },
+        ],
+        nextCursor: null,
+      },
+    }));
+
+    const worldCups = await worldCupApi.getWorldCups();
+
+    expect(worldCups.map(({ id }) => id)).toEqual(['one', 'empty', 'null', 'object']);
+    expect(worldCups.map(({ coverProducts }) => coverProducts)).toEqual([[COVER_A], [], [], []]);
+  });
+
+  it('ROC-324: 깨진 대표 상품은 그 칸만 비우고 자리를 지킨다. 이미지 주소가 없으면 빈 주소로 둔다', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: {
+        items: [
+          { ...ITEM, id: 'broken-left', coverProducts: [{ id: 3, name: 5 }, COVER_B] },
+          {
+            ...ITEM,
+            id: 'no-image',
+            coverProducts: [coverProduct(PRODUCT_A, '이름', null), COVER_B],
+          },
+          { ...ITEM, id: 'junk', coverProducts: ['x', null] },
+        ],
+        nextCursor: null,
+      },
+    }));
+
+    const worldCups = await worldCupApi.getWorldCups();
+
+    expect(worldCups.map(({ coverProducts }) => coverProducts)).toEqual([
+      [null, COVER_B],
+      [{ id: PRODUCT_A, name: '이름', imageUrl: '' }, COVER_B],
+      [null, null],
+    ]);
   });
 
   it('ROC-291: 소개가 null이면 빈 문자열로 바꾼다(소개는 선택이다)', async () => {
@@ -187,6 +291,18 @@ describe('소비자 월드컵 대진 (ROC-291)', () => {
     expect(server.calls[0]).toMatchObject({ method: 'GET', url: `/world-cups/${WORLD_CUP_ID}` });
     expect(worldCup).toEqual({ ...ITEM, candidates: CANDIDATES });
     expect(worldCup.candidates.map(({ id }) => id)).toEqual([PRODUCT_B, PRODUCT_A]);
+  });
+
+  it('ROC-324: 대진 응답에는 coverProducts가 없고 있어도 가져오지 않는다(목록 응답에만 있다)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { ...ITEM, candidates: CANDIDATES, coverProducts: [COVER_A, COVER_B] },
+    }));
+
+    const worldCup = await worldCupApi.getWorldCup(WORLD_CUP_ID);
+
+    expect(worldCup).toEqual({ ...ITEM, candidates: CANDIDATES });
+    expect(worldCup).not.toHaveProperty('coverProducts');
   });
 
   it('ROC-291: 후보에는 이름·가격·단위·이미지만 옮기고 브랜드·회사명 같은 다른 값은 가져오지 않는다', async () => {

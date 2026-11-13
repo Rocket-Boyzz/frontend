@@ -1,9 +1,9 @@
-import type { WorldCupCandidate, WorldCupSummary } from '../api/worldCups';
+import type { WorldCupCandidate, WorldCupCoverProduct, WorldCupSummary } from '../api/worldCups';
 
 /*
  * 상품 월드컵 가짜 데이터(ADR 2026-11-10-worldcup-mock-first, ROC-291에서 src/test로 옮김). worldCupFake.ts만 쓴다.
  * 후보 상품 id는 목 값이라 실제 백엔드 상품 id와 다를 수 있다. 실제 앱은 서버가 주는 상품 id를 쓴다.
- * 이미지는 Figma에서 이미지 자리라 비워 둔다.
+ * 후보 이미지는 Figma에서 이미지 자리라 비워 둔다. 목록 카드의 대표 상품(coverProducts)만 화면 테스트가 이미지를 볼 수 있게 예시 주소를 둔다(ROC-324).
  */
 
 /** 목 월드컵의 후보 수. */
@@ -28,8 +28,16 @@ export const FAKE_CANDIDATES: readonly WorldCupCandidate[] = [
   candidate('0b5f9a52-1d6e-4c1a-9a51-5f0d2f3c7a04', '콜라향 제로 탄산수', '500ml', 1500),
 ];
 
+/** 목록 카드 대표 상품. 후보 상품 중 하나의 id·이름에 예시 이미지 주소를 붙인다(실제 서버는 월드컵 id로 고른 2개를 같은 순서로 준다). */
+function coverProduct(index: number): WorldCupCoverProduct {
+  const { id, name } = FAKE_CANDIDATES[index];
+  return { id, name, imageUrl: `https://cdn.test/product-images/${id}.png` };
+}
+
 export interface FakeWorldCup {
   summary: WorldCupSummary;
+  /** 목록 응답 항목의 대표 상품. 순서가 곧 카드의 왼쪽·오른쪽이다. 대진 조회 응답에는 없다. */
+  coverProducts: readonly WorldCupCoverProduct[];
   /** FAKE_CANDIDATES에서 고른 후보의 위치. */
   candidateIndexes: readonly number[];
   /** 처음부터 쌓여 있는 우승 횟수. candidateIndexes와 같은 순서이고, 합이 완료된 판 수다. */
@@ -44,6 +52,7 @@ export const FAKE_WORLD_CUPS: readonly FakeWorldCup[] = [
       description: '여러 상품이 둘씩 맞붙어요.',
       roundSize: FAKE_WORLD_CUP_SIZE,
     },
+    coverProducts: [coverProduct(0), coverProduct(4)],
     candidateIndexes: [0, 4, 8, 10, 1, 5, 9, 6],
     // 24판. Figma 상품 월드컵 · 결과 (우승 · 랭킹) 719:4017의 예시 값이다.
     seedWinCounts: [5, 4, 0, 7, 0, 3, 2, 3],
@@ -55,6 +64,7 @@ export const FAKE_WORLD_CUPS: readonly FakeWorldCup[] = [
       description: '따끈한 간식 상품이 둘씩 맞붙어요.',
       roundSize: FAKE_WORLD_CUP_SIZE,
     },
+    coverProducts: [coverProduct(3), coverProduct(7)],
     candidateIndexes: [3, 7, 2, 9, 5, 1, 0, 8],
     seedWinCounts: [6, 4, 3, 2, 2, 1, 1, 0],
   },
@@ -65,6 +75,7 @@ export const FAKE_WORLD_CUPS: readonly FakeWorldCup[] = [
       description: '면 요리 상품이 둘씩 맞붙어요.',
       roundSize: FAKE_WORLD_CUP_SIZE,
     },
+    coverProducts: [coverProduct(4), coverProduct(5)],
     candidateIndexes: [4, 5, 6, 7, 2, 1, 3, 0],
     // 아직 한 판도 끝나지 않은 월드컵. 랭킹은 후보 8개를 0회로 모두 보인다.
     seedWinCounts: [0, 0, 0, 0, 0, 0, 0, 0],
