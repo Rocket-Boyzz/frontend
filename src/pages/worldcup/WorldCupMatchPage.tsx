@@ -95,11 +95,15 @@ export function WorldCupMatchPage({
   const sectionRef = useRef<HTMLElement>(null);
   const shouldRestoreFocusRef = useRef(false);
 
-  // 카드는 경기마다 새로 그려져 키보드로 고른 카드의 포커스가 사라진다. 카드에 포커스가 있었다면 다음 경기의 첫 카드로 옮겨 Tab 없이 이어서 고를 수 있게 한다.
+  // 카드는 경기마다 새로 그려져 키보드로 고른 카드의 포커스가 사라진다. 고를 때 카드에 포커스가 있었다면 다음 경기의 첫 카드로 옮겨 Tab 없이 이어서 고를 수 있게 한다.
+  // 다만 애니메이션 중에 사용자가 포커스를 다른 요소(나가기 등)로 옮겼다면 빼앗지 않는다. 지금 포커스가 사라졌거나(body) 아직 이 영역 안일 때만 옮긴다.
   useEffect(() => {
     if (!shouldRestoreFocusRef.current) return;
     shouldRestoreFocusRef.current = false;
-    sectionRef.current?.querySelector('button')?.focus();
+    const section = sectionRef.current;
+    const active = document.activeElement;
+    if (active && active !== document.body && !section?.contains(active)) return;
+    section?.querySelector('button')?.focus();
   }, [first.id]);
 
   function handlePick(candidate: WorldCupCandidate) {

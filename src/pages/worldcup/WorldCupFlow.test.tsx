@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
 import { createFakeWorldCupApi } from '../../test/worldCupFake';
 import { createResultQueueStore } from '../../api/worldCupResultDelivery';
+import { PICK_ANIMATION_MS } from './worldCupLayout';
 import { clearSession, signIn } from '../../auth/session';
 import { makeAccessToken } from '../../test/accessTokens';
 import { errorBody, mockApi } from '../../test/mockApi';
@@ -595,8 +596,6 @@ function stubReducedMotion(isReduced: boolean) {
 }
 
 describe('상품 월드컵 대결 카드 선택(ROC-321)', () => {
-  const PICK_ANIMATION_MS = 400;
-
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -767,17 +766,32 @@ describe('상품 월드컵 대결 카드 선택(ROC-321)', () => {
     expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
   });
 
-  it('ROC-321: 애니메이션 중에 화면을 떠나면 넘김이 취소되어 결승이어도 결과를 보내지 않는다', async () => {
+  it('ROC-321: 결승을 고르고 애니메이션 중에 나가도 우승 결과는 고른 즉시 한 번 제출된다', async () => {
     await openFirstMatch();
     const submitResult = vi.mocked(worldCupApi.submitResult);
     playToFinal();
 
     fireEvent.click(cards()[0]);
+    // 고른 즉시 제출한다. 화면 전환(400ms)을 기다리지 않는다.
+    await waitFor(() => expect(submitResult).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('link', { name: '나가기' }));
     advance(PICK_ANIMATION_MS * 2);
 
     expect(pathname()).toBe('/worldcup');
-    expect(submitResult).not.toHaveBeenCalled();
+    expect(submitResult).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-321: 애니메이션 중 포커스를 다른 요소로 옮겼다면 다음 경기로 넘어가도 포커스를 빼앗지 않는다', async () => {
+    await openFirstMatch();
+    const exitLink = screen.getByRole('link', { name: '나가기' });
+
+    act(() => cards()[0].focus());
+    fireEvent.click(cards()[0]);
+    act(() => exitLink.focus());
+    advance(PICK_ANIMATION_MS);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+    expect(exitLink).toHaveFocus();
   });
 
   it('ROC-321: 목록 안내 문구는 특정 질문이 아닌 범용 문구다', async () => {
