@@ -296,28 +296,55 @@ function ProductSection({ categoryId, title, subtitle, products }: HomeSection) 
   );
 }
 
-/** 상품 월드컵 홍보 카드. 참여 버튼은 월드컵 목록(/worldcup, ROC-271)으로 이동하는 링크다. */
+/**
+ * 대결을 알리는 장식(Figma promo 96:154·102:1023의 motif · 대결). 상품 사진 자리 두 장이 겹치고 가운데에 VS 표시를 둔다.
+ * 월드컵 대표 이미지 API가 아직 없어(ROC-324) 사진 대신 자리 모양만 그린다. 읽을 내용이 없어 스크린리더에서는 숨긴다.
+ */
+function VersusMotif() {
+  return (
+    <div aria-hidden="true" className="relative flex shrink-0">
+      <span className="flex size-10 items-center justify-center rounded-md border border-line bg-surface xl:size-14">
+        <span className="size-6.5 rounded-sm bg-sunk xl:size-9" />
+      </span>
+      <span className="-ml-5 flex size-10 items-center justify-center rounded-md bg-tint2 xl:-ml-7 xl:size-14">
+        <span className="size-6.5 rounded-sm bg-tint xl:size-9" />
+      </span>
+      <span className="absolute top-1/2 left-1/2 flex size-5.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-point text-badge text-on-point xl:size-7">
+        VS
+      </span>
+    </div>
+  );
+}
+
+/**
+ * 상품 월드컵 홍보 카드(Figma promo 96:154 데스크톱, 102:1023 모바일). 참여 버튼은 월드컵 목록(/worldcup, ROC-271)으로 이동하는 링크다.
+ * 왼쪽에 대결 장식, 오른쪽에 주요 행동(primary) 버튼을 둔다(ROC-321, 이전에는 글자뿐인 띠에 보조 버튼이었다).
+ */
 function WorldCupPromo() {
   return (
     <section
       aria-label="상품 월드컵"
-      className="flex items-center gap-3 rounded-md bg-tint p-4 xl:gap-4 xl:px-7 xl:py-6"
+      className="flex items-center gap-3 rounded-md bg-tint p-4 xl:gap-5 xl:px-7 xl:py-6"
     >
+      <VersusMotif />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
         <p className="text-body-strong text-fg xl:hidden">상품 월드컵</p>
         <p className="hidden text-h3 text-fg xl:block">상품 월드컵</p>
-        <p className="text-caption text-sub xl:hidden">둘 중 더 나왔으면 하는 상품 고르기</p>
+        <p className="text-caption text-sub xl:hidden">두 상품 중 마음에 드는 쪽 고르기</p>
         <p className="hidden text-body-sm text-fg2 xl:block">
           상품이 둘씩 맞붙어요. 내 취향 1등을 골라 보세요.
         </p>
       </div>
       <Link
         to={ROUTES.worldCup.path}
-        className={buttonClassName({ size: 'sm', className: 'xl:hidden' })}
+        className={buttonClassName({ variant: 'primary', size: 'sm', className: 'xl:hidden' })}
       >
         참여
       </Link>
-      <Link to={ROUTES.worldCup.path} className={buttonClassName({ className: 'max-xl:hidden' })}>
+      <Link
+        to={ROUTES.worldCup.path}
+        className={buttonClassName({ variant: 'primary', className: 'max-xl:hidden' })}
+      >
         참여하기
       </Link>
     </section>
@@ -388,7 +415,8 @@ function HomeSkeleton() {
         {[0, 1].map((section) => (
           <HomeSectionPlaceholder key={section} />
         ))}
-        <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-4 xl:px-7 xl:py-6">
+        <div className="flex items-center gap-3 rounded-md bg-sunk2 p-4 xl:gap-5 xl:px-7 xl:py-6">
+          <Skeleton className="h-10 w-15 shrink-0 xl:h-14 xl:w-21" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 xl:gap-1">
             <Skeleton className="h-3.5 w-16.75 xl:h-4 xl:w-47" />
             <Skeleton className="h-3 w-41.75 xl:h-3.5 xl:w-74.25" />
