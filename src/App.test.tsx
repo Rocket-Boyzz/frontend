@@ -427,6 +427,62 @@ describe('비회원 전용 화면', () => {
   });
 });
 
+describe('기업 온보딩(SCR-037, 공개 화면)', () => {
+  const ONBOARDING_HEADING = '출시는 감이 아니라, 반응으로 정합니다.';
+
+  // ROC-333: /biz는 어떤 가드도 거치지 않아 누구나 같은 온보딩을 본다. 로그인한 기업도 /biz/admin 으로 보내지 않는다.
+  it.each<[string, AuthState]>([
+    ['비로그인', anonymous],
+    ['복원 중', loading],
+    ['소비자', consumerComplete],
+    ['가입 정보 미완성 소비자', consumerIncomplete],
+    ['운영자', operator],
+    ['기업', company],
+  ])('ROC-333: %s 사용자는 /biz 에서 기업 온보딩을 그대로 본다', (_label, viewer) => {
+    const { container } = renderWithRoute(ROUTES.bizOnboarding.path, viewer);
+
+    expectPathname('/biz');
+    expect(container.querySelector('[data-screen-id="SCR-037"]')).toBeInTheDocument();
+    expectScreenHeading(ONBOARDING_HEADING);
+  });
+
+  it.each<[string, AuthState]>([
+    ['비로그인', anonymous],
+    ['소비자', consumerComplete],
+    ['운영자', operator],
+  ])(
+    'ROC-333: %s 사용자의 /biz 헤더에는 로그인·시작하기가 있고 관리자 페이지 버튼은 없다',
+    (_label, viewer) => {
+      renderWithRoute(ROUTES.bizOnboarding.path, viewer);
+
+      const header = screen.getByRole('banner');
+      expect(within(header).getByRole('link', { name: '로그인' })).toHaveAttribute(
+        'href',
+        '/biz/login',
+      );
+      expect(within(header).getByRole('link', { name: '시작하기' })).toHaveAttribute(
+        'href',
+        '/biz/login',
+      );
+      expect(
+        within(header).queryByRole('link', { name: '관리자 페이지로' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('ROC-333: 로그인한 기업의 /biz 헤더는 로그인·시작하기 대신 "관리자 페이지로"(/biz/admin) 하나만 보인다', () => {
+    renderWithRoute(ROUTES.bizOnboarding.path, company);
+
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('link', { name: '관리자 페이지로' })).toHaveAttribute(
+      'href',
+      '/biz/admin',
+    );
+    expect(within(header).queryByRole('link', { name: '로그인' })).not.toBeInTheDocument();
+    expect(within(header).queryByRole('link', { name: '시작하기' })).not.toBeInTheDocument();
+  });
+});
+
 describe('없는 주소(404)', () => {
   it.each(['/unknown', '/biz/unknown', '/shop/unknown'])(
     '비로그인 사용자가 %s 에 오면 메뉴 없이 404를 보여 주고 랜딩으로 돌아가는 링크를 둔다',
