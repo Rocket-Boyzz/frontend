@@ -277,6 +277,39 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.getByRole('tabpanel', { name: '상품 정보' })).toHaveTextContent('용량·구성');
   });
 
+  // TC 시나리오 없음: ROC-329 — 상품 설명 패널은 3:4 대표 이미지 → 상품명(큰 제목) → 설명 순서로, 가운데 정렬이다.
+  it('ROC-329: 상품 설명 패널은 3:4 이미지, 상품명, 설명 순서로 가운데 정렬해 보여 준다', () => {
+    renderDetail({ product: { ...PRODUCT, imageUrl: 'https://img.example/squid.png' } });
+
+    const panel = screen.getByRole('tabpanel', { name: '상품 설명' });
+    expect(panel).toHaveClass('items-center', 'text-center');
+
+    const image = within(panel).getByRole('presentation');
+    expect(image).toHaveAttribute('src', 'https://img.example/squid.png');
+    expect(image.parentElement).toHaveClass('aspect-3/4', 'xl:max-w-180');
+
+    // 상품명은 h1이 이미 있어 패널 안에서는 h3다. 이미지 → 상품명 → 설명 순서.
+    const title = within(panel).getByRole('heading', { level: 3, name: PRODUCT.name });
+    const description = within(panel).getByText(/버터 향을 입힌 오징어채예요./);
+    expect(description).toHaveClass('whitespace-pre-line');
+    expect(image.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      title.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('ROC-329: 이미지 주소가 없으면 설명 패널의 이미지 자리는 바탕만 남고, 안내 문구는 없다', () => {
+    renderDetail();
+
+    const panel = screen.getByRole('tabpanel', { name: '상품 설명' });
+    expect(within(panel).queryByRole('presentation')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByText(/기업이 검토·확정한 내용/)).not.toBeInTheDocument();
+    expect(
+      within(panel).getByRole('heading', { level: 3, name: PRODUCT.name }),
+    ).toBeInTheDocument();
+  });
+
   // TC 시나리오 없음: ROC-273 — 탭이 보이지 않는 모바일에서는 tabpanel 역할을 빼고, 탭은 Home·End로도 옮긴다(WAI-ARIA tabs)
   it('ROC-273: 탭 목록이 보이는 데스크톱 너비에서만 설명·정보 칸이 tabpanel이고, 모바일에서는 역할 없는 본문이다', () => {
     const originalMatchMedia = window.matchMedia;
