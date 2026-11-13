@@ -174,6 +174,8 @@ function wireProposed(metrics: ProductMetrics): unknown {
     keyTargetGroups: proposed.keyTargetGroups ?? [],
     keyTargetGap: proposed.keyTargetGap ?? null,
     judgements: wireJudgements(metrics, proposed),
+    // 서버는 priceSurvey를 늘 객체로 준다(응답이 없어도 수 0·비율 null·smallSample true, backend ROC-317).
+    priceSurvey: proposed.priceSurvey,
   };
 }
 

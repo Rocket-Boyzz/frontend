@@ -2,7 +2,7 @@ import { type CSSProperties, type ReactNode, useId } from 'react';
 import { formatPrice } from '../../components/shop/formatPrice';
 import testPriceDot from '../../assets/dashboard/test-price-dot-14.svg';
 import { cx } from '../../components/ui/classNames';
-import { formatSignedPercent } from './dashboardFormat';
+import { formatSignedPercent, perUnitPrefix } from './dashboardFormat';
 import type { ProductMetrics, ProposedDashboardMetrics } from './dashboardTypes';
 import {
   anchorOf,
@@ -57,11 +57,6 @@ const TEST_LABEL_CLASS =
 const PANEL_CLASS =
   'flex flex-col gap-2.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:gap-3 xl:p-5';
 
-/** "100g당 "(ml 카테고리는 "100ml당 "). 단위가 응답에 없으면 붙이지 않는다. */
-function perUnit(amountUnit: PricePosition['amountUnit']): string {
-  return amountUnit ? `100${amountUnit}당 ` : '';
-}
-
 export function PricePositionPanel({ metrics }: { metrics: ProductMetrics }) {
   const titleId = useId();
   const price = metrics.proposed?.pricePosition;
@@ -75,7 +70,7 @@ export function PricePositionPanel({ metrics }: { metrics: ProductMetrics }) {
       {price ? (
         <>
           <p className="text-caption text-sub">
-            띠는 {categoryName ?? '같은 소분류'} {perUnit(price.amountUnit)}가격의 가운데 50%
+            띠는 {categoryName ?? '같은 소분류'} {perUnitPrefix(price.amountUnit)}가격의 가운데 50%
             구간입니다. 왼쪽 끝은 25% 값, 오른쪽 끝은 75% 값, 세로선은 중앙값. 적정가가 아니라
             위치만 보여 줍니다.
           </p>
@@ -96,7 +91,7 @@ function PricePlot({ price }: { price: PricePosition }) {
   const testFraction = dotFraction(rangeFraction(unitPrice, p25Price, p75Price));
   const medianFraction = rangeFraction(medianPrice, p25Price, p75Price);
   const diffText = formatSignedPercent(diffRate);
-  const testText = `테스트 ${perUnit(amountUnit)}${formatPrice(unitPrice)} (${diffText})`;
+  const testText = `테스트 ${perUnitPrefix(amountUnit)}${formatPrice(unitPrice)} (${diffText})`;
 
   return (
     <>
