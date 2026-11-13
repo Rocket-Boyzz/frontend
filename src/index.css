@@ -150,6 +150,7 @@
   --color-illust-lavender: #ecebff; /* 참여 단계 03 그림 바탕 */
   --color-illust-violet: #8b8bf5; /* 그림 속 상품 카드 */
   --color-illust-gray: #c9cce0; /* 그림 속 상품 카드 */
+  --color-apricot-50: #fff1e3; /* apricot/50: 랜딩 v4 이용 방법 장면 02 바탕(illust-apricot·warn-tint와 값이 같다) */
 
   /*
    * 기업 온보딩(SCR-037, ROC-333) 전용 색. Foundations 변수가 아니라 프레임이 쓰는 색 변수(sky/navy-950, indigo/100)다.
@@ -283,6 +284,139 @@
   --text-price-black--line-height: 1.2;
   --text-price-black--letter-spacing: 0em;
   --text-price-black--font-weight: 900;
+  /*
+   * 소비자 온보딩(SCR-001 랜딩 v4, ROC-332) 큰 글자. Foundations 글자 스타일에 없어 프레임 값을 옮겼다.
+   * black-NN: Noto Sans KR Black(900). 이름 숫자가 px 크기다. 자간은 크기의 -2~-6%(20·22는 -2%, 28~40은 -3%, 44~112는 -4%, 120~128·64는 -5%, 520은 -6%).
+   * black-56은 모바일 장면 번호(행간 1)이고, 구역 제목 56은 headline-xl(행간 1.22, 프레임 1.24)을 쓴다.
+   * copy-NN: Regular 본문. 행간 1.6~1.65, 자간 -1%. ticker·ticker-sm: 공감 문장 띠(Medium 500, 행간 1.3).
+   * 500 웹폰트는 main.tsx에서 불러온다. 라벨은 label-lg(데스크톱 14)·label-md(모바일 12) Bold다.
+   */
+  --text-black-18: 1.125rem;
+  --text-black-18--line-height: 1.4;
+  --text-black-18--letter-spacing: -0.36px;
+  --text-black-18--font-weight: 900;
+  --text-black-20: 1.25rem;
+  --text-black-20--line-height: 1.3;
+  --text-black-20--letter-spacing: -0.4px;
+  --text-black-20--font-weight: 900;
+  --text-black-22: 1.375rem;
+  --text-black-22--line-height: 1.2;
+  --text-black-22--letter-spacing: -0.44px;
+  --text-black-22--font-weight: 900;
+  --text-black-28: 1.75rem;
+  --text-black-28--line-height: 1.4;
+  --text-black-28--letter-spacing: -0.84px;
+  --text-black-28--font-weight: 900;
+  --text-black-30: 1.875rem;
+  --text-black-30--line-height: 1.24;
+  --text-black-30--letter-spacing: -0.9px;
+  --text-black-30--font-weight: 900;
+  --text-black-36: 2.25rem;
+  --text-black-36--line-height: 1.3;
+  --text-black-36--letter-spacing: -1.08px;
+  --text-black-36--font-weight: 900;
+  --text-black-40: 2.5rem;
+  --text-black-40--line-height: 1.4;
+  --text-black-40--letter-spacing: -1.2px;
+  --text-black-40--font-weight: 900;
+  --text-black-44: 2.75rem;
+  --text-black-44--line-height: 1.1;
+  --text-black-44--letter-spacing: -1.76px;
+  --text-black-44--font-weight: 900;
+  --text-black-48: 3rem;
+  --text-black-48--line-height: 1.1;
+  --text-black-48--letter-spacing: -1.92px;
+  --text-black-48--font-weight: 900;
+  --text-black-56: 3.5rem;
+  --text-black-56--line-height: 1;
+  --text-black-56--letter-spacing: -2.24px;
+  --text-black-56--font-weight: 900;
+  --text-black-64: 4rem;
+  --text-black-64--line-height: 1.08;
+  --text-black-64--letter-spacing: -3.2px;
+  --text-black-64--font-weight: 900;
+  --text-black-96: 6rem;
+  --text-black-96--line-height: 1.08;
+  --text-black-96--letter-spacing: -3.84px;
+  --text-black-96--font-weight: 900;
+  --text-black-112: 7rem;
+  --text-black-112--line-height: 1.1;
+  --text-black-112--letter-spacing: -4.48px;
+  --text-black-112--font-weight: 900;
+  --text-black-120: 7.5rem;
+  --text-black-120--line-height: 1;
+  --text-black-120--letter-spacing: -6px;
+  --text-black-120--font-weight: 900;
+  --text-black-128: 8rem;
+  --text-black-128--line-height: 1.04;
+  --text-black-128--letter-spacing: -6.4px;
+  --text-black-128--font-weight: 900;
+  --text-black-240: 15rem;
+  --text-black-240--line-height: 1;
+  --text-black-240--letter-spacing: -14.4px;
+  --text-black-240--font-weight: 900;
+  --text-black-520: 32.5rem;
+  --text-black-520--line-height: 1;
+  --text-black-520--letter-spacing: -31.2px;
+  --text-black-520--font-weight: 900;
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.4;
+  --text-label-lg--letter-spacing: -0.14px;
+  --text-label-lg--font-weight: 700;
+  --text-label-md: 0.75rem;
+  --text-label-md--line-height: 1.4;
+  --text-label-md--letter-spacing: -0.12px;
+  --text-label-md--font-weight: 700;
+  --text-copy-xl: 1.1875rem;
+  --text-copy-xl--line-height: 1.65;
+  --text-copy-xl--letter-spacing: -0.19px;
+  --text-copy-xl--font-weight: 400;
+  --text-copy-lg: 1.0625rem;
+  --text-copy-lg--line-height: 1.6;
+  --text-copy-lg--letter-spacing: -0.17px;
+  --text-copy-lg--font-weight: 400;
+  --text-copy-md: 1rem;
+  --text-copy-md--line-height: 1.6;
+  --text-copy-md--letter-spacing: -0.16px;
+  --text-copy-md--font-weight: 400;
+  --text-copy-18: 1.125rem;
+  --text-copy-18--line-height: 1.6;
+  --text-copy-18--letter-spacing: -0.18px;
+  --text-copy-18--font-weight: 400;
+  --text-copy-sm: 0.9375rem;
+  --text-copy-sm--line-height: 1.6;
+  --text-copy-sm--letter-spacing: -0.15px;
+  --text-copy-sm--font-weight: 400;
+  /* 큰 시작 버튼(Button xl): L 버튼(15px)의 1.25배 18.75px Bold. */
+  --text-cta: 1.171875rem;
+  --text-cta--line-height: 1.5;
+  --text-cta--letter-spacing: -0.25px;
+  --text-cta--font-weight: 700;
+  /* 가계부 도장 글자(Black). stamp=데스크톱 10, stamp-sm=모바일 8, stamp-lg=데스크톱 14일째 11. day=모바일 날짜 9 Regular. */
+  --text-stamp: 0.625rem;
+  --text-stamp--line-height: 1;
+  --text-stamp--letter-spacing: -0.2px;
+  --text-stamp--font-weight: 900;
+  --text-stamp-lg: 0.6875rem;
+  --text-stamp-lg--line-height: 1;
+  --text-stamp-lg--letter-spacing: -0.22px;
+  --text-stamp-lg--font-weight: 900;
+  --text-stamp-sm: 0.5rem;
+  --text-stamp-sm--line-height: 1;
+  --text-stamp-sm--letter-spacing: -0.24px;
+  --text-stamp-sm--font-weight: 900;
+  --text-day: 0.5625rem;
+  --text-day--line-height: 1;
+  --text-day--letter-spacing: -0.09px;
+  --text-day--font-weight: 500;
+  --text-ticker: 1.375rem;
+  --text-ticker--line-height: 1.3;
+  --text-ticker--letter-spacing: -0.22px;
+  --text-ticker--font-weight: 500;
+  --text-ticker-sm: 1rem;
+  --text-ticker-sm--line-height: 1.3;
+  --text-ticker-sm--letter-spacing: -0.16px;
+  --text-ticker-sm--font-weight: 500;
   /* 기업 온보딩 모바일 질문 목록의 펼침 표시(+·−). 20px Regular. */
   --text-toggle: 1.25rem;
   --text-toggle--line-height: 1;
@@ -333,6 +467,7 @@
   --radius-hero: 28px; /* hero, 기업 소개 띠 */
   --radius-plate: 36px; /* hero 로고 받침 */
   --radius-art: 48px; /* hero 로고 유리판 */
+  --radius-cta: 7.5px; /* 큰 시작 버튼(Button xl) */
   --radius-panel: 18px; /* 기업 온보딩 리포트 구성 카드·모바일 방식 비교 카드 */
 
   /*
