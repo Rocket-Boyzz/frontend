@@ -9,7 +9,7 @@ function menus() {
 }
 
 describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
-  it('데스크톱 메뉴는 홈·장보기로, 모바일 하단 탭은 홈·장보기·마이로 이동한다', () => {
+  it('데스크톱 메뉴는 홈·장보기·상품 월드컵으로, 모바일 하단 탭은 홈·장보기·월드컵·마이로 이동한다', () => {
     renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
 
     const [desktopMenu, tabBar] = menus();
@@ -17,21 +17,46 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     expect(desktopLinks.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['홈', '/home'],
       ['장보기', '/shop'],
+      ['상품 월드컵', '/worldcup'],
     ]);
     const tabLinks = within(tabBar).getAllByRole('link');
     expect(tabLinks.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['홈', '/home'],
       ['장보기', '/shop'],
+      ['월드컵', '/worldcup'],
       ['마이', '/my'],
     ]);
   });
 
-  it('신상 월드컵은 이동할 화면이 없어 링크로 두지 않는다', () => {
+  it('ROC-271: 상품 월드컵은 데스크톱 메뉴와 모바일 하단 탭 모두 월드컵 목록 링크다', () => {
     renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
 
     const [desktopMenu, tabBar] = menus();
-    expect(within(desktopMenu).getByText('신상 월드컵').closest('a')).toBeNull();
-    expect(within(tabBar).getByText('월드컵').closest('a')).toBeNull();
+    expect(within(desktopMenu).getByRole('link', { name: '상품 월드컵' })).toHaveAttribute(
+      'href',
+      '/worldcup',
+    );
+    expect(within(tabBar).getByRole('link', { name: '월드컵' })).toHaveAttribute(
+      'href',
+      '/worldcup',
+    );
+  });
+
+  it('ROC-271: 월드컵 화면(/worldcup, 하위 주소 포함)에서는 월드컵 메뉴가 현재 메뉴다', () => {
+    renderInRouter(<ConsumerLayout activePath="/worldcup/abc">본문</ConsumerLayout>);
+
+    const [desktopMenu, tabBar] = menus();
+    expect(within(desktopMenu).getByRole('link', { name: '상품 월드컵' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(tabBar).getByRole('link', { name: '월드컵' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(desktopMenu).getByRole('link', { name: '홈' })).not.toHaveAttribute(
+      'aria-current',
+    );
   });
 
   it('닉네임과 장바구니 개수를 보여 주고, 버튼은 콜백을 부른다', () => {
@@ -103,5 +128,12 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     );
 
     expect(currentMenuLabels()).toEqual([['홈'], ['홈']]);
+  });
+
+  // TC 시나리오 없음: ROC-273 — 모바일 하단 고정 바 뒤로 포커스 요소가 가려지지 않게 문서에 scroll-padding-bottom을 건다(WCAG 2.4.11)
+  // scroll-padding-bottom 값은 index.css가 이 표시 속성으로 건다. jsdom은 CSS를 계산하지 않아 브라우저에서 확인한다.
+  it('ROC-273: 전역 CSS가 scroll-padding-bottom을 거는 기준 속성(data-consumer-layout)을 단다', () => {
+    const { container } = renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
+    expect(container.querySelector('[data-consumer-layout]')).toBeInTheDocument();
   });
 });

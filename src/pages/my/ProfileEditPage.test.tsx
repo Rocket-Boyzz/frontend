@@ -71,7 +71,7 @@ describe('ProfileEditPage (ROC-28 SCR-004 내 정보 수정)', () => {
     renderInRouter(<ProfileEditPage initialAgeGroup="20대" initialGender="여" isSubmitting />);
 
     const button = screen.getByRole('button', { name: SAVE });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('aria-busy', 'true');
   });
 
@@ -94,7 +94,7 @@ describe('ProfileEditPage (ROC-28 SCR-004 내 정보 수정)', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('내 정보를 불러오는 중');
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SAVE })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('ROC-28 — 불러오기 실패면 오류와 다시 시도를 보이고 저장하기는 없다(Figma에 없음)', () => {

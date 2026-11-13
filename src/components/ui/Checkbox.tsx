@@ -1,6 +1,6 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 import { cx, FOCUS_RING } from './classNames';
-import checkIcon from './icons/checkbox-check.svg';
+import { Icon } from './Icon';
 import { Notice } from './Notice';
 
 export interface CheckboxProps extends Omit<
@@ -56,7 +56,7 @@ export function Checkbox({
               aria-invalid={errorMessage ? true : undefined}
               aria-describedby={ariaDescribedBy}
               className={cx(
-                'peer size-4.5 cursor-pointer appearance-none rounded-xs border-emphasis border-line2 bg-surface',
+                'peer size-4.5 cursor-pointer appearance-none rounded-xs border-emphasis border-line-control bg-surface',
                 'disabled:cursor-not-allowed',
                 'checked:border-0 checked:bg-primary',
                 // hover 규칙: 미체크(흰 바탕) → bg/sunken, 체크(primary) → primary-hover.
@@ -65,14 +65,13 @@ export function Checkbox({
                 FOCUS_RING,
               )}
             />
-            {/* 체크 표시 14px을 18px 상자 가운데에 둔다. */}
-            <img
-              src={checkIcon}
-              alt=""
-              width={14}
-              height={14}
-              className="pointer-events-none absolute top-0.5 left-0.5 hidden peer-checked:block"
-            />
+            {/*
+              체크 표시 14px을 18px 상자 가운데에 둔다. 보일지는 래퍼가 맡는다. Icon은 기본으로 inline-block이라
+              Icon 자신에 hidden을 주면 Tailwind 클래스 순서에 따라 hidden을 이겨 체크하지 않아도 그려진다.
+            */}
+            <span className="pointer-events-none absolute top-0.5 left-0.5 hidden text-on-primary peer-checked:flex">
+              <Icon name="check" size={14} />
+            </span>
           </span>
         </span>
         <span>{label}</span>

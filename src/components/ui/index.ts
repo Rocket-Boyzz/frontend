@@ -9,8 +9,16 @@ export {
   TextField,
   type TextFieldProps,
 } from './Field';
+export { ExitPresence, type ExitPresenceProps } from './ExitPresence';
+export { useIsExiting } from './exitPresenceContext';
 export { Icon, type IconProps } from './Icon';
-export { ICON_NAMES, type IconName } from './iconSources';
+export {
+  ICON_NAMES,
+  type IconName,
+  type SizedIconName,
+  type SizedIconSize,
+  type TabIconName,
+} from './iconSources';
 export { Logo, type LogoProps, type LogoVariant, SERVICE_NAME } from './Logo';
 export {
   ConfirmModal,
@@ -20,6 +28,7 @@ export {
   type ModalFrameProps,
   type ModalProps,
 } from './Modal';
+export { MODAL_INITIAL_FOCUS_PROPS } from './modalInitialFocus';
 export { Notice, type NoticeProps, type NoticeTone } from './Notice';
 export { QTY_STEPPER_MAX, QTY_STEPPER_MIN, QtyStepper, type QtyStepperProps } from './QtyStepper';
 export {
@@ -28,7 +37,8 @@ export {
   type SelectTileOption,
 } from './SelectTileGroup';
 export { Skeleton, SkeletonGroup, type SkeletonGroupProps, type SkeletonProps } from './Skeleton';
-export { StepList, type StepListProps } from './StepList';
+export { Spinner, type SpinnerProps, type SpinnerSize } from './Spinner';
+export { StepList, type StepListDirection, type StepListProps, type StepState } from './StepList';
 export { TabChip, type TabChipProps } from './TabChip';
 export { tabChipClassName, type TabChipClassNameOptions, type TabChipTone } from './tabChipStyles';
 export {

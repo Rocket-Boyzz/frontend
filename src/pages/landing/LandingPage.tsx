@@ -6,12 +6,13 @@ import glowApricot from '../../assets/landing/hero-glow-apricot.svg';
 import glowIndigo from '../../assets/landing/hero-glow-indigo.svg';
 import glowPrimary from '../../assets/landing/hero-glow-primary.svg';
 import { GridLines } from '../../components/brand/GridLines';
+import { PUBLIC_CONTAINER as CONTAINER, PublicHeader } from '../../components/brand/PublicHeader';
 import {
   ReactionMockCard,
   type ReactionMockCardProps,
 } from '../../components/brand/ReactionMockCard';
-import { buttonClassName, Logo, Toast } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { buttonClassName, Icon, Logo, Toast } from '../../components/ui';
+import { cx, FOCUS_RING, TEXT_LINK_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { HowItWorks } from './HowItWorks';
 
@@ -24,51 +25,13 @@ export const LANDING_LOGGED_OUT_MESSAGE = '로그아웃했어요 · 다음에 �
  */
 const LANDING_TOAST_PLACEMENT = 'inset-x-4 bottom-25 xl:bottom-12';
 
-/** 1280px 이상 데스크톱 배치(1440 프레임의 내용 너비 1152 + 좌우 여백). 그보다 좁으면 모바일 390 배치를 쓴다. */
-const CONTAINER = 'mx-auto box-content max-w-288 px-4';
-
-const NAV_LINK = cx(
-  'rounded-xs text-body-sm-strong whitespace-nowrap text-fg2 hover:text-fg',
-  FOCUS_RING,
-);
-
 export interface LandingPageProps {
   /** 로그아웃 직후 진입이면 true. "로그아웃했어요" Toast를 띄운다(201:3795·201:3923). 로그아웃 연결은 LandingContainer(ROC-30). */
   showLoggedOutToast?: boolean;
 }
 
-function PublicHeader() {
-  return (
-    <header className={cx(CONTAINER, 'flex items-center justify-between py-3.5 xl:py-4.5')}>
-      <Logo variant="horizontal" className="h-7.5 w-27.5 xl:h-9 xl:w-33" />
-      <nav aria-label="처음 화면 메뉴" className="flex items-center gap-6">
-        {/* 신상 월드컵은 이동할 화면이 정해지지 않아(화면 흐름도에 없음) 글자만 둔다. */}
-        <span className="hidden text-body-sm-strong whitespace-nowrap text-fg2 xl:inline">
-          신상 월드컵
-        </span>
-        <Link to={ROUTES.bizLogin.path} className={cx(NAV_LINK, 'hidden xl:inline')}>
-          기업용 서비스
-        </Link>
-        <Link to={ROUTES.consumerLogin.path} className={NAV_LINK}>
-          로그인
-        </Link>
-        <Link
-          to={ROUTES.consumerLogin.path}
-          className={buttonClassName({
-            variant: 'primary',
-            size: 'sm',
-            className: 'hidden xl:inline-flex',
-          })}
-        >
-          시작하기
-        </Link>
-      </nav>
-    </header>
-  );
-}
-
-const HERO_POINTS_DESKTOP = ['✓ 실제 결제 0원', '✓ 30초면 시작', '✓ 이름 없이 통계로만'];
-const HERO_POINTS_MOBILE = ['✓ 결제 0원', '✓ 30초면 시작', '✓ 이름 없이 통계로만'];
+const HERO_POINTS_DESKTOP = ['실제 결제 0원', '30초면 시작', '이름 없이 통계로만'];
+const HERO_POINTS_MOBILE = ['결제 0원', '30초면 시작', '이름 없이 통계로만'];
 
 /** hero(208:2843, 모바일 209:2871). 데스크톱은 500 높이에 요소를 겹쳐 배치하고, 모바일은 세로로 쌓는다. */
 function Hero() {
@@ -133,22 +96,19 @@ function Hero() {
             <Link to={ROUTES.consumerLogin.path} className={buttonClassName({ variant: 'point' })}>
               가상 쇼핑 시작하기
             </Link>
-            <Link
-              to={ROUTES.bizLogin.path}
-              className={cx(
-                'flex items-center rounded-md border border-on-ink/30 bg-on-ink/8 px-5 py-3 text-body-strong whitespace-nowrap text-on-ink hover:state-dim',
-                FOCUS_RING,
-              )}
-            >
-              기업용 서비스 →
-            </Link>
           </div>
           {/* 모바일은 이 자리 앞에 로고 그림이 온다(아래 order). */}
-          <ul className="order-last flex flex-wrap gap-x-2.5 gap-y-1.5 text-caption text-hero-sub xl:order-none xl:flex-nowrap xl:gap-4.5 xl:text-body-sm-strong">
+          <ul className="order-last flex flex-wrap gap-x-2.5 gap-y-1.5 text-caption text-on-ink xl:order-none xl:flex-nowrap xl:gap-4.5 xl:text-body-sm-strong">
             {HERO_POINTS_DESKTOP.map((point, index) => (
               <li key={point}>
-                <span className="xl:hidden">{HERO_POINTS_MOBILE[index]}</span>
-                <span className="hidden xl:inline">{point}</span>
+                <span className="inline-flex items-center gap-1 xl:hidden">
+                  <Icon name="check" size={14} />
+                  {HERO_POINTS_MOBILE[index]}
+                </span>
+                <span className="hidden items-center gap-1 xl:inline-flex">
+                  <Icon name="check" size={14} />
+                  {point}
+                </span>
               </li>
             ))}
           </ul>
@@ -229,13 +189,16 @@ const LANDING_EXAMPLE_KPIS: ReactionMockCardProps['kpis'] = [
   { label: '가상 구매', value: '57건' },
 ];
 
-/** 기업 소개 띠(데스크톱 208:3028, 모바일 209:2951). 두 배치의 내용이 달라 각각 그린다. */
+/**
+ * 기업 소개 띠(데스크톱 208:3028, 모바일 209:2951). 두 배치의 내용이 달라 각각 그린다.
+ * 진입 버튼은 두지 않는다(ROC-310: 기업 서비스 진입은 헤더 버튼과 바닥글 링크뿐). 데스크톱은 맨 아래 구역이라 바닥글과 96px 띄운다.
+ */
 function BusinessBand() {
   return (
     <>
       <section
         aria-labelledby="landing-biz-title"
-        className={cx(CONTAINER, 'hidden pt-6 pb-18 xl:block')}
+        className={cx(CONTAINER, 'hidden pt-6 pb-24 xl:block')}
       >
         <div className="relative flex items-center gap-12 overflow-hidden rounded-hero bg-ink p-14">
           <GridLines />
@@ -268,16 +231,6 @@ function BusinessBand() {
                 </li>
               ))}
             </ol>
-            {/*
-              Figma(208:3077)의 "이미 회원이에요 · 기업 로그인 ›" 글자 링크는 사용자 요청으로 지웠다.
-              버튼만 남아 같은 자리(설명 단계 아래 간격 20, 왼쪽 정렬, 내용 너비)에 둔다.
-            */}
-            <Link
-              to={ROUTES.bizLogin.path}
-              className={buttonClassName({ variant: 'primary', className: 'self-start' })}
-            >
-              기업 서비스 시작하기
-            </Link>
           </div>
           <ReactionMockCard
             className="relative w-110 shrink-0 self-stretch"
@@ -310,81 +263,36 @@ function BusinessBand() {
               </li>
             ))}
           </ul>
-          <p className="text-caption text-on-ink opacity-45">예시 데이터</p>
-          <Link
-            to={ROUTES.bizLogin.path}
-            className={buttonClassName({ variant: 'primary', className: 'w-full' })}
-          >
-            기업 서비스 시작하기
-          </Link>
+          <p className="text-caption text-on-ink opacity-50">예시 데이터</p>
         </div>
       </section>
     </>
   );
 }
 
-/** 시작 방식 고르기(208:2935). 데스크톱만. */
-function StartChoice() {
-  return (
-    <section
-      aria-labelledby="landing-start-title"
-      className={cx(CONTAINER, 'hidden pb-24 xl:block')}
-    >
-      <div className="flex items-center gap-8 rounded-3xl bg-linear-to-r from-start-from to-illust-indigo p-12">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <p className="text-body-sm-strong text-primary">지금 시작해 볼까요?</p>
-          <h2 id="landing-start-title" className="text-display-section whitespace-nowrap text-fg">
-            내일의 장,
-            <br />
-            어떤 방식으로 시작할까요?
-          </h2>
-          <p className="text-body text-sub">
-            소비자는 신상품을 먼저 경험하고, 기업은 그 반응으로 가능성을 확인해요.
-          </p>
-        </div>
-        <div className="flex w-75 shrink-0 flex-col gap-2.5 rounded-card border-2 border-point bg-surface p-6">
-          <p className="text-badge text-primary">FOR SHOPPERS</p>
-          <h3 className="text-h3 text-fg">소비자로 시작하기</h3>
-          <p className="text-body-sm text-sub">
-            쇼핑하고, 비교하고, 마음에 드는 신상품을 골라 보세요.
-          </p>
-          <Link
-            to={ROUTES.consumerLogin.path}
-            className={buttonClassName({ variant: 'point', className: 'w-full' })}
-          >
-            가상 쇼핑 시작
-          </Link>
-        </div>
-        <div className="flex w-75 shrink-0 flex-col gap-2.5 rounded-card border border-line3 bg-surface p-6">
-          <p className="text-badge text-primary">FOR BUSINESSES</p>
-          <h3 className="text-h3 text-fg">기업으로 시작하기</h3>
-          <p className="text-body-sm text-sub">
-            상품 아이디어를 페이지로 만들고 출시 전 반응을 확인하세요.
-          </p>
-          <Link
-            to={ROUTES.bizLogin.path}
-            className={buttonClassName({ variant: 'primary', className: 'w-full' })}
-          >
-            기업 서비스 시작
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** 바닥글(208:2950). 데스크톱만. 이용약관·개인정보 처리방침·운영 문의는 이동할 화면이 아직 없어 글자만 둔다. */
+/**
+ * 바닥글(데스크톱 208:2950, 모바일 620:3663). 내용은 같고 모바일은 위 24·아래 32, 링크가 한 줄을 넘으면 줄바꿈한다(간격 가로 20·세로 8).
+ * 이용약관·개인정보 처리방침은 SCR-036·035로 이동한다(ROC-254). 운영 문의는 이동할 화면이 아직 없어 글자만 둔다.
+ */
 function PublicFooter() {
   return (
-    <footer className="hidden bg-sunk xl:block">
-      <div className={cx(CONTAINER, 'flex flex-col gap-1.5 pt-8 pb-10')}>
+    <footer className="bg-sunk">
+      <div className={cx(CONTAINER, 'flex flex-col gap-1.5 pt-6 pb-8 xl:pt-8 xl:pb-10')}>
         <Logo variant="horizontal" className="h-7 w-25.5" />
         <p className="text-caption text-cap">
           내일 나올 상품, 오늘 먼저 장보기 · 결제와 배송은 실제로 일어나지 않아요.
         </p>
-        <ul className="flex gap-5 text-caption text-fg2">
-          <li>이용약관</li>
-          <li>개인정보 처리방침</li>
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 text-caption text-fg2">
+          <li>
+            <Link to={ROUTES.terms.path} className={TEXT_LINK_CLASS}>
+              이용약관
+            </Link>
+          </li>
+          <li>
+            <Link to={ROUTES.privacy.path} className={TEXT_LINK_CLASS}>
+              개인정보 처리방침
+            </Link>
+          </li>
           <li>
             <Link to={ROUTES.bizLogin.path} className={cx('rounded-xs hover:text-fg', FOCUS_RING)}>
               기업용 서비스
@@ -413,7 +321,6 @@ export function LandingPage({ showLoggedOutToast = false }: LandingPageProps) {
         <TrustStrip />
         <HowItWorks />
         <BusinessBand />
-        <StartChoice />
       </main>
       <PublicFooter />
       {/* 모바일 하단 고정 버튼(209:2905) */}

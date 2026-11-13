@@ -157,3 +157,46 @@ describe('ROC-200 가격 위치 패널: 값이 없을 때', () => {
     expect(screen.queryByTestId('price-plot')).not.toBeInTheDocument();
   });
 });
+
+// TC 시나리오 없음: ROC-274 — 좁은 화면(320)에서 테스트 가격 글이 그림 밖으로 잘리지 않게 xl 미만에서만 폭 제한·줄바꿈·밀어 맞추기를 한다
+describe('ROC-274 가격 위치 패널: 좁은 화면에서 글이 그림 안에 머문다', () => {
+  const LABEL = '테스트 100g당 942원 (+8.3%)';
+
+  it('xl 미만은 글 폭을 그림 안으로 제한해 줄바꿈을 허용하고, xl 이상은 Figma처럼 한 줄·가운데 맞춤 그대로다', () => {
+    render(<PricePositionPanel metrics={withPosition({})} />);
+    const label = plot().getByText(LABEL);
+
+    expect(label).toHaveClass('whitespace-nowrap', 'xl:-translate-x-1/2');
+    expect(label).toHaveClass('max-xl:w-max', 'max-xl:max-w-full', 'max-xl:whitespace-normal');
+    // 아래 끝 고정이라 두 줄이 되면 위로 자란다(그림 위쪽은 넘쳐 보이게 둔다).
+    expect(label).toHaveClass('max-xl:bottom-20', 'max-xl:top-auto');
+    expect(screen.getByTestId('price-plot')).toHaveClass(
+      'overflow-clip',
+      'max-xl:overflow-y-visible',
+    );
+  });
+
+  it('가운데 맞춤 글은 점 위치(0~1)만큼 왼쪽으로 밀어 가장자리 안에 둔다', () => {
+    render(<PricePositionPanel metrics={withPosition({})} />);
+    const label = plot().getByText(LABEL);
+
+    expect(label.className).toContain('max-xl:-translate-x-[calc(var(--label-slide)*100%)]');
+    // Figma 값: 띠 위치 (942−760)/(1010−760)=0.728 → 그림 위치 357.02/526(위 점 위치 테스트와 같은 값)
+    expect(Number.parseFloat(label.style.getPropertyValue('--label-slide'))).toBeCloseTo(
+      357.02 / 526,
+      3,
+    );
+  });
+
+  it('가장자리 맞춤(start·end)은 밀지 않고 그 쪽 끝에 붙인다', () => {
+    render(
+      <PricePositionPanel
+        metrics={withPosition({ diffRate: 2, unitPrice: 2610, medianPrice: 870 })}
+      />,
+    );
+    const label = plot().getByText('테스트 100g당 2,610원 (+200.0%) · 75% 값 초과');
+
+    expect(label).toHaveClass('right-0');
+    expect(label.className).not.toContain('--label-slide');
+  });
+});

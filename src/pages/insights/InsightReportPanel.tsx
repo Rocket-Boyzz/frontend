@@ -1,6 +1,5 @@
 import { type ReactNode, useId } from 'react';
-import { Button, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
-import spinnerIcon from '../../components/ui/icons/spinner.svg';
+import { Button, Notice, Skeleton, SkeletonGroup, Spinner } from '../../components/ui';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { formatCount } from '../dashboard/dashboardFormat';
@@ -115,7 +114,7 @@ export function InsightReportPanel({
       const skeleton = (
         <SkeletonGroup
           label="생성 기록을 불러오는 중"
-          className="flex flex-col gap-3 rounded-md border border-line3 bg-surface px-4 py-4 xl:px-6"
+          className="flex flex-col gap-3 rounded-md border border-line bg-surface px-4 py-4 xl:px-6"
         >
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-11 w-full xl:w-75" />
@@ -127,7 +126,7 @@ export function InsightReportPanel({
       // 실패한 뒤 다른 기록을 고르는 동안(ROC-63): 실패 안내는 그대로 두고 아래에 자리표시를 둔다.
       return (
         <div className="flex flex-col gap-3.5">
-          <div className="rounded-md border border-line3 bg-surface py-2">
+          <div className="rounded-md border border-line bg-surface py-2">
             <FailureBlock
               lead="newReport"
               failure={{ view: view.failure, onRetry, hasJudgements, isRetryWaiting }}
@@ -180,14 +179,8 @@ export function InsightReportPanel({
           notice={smallSampleNotice}
         >
           <JudgementPill judgement={{ tone: 'neutral', label: '생성 중' }} />
-          {/* 회전 표시(Figma 511:4964). 움직임 줄이기 설정이면 멈춘다. */}
-          <img
-            src={spinnerIcon}
-            alt=""
-            width={28}
-            height={28}
-            className="animate-spin motion-reduce:animate-none"
-          />
+          {/* 회전 표시(Figma Spinner 642:5723). 움직임 줄이기 설정이면 멈춘다. */}
+          <Spinner />
           {/* 화면 읽기 프로그램이 생성 시작을 알리도록 정중한 알림 영역에 둔다. */}
           <div role="status" className="flex flex-col items-center gap-3">
             <StateText
@@ -195,10 +188,6 @@ export function InsightReportPanel({
               body="검사를 통과할 때까지 최대 3번 다시 쓰기 때문에 30초에서 3분쯤 걸릴 수 있어요. 이 화면을 나가도 계속 만들어요."
             />
           </div>
-          {/* 실행 ID는 생성 중에도 보인다(FR-041, ADR-019). Figma 511:4702에는 자리가 없어 보조 글자로 둔다. */}
-          {view.traceId && (
-            <p className="text-caption break-all text-cap">실행 ID {view.traceId}</p>
-          )}
         </StatePanel>
       );
     case 'noData':
@@ -259,18 +248,16 @@ function DetailErrorPanel({
 }) {
   const titleId = useId();
   const retryWait = useRetryWaitLink(failure, history?.canCreateToday ?? true);
-  const selected = history?.items.find((item) => item.id === history.selectedId);
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col rounded-md border border-line3 bg-surface py-2"
+      className="flex flex-col rounded-md border border-line bg-surface py-2"
     >
       <ReportHead
         titleId={titleId}
         history={history}
         now={now}
         onCreate={onCreate}
-        traceId={selected?.traceId}
         {...retryWait.head}
       />
       {retryWait.failure && (
@@ -310,7 +297,7 @@ function StatePanel({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-4 rounded-md border border-line3 bg-surface px-4 pt-4 pb-5 xl:px-6 xl:pt-5 xl:pb-6"
+      className="flex flex-col gap-4 rounded-md border border-line bg-surface px-4 pt-4 pb-5 xl:px-6 xl:pt-5 xl:pb-6"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id={titleId} className="text-h3 text-fg">
@@ -358,7 +345,7 @@ function LegacyPanel({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5"
+      className="flex flex-col gap-3.5 rounded-md border border-line bg-surface px-3.5 py-4 xl:p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 id={titleId} className="text-panel text-fg">

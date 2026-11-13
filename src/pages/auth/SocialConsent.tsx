@@ -7,7 +7,7 @@ import {
   SOCIAL_PROVIDER_META,
   type SocialProvider,
 } from '../../components/auth';
-import { Button, Notice } from '../../components/ui';
+import { Button, Icon, Notice } from '../../components/ui';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 
@@ -117,11 +117,12 @@ export function SocialConsent({
                   aria-label={`${row.label} 변경`}
                   onClick={() => onChangeField?.(row.field)}
                   className={cx(
-                    'rounded-xs text-caption text-primary hover:text-primary-d',
+                    'inline-flex items-center rounded-xs text-caption text-primary hover:text-primary-d',
                     FOCUS_RING,
                   )}
                 >
-                  변경 ›
+                  변경
+                  <Icon name="next" size={16} />
                 </button>
               </dd>
             </div>
@@ -136,7 +137,7 @@ export function SocialConsent({
             <Button
               variant="point"
               className="flex-1"
-              disabled={isSubmitting}
+              aria-disabled={isSubmitting}
               aria-busy={isSubmitting}
               onClick={onConsent}
             >

@@ -3,6 +3,7 @@ import { Notice } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { BasisChip, DirectionBadge } from './AnalysisBadges';
 import type { IdeaTrend } from './ideaAnalysisTypes';
+import { SectionHead } from './SectionHead';
 import { combinationRows, type MetricRow, metricRows } from './ideaAnalysisView';
 
 /*
@@ -46,14 +47,14 @@ function Bar({
   hasBaseline?: boolean;
 }) {
   return (
-    <span aria-hidden="true" className="relative block h-2 w-full rounded-bar bg-sunk2">
+    <span aria-hidden="true" className="relative block h-2 w-full rounded-full bg-sunk2">
       <span
-        className={cx('absolute inset-y-0 left-0 block rounded-bar', fillClassName)}
+        className={cx('absolute inset-y-0 left-0 block rounded-full', fillClassName)}
         style={{ width: `${Math.min(100, Math.max(0, fill))}%` }}
       />
       {hasBaseline && (
         <span
-          className="absolute -top-0.75 block h-3.5 w-px bg-fg2"
+          className="absolute -top-0.75 block h-3.5 w-px bg-chart-marker"
           style={{ left: `${SHARE_BASELINE_PERCENT}%` }}
         />
       )}
@@ -106,7 +107,7 @@ function Row({ row }: { row: MetricRow }) {
         {row.shareFill !== null && (
           <Bar
             fill={row.shareFill}
-            fillClassName={row.isProduct ? 'bg-primary-soft' : 'bg-primary'}
+            fillClassName={row.isProduct ? 'bg-chart-main-soft' : 'bg-chart-main'}
             hasBaseline
           />
         )}
@@ -120,7 +121,7 @@ function Row({ row }: { row: MetricRow }) {
             <span
               className={cx(
                 'text-caption',
-                row.together.isWeak ? 'text-point-ink' : 'text-primary-d',
+                row.together.isWeak ? 'text-warn-ink' : 'text-primary-ink',
               )}
             >
               {row.together.detail}
@@ -132,7 +133,7 @@ function Row({ row }: { row: MetricRow }) {
       </Cell>
 
       <Cell label="월 검색 수">
-        {row.searchFill !== null && <Bar fill={row.searchFill} fillClassName="bg-sub" />}
+        {row.searchFill !== null && <Bar fill={row.searchFill} fillClassName="bg-chart-compare" />}
         <span className="text-body-sm text-fg">{row.searchLabel}</span>
       </Cell>
 
@@ -160,9 +161,12 @@ function Row({ row }: { row: MetricRow }) {
 export function IdeaMetricsTable({
   trend,
   productName,
+  sectionNumber,
 }: {
   trend: IdeaTrend;
   productName: string;
+  /** 섹션 머리의 동그라미 번호(ROC-320). 없으면 번호를 그리지 않는다. */
+  sectionNumber?: number;
 }) {
   const headingId = useId();
   const rows = metricRows(trend);
@@ -171,14 +175,16 @@ export function IdeaMetricsTable({
   return (
     <section
       aria-labelledby={headingId}
-      className="overflow-hidden rounded-md border border-line3 bg-surface"
+      className="overflow-hidden rounded-md border border-line bg-surface"
     >
-      <div className="flex flex-col gap-1 px-5 pt-5 pb-2">
-        <h2 id={headingId} className="text-panel text-fg">
-          요소별 지표
-        </h2>
+      <SectionHead
+        number={sectionNumber}
+        titleId={headingId}
+        title="요소별 지표"
+        className="px-5 pt-5 pb-2"
+      >
         <p className="text-body-sm text-sub">{description(productName)}</p>
-      </div>
+      </SectionHead>
       {rows.length === 1 && (
         <div className="px-5 pb-3">
           <Notice>{SINGLE_ELEMENT_NOTICE}</Notice>
@@ -205,11 +211,13 @@ export function IdeaMetricsTable({
           key={combination.term}
           className="flex flex-col gap-2 bg-foot px-5 py-3 xl:flex-row xl:items-center xl:gap-4"
         >
-          {/* Figma 479:4655: 모바일에서도 이름·설명·월 검색 수가 한 줄(제목 줄)이고 칩은 그 아래 줄이다. */}
-          <div className="flex items-center gap-4">
-            <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">
-              {combination.term}
-            </span>
+          {/*
+            Figma 479:4655: 모바일에서도 이름·설명·월 검색 수가 한 줄(제목 줄)이고 칩은 그 아래 줄이다.
+            조합명이 길어 한 줄에 다 안 들어가는 좁은 화면(320·390)에서는 덩어리 단위로 줄을 바꿔 월 검색 수가 잘리지 않게 한다(ROC-274).
+            -mr-1: 390에서 짧은 이름은 내용이 칸보다 0.4px 넓어(테두리 1px 몫) 한 줄이 불필요하게 꺾이므로, 오른쪽 안쪽 여백으로 4px 여유를 준다.
+          */}
+          <div className="-mr-1 flex flex-wrap items-center gap-x-4 gap-y-1 xl:mr-0">
+            <span className="text-body-strong wrap-anywhere text-fg">{combination.term}</span>
             <span className="text-caption whitespace-nowrap text-cap">
               조합(재료끼리) · 검색 수만 봄
             </span>

@@ -86,11 +86,11 @@ const STEPS: readonly Step[] = [
     number: '02',
     label: '02 · 고르기',
     title: '취향으로 고르는 월드컵',
-    description: '둘 중 더 나왔으면 하는 상품을 골라 주세요. 작은 선택이 큰 신호가 돼요.',
+    description: '두 상품 중 마음에 드는 쪽을 골라 주세요. 작은 선택이 큰 신호가 돼요.',
     footnote: '내 취향을 발견하는 재미',
     illustration: <PickIllustration />,
     mobileTitle: '월드컵으로 고르기',
-    mobileDescription: '둘 중 더 나왔으면 하는 상품 선택',
+    mobileDescription: '두 상품 중 마음에 드는 쪽 고르기',
     mobileBadge: 'bg-illust-apricot',
   },
   {
@@ -154,7 +154,7 @@ export function HowItWorks() {
           >
             <span
               className={cx(
-                'flex size-11 shrink-0 items-center justify-center rounded-xl text-body-strong text-primary',
+                'flex size-11 shrink-0 items-center justify-center rounded-xl text-body-strong text-primary-ink',
                 step.mobileBadge,
               )}
             >

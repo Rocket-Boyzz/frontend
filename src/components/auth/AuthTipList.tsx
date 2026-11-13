@@ -38,7 +38,7 @@ export function AuthTipList({ tips, className }: AuthTipListProps) {
           key={tip.title}
           className="flex items-center gap-3 rounded-xl border border-line3 bg-surface p-3.5 lg:px-4"
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary-ink">
             {index + 1}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">

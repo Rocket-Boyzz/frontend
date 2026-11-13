@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type ApiError, getApiErrorMessage, toApiError } from '../../api/apiError';
+import { AI_JOB_POLL_INTERVAL_MS, toAiJobError, UNKNOWN_JOB_ERROR } from '../../api/aiJobs';
+import { type ApiError, toApiError } from '../../api/apiError';
 import { shouldRetryQuery } from '../../api/queryRetry';
 import { clearIdeaJob, type IdeaJob, saveIdeaJob } from './ideaAnalysisStorage';
 import type {
@@ -10,8 +11,8 @@ import type {
   IdeaAnalysisResult,
 } from './ideaAnalysisTypes';
 
-/** 작업 조회 간격(제안값, CLAUDE.md·api-convention). */
-export const AI_JOB_POLL_INTERVAL_MS = 2000;
+// 작업 조회 간격은 AI 작업 공통 값(api/aiJobs.ts)이다. 기존 import 경로를 위해 다시 내보낸다.
+export { AI_JOB_POLL_INTERVAL_MS };
 
 /** 1차 분석 접수·작업 조회. 운영은 src/api/ideaAnalyses.ts(ideaAnalysisApi), 개발·테스트는 목(ideaAnalysisMocks.ts)을 쓴다. */
 export interface IdeaAnalysisApi {
@@ -25,26 +26,12 @@ export type IdeaAnalysisRunningStatus = Extract<AiJobStatus, 'CREATED' | 'RUNNIN
 export type IdeaAnalysisState =
   | { status: 'idle' }
   /** jobStatus: 마지막으로 받은 서버 상태. 접수 요청 중이거나 아직 조회 전이면 CREATED다. */
-  | { status: 'running'; jobStatus: IdeaAnalysisRunningStatus; traceId?: string }
+  | { status: 'running'; jobStatus: IdeaAnalysisRunningStatus }
   | { status: 'completed'; result: IdeaAnalysisResult }
   | { status: 'failed'; error: AiJobError };
 
 const IDLE: IdeaAnalysisState = { status: 'idle' };
 const STARTING: IdeaAnalysisState = { status: 'running', jobStatus: 'CREATED' };
-
-/** FAILED인데 error가 없는 응답. 명세에 없는 경우라 화면 기본 문구를 쓰게 message를 비운다. */
-const UNKNOWN_JOB_ERROR: AiJobError = { code: 'UNKNOWN_ERROR', message: '' };
-
-/** 접수·조회 요청 자체가 실패했을 때(400·503·연결 실패). 서버 문구 규칙은 getApiErrorMessage를 따른다. */
-function toAiJobError(error: unknown): AiJobError {
-  const apiError = toApiError(error);
-  return {
-    code: apiError.code,
-    message: getApiErrorMessage(apiError),
-    ...(apiError.requestId && { requestId: apiError.requestId }),
-    ...(apiError.details && { details: apiError.details }),
-  };
-}
 
 /**
  * 작업 조회 오류가 일시적일 수 있는지(연결 끊김·시간 초과·5xx). 이 경우 서버의 작업은 계속될 수 있어 보관을 남긴다.
@@ -52,12 +39,6 @@ function toAiJobError(error: unknown): AiJobError {
  */
 function isTransientPollError(error: ApiError): boolean {
   return error.status === null || error.status >= 500;
-}
-
-/** 작업 응답의 traceId를 오류에 붙여 화면이 실행 ID를 보이게 한다. 오류에 이미 있으면 그것을 쓴다. */
-function withTraceId(error: AiJobError, traceId: string | undefined): AiJobError {
-  if (!traceId || error.details?.traceId) return error;
-  return { ...error, details: { ...error.details, traceId } };
 }
 
 interface PendingWait {
@@ -161,20 +142,17 @@ export function useIdeaAnalysis(api: IdeaAnalysisApi) {
 
         if (job.status === 'COMPLETED' && job.result) {
           clearIdeaJob();
-          // 실행 ID는 서버 result가 아니라 작업 응답에 있어 화면에서 result에 붙인다(IdeaAnalysisResult.traceId).
-          const result = { ...job.result, ...(job.traceId && { traceId: job.traceId }) };
-          setState({ status: 'completed', result });
-          return result;
+          setState({ status: 'completed', result: job.result });
+          return job.result;
         }
         // COMPLETED인데 result가 없으면 보여 줄 결과가 없어 실패로 다룬다.
         if (job.status === 'FAILED' || job.status === 'COMPLETED') {
           clearIdeaJob();
-          return fail(withTraceId(job.error ?? UNKNOWN_JOB_ERROR, job.traceId));
+          return fail(job.error ?? UNKNOWN_JOB_ERROR);
         }
         setState({
           status: 'running',
           jobStatus: job.status === 'RUNNING' ? 'RUNNING' : 'CREATED',
-          ...(job.traceId && { traceId: job.traceId }),
         });
       }
     },

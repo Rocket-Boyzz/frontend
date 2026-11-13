@@ -1,5 +1,5 @@
-import type { ButtonHTMLAttributes } from 'react';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import type { ButtonHTMLAttributes, MouseEvent } from 'react';
+import { cx, FOCUS_RING, PRESS_CLASS } from '../ui/classNames';
 import { SOCIAL_PROVIDER_META, type SocialProvider } from './socialProviders';
 
 interface ProviderStyle {
@@ -15,19 +15,19 @@ interface ProviderStyle {
  */
 const PROVIDER_STYLE: Record<SocialProvider, ProviderStyle> = {
   kakao: {
-    button: 'bg-kakao not-disabled:hover:state-dim',
+    button: 'bg-kakao not-disabled:not-aria-disabled:hover:state-dim',
     mark: 'bg-kakao-ink',
     markLetter: 'text-kakao',
     label: 'text-kakao-ink',
   },
   naver: {
-    button: 'bg-naver not-disabled:hover:state-dim',
+    button: 'bg-naver not-disabled:not-aria-disabled:hover:state-dim',
     mark: 'bg-surface',
     markLetter: 'text-naver',
     label: 'text-on-primary',
   },
   google: {
-    button: 'border border-google-line bg-surface not-disabled:hover:bg-sunk',
+    button: 'border border-google-line bg-surface not-disabled:not-aria-disabled:hover:bg-sunk',
     mark: 'bg-google-blue',
     markLetter: 'text-on-primary',
     label: 'text-google-ink',
@@ -73,15 +73,36 @@ export interface SocialButtonProps extends Omit<
 }
 
 /** Figma Social Button(177:122). 높이 52, 모서리 12, 가운데에 마크 + "○○로 계속하기". */
-export function SocialButton({ provider, className, type = 'button', ...rest }: SocialButtonProps) {
+export function SocialButton({
+  provider,
+  className,
+  type = 'button',
+  onClick,
+  ...rest
+}: SocialButtonProps) {
   const style = PROVIDER_STYLE[provider];
+  // 로그인을 시작하는 동안에는 disabled 대신 aria-disabled로 포커스를 남기고 중복 시작만 막는다(공통 Button과 같다).
+  const isAriaDisabled = rest['aria-disabled'] === true || rest['aria-disabled'] === 'true';
+
+  function handleClick(event: MouseEvent<HTMLButtonElement>) {
+    if (isAriaDisabled) {
+      event.preventDefault();
+      return;
+    }
+    onClick?.(event);
+  }
+
   return (
     <button
       type={type}
       {...rest}
+      onClick={handleClick}
       className={cx(
         'flex h-13 w-full items-center justify-center gap-2.5 rounded-xl px-5',
         'disabled:cursor-not-allowed disabled:opacity-50',
+        'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        // 로그인 주요 행동 버튼이라 공통 Button처럼 누름 효과를 준다(ROC-277).
+        PRESS_CLASS,
         FOCUS_RING,
         style.button,
         className,

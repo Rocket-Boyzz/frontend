@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useId, useState } from 'react';
 import { Link } from 'react-router';
 import {
   type AuthBackAction,
@@ -15,8 +15,9 @@ import {
   ProfileSaveErrorNotice,
 } from '../../components/consumer/ConsumerProfileFields';
 import type { AgeGroup, ConsumerProfile, Gender } from '../../components/consumer/consumerProfile';
-import { Button, buttonClassName, TextField } from '../../components/ui';
+import { Button, buttonClassName, Icon, TextField } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
+import { joinMissingFieldsText } from './joinMessages';
 
 const SCREEN_ID = 'SCR-004';
 
@@ -159,6 +160,14 @@ function ProfileStep({
   const trimmedNickname = nicknameInput.trim();
   // 모두 채워야 가입이 끝난다(FR-001). Figma 미선택 프레임은 버튼을 비활성으로 둔다.
   const isComplete = trimmedNickname !== '' && ageGroup !== null && gender !== null;
+  const missingHintId = useId();
+  const missingText = joinMissingFieldsText(
+    [
+      trimmedNickname === '' && '닉네임',
+      ageGroup === null && '연령대',
+      gender === null && '성별',
+    ].filter((name): name is string => typeof name === 'string'),
+  );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -222,11 +231,17 @@ function ProfileStep({
           type="submit"
           variant="point"
           className="w-full"
-          disabled={!isComplete || isSubmitting}
+          aria-disabled={!isComplete || isSubmitting}
+          aria-describedby={missingText ? missingHintId : undefined}
           aria-busy={isSubmitting}
         >
           가입 완료
         </Button>
+        {missingText && (
+          <span id={missingHintId} className="sr-only">
+            {missingText}
+          </span>
+        )}
       </AuthStickyCta>
       <p className="text-caption text-cap max-lg:hidden">
         왜 필요한가요? 기업이 상품 반응을 연령대·성별로 나눠 보는 데만 쓰여요. 언제든 마이페이지에서
@@ -272,9 +287,9 @@ function WelcomeStep({ nickname, ageGroup, onStartShopping }: WelcomeStepProps) 
       <div className="flex flex-col items-center gap-4 text-center lg:gap-2">
         <span
           aria-hidden="true"
-          className="flex size-16 items-center justify-center rounded-full bg-ok-tint text-display-title text-ok"
+          className="flex size-16 items-center justify-center rounded-full bg-ok-tint text-ok"
         >
-          ✓
+          <Icon name="check" className="size-7" />
         </span>
         {/* 제목이 데스크톱과 모바일에서 다르다. 보이는 쪽만 읽힌다(다른 쪽은 display:none). */}
         <h1 className="text-display-title break-keep text-fg">

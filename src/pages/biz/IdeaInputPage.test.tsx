@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
 import { IdeaInputPage, type IdeaInputPageProps } from './IdeaInputPage';
@@ -83,21 +84,114 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     );
   });
 
-  it('분석 중에는 시작 버튼을 막고 단계별 진행과 실행 ID를 보인다', () => {
+  it('분석 중에는 시작 버튼을 막고 단계별 진행을 보이며 실행 ID는 보이지 않는다(ROC-313)', () => {
     renderPage({
       oneLiner: '매콤 닭가슴살 컵밥',
       analysis: {
         status: 'running',
         agents: { category: 'done', price: 'running', trend: 'waiting' },
-        traceId: 'run-a1b2c3',
       },
     });
 
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(agentRow('카테고리 분류')).toHaveTextContent('완료');
     expect(agentRow('가격 참고 정보')).toHaveTextContent('진행 중');
     expect(agentRow('키워드 트렌드')).toHaveTextContent('대기');
-    expect(screen.getByText('실행 ID run-a1b2c3 · 보통 20초 안에 끝나요')).toBeInTheDocument();
+    expect(screen.getByText('보통 20초 안에 끝나요')).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID/)).not.toBeInTheDocument();
+  });
+
+  // TC 시나리오 없음: ROC-273 — 1차 분석 진행·오류를 늘 있는 알림 영역으로 알리고, 분석 중에도 시작 버튼에 포커스가 남는다(WCAG 2.4.3·4.1.3)
+  it('ROC-273: 알림 영역은 분석 전에도 비어 있는 채로 있고, 진행·오류에 따라 문구가 바뀐다', () => {
+    const { rerender: rerenderBare } = renderInRouter(
+      <IdeaInputPage
+        oneLiner="매콤 닭가슴살 컵밥"
+        onOneLinerChange={vi.fn()}
+        onStart={vi.fn()}
+        onSaveDraft={vi.fn()}
+        analysis={{ status: 'idle' }}
+      />,
+    );
+    // rerender는 라우터 바깥을 바꾸므로 다시 감싸서 부른다.
+    const rerender = (ui: ReactElement) => rerenderBare(<MemoryRouter>{ui}</MemoryRouter>);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    const props = {
+      oneLiner: '매콤 닭가슴살 컵밥',
+      onOneLinerChange: vi.fn(),
+      onStart: vi.fn(),
+      onSaveDraft: vi.fn(),
+    };
+    rerender(
+      <IdeaInputPage
+        {...props}
+        analysis={{
+          status: 'running',
+          agents: { category: 'done', price: 'running', trend: 'waiting' },
+        }}
+      />,
+    );
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('1차 분석 진행 중 · 3개 중 1개 끝남');
+
+    rerender(
+      <IdeaInputPage
+        {...props}
+        analysis={{
+          status: 'failed',
+          error: { code: 'CATEGORY_UNMAPPED', message: '분류 불가' },
+          agents: { category: 'error', price: 'skipped', trend: 'skipped' },
+        }}
+      />,
+    );
+    expect(status).toHaveTextContent('1차 분석 오류: 카테고리 분류');
+  });
+
+  it('ROC-273: 분석 시작을 누른 뒤에도 포커스가 시작 버튼에 남고 다시 눌러도 시작하지 않는다', () => {
+    const onStart = vi.fn();
+    const props = {
+      oneLiner: '매콤 닭가슴살 컵밥',
+      onOneLinerChange: vi.fn(),
+      onStart,
+      onSaveDraft: vi.fn(),
+    };
+    const { rerender: rerenderBare } = renderInRouter(
+      <IdeaInputPage {...props} analysis={{ status: 'idle' }} />,
+    );
+    const rerender = (ui: ReactElement) => rerenderBare(<MemoryRouter>{ui}</MemoryRouter>);
+    const start = screen.getByRole('button', { name: /1차 분석 시작/ });
+    start.focus();
+    fireEvent.click(start);
+    expect(onStart).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <IdeaInputPage
+        {...props}
+        analysis={{
+          status: 'running',
+          agents: { category: 'running', price: 'waiting', trend: 'waiting' },
+        }}
+      />,
+    );
+    const running = screen.getByRole('button', { name: '분석 중…' });
+    expect(running).toBe(start);
+    expect(running).toHaveFocus();
+    fireEvent.click(running);
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  // TC 시나리오 없음: ROC-273 — 보이는 모양(모바일 시작이 위)은 그대로 두고 DOM(포커스) 순서는 데스크톱 보이는 순서(임시 저장 → 시작)다
+  it('ROC-273: 버튼 DOM 순서는 데스크톱 보이는 순서(임시 저장 → 시작)이고 모바일은 CSS로 거꾸로 쌓는다', () => {
+    renderPage({ oneLiner: '매콤 닭가슴살 컵밥' });
+
+    const draft = screen.getByRole('button', { name: '임시 저장' });
+    const start = screen.getByRole('button', { name: /1차 분석 시작/ });
+    expect(draft.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(draft.parentElement).toHaveClass('flex-col-reverse', 'xl:flex-row');
   });
 
   it('분류할 수 없으면 오류를 알리고 다시 시도할 수 있다(임의 분류를 만들지 않음)', () => {
@@ -121,7 +215,7 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     expect(onStart).toHaveBeenCalledWith('매콤 닭가슴살 컵밥');
   });
 
-  it('AI 오류는 실행 ID와 함께 알리고 바로 만들기로 진행할 수 있다', () => {
+  it('AI 오류는 실행 ID 없이 알리고 바로 만들기로 진행할 수 있다(ROC-313)', () => {
     const onStartDirect = vi.fn();
     renderPage({
       onStartDirect,
@@ -131,7 +225,6 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
         error: {
           code: 'AI_UNAVAILABLE',
           message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
-          details: { traceId: 'run-q8w2e5r1t9' },
         },
         agents: WAITING,
       },
@@ -139,8 +232,7 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('LLM 응답 오류로 3번 시도 모두 실패했습니다.');
-    expect(alert).toHaveTextContent('실행 ID');
-    expect(alert).toHaveTextContent('run-q8w2e5r1t9');
+    expect(alert).not.toHaveTextContent('실행 ID');
     fireEvent.click(within(alert).getByRole('button', { name: '상품 페이지 바로 만들기' }));
     expect(onStartDirect).toHaveBeenCalled();
   });
@@ -151,7 +243,8 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
     expect(onSaveDraft).toHaveBeenCalled();
-    expect(screen.getByRole('status')).toHaveTextContent(
+    // 진행 알림 영역(비어 있음)도 status라 문구로 찾는다.
+    expect(screen.getByText(/임시 저장했어요/).closest('[role="status"]')).toHaveTextContent(
       '임시 저장했어요 · 10월 28일 14:32 · 상품 생성 도우미에서 이어서 작성할 수 있어요.',
     );
   });

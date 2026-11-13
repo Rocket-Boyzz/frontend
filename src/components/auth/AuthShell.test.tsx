@@ -1,6 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
+import { expectOneDesktopOneMobileBack } from '../../test/backLinkPlacement';
+import { AuthMobileHeader } from './AuthMobileHeader';
 import { AuthShell, AuthStickyCta } from './AuthShell';
 
 function renderShell() {
@@ -78,7 +80,30 @@ describe('AuthShell 오른쪽 위 링크', () => {
   it('기본은 처음으로(/) 가는 링크다', () => {
     renderShell();
 
-    expect(screen.getByRole('link', { name: '← 처음으로' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: '처음으로' })).toHaveAttribute('href', '/');
+  });
+
+  it('ROC-276: 같은 이름의 뒤로 링크가 데스크톱 오른쪽 위와 모바일 상단 ←에 하나씩 있다', () => {
+    renderInRouter(
+      <AuthShell
+        screenId="SCR-004"
+        panel={null}
+        mobileHeader={
+          <AuthMobileHeader
+            tone="consumer"
+            back={{ label: '처음으로', to: '/' }}
+            title="환영해요"
+          />
+        }
+      >
+        <p>본문</p>
+      </AuthShell>,
+    );
+
+    const links = screen.getAllByRole('link', { name: '처음으로' });
+    expectOneDesktopOneMobileBack(links);
+    // 앞 화살표는 Icon(장식)이라 링크 이름에는 글자만 들어간다.
+    for (const link of links) expect(link.querySelector('[data-icon="back"]')).not.toBeNull();
   });
 
   it('ROC-28 — 이동 대신 동작(onClick)을 넘기면 같은 모양의 버튼으로 그린다', () => {
@@ -94,7 +119,7 @@ describe('AuthShell 오른쪽 위 링크', () => {
       </AuthShell>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '← 계정 다시 고르기' }));
+    fireEvent.click(screen.getByRole('button', { name: '계정 다시 고르기' }));
 
     expect(handleClick).toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: /처음으로/ })).not.toBeInTheDocument();

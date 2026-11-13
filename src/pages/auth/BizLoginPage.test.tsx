@@ -18,7 +18,7 @@ describe('BizLoginPage(SCR-014)', () => {
     expect(screen.getByRole('heading', { level: 1, name: '기업 로그인' })).toBeInTheDocument();
     expect(screen.getByLabelText('비밀번호')).toHaveAttribute('type', 'password');
     // 데스크톱 안내 상자와 모바일 글자 링크가 모두 /biz/signup 으로 간다.
-    for (const link of screen.getAllByRole('link', { name: '기업 회원가입 ›' })) {
+    for (const link of screen.getAllByRole('link', { name: '기업 회원가입' })) {
       expect(link).toHaveAttribute('href', '/biz/signup');
     }
     for (const link of screen.getAllByRole('link', { name: /처음으로/ })) {
@@ -70,7 +70,22 @@ describe('BizLoginPage(SCR-014)', () => {
     renderInRouter(<BizLoginPage isSubmitting onSubmit={handleSubmit} />);
 
     const button = screen.getByRole('button', { name: '로그인' });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+
+  // TC 시나리오 없음: ROC-273 — 로그인 요청 중에도 버튼에 포커스가 남고 다시 눌러도 요청을 또 보내지 않는다(WCAG 2.4.3)
+  it('ROC-273: 요청 중에는 포커스가 로그인 버튼에 남고, 눌러도 다시 제출하지 않는다', () => {
+    const handleSubmit = vi.fn();
+    renderInRouter(<BizLoginPage isSubmitting onSubmit={handleSubmit} />);
+    fireEvent.change(screen.getByLabelText('아이디'), { target: { value: 'gaon_foods' } });
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'secret123' } });
+
+    const button = screen.getByRole('button', { name: '로그인' });
+    button.focus();
+    fireEvent.click(button);
+
+    expect(handleSubmit).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
   });
 });

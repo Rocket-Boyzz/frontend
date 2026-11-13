@@ -1,6 +1,5 @@
 import { useId } from 'react';
-import disclosureMarker from '../../assets/biz/disclosure-marker-10.svg';
-import { Button, Notice } from '../../components/ui';
+import { Button, Icon, Notice } from '../../components/ui';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
 import { IdeaMetricsTable } from './IdeaMetricsTable';
@@ -41,14 +40,13 @@ function ReadingNote({ trend }: { trend: IdeaTrend | undefined }) {
   // 보여 줄 한계·출처가 trend에만 있다. 조회하지 않았으면 빈 펼침 영역을 만들지 않는다.
   if (!trend) return null;
   return (
-    <details className="group rounded-md border border-line3 bg-surface">
+    <details className="group rounded-md border border-line bg-surface">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-5 py-4 text-panel text-fg [&::-webkit-details-marker]:hidden">
-        <img
-          src={disclosureMarker}
-          alt=""
-          width={10}
-          height={10}
-          className="shrink-0 transition-transform group-open:rotate-90"
+        {/* 펼치면 90도 돌아간다. 동작 줄이기 설정이면 돌아가는 움직임 없이 바로 바뀐다. */}
+        <Icon
+          name="disclosure"
+          size={10}
+          className="text-fg transition-transform group-open:rotate-90 motion-reduce:transition-none"
         />
         이 결과를 읽을 때
       </summary>
@@ -104,14 +102,11 @@ export function IdeaResultPage({
       />
 
       <section aria-labelledby={titleId} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1 xl:flex-row xl:items-center xl:justify-between xl:gap-3">
-          <div className="flex flex-col gap-1">
-            <p className="text-body-sm text-sub">1차 분석 결과 · 외부 관심도</p>
-            <h2 id={titleId} className="text-h1 text-fg">
-              {result.oneLiner}
-            </h2>
-          </div>
-          {result.traceId && <p className="text-caption text-cap">실행 ID {result.traceId}</p>}
+        <div className="flex flex-col gap-1">
+          <p className="text-body-sm text-sub">1차 분석 결과 · 외부 관심도</p>
+          <h2 id={titleId} className="text-h1 text-fg">
+            {result.oneLiner}
+          </h2>
         </div>
         <p className="flex flex-wrap gap-x-4.5 gap-y-1.5 text-body-sm text-fg2">
           <span>{categoryPathText(result.category.path)}</span>
@@ -125,19 +120,20 @@ export function IdeaResultPage({
         <>
           <OverallInterpretation trend={trend} />
           <StrengthsWeaknessesActions trend={trend} />
-          <IdeaMetricsTable trend={trend} productName={leafName} />
-          <IdeaNaverSection trend={trend} elements={result.elements} />
+          <IdeaMetricsTable trend={trend} productName={leafName} sectionNumber={3} />
+          <IdeaNaverSection trend={trend} elements={result.elements} sectionNumber={4} />
         </>
       ) : (
         <Notice>{NO_TREND_NOTICE}</Notice>
       )}
 
-      <IdeaPriceSection view={price} />
+      {/* 섹션 번호는 1~5가 이어질 때만 붙인다(조회할 요소가 없어 해석·지표·네이버 섹션이 없으면 5만 남지 않게 뺀다). */}
+      <IdeaPriceSection view={price} sectionNumber={trend ? 5 : undefined} />
       <ReadingNote trend={trend} />
 
       <section
         aria-labelledby={nextHeadingId}
-        className="flex flex-col gap-2.5 rounded-md border border-line3 bg-surface p-5"
+        className="flex flex-col gap-2.5 rounded-md border border-line bg-surface p-5"
       >
         <h2 id={nextHeadingId} className="text-panel text-fg">
           다음 단계를 선택해 주세요
@@ -147,8 +143,9 @@ export function IdeaResultPage({
         </p>
         <div className="flex flex-col items-start gap-2 xl:flex-row">
           <Button onClick={onEditInput}>
-            <span>
-              <span aria-hidden="true">← </span>입력 수정
+            <span className="inline-flex items-center gap-1">
+              <Icon name="back" size={16} />
+              입력 수정
             </span>
           </Button>
           <Button variant="point" onClick={onContinue}>

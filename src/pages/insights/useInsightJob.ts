@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  AI_JOB_POLL_INTERVAL_MS,
+  AI_JOB_POLL_TIMEOUT_MS,
+  isPollDeadlineReached,
+  startPollDeadline,
+} from '../../api/aiJobs';
 import { type ApiError, getApiErrorMessage, toApiError } from '../../api/apiError';
 import type { DashboardPeriod } from '../dashboard/dashboardTypes';
 import type { AiError, AiJobAccepted, InsightJob, InsightPanelState } from './insightTypes';
 
-/**
- * 작업 조회 간격(제안값, CLAUDE.md·api-convention). ROC-41 useIdeaAnalysis의 같은 이름 상수와 값이 같다.
- * 두 작업이 develop에 모이면 공통 위치로 옮긴다.
- */
-export const AI_JOB_POLL_INTERVAL_MS = 2000;
+// 작업 조회 간격은 AI 작업 공통 값(api/aiJobs.ts)이다. 기존 import 경로를 위해 다시 내보낸다.
+export { AI_JOB_POLL_INTERVAL_MS };
 
-/**
- * 폴링 상한(사용자 결정 2026-11-09). 접수 뒤 이 시간 안에 끝나지 않으면 조회를 멈추고 일반 실패로 보인다.
- * 서버 쪽 보관 기간(24시간)·AI 작업 시간 상한과 별개로 화면이 기다리는 한계다.
- */
-export const INSIGHT_POLL_TIMEOUT_MS = 5 * 60 * 1000;
+/** 폴링 상한(사용자 결정 2026-11-09). 값과 판정은 AI 작업 공통(api/aiJobs.ts)이다. 접수 뒤 이 시간 안에 끝나지 않으면 조회를 멈추고 일반 실패로 보인다. */
+export const INSIGHT_POLL_TIMEOUT_MS = AI_JOB_POLL_TIMEOUT_MS;
 
 /** 폴링 상한에 걸렸을 때의 클라이언트 전용 오류 코드. 서버 코드가 아니라 화면은 일반 실패로 그린다. */
 export const INSIGHT_POLL_TIMEOUT_CODE = 'INSIGHT_POLL_TIMEOUT';
@@ -27,13 +27,12 @@ export interface InsightJobApi {
   getJob: (jobId: string) => Promise<InsightJob>;
 }
 
-/** 폴링 상한에 걸린 작업. 마지막으로 받은 실행 ID는 남기고 일반 실패로 보인다. */
+/** 폴링 상한에 걸린 작업. 일반 실패로 보인다. */
 function pollTimeoutJob(job: InsightJob): InsightJob {
   return {
     jobId: job.jobId,
     type: 'insight',
     status: 'FAILED',
-    ...(job.traceId && { traceId: job.traceId }),
     error: { code: INSIGHT_POLL_TIMEOUT_CODE, message: INSIGHT_POLL_TIMEOUT_MESSAGE },
   };
 }
@@ -45,12 +44,10 @@ const POLLING_STATUSES: ReadonlySet<string> = new Set(['CREATED', 'RUNNING']);
 /** 접수·조회 요청 자체가 실패했을 때(400·503·연결 실패). 서버 문구 규칙은 getApiErrorMessage를 따른다. */
 export function toAiError(error: unknown): AiError {
   const apiError = toApiError(error);
-  const traceId = apiError.details?.traceId;
   return {
     code: apiError.code,
     message: toAiErrorMessage(apiError),
     ...(apiError.requestId && { requestId: apiError.requestId }),
-    ...(typeof traceId === 'string' && { details: { traceId } }),
   };
 }
 
@@ -162,7 +159,7 @@ export function useInsightJob(
     };
     update({ kind: 'job', job: pending });
 
-    const deadline = Date.now() + INSIGHT_POLL_TIMEOUT_MS;
+    const deadline = startPollDeadline();
     let lastJob = pending;
     // 접수 응답이 이미 끝난 작업이면(같은 날 결과 재사용) 기다리지 않고 바로 조회한다.
     let shouldWait = POLLING_STATUSES.has(accepted.status);
@@ -170,7 +167,7 @@ export function useInsightJob(
       if (shouldWait) await waitForNextPoll();
       shouldWait = true;
       if (isStale()) return;
-      if (Date.now() >= deadline) {
+      if (isPollDeadlineReached(deadline)) {
         settle({ kind: 'job', job: pollTimeoutJob(lastJob) });
         return;
       }

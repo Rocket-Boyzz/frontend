@@ -40,4 +40,17 @@ describe('EmptyState', () => {
     expect(screen.getByText('설명 문구')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '행동' })).toBeInTheDocument();
   });
+
+  it('ROC-276: 테두리는 기본이 border/subtle(line3)이고, borderTone="default"면 border/default(line)다(Business 대시보드 122:2427)', () => {
+    const { rerender } = render(<EmptyState title="비었어요" />);
+
+    let box = screen.getByRole('region', { name: '비었어요' });
+    expect(box).toHaveClass('border', 'border-line3');
+    expect(box).not.toHaveClass('border-line');
+
+    rerender(<EmptyState title="비었어요" borderTone="default" />);
+    box = screen.getByRole('region', { name: '비었어요' });
+    expect(box).toHaveClass('border', 'border-line');
+    expect(box).not.toHaveClass('border-line3');
+  });
 });

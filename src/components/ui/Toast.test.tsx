@@ -41,7 +41,7 @@ describe('Toast', () => {
   it('체크 표시는 읽지 않는다', () => {
     render(<Toast open message="저장했어요" onClose={vi.fn()} />);
 
-    expect(screen.getByText('✓')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('[data-icon="check"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('기본 표시 시간이 지나면 onClose를 부른다', () => {
@@ -81,5 +81,52 @@ describe('Toast', () => {
 
     expect(firstClose).not.toHaveBeenCalled();
     expect(latestClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// TC 시나리오 없음: ROC-277 — 토스트가 닫힐 때 퇴장 애니메이션(150ms) 동안 문구를 남기고, 동작 줄이기 설정이면 바로 뺀다.
+describe('Toast 등장·퇴장 (ROC-277)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function stubReducedMotion(isReduced: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)' && isReduced,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  }
+
+  it('ROC-277: 닫히면 150ms 동안 문구를 퇴장 중으로 남기고 눌리지 않게 한 뒤 뺀다', () => {
+    stubReducedMotion(false);
+    const { rerender } = render(<Toast open message="저장했어요" onClose={vi.fn()} />);
+    const bubble = screen.getByText('저장했어요').parentElement;
+    expect(bubble).not.toHaveAttribute('data-closing');
+    expect(bubble).toHaveClass('pointer-events-auto');
+
+    // 부모가 문구를 비워도(message="") 마지막 문구를 그린다.
+    rerender(<Toast open={false} message="" onClose={vi.fn()} />);
+    expect(screen.getByRole('status')).toHaveTextContent('저장했어요');
+    expect(screen.getByText('저장했어요').parentElement).toHaveAttribute('data-closing');
+    expect(screen.getByText('저장했어요').parentElement).toHaveClass('pointer-events-none');
+
+    act(() => vi.advanceTimersByTime(150));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('ROC-277: 동작 줄이기 설정이면 닫힐 때 바로 뺀다', () => {
+    stubReducedMotion(true);
+    const { rerender } = render(<Toast open message="저장했어요" onClose={vi.fn()} />);
+
+    rerender(<Toast open={false} message="저장했어요" onClose={vi.fn()} />);
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 });

@@ -2,8 +2,9 @@
  * AI 인사이트 작업 응답 모양(ROC-61, 연동 ROC-62). 타입은 backend·ai 실제 구현과 공통 ADR-061(확정)을 따른다.
  * - 접수: POST /company/products/{productId}/insights → 202 { jobId, type: "insight", status, statusUrl, regenerableAt? } (ADR-013)
  * - 조회: GET /api/v1/ai-jobs/{jobId}를 2초 간격으로 부른다. 상태는 CREATED·RUNNING·COMPLETED·FAILED(WAITING 없음).
- * - 완료 result는 ai가 내는 { attempts, insight, checks, failedAttempts }다. 생성 시각·실행 ID·기록 ID·다시 만들 수 있는 시각은
- *   result 안이 아니라 작업 응답 최상위에 있다. 이전 모양(result 안의 traceId·generatedAt, evidence의 unit)이 와도 읽을 수 있게 선택 필드로 남겼다.
+ * - 완료 result는 ai가 내는 { attempts, insight, checks, failedAttempts }다. 생성 시각·기록 ID·다시 만들 수 있는 시각은
+ *   result 안이 아니라 작업 응답 최상위에 있다. 이전 모양(result 안의 generatedAt, evidence의 unit)이 와도 읽을 수 있게 선택 필드로 남겼다.
+ *   서버가 주는 실행 ID(traceId)는 화면에 보이지 않아 읽지 않는다.
  *   검사를 모두 통과한 인사이트만 그린다(AIR-006, ADR-017).
  */
 
@@ -33,12 +34,12 @@ export type InsightErrorCode =
   | 'AI_UNAVAILABLE'
   | (string & {});
 
-/** 공통 오류 형식의 error(api-convention). details.traceId가 화면의 '실행 ID'다. */
+/** 공통 오류 형식의 error(api-convention). */
 export interface AiError {
   code: InsightErrorCode;
   message: string;
   requestId?: string;
-  details?: { traceId?: string; attempts?: number };
+  details?: { attempts?: number };
 }
 
 /** (이전 모양) 근거 지표 값의 단위. count 개수, rate 0~1 비율, times 배수. */
@@ -119,8 +120,6 @@ export interface InsightResult {
   insight: Insight;
   checks: InsightChecks;
   failedAttempts?: { attempt: number; reasons: string[] }[];
-  /** (이전 모양) 실행 ID. 지금은 작업 응답 최상위 traceId와 기록의 traceId에 있다. */
-  traceId?: string;
   /** (이전 모양) 생성 시각 ISO UTC. 지금은 작업 응답 최상위 generatedAt과 기록의 generatedAt에 있다. */
   generatedAt?: string;
 }
@@ -130,7 +129,10 @@ export interface InsightJob {
   jobId: string;
   type?: 'insight';
   status: AiJobStatus;
-  /** 실행 ID. 생성 중에도 보인다(FR-041, ADR-019). 응답에 아직 없으면 줄을 그리지 않는다. */
+  /**
+   * 서버가 주는 실행 ID. 화면에 보이지 않아 읽지 않는다.
+   * 연결 코드(features/ai-insight.feature.spec.tsx)가 아직 채워 넣어 타입 검사가 통과하도록 남겼다. QA 원본이 고쳐져 연결 코드를 바꿀 때 함께 지운다.
+   */
   traceId?: string;
   createdAt?: string;
   result?: InsightResult;
@@ -188,8 +190,6 @@ export interface InsightHistoryItem {
   id: string;
   /** 생성 시각 ISO UTC */
   generatedAt: string;
-  /** 실행 ID. 없을 수 있다. */
-  traceId?: string;
 }
 
 /**

@@ -1,21 +1,13 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderInRouter } from '../../test/renderInRouter';
-import type { PriceRatingItem } from './checkoutTypes';
 import { OrderCompleteModal, type OrderCompleteModalProps } from './OrderCompleteModal';
-
-/** Figma SCR-010(100:1165) 예시. 가격 평가는 테스트 상품만 묻는다(감자칩 제외). */
-const RATING_ITEMS: readonly PriceRatingItem[] = [
-  { productId: 'p-cola', productName: '콜라향 제로 탄산수', price: 1500 },
-  { productId: 'p-gimbap', productName: '떡갈비 냉동 김밥', price: 3900 },
-];
 
 function renderComplete(props: Partial<OrderCompleteModalProps> = {}) {
   return renderInRouter(
     <OrderCompleteModal
       open
       order={{ orderNo: '2610281422', payLabel: '새벽카드', totalAmount: 8600 }}
-      priceRatingItems={RATING_ITEMS}
       onClose={() => {}}
       {...props}
     />,
@@ -60,51 +52,15 @@ describe('OrderCompleteModal(SCR-010) — ROC-33', () => {
     expect(screen.queryByText('결제 수단')).not.toBeInTheDocument();
   });
 
-  it('가격 평가를 상품마다 묻고, 고르면 응답 완료를 보여 주고 다른 답으로 바꿀 수 있다', () => {
-    const handleRatingChange = vi.fn();
-    renderComplete({ onPriceRatingChange: handleRatingChange });
+  // TC 시나리오 없음: ROC-315 — 주문 완료 모달에는 가격 평가 영역이 없다(가격 평가는 마이페이지 주문 카드 하단에서만 받는다).
+  it('ROC-315: 가격 평가를 묻지 않는다(영역·안내 문구 없음)', () => {
+    renderComplete();
 
-    const cola = screen.getByRole('group', { name: /콜라향 제로 탄산수 · 1,500원/ });
-    const gimbap = screen.getByRole('group', { name: /떡갈비 냉동 김밥 · 3,900원/ });
-    expect(within(cola).getByText(/응답하지 않아도 주문은 완료돼요/)).toBeInTheDocument();
-
-    fireEvent.click(within(cola).getByRole('button', { name: '적절하다' }));
-    expect(handleRatingChange).toHaveBeenLastCalledWith('p-cola', 'fair');
-    expect(within(cola).getByRole('button', { name: '적절하다' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(within(cola).getByText('✓ 응답했어요. 다른 답으로 바꿀 수 있어요.')).toBeInTheDocument();
-    // 다른 상품은 그대로 미응답이다.
-    expect(within(gimbap).getByText(/응답하지 않아도 주문은 완료돼요/)).toBeInTheDocument();
-
-    fireEvent.click(within(cola).getByRole('button', { name: '싸다' }));
-    expect(handleRatingChange).toHaveBeenLastCalledWith('p-cola', 'cheap');
-    expect(within(cola).getByRole('button', { name: '싸다' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(within(cola).getByRole('button', { name: '적절하다' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-  });
-
-  it('처음 응답 값을 받으면 응답 완료로 시작한다', () => {
-    renderComplete({ initialPriceRatings: { 'p-cola': 'expensive' } });
-
-    const cola = screen.getByRole('group', { name: /콜라향 제로 탄산수/ });
-    expect(within(cola).getByRole('button', { name: '비싸다' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-  });
-
-  it('물어볼 상품이 없으면 가격 평가 영역을 두지 않는다', () => {
-    renderComplete({ priceRatingItems: [] });
-
-    expect(screen.queryByText(/이 가격, 어떠세요/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/가격 평가/)).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: '가상 주문이 완료됐어요' });
+    expect(within(dialog).queryByText(/가격 평가/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/이 가격, 어떠세요/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('group')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /비싸요|적당해요|싸요/ })).toBeNull();
   });
 
   it('쇼핑 계속하기는 onClose를 부르고, 주문 내역 보기는 주문 내역으로 간다', () => {

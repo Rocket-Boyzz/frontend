@@ -1,100 +1,58 @@
-import skyDawnImage from '../../assets/orders/sky-dawn.svg';
-import skyNightImage from '../../assets/orders/sky-night.svg';
 import { cx } from '../../components/ui/classNames';
+import { DeliveryScene } from './deliveryScene/DeliveryScene';
 import { DELIVERY_STAGES, type DeliveryStage } from './deliveryStatus';
 
-/*
- * 단계별 하늘(Figma Delivery Progress 450:242의 sky). 그라데이션·해 위치·별 이미지가 단계마다 다르다.
- * 해는 가로 가운데에서 단계가 갈수록 올라오고, 도착 단계는 낮 하늘이라 해 색·글자 색·수평선 색이 바뀐다.
- * 별 이미지는 밤(주문 완료·상품 담는 중)과 새벽(배송 출발·배송 중)이 다르고(별 투명도 0.7 / 0.25), 도착에는 없다.
- * Tailwind가 클래스 이름을 문자열 그대로 찾으므로 단계마다 전체 클래스를 적는다.
+/**
+ * 배송 진행 블록(장면 + 제목·설명 + 진행 막대)의 xl(1280px) 미만 최대 폭 560px(max-w-140 = 35rem, 기존 간격 단위)이고 카드 안에서 가운데에 둔다.
+ * ROC-293 사용자 피드백으로 정한 값이다(장면이 카드 폭만큼 커지면 너무 크다는 의견). 사용자 확인 전이라 바뀔 수 있으니 이 상수만 고친다.
+ * 카드 안쪽 폭이 이보다 좁으면(모바일) 폭 전체를 쓴다. 장면은 이 폭에서 360×200 비율을 지켜 최대 560×311이다.
+ * xl 이상(데스크톱)은 이 블록 상자를 없애고(xl:contents) 장면·제목·설명·진행 막대가 OrderCard의 2단 격자에 바로 놓인다(OrderCard의 TWO_COLUMN 상수).
+ * 주문 내역(머리 줄·품목·금액)은 카드 폭 그대로다. Tailwind가 클래스를 문자열로 찾으므로 전체 클래스 이름을 적는다.
  */
-interface SkyStyle {
-  gradient: string;
-  sun: string;
-  horizon: string;
-  text: string;
-  stars?: string;
-}
+const DELIVERY_PROGRESS_WIDTH_CLASS = 'mx-auto w-full max-w-140 xl:contents';
 
-const SKY_STYLE: Record<DeliveryStage, SkyStyle> = {
-  ordered: {
-    gradient: 'bg-linear-to-b from-sky-navy-950 to-sky-navy-850',
-    sun: '-bottom-17.5 bg-delivery-sun',
-    horizon: 'bg-white',
-    text: 'text-on-ink',
-    stars: skyNightImage,
-  },
-  packing: {
-    gradient: 'bg-linear-to-b from-sky-navy-900 to-sky-navy-800',
-    sun: '-bottom-13 bg-delivery-sun',
-    horizon: 'bg-white',
-    text: 'text-on-ink',
-    stars: skyNightImage,
-  },
-  departed: {
-    gradient: 'bg-linear-to-b from-sky-navy-850 via-sky-navy-700 via-62% to-sky-coral-500',
-    sun: '-bottom-8 bg-delivery-sun',
-    horizon: 'bg-white',
-    text: 'text-on-ink',
-    stars: skyDawnImage,
-  },
-  shipping: {
-    gradient: 'bg-linear-to-b from-sky-navy-700 via-sky-coral-400 via-68% to-sky-peach-300',
-    sun: '-bottom-3.5 bg-delivery-sun',
-    horizon: 'bg-white',
-    text: 'text-on-ink',
-    stars: skyDawnImage,
-  },
-  arrived: {
-    gradient: 'bg-linear-to-b from-sky-dawn-300 via-sky-dawn-200 via-55% to-sky-dawn-50',
-    sun: 'bottom-5.5 bg-delivery-sun-day',
-    horizon: 'bg-sky-navy-850',
-    text: 'text-delivery-sky-text-day',
-  },
-};
+/**
+ * xl 이상 카드 안 2단 격자(OrderCard)에서 놓이는 자리. 장면은 왼쪽 단의 2~5행을 차지하고 위에서부터 놓이며(비율을 지키려고 늘리지 않는다),
+ * 제목·설명과 진행 막대는 오른쪽 단의 2·3행이다(품목 줄 4행, 결제 금액 줄 5행은 OrderCard). 문서 순서는 모바일 읽기 순서와 같고 시각 배치만 바뀐다.
+ */
+const SCENE_SLOT_CLASS = 'xl:col-start-1 xl:row-start-2 xl:row-span-4 xl:self-start';
+const COPY_SLOT_CLASS = 'xl:col-start-2 xl:row-start-2';
+const TRACK_SLOT_CLASS = 'xl:col-start-2 xl:row-start-3';
 
 export interface DeliveryProgressProps {
   stage: DeliveryStage;
+  /** 주문 시각. 배송 중 지도의 트럭 위치·남은 시간을 경과 시간으로 계산한다. */
+  createdAt: string;
+  /** 시각을 고정할 때(화면 상태 미리보기·테스트) 그 시각(ms). 없으면 지도가 지금 시각으로 움직인다. */
+  fixedNow?: number;
   className?: string;
 }
 
 /**
- * 주문 카드의 가상 배송 진행(Figma Delivery Progress 450:242): 하늘 배너 + 5칸 진행 막대. 가상 배송 단계는 화면에서 계산한다(ADR-051).
+ * 주문 카드의 가상 배송 진행(ROC-293, Figma Delivery Progress 조합안 681:427): 단계별 장면 + 제목·설명 + 5칸 진행 막대.
+ * 가상 배송 단계는 화면에서 계산한다(ADR-051). 제목·설명 문구는 DELIVERY_STAGES 그대로이고 장면 아래에 둔다.
  * 진행 막대는 지금 단계까지 채우고 지금 단계 이름은 Bold다. 지금 단계는 aria-current="step"으로도 알린다.
- * 단계가 1초마다 바뀔 수 있어 live region은 쓰지 않는다(화면 읽기 프로그램이 매초 읽지 않게).
+ * 단계가 몇 초마다 바뀔 수 있어(전환 시각 3.5초 간격) live region은 쓰지 않는다(화면 읽기 프로그램이 매초 읽지 않게). 장면은 꾸밈이라 숨긴다.
  * 이름은 break-keep으로 단어 단위 줄바꿈한다(칸 폭을 넘는 이름이 단어 중간에서 끊기지 않게). 390px에서는 5개 이름이 모두 한 줄에 들어간다.
+ * 블록은 xl 미만에서 최대 폭을 두고 가운데에 두고, xl 이상에서는 카드 2단 격자에 놓인다(DELIVERY_PROGRESS_WIDTH_CLASS).
  */
-export function DeliveryProgress({ stage, className }: DeliveryProgressProps) {
+export function DeliveryProgress({ stage, createdAt, fixedNow, className }: DeliveryProgressProps) {
   const currentIndex = DELIVERY_STAGES.findIndex((info) => info.stage === stage);
   const current = DELIVERY_STAGES[currentIndex];
-  const sky = SKY_STYLE[stage];
 
   return (
-    <div className={cx('flex flex-col gap-3', className)}>
-      <div
-        data-testid="delivery-sky"
-        className={cx(
-          'relative flex h-21 flex-col items-start justify-end overflow-clip rounded-md px-3.5 py-2.5',
-          sky.gradient,
-        )}
-      >
-        {sky.stars && (
-          // 별 이미지는 폭에 맞춰 늘어난다(SVG preserveAspectRatio="none").
-          <img src={sky.stars} alt="" className="absolute inset-0 block size-full max-w-none" />
-        )}
-        <div
-          aria-hidden="true"
-          className={cx(
-            'absolute left-1/2 size-11.5 -translate-x-1/2 rounded-full shadow-delivery-sun',
-            sky.sun,
-          )}
-        />
-        <div aria-hidden="true" className={cx('absolute inset-x-0 bottom-0 h-px', sky.horizon)} />
-        <p className={cx('relative text-panel', sky.text)}>{current.label}</p>
-        <p className={cx('relative text-delivery-desc opacity-90', sky.text)}>{current.message}</p>
+    <div
+      data-testid="delivery-progress"
+      className={cx('flex flex-col gap-3', DELIVERY_PROGRESS_WIDTH_CLASS, className)}
+    >
+      <div className={SCENE_SLOT_CLASS}>
+        <DeliveryScene stage={stage} createdAt={createdAt} fixedNow={fixedNow} />
       </div>
-      <ol aria-label="배송 진행" className="flex items-start gap-1">
+      <div data-testid="delivery-copy" className={cx('flex flex-col', COPY_SLOT_CLASS)}>
+        <p className="text-panel text-fg">{current.label}</p>
+        <p className="text-delivery-desc text-sub">{current.message}</p>
+      </div>
+      <ol aria-label="배송 진행" className={cx('flex items-start gap-1', TRACK_SLOT_CLASS)}>
         {DELIVERY_STAGES.map((info, index) => {
           const isReached = index <= currentIndex;
           const isCurrent = index === currentIndex;

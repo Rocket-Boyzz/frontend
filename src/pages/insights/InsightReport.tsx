@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useId } from 'react';
-import { Button, Notice, SelectField } from '../../components/ui';
+import { Button, Icon, Notice, SelectField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { trendRateAxis } from '../dashboard/chartScale';
 import { SMALL_SAMPLE_MIN_VIEWERS } from '../dashboard/dashboardGroups';
@@ -110,14 +110,13 @@ export function InsightReport({
     <div className="flex flex-col gap-3.5 xl:flex-row xl:items-start xl:gap-5">
       <section
         aria-labelledby={titleId}
-        className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface py-2 xl:flex-1"
+        className="flex min-w-0 flex-col rounded-md border border-line bg-surface py-2 xl:flex-1"
       >
         <ReportHead
           titleId={titleId}
           history={history}
           now={fixedNow}
           onCreate={onCreate}
-          traceId={result.traceId}
           {...retryWait.head}
         />
         {retryWait.failure && <FailureBlock failure={retryWait.failure} history={history} />}
@@ -181,7 +180,7 @@ export function FailureBlock({
 }
 
 /**
- * 리포트 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기 → 실행 ID. 모바일은 고르기 아래로 버튼 줄이 내려간다.
+ * 리포트 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기. 모바일은 고르기 아래로 버튼 줄이 내려간다.
  * 고른 기록의 결과를 불러오지 못했을 때도 이 머리는 그대로 둔다(다른 기록을 고르거나 새로 만들 수 있게).
  */
 export function ReportHead({
@@ -189,7 +188,6 @@ export function ReportHead({
   history,
   now: fixedNow,
   onCreate,
-  traceId,
   isRetryWaiting = false,
   sharedHintId,
 }: {
@@ -198,8 +196,6 @@ export function ReportHead({
   /** "· 오늘" 표시 기준 시각. 없으면 지금 시각 */
   now?: Date;
   onCreate: () => void;
-  /** 고른 기록의 실행 ID. 결과를 못 불러왔으면 기록 목록의 값을 쓴다. */
-  traceId?: string;
   /**
    * 새로 만들기가 실패한 지 30초가 안 돼 막는 중(ROC-64, useRetryWaitLink). 하루 한 번 제한은 이미 걸러진 값이다.
    * 막는 동안 자기 안내 자리는 비우고, 실패 안내의 "잠시 후 다시 시도해 주세요." 문장(sharedHintId)을 설명으로 쓴다.
@@ -262,7 +258,6 @@ export function ReportHead({
           )}
         </div>
       </div>
-      {traceId && <p className="text-caption break-all text-cap">실행 ID {traceId}</p>}
     </div>
   );
 }
@@ -289,7 +284,7 @@ function ReportSection({
       )}
     >
       <h4 id={titleId} className="flex items-center gap-2.5 text-panel text-fg">
-        <span className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary">
+        <span className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-tint text-body-sm-strong text-primary-ink">
           {number}
         </span>
         {title}
@@ -377,18 +372,18 @@ function CompareChart({ bars }: { bars: RateBar[] }) {
       title="가상 구매 전환율 비교"
       foot={`${barEndText(max)} '다른 테스트 상품 평균'은 이 비교 영역에서만 보여 줍니다(다른 판정에는 쓰지 않음).`}
     >
-      <RateBars bars={bars} max={max} restClassName="bg-cap" />
+      <RateBars bars={bars} max={max} restClassName="bg-chart-reference" />
     </ChartBox>
   );
 }
 
-/** 2. 고객군별 가상 구매 전환율(Figma 508:4694). 가장 높은 고객군은 point, 나머지는 primary */
+/** 2. 고객군별 가상 구매 전환율(Figma 508:4694). 가장 높은 고객군은 chart-highlight, 나머지는 chart-main */
 function TargetChart({ bars }: { bars: RateBar[] }) {
   if (bars.length === 0) return null;
   const max = rateBarMax(bars.map((bar) => bar.rate));
   return (
     <ChartBox title="고객군별 가상 구매 전환율" foot={barEndText(max)}>
-      <RateBars bars={bars} max={max} restClassName="bg-primary" />
+      <RateBars bars={bars} max={max} restClassName="bg-chart-main" />
     </ChartBox>
   );
 }
@@ -424,7 +419,7 @@ function RateBars({
               <span
                 className={cx(
                   'absolute inset-y-0 left-0 rounded-full',
-                  isLead ? 'bg-point' : restClassName,
+                  isLead ? 'bg-chart-highlight' : restClassName,
                 )}
                 style={{ width: `${Math.min(100, (bar.rate / max) * 100)}%` }}
               />
@@ -470,7 +465,7 @@ function SampleMeter({ meter }: { meter: ReturnType<typeof sampleMeter> }) {
             key={index}
             className={cx(
               'h-3 min-w-0 flex-1 rounded-xs',
-              index < meter.passed ? 'bg-primary' : 'border border-line bg-sunk',
+              index < meter.passed ? 'bg-chart-main' : 'border border-line bg-sunk',
             )}
           />
         ))}
@@ -564,7 +559,7 @@ function TrendChart({
             <span
               key={`ci-${point.period}`}
               // 둥근 끝(선 두께 8의 절반)만큼 위아래로 늘린다(Figma stroke-linecap round).
-              className="absolute w-2 -translate-x-1/2 rounded-full bg-tint2"
+              className="absolute w-2 -translate-x-1/2 rounded-full bg-chart-range"
               style={{
                 left: trendX(pointFraction(index, points.length)),
                 top: top - 4,
@@ -581,7 +576,7 @@ function TrendChart({
         >
           {points.length > 1 && (
             <polyline
-              className="stroke-primary"
+              className="stroke-chart-main"
               fill="none"
               strokeWidth={2.5}
               vectorEffect="non-scaling-stroke"
@@ -640,7 +635,7 @@ function TrendPoint({ point, left, top }: { point: WeeklyTrendPoint; left: strin
   return (
     <>
       <span
-        className="absolute size-3 -translate-1/2 rounded-full border-2 border-primary bg-surface"
+        className="absolute size-3 -translate-1/2 rounded-full border-2 border-chart-main bg-surface"
         style={{ left, top }}
       />
       <span
@@ -678,7 +673,7 @@ function EvidenceAside({
   return (
     <aside
       aria-labelledby={titleId}
-      className="flex flex-col gap-3.5 rounded-md border border-line3 bg-surface p-4 xl:sticky xl:top-6 xl:w-85 xl:shrink-0 xl:p-5"
+      className="flex flex-col gap-3.5 rounded-md border border-line bg-surface p-4 xl:sticky xl:top-6 xl:w-85 xl:shrink-0 xl:p-5"
     >
       <div className="flex flex-col gap-0.5">
         <h3 id={titleId} className="text-panel text-fg">
@@ -699,9 +694,7 @@ function EvidenceAside({
                 key={`${index}-${item.metric}`}
                 className="flex min-h-10 items-center gap-2 border-b border-dashed border-line py-2 last:border-b-0"
               >
-                <span aria-hidden="true" className="text-body-sm-strong text-ok">
-                  ✓
-                </span>
+                <Icon name="check" size={14} className="text-ok" />
                 <span className="min-w-0 flex-1 text-body break-keep text-fg">{label}</span>
                 <span className="shrink-0 text-body-strong whitespace-nowrap text-fg">{value}</span>
               </li>
@@ -723,10 +716,7 @@ function EvidenceAside({
           </ul>
         </div>
       )}
-      <div className="text-caption text-cap">
-        {result.traceId && <p className="break-all">실행 ID {result.traceId}</p>}
-        {generatedAt && <p>{generatedAt} 생성</p>}
-      </div>
+      <div className="text-caption text-cap">{generatedAt && <p>{generatedAt} 생성</p>}</div>
     </aside>
   );
 }

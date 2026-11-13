@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, MouseEvent } from 'react';
 import { buttonClassName, type ButtonSize, type ButtonVariant } from './buttonStyles';
 
 export type { ButtonSize, ButtonVariant } from './buttonStyles';
@@ -21,14 +21,25 @@ export function Button({
   onClick,
   ...buttonProps
 }: ButtonProps) {
-  // aria-disabled는 포커스를 남긴 채 누를 수 없음을 알린다. 모양(50% 투명)과 함께 누름도 막는다.
+  // aria-disabled는 포커스를 남긴 채 누를 수 없음을 알린다(disabled는 포커스를 body로 잃게 한다, WCAG 2.4.3).
+  // 처리 중 제출 버튼처럼 눌러도 아무 일이 없어야 하는 곳에 disabled 대신 쓴다. 모양(50% 투명)은 같다.
   const isAriaDisabled =
     buttonProps['aria-disabled'] === true || buttonProps['aria-disabled'] === 'true';
+
+  function handleClick(event: MouseEvent<HTMLButtonElement>) {
+    if (isAriaDisabled) {
+      // type="submit"이면 클릭만 막아서는 폼이 제출된다. Enter로 하는 암묵적 제출도 이 클릭을 거친다.
+      event.preventDefault();
+      return;
+    }
+    onClick?.(event);
+  }
+
   return (
     <button
       type={type}
       className={buttonClassName({ variant, size, className })}
-      onClick={isAriaDisabled ? undefined : onClick}
+      onClick={handleClick}
       {...buttonProps}
     />
   );

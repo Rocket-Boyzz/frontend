@@ -9,8 +9,8 @@ import {
   SocialButton,
   type SocialProvider,
 } from '../../components/auth';
-import { Notice } from '../../components/ui';
-import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { Icon, Notice } from '../../components/ui';
+import { cx, FOCUS_RING, TEXT_LINK_CLASS } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { SocialConsent, type SocialConsentProps } from './SocialConsent';
 
@@ -42,10 +42,16 @@ interface SocialSelectProps {
   onSelectProvider?: (provider: SocialProvider) => void;
   isPending: boolean;
   errorMessage?: string;
+  isErrorOnArrival: boolean;
 }
 
 /** SCR-002 소셜 계정 선택 본문(181:1724, 모바일 182:1777). */
-function SocialSelect({ onSelectProvider, isPending, errorMessage }: SocialSelectProps) {
+function SocialSelect({
+  onSelectProvider,
+  isPending,
+  errorMessage,
+  isErrorOnArrival,
+}: SocialSelectProps) {
   return (
     <div className="flex flex-1 flex-col gap-2.5 pt-6 lg:gap-5 lg:pt-0">
       <div className="flex flex-col gap-2 max-lg:contents">
@@ -53,13 +59,17 @@ function SocialSelect({ onSelectProvider, isPending, errorMessage }: SocialSelec
         <p className="hidden text-body text-sub lg:block">자주 쓰는 계정을 골라 주세요.</p>
         <p className="text-body-strong text-fg lg:hidden">자주 쓰는 계정을 골라 주세요</p>
       </div>
-      {errorMessage && <Notice tone="error">{errorMessage}</Notice>}
+      {errorMessage && (
+        <Notice tone="error" announce={!isErrorOnArrival}>
+          {errorMessage}
+        </Notice>
+      )}
       <ul className="flex flex-col gap-2.5 max-lg:contents">
         {SOCIAL_PROVIDERS.map((provider) => (
           <li key={provider} className="max-lg:contents">
             <SocialButton
               provider={provider}
-              disabled={isPending}
+              aria-disabled={isPending}
               aria-busy={isPending}
               onClick={() => onSelectProvider?.(provider)}
             />
@@ -75,11 +85,20 @@ function SocialSelect({ onSelectProvider, isPending, errorMessage }: SocialSelec
         className="max-lg:hidden"
         title="기업 회원이신가요?"
         description="상품을 등록하고 반응을 확인해요"
-        linkLabel="기업 로그인 ›"
+        linkLabel="기업 로그인"
         to={ROUTES.bizLogin.path}
       />
-      <p className="text-caption text-cap">
-        계속하면 이용약관과 개인정보 처리방침에 동의하게 돼요.
+      {/* 이용약관·개인정보 처리방침은 밑줄 + text/secondary 링크(Figma 181:1750, 182:1791). 한글은 단어 단위로 줄을 바꾼다. */}
+      <p className="text-caption break-keep text-cap">
+        계속하면{' '}
+        <Link to={ROUTES.terms.path} className={TEXT_LINK_CLASS}>
+          이용약관
+        </Link>
+        과{' '}
+        <Link to={ROUTES.privacy.path} className={TEXT_LINK_CLASS}>
+          개인정보 처리방침
+        </Link>
+        에 동의하게 돼요.
         <span className="hidden lg:inline">
           {' '}
           실제 소셜 로그인 연결 전에는 다음 화면에서 인증 결과를 흉내 내요.
@@ -91,8 +110,12 @@ function SocialSelect({ onSelectProvider, isPending, errorMessage }: SocialSelec
       */}
       <p className="mt-auto pt-4.5 pb-6 text-center text-body-sm-strong whitespace-pre text-fg2 lg:hidden">
         {'기업 회원이신가요?  '}
-        <Link to={ROUTES.bizLogin.path} className={cx('rounded-xs hover:text-fg', FOCUS_RING)}>
-          기업 로그인 ›
+        <Link
+          to={ROUTES.bizLogin.path}
+          className={cx('inline-flex items-center rounded-xs hover:text-fg', FOCUS_RING)}
+        >
+          기업 로그인
+          <Icon name="next" size={16} />
         </Link>
       </p>
     </div>
@@ -106,6 +129,11 @@ export interface ConsumerLoginPageProps {
   isPending?: boolean;
   /** SCR-002 오류(서버 오류 message. 예: 지원하지 않는 제공자, 탈퇴한 계정). Figma에 없는 상태라 오류 Notice로 보인다. */
   errorMessage?: string;
+  /**
+   * errorMessage가 이 화면에 들어올 때부터 있던 문구(콜백 실패·로그아웃 안내를 이동하며 넘겨받음)면 true.
+   * 그 오류는 alert로 끼어들지 않고, 선택 뒤에 생긴 오류만 즉시 알린다(WCAG 4.1.3).
+   */
+  isErrorOnArrival?: boolean;
   /**
    * 소셜 모의 인증(SCR-003) 내용. 값이 있으면 같은 주소(/login)에서 SCR-003을 그린다.
    * 넘겨줄 정보(닉네임 등)는 모의 인증 응답이 있어야 정해지므로 연동 쪽이 값을 넣는다.
@@ -121,6 +149,7 @@ export function ConsumerLoginPage({
   onSelectProvider,
   isPending = false,
   errorMessage,
+  isErrorOnArrival = false,
   consent,
 }: ConsumerLoginPageProps) {
   if (consent) return <SocialConsent {...consent} />;
@@ -151,6 +180,7 @@ export function ConsumerLoginPage({
         onSelectProvider={onSelectProvider}
         isPending={isPending}
         errorMessage={errorMessage}
+        isErrorOnArrival={isErrorOnArrival}
       />
     </AuthShell>
   );

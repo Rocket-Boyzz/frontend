@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { CartModal } from '../../components/cart/CartModal';
+import { CartCountPreview } from './CartCountPreview';
+import { DeliveryLivePreview } from './DeliveryLivePreview';
 import { CheckoutModal } from '../../components/checkout/CheckoutModal';
 import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
 import type { LoadError } from '../../components/shop/LoadErrorNotice';
@@ -15,6 +17,7 @@ import { BusinessLayout } from '../../layouts/BusinessLayout';
 import type { ConsumerHeaderProps } from '../../components/consumer/ConsumerHeader';
 import { ConsumerLayout } from '../../layouts/ConsumerLayout';
 import { MOCK_CATEGORIES, MOCK_PRICE_STATS } from '../biz/productCreateMocks';
+import { EMPTY_PRODUCT_CREATE_VALUES } from '../biz/productCreateForm';
 import { OperatorLayout } from '../../layouts/OperatorLayout';
 import { ReviewDetailPage, type ReviewDetailPageProps } from '../admin/ReviewDetailPage';
 import { ReviewListPage, type ReviewListPageProps } from '../admin/ReviewListPage';
@@ -59,7 +62,6 @@ import {
   MOCK_BUDGET_EXCEEDED,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
-  MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
   MOCK_INSIGHT_HISTORY,
   MOCK_INSIGHT_NOW,
@@ -75,6 +77,7 @@ import type {
 import { ADR_061_NORMAL_RESULT, ADR_061_SMALL_SAMPLE_RESULT } from '../insights/insightExamples';
 import devProductImage from './assets/product-default.jpg';
 import { LandingPage } from '../landing/LandingPage';
+import { DELIVERY_STAGE_AFTER_MS } from '../my/deliveryStatus';
 import { MyPage, type MyPageProps } from '../my/MyPage';
 import { MOCK_VIRTUAL_ORDERS } from '../my/myOrderMocks';
 import { ProfileEditPage, type ProfileEditPageProps } from '../my/ProfileEditPage';
@@ -82,6 +85,7 @@ import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { MIDDLE_CATEGORY_IDS, SHOP_CATEGORY_MOCKS_WITH_CLOSED } from '../shop/categoryMocks';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
+import { GenerationPreview } from './GenerationPreview';
 import { InsightsHistoryPreview } from './InsightsHistoryPreview';
 import { CartPreview } from './CartPreview';
 import { IdeaInputPreview } from './IdeaInputPreview';
@@ -96,6 +100,13 @@ import {
   MOCK_IDEA_ANALYSIS_TEMPLATE,
   mockAgentStatuses,
 } from '../biz/ideaAnalysisMocks';
+import { buildImageGenerationRequest } from '../biz/imageGenerationForm';
+import {
+  MOCK_GENERATION_GROUP_ID,
+  type MockImageGenerationScenario,
+  mockImageGenerationState,
+} from '../biz/imageGenerationMocks';
+import { createMockIntroDraftApi } from '../biz/introDraftMocks';
 import {
   agentStatusesForError,
   agentStatusesForRunning,
@@ -113,7 +124,6 @@ import {
   DEV_COMPLETED_ORDER,
   DEV_CONSUMER_HEADER,
   DEV_HOME_SECTIONS,
-  DEV_PRICE_RATING_ITEMS,
   DEV_PRODUCT_CATEGORY_NAME,
   DEV_PRODUCT_CATEGORY_PATH,
   DEV_PRODUCT_DETAIL,
@@ -167,13 +177,108 @@ const detailScreen = (page: ReactNode) =>
 const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
 
 /**
+ * 배송 완료 모습의 상품 이미지 예시(Figma 753:4441): 상품 줄 이미지는 Image/Product Default(47:22)이고, 첫째 주문의 둘째 줄 하나만 imageUrl이 없는 대체 이미지다.
+ * 주문 예시(MOCK_VIRTUAL_ORDERS)는 이미지가 모두 null이라 미리보기에서만 이미지를 채운다.
+ */
+const DEV_PLACEHOLDER_ITEM_INDEX = 1;
+const DEV_ORDERS = MOCK_VIRTUAL_ORDERS.map((order, orderIndex) => ({
+  ...order,
+  items: order.items.map((item, index) => ({
+    ...item,
+    imageUrl: orderIndex === 0 && index === DEV_PLACEHOLDER_ITEM_INDEX ? null : devProductImage,
+  })),
+}));
+
+/**
  * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
- * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문 후 8초).
+ * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문이 상품 담는 중에 들어선 지 2초 뒤).
  */
 const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
-  orders: MOCK_VIRTUAL_ORDERS,
-  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + 8_000,
+  orders: DEV_ORDERS,
+  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.packing + 2_000,
+};
+
+/** SCR-011 배송 완료 예시(ROC-296, Figma 753:4441·753:4608): 두 주문 모두 도착한 뒤다. */
+const MY_PAGE_DELIVERED: MyPageProps = {
+  ...MY_PAGE_DEFAULT,
+  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.arrived + 60_000,
+};
+
+/**
+ * SCR-012 가격 평가 예시(ROC-315, Figma 787:4863·787:5171): 도착한 첫째 주문의 테스트 상품 두 개(콜라향 제로 탄산수·떡갈비 냉동 김밥)가 아직 가격 평가 전이다.
+ * 답을 고르면 저장된 것으로 다루고(저장 요청 없음) 확인을 잠깐 보인 뒤 그 줄이 사라지는 것까지 미리 볼 수 있다.
+ */
+const MY_PAGE_PRICE_RATING: MyPageProps = {
+  ...MY_PAGE_DELIVERED,
+  orders: DEV_ORDERS.map((order) => ({
+    ...order,
+    items: order.items.map((item) => ({ ...item, priceRating: null })),
+  })),
+};
+
+/**
+ * SCR-012 가격 평가 묶음이 카드 폭을 넘는 예시(ROC-315, Figma 791:5560): 첫째 주문에 테스트 상품 여섯 개가 아직 가격 평가 전이라
+ * 묶음 영역(폭 1118)에만 가로 스크롤이 생긴다. 모바일 390(카드 폭 326)에서는 둘만 있어도 같은 상태다(Figma 787:5171).
+ */
+const MY_PAGE_PRICE_RATING_MANY: MyPageProps = {
+  ...MY_PAGE_PRICE_RATING,
+  orders: MY_PAGE_PRICE_RATING.orders?.map((order, orderIndex) =>
+    orderIndex === 0
+      ? {
+          ...order,
+          items: [
+            ...order.items,
+            ...['불향 마라 비빔면', '달콤 바삭 쿠키', '단짠 견과 믹스', '곤약 쌀국수'].map(
+              (productName, index) => ({
+                ...order.items[0],
+                productId: `dev-price-rating-extra-${index}`,
+                productName,
+              }),
+            ),
+          ],
+        }
+      : order,
+  ),
+};
+
+/**
+ * SCR-011 내려간 상품 안내 예시(ROC-296, Figma 753:4752·753:4770): 주문 하나, 둘째 상품이 진열에서 내려갔다.
+ * 그 줄을 누르면 이동하지 않고 Toast가 뜬다.
+ */
+const MY_PAGE_HIDDEN_PRODUCT: MyPageProps = {
+  ...MY_PAGE_DELIVERED,
+  orders: [
+    {
+      ...DEV_ORDERS[0],
+      items: DEV_ORDERS[0].items.map((item, index) =>
+        index === DEV_PLACEHOLDER_ITEM_INDEX ? { ...item, productStatus: 'hidden' as const } : item,
+      ),
+    },
+  ],
+};
+
+/**
+ * SCR-011 가상 배송 장면 단계별 정지 예시(ROC-293). 같은 고정 시각에 각 단계 안(주문 완료 1초, 상품 담는 중·배송 출발은 시작 1초 뒤,
+ * 배송 중은 시작 1.5초 뒤)인 주문 4건이라 주문 완료·상품 담는 중·배송 출발·배송 중(지도, 약 2초 뒤 도착) 장면이 한 화면에 나온다.
+ * 경과 시간은 단계 전환 시각(DELIVERY_STAGE_AFTER_MS)에서 끌어와 전환 시각이 바뀌어도 단계가 어긋나지 않는다.
+ * 도착 장면은 처음 그릴 때 이미 도착한 주문이면 숨기므로 실시간 미리보기(my-page-delivery-live)에서 본다.
+ */
+const DELIVERY_STAGE_BASE_MS = Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt);
+const MY_PAGE_DELIVERY_STAGES: MyPageProps = {
+  ...MY_PAGE_DEFAULT,
+  orders: [
+    1000,
+    DELIVERY_STAGE_AFTER_MS.packing + 1000,
+    DELIVERY_STAGE_AFTER_MS.departed + 1000,
+    DELIVERY_STAGE_AFTER_MS.shipping + 1500,
+  ].map((elapsedMs, index) => ({
+    ...MOCK_VIRTUAL_ORDERS[index % MOCK_VIRTUAL_ORDERS.length],
+    id: `stage-order-${index}`,
+    orderNo: `20261028-00000${4 - index}`,
+    createdAt: new Date(DELIVERY_STAGE_BASE_MS - elapsedMs).toISOString(),
+  })),
+  now: DELIVERY_STAGE_BASE_MS,
 };
 
 const SHOP_DEFAULT: ShopPageProps = {
@@ -229,10 +334,10 @@ const PROFILE_EDIT_DEFAULT: ProfileEditPageProps = {
 
 /*
  * SCR-019 상품 페이지 작성(바로 만들기, ROC-43). 기업 레이아웃 안에 그린다.
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다(헤더 퍼블리싱은 이 작업 범위 밖).
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <ProductCreatePage
       categories={MOCK_CATEGORIES.items}
       priceReference={{ status: 'idle' }}
@@ -243,12 +348,12 @@ const bizCreateScreen = (props: Partial<ProductCreatePageProps> = {}) => (
 
 /*
  * SCR-016 기업 상품·진열 요청 관리(ROC-47). 기업 레이아웃의 /biz/admin 상품·진열 요청 탭 안에 그린다. 값은 목데이터(Figma 예시 값)다.
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const DEV_LISTED_ROW = MOCK_COMPANY_PRODUCT_ROWS[2];
 const bizProductsScreen = (props: Partial<CompanyProductsPageProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
-    <BizAdminPage companyName="가온식품" tab="products" onTabChange={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
+    <BizAdminPage companyName="가온식품" tab="products">
       <CompanyProductsPage
         rows={MOCK_COMPANY_PRODUCT_ROWS}
         counts={countCompanyProducts(MOCK_COMPANY_PRODUCT_ROWS)}
@@ -265,7 +370,7 @@ const bizProductsScreen = (props: Partial<CompanyProductsPageProps> = {}) => (
  */
 const [DEV_REJECTION_REVIEW] = MOCK_REJECTED_DRAFT_DETAIL.reviews;
 const bizResubmitScreen = (props: Partial<ProductCreatePageProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <ProductCreatePage
       categories={MOCK_CATEGORIES.items}
       priceReference={{ status: 'ok', stats: DEV_SNACK_STATS }}
@@ -286,12 +391,11 @@ const bizResubmitScreen = (props: Partial<ProductCreatePageProps> = {}) => (
 
 /*
  * SCR-017·018 아이디어 사전 분석(ROC-41). 기업 레이아웃 안에 그린다. 값은 목데이터(Figma 예시 값)다.
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const IDEA_ONE_LINER = MOCK_IDEA_ANALYSIS_RESULT.oneLiner;
-const IDEA_TRACE_ID = MOCK_IDEA_ANALYSIS_RESULT.traceId;
 const bizIdeaInputScreen = (props: Parameters<typeof IdeaInputPreview>[0] = {}) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <IdeaInputPreview {...props} />
   </BusinessLayout>
 );
@@ -302,10 +406,19 @@ const bizIdeaFailedScreen = (error: AiJobError) =>
     onStartDirect: noop,
   });
 const bizIdeaResultScreen = (result: IdeaAnalysisResult) => (
-  <BusinessLayout onLogout={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
     <IdeaResultPage result={result} onEditInput={noop} onContinue={noop} />
   </BusinessLayout>
 );
+
+/** 긴 조합명 확인용(ROC-274). 조합 줄에서 이름·설명·월 검색 수가 좁은 화면에서도 모두 보여야 한다. */
+const DEV_LONG_COMBINATION_RESULT: IdeaAnalysisResult = {
+  ...MOCK_IDEA_ANALYSIS_RESULT,
+  trend: MOCK_IDEA_ANALYSIS_RESULT.trend && {
+    ...MOCK_IDEA_ANALYSIS_RESULT.trend,
+    combinations: [{ term: '트러플짜장크림치즈로제불닭마라라면', monthlySearches: '20회 이상' }],
+  },
+};
 
 /** Figma 50:347 예시 값(스낵 · 중앙값 4,350원 · 25~75% 1,500~8,900원 · 비교 상품 12개). */
 const DEV_SNACK_STATS = MOCK_PRICE_STATS[101] as PriceStatsOk;
@@ -321,6 +434,8 @@ const BIZ_CREATE_FILLED: ProductCreatePageProps['initialValues'] = {
   keyFeatures: '버터 풍미 / 부드러운 식감 / 오징어 90%',
   description: '고소한 버터풍미로 더욱 맛있는 부드러운 오징어채.\n간편하게 즐기는 영양 간식입니다.',
 };
+/** 상세 설명 500자 초과 상태 미리보기용(ROC-292). 앞뒤 공백을 뺀 글자 수가 539자다. */
+const DEV_LONG_DESCRIPTION = '고소한 버터풍미로 부드럽게 즐기는 오징어채예요. '.repeat(20).trim();
 /** Figma Upload Box Filled(30:61) 예시 파일. 이미지는 Figma Image/Product Default(47:22)와 같은 개발용 사진이다. */
 const DEV_SELECTED_IMAGE: SelectedProductImage = {
   name: 'butter_squid.png',
@@ -345,6 +460,17 @@ const DEV_UPLOAD_FAILED: ProductImageState = {
   selected: DEV_SELECTED_IMAGE,
   error: { requestId: 'req_7f3c21' },
 };
+/** AI로 만들어 적용한 대표 이미지(Figma 적용 후, Upload Box Filled). 이미지는 개발용 사진이다. */
+const DEV_GENERATED_IMAGE: ProductImageState = {
+  status: 'uploaded',
+  selected: { name: 'AI로 만든 대표 이미지', byteSize: 0, isGenerated: true },
+  image: {
+    id: 'img-mock-1',
+    imageType: 'generated',
+    mimeType: 'image/webp',
+    url: devProductImage,
+  },
+};
 const BIZ_CREATE_FILLED_PRICE: Partial<ProductCreatePageProps> = {
   initialValues: BIZ_CREATE_FILLED,
   image: DEV_UPLOADED_IMAGE,
@@ -358,9 +484,38 @@ const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
     ...props,
   });
 
+/**
+ * 대표 이미지 AI 생성(ROC-306) 상태 미리보기용. 상품 정보는 Figma 50:347 예시로 채우고 대표 이미지는 비워 둔다(적용 후만 이미지가 있다).
+ * 처음 상태(결과 카드·진행·오류)를 정해 넘기고, 미리보기에서 "AI로 만들기"를 누르면 계속 생성 중이다.
+ */
+const bizCreateGenerationScreen = (
+  scenario: MockImageGenerationScenario | null,
+  props: Partial<ProductCreatePageProps> = {},
+) => {
+  const values = { ...EMPTY_PRODUCT_CREATE_VALUES, ...BIZ_CREATE_FILLED };
+  const request = buildImageGenerationRequest(values, MOCK_GENERATION_GROUP_ID);
+  return (
+    <GenerationPreview
+      initialState={
+        scenario && request
+          ? mockImageGenerationState(scenario, devProductImage, request)
+          : undefined
+      }
+      render={(imageGeneration) =>
+        bizCreateImageScreen({
+          imageGeneration,
+          generationGroupId: MOCK_GENERATION_GROUP_ID,
+          onApplyGeneratedImage: noop,
+          ...props,
+        })
+      }
+    />
+  );
+};
+
 /*
  * SCR-023 수요 검증 대시보드(ROC-53). 기업 레이아웃의 /biz/admin 대시보드 탭 안에 그린다. 숫자는 목데이터(Figma 예시 값).
- * 헤더는 기존 BusinessLayout(AppHeader 임시 구조)이라 Figma Header/Business와 다르다.
+ * 헤더는 BusinessLayout(Header/Business·Header/Mobile)이고, 회사명은 Figma 예시 값(가온식품)이다.
  */
 const [DEV_DASHBOARD_PRODUCT, DEV_DASHBOARD_PARTIAL_PRODUCT, DEV_DASHBOARD_SMALL_PRODUCT] =
   MOCK_COMPANY_PRODUCTS;
@@ -369,8 +524,8 @@ const bizDashboardScreen = (props: Partial<DemandDashboardProps> = {}) => {
   const productId = props.selectedProductId ?? DEV_DASHBOARD_PRODUCT.id;
   const unit = props.unit ?? 'week';
   return (
-    <BusinessLayout onLogout={noop}>
-      <BizAdminPage companyName="가온식품" tab="dashboard" onTabChange={noop}>
+    <BusinessLayout companyName="가온식품" onLogout={noop}>
+      <BizAdminPage companyName="가온식품" tab="dashboard">
         <DemandDashboard
           products={MOCK_COMPANY_PRODUCTS}
           selectedProductId={productId}
@@ -443,8 +598,8 @@ const bizDashboardProductScreen = (product: CompanyProduct) => {
  * SCR-023 AI 인사이트 탭(ROC-61). 첫 상품 전체 기간 지표(Figma 예시 값) 위에 리포트 칸 상태만 바꿔 그린다.
  */
 const bizInsightsScreen = (props: Partial<InsightsTabProps> = {}) => (
-  <BusinessLayout onLogout={noop}>
-    <BizAdminPage companyName="가온식품" tab="insights" onTabChange={noop}>
+  <BusinessLayout companyName="가온식품" onLogout={noop}>
+    <BizAdminPage companyName="가온식품" tab="insights">
       <InsightsTab
         products={MOCK_COMPANY_PRODUCTS}
         selectedProductId={DEV_DASHBOARD_PRODUCT.id}
@@ -511,7 +666,7 @@ const insightJob = (job: Omit<InsightJob, 'jobId' | 'type'>): InsightPanelState 
 
 /*
  * SCR-025·026 운영자 진열 심사(ROC-50). 운영자 레이아웃 안에 그린다. 데스크톱 전용(Guide D26).
- * 헤더는 기존 OperatorLayout(AppHeader 임시 구조)이라 Figma Header/Admin과 다르다(헤더 퍼블리싱은 이 작업 범위 밖).
+ * 헤더는 OperatorLayout(Header/Admin)이다.
  */
 const adminListScreen = (props: Partial<ReviewListPageProps> = {}) => (
   <OperatorLayout onLogout={noop}>
@@ -724,6 +879,50 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} />),
   },
   {
+    id: 'my-page-delivered',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 배송 완료',
+    figmaNodes: ['753:4441', '753:4608'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DELIVERED} />),
+  },
+  {
+    id: 'my-page-price-rating',
+    // 화면은 마이페이지(SCR-011)이고 Figma 프레임 이름이 SCR-012다(가격 평가 시안).
+    screenId: 'SCR-011',
+    title:
+      'SCR-012 마이페이지 · 배송 완료 카드 하단 가격 평가(답을 고르면 확인 뒤 사라짐, 제출 직후 787:5015·787:5301)',
+    figmaNodes: ['787:4863', '787:5171', '787:5015', '787:5301'],
+    render: () => myScreen(<MyPage {...MY_PAGE_PRICE_RATING} />),
+  },
+  {
+    id: 'my-page-price-rating-many',
+    screenId: 'SCR-011',
+    title: 'SCR-012 마이페이지 · 가격 평가 묶음이 넘쳐 영역 안에서 가로 스크롤(테스트 상품 6개)',
+    figmaNodes: ['791:5560'],
+    render: () => myScreen(<MyPage {...MY_PAGE_PRICE_RATING_MANY} />),
+  },
+  {
+    id: 'my-page-hidden-product',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 내려간 상품 안내(둘째 상품 줄을 누르면 Toast)',
+    figmaNodes: ['753:4752', '753:4770'],
+    render: () => myScreen(<MyPage {...MY_PAGE_HIDDEN_PRODUCT} />),
+  },
+  {
+    id: 'my-page-delivery-stages',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 가상 배송 장면 단계별(정지)',
+    figmaNodes: ['681:145', '681:182', '681:216', '681:260'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DELIVERY_STAGES} />),
+  },
+  {
+    id: 'my-page-delivery-live',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 가상 배송 장면 실시간(연 채 도착까지)',
+    figmaNodes: ['681:427'],
+    render: () => myScreen(<DeliveryLivePreview />),
+  },
+  {
     id: 'my-page-has-more',
     screenId: 'SCR-011',
     title: '마이페이지·주문 내역 · 주문 더 있음(더 보기)',
@@ -784,6 +983,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       homeScreen(homeDefaultPage(), {
         categoryMenuPreview: { activeCategoryId: MIDDLE_CATEGORY_IDS.noodle },
       }),
+  },
+  {
+    id: 'consumer-header-cart-count',
+    screenId: 'SCR-005',
+    title: '소비자 헤더 · 장바구니 개수 바꿔 보기(애니메이션 확인, Figma에 없음)',
+    figmaNodes: [],
+    render: () => <CartCountPreview />,
   },
   {
     id: 'consumer-home-empty',
@@ -1097,33 +1303,10 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'order-complete',
     screenId: 'SCR-010',
-    title: '가상 주문 완료 · 가격 평가 미응답(Figma에 없음, 카드 모양은 100:1248)',
-    figmaNodes: [],
-    render: () =>
-      overHome(
-        <OrderCompleteModal
-          open
-          order={DEV_COMPLETED_ORDER}
-          priceRatingItems={DEV_PRICE_RATING_ITEMS}
-          onClose={noop}
-        />,
-      ),
-  },
-  {
-    id: 'order-complete-rated',
-    screenId: 'SCR-010',
-    title: '가상 주문 완료 · 가격 평가 포함(1개 응답)',
+    // Figma 100:1165·103:1225는 가격 평가 영역이 있는 이전안이다(ROC-315). 이 모습은 그 영역만 뺀 것으로, Figma 프레임에 수정 방향 메모가 있다.
+    title: '가상 주문 완료 · 가격 평가 영역 없음(Figma는 영역이 있는 이전안, 영역만 뺀 모습)',
     figmaNodes: ['100:1165', '103:1225'],
-    render: () =>
-      overHome(
-        <OrderCompleteModal
-          open
-          order={DEV_COMPLETED_ORDER}
-          priceRatingItems={DEV_PRICE_RATING_ITEMS}
-          initialPriceRatings={{ [DEV_PRICE_RATING_ITEMS[0].productId]: 'fair' }}
-          onClose={noop}
-        />,
-      ),
+    render: () => overHome(<OrderCompleteModal open order={DEV_COMPLETED_ORDER} onClose={noop} />),
   },
   {
     id: 'biz-login',
@@ -1247,7 +1430,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () =>
       bizIdeaInputScreen({
         initialOneLiner: IDEA_ONE_LINER,
-        analysis: { status: 'running', agents: mockAgentStatuses(2), traceId: IDEA_TRACE_ID },
+        analysis: { status: 'running', agents: mockAgentStatuses(2) },
       }),
   },
   {
@@ -1262,7 +1445,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         analysis: {
           status: 'running',
           agents: agentStatusesForRunning('RUNNING'),
-          traceId: IDEA_TRACE_ID,
         },
       }),
   },
@@ -1284,14 +1466,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-idea-ai-error',
     screenId: 'SCR-017',
-    title: '아이디어 사전 분석 입력 · AI 오류(실행 ID·다시 시도·바로 만들기, Figma에 없음)',
+    title: '아이디어 사전 분석 입력 · AI 오류(다시 시도·바로 만들기, Figma에 없음)',
     figmaNodes: [],
     render: () =>
       bizIdeaFailedScreen({
         code: 'AI_UNAVAILABLE',
         message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
         requestId: 'req_7f3c21',
-        details: { traceId: 'run-q8w2e5r1t9' },
       }),
   },
   {
@@ -1305,7 +1486,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         code: 'WAIT_EXPIRED',
         message: '네이버 조회 결과를 받지 못했습니다.',
         requestId: 'req_7f3c21',
-        details: { traceId: IDEA_TRACE_ID },
       }),
   },
   {
@@ -1318,7 +1498,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         code: 'INTERNAL_ERROR',
         message: '서버 내부 오류가 발생했습니다.',
         requestId: 'req_7f3c21',
-        details: { traceId: IDEA_TRACE_ID },
       }),
   },
   {
@@ -1396,6 +1575,14 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizIdeaResultScreen(MOCK_IDEA_ANALYSIS_NO_TREND),
   },
   {
+    id: 'biz-idea-result-long-combination',
+    screenId: 'SCR-018',
+    title:
+      '아이디어 사전 분석 결과 · 긴 조합명(좁은 화면에서 이름이 길어도 월 검색 수가 잘리지 않는지 확인용, Figma에 없음)',
+    figmaNodes: [],
+    render: () => bizIdeaResultScreen(DEV_LONG_COMBINATION_RESULT),
+  },
+  {
     id: 'biz-create-from-idea',
     screenId: 'SCR-019',
     title: '상품 페이지 작성 · 1차 분석 결과 불러옴(분류·키워드 채움, 상단·안내는 50:347 참고)',
@@ -1426,6 +1613,75 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () =>
       bizCreateScreen({
         ...BIZ_CREATE_FILLED_PRICE,
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+      }),
+  },
+  {
+    id: 'biz-create-draft-running',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 만드는 중(상세 설명을 비우고 "설명 초안 만들기"를 누르면 계속 진행 중. 상단 안내는 193:3640 참고)',
+    figmaNodes: ['193:3640'],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('running'),
+      }),
+  },
+  {
+    id: 'biz-create-draft-completed',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 완료(상세 설명을 비우고 "설명 초안 만들기"를 누르면 초안이 채워지고 검사 통과. 입력 칸은 50:347 참고)',
+    figmaNodes: ['50:347'],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('completed'),
+      }),
+  },
+  {
+    id: 'biz-create-draft-warnings',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 완료 · 금지어 검사 미통과·확인할 숫자(상세 설명을 비우고 버튼을 누른다, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('completed-with-warnings'),
+      }),
+  },
+  {
+    id: 'biz-create-draft-failed',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 설명 초안 실패(상세 설명을 비우고 "설명 초안 만들기"를 누르면 실패 안내와 다시 시도. 50:736 참고)',
+    figmaNodes: ['50:736'],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: '' },
+        priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
+        introDraftApi: createMockIntroDraftApi('failed'),
+      }),
+  },
+  {
+    id: 'biz-create-description-too-long',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 상세 설명 500자 초과(글자 수·오류 표시, 임시 저장·최종 미리보기 막힘, ROC-292. Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateScreen({
+        ...BIZ_CREATE_FILLED_PRICE,
+        initialValues: { ...BIZ_CREATE_FILLED, description: DEV_LONG_DESCRIPTION },
         priceReference: { status: 'ok', stats: DEV_SNACK_STATS },
       }),
   },
@@ -1505,6 +1761,94 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         categoryLoadError: DEV_LOAD_ERROR,
         onRetryCategories: noop,
       }),
+  },
+  {
+    id: 'biz-create-image-gen-default',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 기본 (Figma 데스크톱 1440·모바일 390)',
+    figmaNodes: ['774:6402', '777:7842'],
+    render: () => bizCreateGenerationScreen(null),
+  },
+  {
+    id: 'biz-create-image-gen-required-missing',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 필수값 비어 막힘',
+    figmaNodes: ['774:6607', '777:8008'],
+    render: () => (
+      <GenerationPreview
+        render={(imageGeneration) =>
+          bizCreateScreen({
+            imageGeneration,
+            generationGroupId: MOCK_GENERATION_GROUP_ID,
+            onApplyGeneratedImage: noop,
+          })
+        }
+      />
+    ),
+  },
+  {
+    id: 'biz-create-image-gen-running',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 생성 중',
+    figmaNodes: ['774:6806', '777:8174'],
+    render: () => bizCreateGenerationScreen('running'),
+  },
+  {
+    id: 'biz-create-image-gen-result',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 대표 이미지 AI 생성 · 결과 (입력을 고친 뒤라 다시 만들 수 있는 모양)',
+    figmaNodes: ['774:7014', '777:8343'],
+    render: () => bizCreateGenerationScreen('result'),
+  },
+  {
+    id: 'biz-create-image-gen-unchanged',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 다시 만들기 막힘 (입력 그대로)',
+    figmaNodes: ['775:7222', '777:8880'],
+    render: () => bizCreateGenerationScreen('unchanged'),
+  },
+  {
+    id: 'biz-create-image-gen-applied',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 적용 후',
+    figmaNodes: ['775:7437', '777:9056'],
+    render: () => bizCreateGenerationScreen('applied', { image: DEV_GENERATED_IMAGE }),
+  },
+  {
+    id: 'biz-create-image-gen-failed',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (생성 실패)',
+    figmaNodes: ['775:7641', '777:9198'],
+    render: () => bizCreateGenerationScreen('failed'),
+  },
+  {
+    id: 'biz-create-image-gen-limit',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (횟수 소진)',
+    figmaNodes: ['775:7849', '777:9367'],
+    render: () => bizCreateGenerationScreen('limit'),
+  },
+  {
+    id: 'biz-create-image-gen-daily-limit',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (하루 상한)',
+    figmaNodes: ['775:8067', '777:9546'],
+    render: () => bizCreateGenerationScreen('daily-limit'),
+  },
+  {
+    id: 'biz-create-image-gen-unavailable',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (AI 사용 불가)',
+    figmaNodes: ['775:8275', '777:9715'],
+    render: () => bizCreateGenerationScreen('unavailable'),
+  },
+  {
+    id: 'biz-create-image-gen-budget',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (예산 초과)',
+    figmaNodes: ['780:9263', '780:9435'],
+    render: () => bizCreateGenerationScreen('budget'),
   },
   {
     id: 'biz-create-image-uploading',
@@ -1631,6 +1975,21 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizCreateImageScreen({ image: DEV_UPLOADED_IMAGE, initialStep: 'complete' }),
   },
   {
+    id: 'biz-complete-long-name',
+    screenId: 'SCR-021',
+    title: '진열 요청 완료 · 긴 상품명(전체 이름을 볼 수 있는지 확인용, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizCreateImageScreen({
+        image: DEV_UPLOADED_IMAGE,
+        initialStep: 'complete',
+        initialValues: {
+          ...BIZ_CREATE_FILLED,
+          name: '버터풍미 오징어채 대용량 가족 나눔 세트 (오징어 90% 부드러운 식감 간편 간식 200g 5봉)',
+        },
+      }),
+  },
+  {
     id: 'biz-products',
     screenId: 'SCR-016',
     title:
@@ -1694,6 +2053,19 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     render: () => bizResubmitScreen(),
   },
   {
+    id: 'biz-resubmit-description-too-long',
+    screenId: 'SCR-022',
+    title: '반려 상품 재요청 · 상세 설명 500자 초과("수정하고 재요청" 막힘, ROC-292. Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizResubmitScreen({
+        initialValues: {
+          ...toResubmitValues(MOCK_REJECTED_DRAFT_REVISION, MOCK_CATEGORIES.items),
+          description: DEV_LONG_DESCRIPTION,
+        },
+      }),
+  },
+  {
     id: 'biz-resubmit-error',
     screenId: 'SCR-022',
     title: '반려 상품 재요청 · 입력 오류(상품명을 지우고 재요청, Figma에 없음)',
@@ -1723,6 +2095,8 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       '123:2472',
       '123:2363',
       '123:2494',
+      '125:2478',
+      '125:2532',
     ],
     render: () => bizDashboardScreen(),
   },
@@ -1942,6 +2316,56 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
+    id: 'biz-dashboard-price-survey-small',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 가격 평가 분포: 응답 12건(30건 미만, 비율과 함께 "표본 적음", 고유 조회자는 충분함, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          proposed: (proposed) => ({
+            ...proposed,
+            priceSurvey: {
+              responses: 12,
+              expensiveCount: 6,
+              fairCount: 4,
+              cheapCount: 2,
+              expensiveRate: 0.5,
+              fairRate: 0.333,
+              cheapRate: 0.167,
+              smallSample: true,
+            },
+          }),
+        }),
+      }),
+  },
+  {
+    id: 'biz-dashboard-price-survey-none',
+    screenId: 'SCR-023',
+    title:
+      '수요 검증 대시보드 · 가격 평가 분포: 응답 0건("아직 가격 평가 응답이 없습니다.", 수 0·비율 null, Figma에 없음)',
+    figmaNodes: [],
+    render: () =>
+      bizDashboardScreen({
+        metrics: devFunnelMetrics({
+          proposed: (proposed) => ({
+            ...proposed,
+            priceSurvey: {
+              responses: 0,
+              expensiveCount: 0,
+              fairCount: 0,
+              cheapCount: 0,
+              expensiveRate: null,
+              fairRate: null,
+              cheapRate: null,
+              smallSample: true,
+            },
+          }),
+        }),
+      }),
+  },
+  {
     id: 'biz-dashboard-small-sample',
     screenId: 'SCR-023',
     title:
@@ -1993,17 +2417,17 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-running',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 리포트 생성 중(RUNNING, 실행 ID)',
+    title: 'AI 인사이트 · 리포트 생성 중(RUNNING)',
     figmaNodes: ['511:4702'],
     render: () =>
       bizInsightsScreen({
-        insight: insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
+        insight: insightJob({ status: 'RUNNING' }),
       }),
   },
   {
     id: 'biz-insights-created',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 접수 직후(CREATED, 실행 ID 없음)',
+    title: 'AI 인사이트 · 접수 직후(CREATED)',
     figmaNodes: ['511:4702'],
     render: () => bizInsightsScreen({ insight: insightJob({ status: 'CREATED' }) }),
   },
@@ -2058,7 +2482,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
             history,
             insight: insightJob({
               status: 'FAILED',
-              traceId: MOCK_RUNNING_TRACE_ID,
               error: MOCK_VALIDATION_FAILED,
             }),
           })
@@ -2077,7 +2500,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         isRetryWaiting: true,
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_VALIDATION_FAILED,
         }),
       }),
@@ -2108,7 +2530,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'COMPLETED',
-          traceId: MOCK_INSIGHT_RESULT.traceId,
           result: MOCK_INSIGHT_RESULT,
         }),
       }),
@@ -2116,13 +2537,12 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-insights-failed',
     screenId: 'SCR-023',
-    title: 'AI 인사이트 · 리포트 생성 실패(INSIGHT_VALIDATION_FAILED, 실행 ID·다시 시도)',
+    title: 'AI 인사이트 · 리포트 생성 실패(INSIGHT_VALIDATION_FAILED, 다시 시도)',
     figmaNodes: ['122:2965'],
     render: () =>
       bizInsightsScreen({
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_VALIDATION_FAILED,
         }),
       }),
@@ -2131,13 +2551,12 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     id: 'biz-insights-generation-failed',
     screenId: 'SCR-023',
     title:
-      'AI 인사이트 · 그 외 실패(INSIGHT_FAILED, 생성 중 오류 일반 안내 + 운영자 확인 문구, Figma에 두 갈래 프레임 없음 — 122:2965 구성)',
+      'AI 인사이트 · 그 외 실패(INSIGHT_FAILED, 생성 중 오류 일반 안내, Figma에 두 갈래 프레임 없음 — 122:2965 구성)',
     figmaNodes: ['122:2965'],
     render: () =>
       bizInsightsScreen({
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_INSIGHT_FAILED,
         }),
       }),
@@ -2151,7 +2570,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_AI_UNAVAILABLE,
         }),
       }),
@@ -2173,7 +2591,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsHistoryScreen(MOCK_INSIGHT_PAST_HISTORY, {
         insight: insightJob({
           status: 'FAILED',
-          traceId: MOCK_RUNNING_TRACE_ID,
           error: MOCK_VALIDATION_FAILED,
         }),
       }),
@@ -2230,10 +2647,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     screenId: 'SCR-023',
     title: 'AI 인사이트 · 표본 부족 생성 중(경고 유지)',
     figmaNodes: ['382:4010'],
-    render: () =>
-      bizInsightsSmallSampleScreen(
-        insightJob({ status: 'RUNNING', traceId: MOCK_RUNNING_TRACE_ID }),
-      ),
+    render: () => bizInsightsSmallSampleScreen(insightJob({ status: 'RUNNING' })),
   },
   {
     id: 'biz-insights-small-sample-completed',
@@ -2241,13 +2655,10 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: 'AI 인사이트 · 표본 부족 리포트 완료(경고 유지)',
     figmaNodes: ['382:4127'],
     render: () => {
-      // Figma 382:4253 실행 ID
-      const traceId = 'run-s4m2l9p7q1';
       return bizInsightsSmallSampleScreen(
         insightJob({
           status: 'COMPLETED',
-          traceId,
-          result: mockSmallSampleInsightResult(DEV_SMALL_SAMPLE_METRICS!, traceId),
+          result: mockSmallSampleInsightResult(DEV_SMALL_SAMPLE_METRICS!),
         }),
       );
     },
@@ -2262,7 +2673,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'COMPLETED',
-          traceId: 'run-adr061-normal',
           generatedAt: '2026-11-10T00:12:00Z',
           result: ADR_061_NORMAL_RESULT,
         }),
@@ -2278,7 +2688,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsSmallSampleScreen(
         insightJob({
           status: 'COMPLETED',
-          traceId: 'run-adr061-small',
           generatedAt: '2026-11-10T00:12:00Z',
           result: ADR_061_SMALL_SAMPLE_RESULT,
         }),
@@ -2294,7 +2703,6 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       bizInsightsScreen({
         insight: insightJob({
           status: 'COMPLETED',
-          traceId: 'run-adr061-partial',
           generatedAt: '2026-11-10T00:12:00Z',
           // 서버 응답은 항목이 빠지거나 타입이 다를 수 있어 일부러 어긋난 값을 넣는다.
           result: {

@@ -65,7 +65,7 @@ describe('CategorySheet 모바일 카테고리 전체 화면 (ROC-35, Figma 187:
       'href',
       '/shop?categoryId=18',
     );
-    expect(screen.getByRole('link', { name: '전체 ›' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '전체' })).toHaveAttribute(
       'href',
       `/shop?categoryId=${MIDDLE_CATEGORY_IDS.snack}`,
     );
@@ -80,7 +80,7 @@ describe('CategorySheet 모바일 카테고리 전체 화면 (ROC-35, Figma 187:
     expect(within(screen.getByRole('list', { name: '소분류' })).getAllByRole('link')).toHaveLength(
       10,
     );
-    expect(screen.getByRole('link', { name: '전체 ›' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '전체' })).toHaveAttribute(
       'href',
       `/shop?categoryId=${MIDDLE_CATEGORY_IDS.noodle}`,
     );
@@ -90,7 +90,7 @@ describe('CategorySheet 모바일 카테고리 전체 화면 (ROC-35, Figma 187:
     const onClose = renderSheet();
 
     fireEvent.click(screen.getByRole('link', { name: /쿠키·비스킷/ }));
-    fireEvent.click(screen.getByRole('link', { name: '전체 ›' }));
+    fireEvent.click(screen.getByRole('link', { name: '전체' }));
 
     expect(onClose).toHaveBeenCalledTimes(2);
   });

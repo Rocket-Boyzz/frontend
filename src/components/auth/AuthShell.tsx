@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes/paths';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import { Icon } from '../ui/Icon';
 import type { AuthBackAction } from './AuthMobileHeader';
+import { useAuthZoom } from './useAuthZoom';
 
 /**
  * 오른쪽 위 "← {label}"의 동작. 모바일 ←(AuthBackAction)과 같은 모양이라 한 값으로 두 곳을 함께 바꿀 수 있다.
@@ -13,12 +15,17 @@ export type AuthTopLink = AuthBackAction;
 const HOME_TOP_LINK: AuthTopLink = { label: '처음으로', to: ROUTES.landing.path };
 
 const TOP_LINK_CLASS = cx(
-  'absolute top-8 right-12 hidden rounded-xs text-body-sm-strong text-sub hover:text-fg lg:block',
+  'absolute top-8 right-12 hidden items-center gap-1 rounded-xs text-body-sm-strong text-sub hover:text-fg lg:inline-flex',
   FOCUS_RING,
 );
 
 function TopLink({ action }: { action: AuthTopLink }) {
-  const text = `← ${action.label}`;
+  const text = (
+    <>
+      <Icon name="back" size={16} />
+      {action.label}
+    </>
+  );
   if ('to' in action) {
     return (
       <Link to={action.to} className={TOP_LINK_CLASS}>
@@ -65,6 +72,10 @@ export interface AuthShellProps {
  * - 1024px 미만에서는 상단 브랜드 영역(mobileHeader)도 main 안 맨 위에 두어 폼과 함께 스크롤된다.
  *   가로로 든 휴대폰처럼 낮은 화면에서 고정된 상단이 입력칸 자리를 차지하지 않게 하려는 것이다.
  *   상단 영역은 1024px 이상에서 보이지 않으므로(lg:hidden) 데스크톱 배치는 그대로다.
+ * 낮은 데스크톱 화면(높이 811 미만)에서는 화면 전체를 높이에 비례해 축소한다(CSS zoom, useAuthZoom). 안쪽 높이가 811로 유지돼 브라우저를 줄여 본 것과 같고,
+ * 높이 811 이상(Figma 900 포함)은 그대로다. zoom 안에서 100dvh는 줄어든 배율을 곱한 값이 아니라 안쪽 단위 그대로라 높이를 100dvh ÷ 배율로 둔다.
+ * 미디어 쿼리는 zoom을 반영하지 않으므로 패널의 높이 구간은 높이 컨테이너 쿼리(ch-below-*)로 안쪽 높이를 읽는다.
+ * overlay 슬롯(관리자 Toast 등)과 이 쉘 안에 두는 dialog(top layer)도 같은 배율로 함께 줄어든다. 고정 위치 값(bottom 48px 등)도 배율만큼 작아진다.
  * 가로: 문서 스크롤바가 생기지 않으므로 1024px에서도 패널 620 + 폼 영역 404가 그대로 들어간다.
  * 폼 영역에 세로 스크롤바가 생겨 400보다 좁아지면 폼이 그만큼 줄어든다(w-full max-w-100, 가로 넘침 없음).
  */
@@ -77,10 +88,13 @@ export function AuthShell({
   overlay,
   screenId,
 }: AuthShellProps) {
+  const zoom = useAuthZoom();
   return (
     <div
       data-screen-id={screenId}
-      className="flex h-dvh flex-col overflow-hidden bg-surface text-fg lg:flex-row"
+      // 데스크톱(lg 이상)에서만 zoom을 쓴다. 1024px 미만은 배율 변수가 있어도 쓰지 않는다.
+      style={zoom === 1 ? undefined : ({ '--auth-zoom': zoom } as CSSProperties)}
+      className="flex h-dvh flex-col overflow-hidden bg-surface text-fg lg:h-[calc(100dvh/var(--auth-zoom,1))] lg:flex-row lg:[zoom:var(--auth-zoom,1)]"
     >
       {panel}
       {/*

@@ -15,18 +15,15 @@
   --color-surface: #ffffff; /* bg/surface */
   --color-sunk: #f1f3f9; /* bg/sunken */
   --color-sunk2: #e7eaf5; /* bg/sunken-2 */
-  --color-thumb: #edf0f8; /* bg/thumb */
   --color-foot: #f5f6fa; /* bg/footer */
   --color-tint: #e9e9ff; /* bg/tint */
   --color-tint2: #c7c9ff; /* bg/tint-2 */
-  --color-navy-tint: #e8e9ff; /* bg/navy-tint */
-  --color-navy-tint2: #d4d6fc; /* bg/navy-tint-2 */
 
   /* Color · text */
   --color-fg: #111827; /* text/primary */
   --color-fg2: #29334b; /* text/secondary */
-  --color-sub: #56617a; /* text/sub */
-  --color-cap: #68748a; /* text/caption */
+  --color-sub: #4d5870; /* text/sub */
+  --color-cap: #5e6a80; /* text/caption */
   --color-on-primary: #ffffff; /* text/on-primary */
   --color-on-point: #111827; /* text/on-point */
   --color-point-ink: #b75c1f; /* text/point */
@@ -37,65 +34,122 @@
   --color-line: #e4e6f1; /* border/default */
   --color-line2: #d5d9ea; /* border/strong */
   --color-line3: #f0f1f7; /* border/subtle */
+  /* 입력칸·체크박스·수량 조절처럼 조작 요소의 경계. 흰 바탕 3.39:1, sunk 위 3.05:1로 비텍스트 대비 3:1을 넘는다. 구분선·카드 테두리는 line 계열을 쓴다. */
+  --color-line-control: #878b9b; /* border/control */
 
   /* Color · action */
-  --color-primary: #6366f1; /* action/primary */
-  --color-primary-d: #4f46e5; /* action/primary-hover */
-  /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
-  --color-primary-soft: #a5a8f5;
+  --color-primary: #6163ee; /* action/primary */
+  --color-primary-d: #4e44e3; /* action/primary-hover */
+  /* 연보라(tint)·회색(sunk·sunk2) 바탕 위 남보라 글자. primary는 tint 위에서 3.7:1이라 글자에 못 쓴다. 값은 primary-d와 같지만 hover가 아닌 글자 역할이라 따로 둔다. */
+  --color-primary-ink: var(--color-primary-d); /* text/primary-ink */
   --color-point: #ffb86b; /* action/point */
   --color-ink: #111827; /* action/ink */
 
   /* Color · status */
-  --color-ok: #0e8a3a; /* status/ok */
+  --color-ok: #077a31; /* status/ok */
   --color-ok-tint: #e6f5eb; /* status/ok-tint */
-  --color-err: #d13b3b; /* status/err */
-  --color-star: #f5a623; /* status/star */
+  --color-err: #c52f31; /* status/err */
+  /* 주의·약함·하락 판정. 부정(err)과 긍정(ok) 사이의 단계라 point(브랜드 보조색)와 따로 둔다. 바탕 위 글자 4.92:1, 흰 바탕 5.45:1. */
+  --color-warn-tint: #fff1e3; /* status/warn-tint */
+  --color-warn-ink: #a5531a; /* status/warn-ink */
+
+  /*
+   * Color · chart. 그래프(막대·선·범위·눈금) 전용 색. 지금 화면과 같은 값을 역할 이름으로 나눠, 테두리·글자 토큰(line2·cap·sub 등)이나 브랜드 색을 채움으로 빌려 쓰지 않게 한다.
+   * 흰 바탕 3:1 미만인 채움(highlight 1.70, muted 1.41, band 1.20, range 1.59, main-soft 2.21)은 막대 옆에 수치 글자가 함께 나오는 곳에서만 쓴다.
+   */
+  --color-chart-main: var(--color-primary); /* chart/main: 기본 막대·선 */
+  /* chart/main-strong: 가장 높은 막대·남성 칸·가격 표시 */
+  --color-chart-main-strong: var(--color-primary-d);
+  /* SCR-018 성별 막대의 여성 칸·상품 낱말 비중 막대(Figma SCR-018 172:3147). Foundations 변수가 없어 프레임 값을 옮겼다. */
+  --color-chart-main-soft: #a5a8f5; /* chart/main-soft */
+  --color-chart-range: #c7c9ff; /* chart/range: 가격 범위·나머지 막대·95% 구간 점 */
+  --color-chart-band: #e8e9ff; /* chart/band: 조회자 막대·95% 구간 */
+  /* chart/highlight: 이 상품·핵심 타깃·1위 강조. 값은 point와 같지만 역할이 달라, 강조색을 바꿔도 Point 버튼이 따라 바뀌지 않게 따로 둔다. */
+  --color-chart-highlight: var(--color-point);
+  --color-chart-muted: #d5d9ea; /* chart/muted: 표본 적은 막대 */
+  --color-chart-reference: var(--color-cap); /* chart/reference: 비교 평균 막대·평균선 */
+  --color-chart-compare: var(--color-sub); /* chart/compare: 검색 수 막대 */
+  --color-chart-marker: var(--color-fg2); /* chart/marker: 가격 위치·기준 눈금선 */
 
   /* Color · strip(상단 가상 체험 안내 띠) */
   --color-strip-bg: #111827; /* strip/bg */
   --color-strip-fg: #c7c9ff; /* strip/fg */
 
   /*
-   * SCR-011 가상 배송 하늘 배너(Delivery Progress 450:242). Foundations의 sky/*·delivery/* 변수(449:5~449:19)와 같은 이름 체계다.
-   * 하늘은 밤(navy)에서 새벽(coral·peach)을 거쳐 도착 낮(dawn)으로 바뀐다. 나머지 색·간격·모서리는 기존 토큰이다.
+   * SCR-011 주문 카드 가상 배송 장면(ROC-293, Figma Delivery Progress 조합안 681:427) 일러스트 색. Foundations 변수가 없는 그림 값이다.
+   * 브랜드 색(primary·point·tint·tint2·ink·point-ink·surface·line2)과 같은 값은 그 토큰을 쓰고 여기 두지 않는다.
+   * 시안의 보라 #6366f1은 primary 이전 값이라(color-token-contrast ADR 결정 1) primary를 쓴다.
    */
-  --color-sky-navy-950: #0e1430; /* sky/navy-950 */
-  --color-sky-navy-900: #141b3d; /* sky/navy-900 */
-  --color-sky-navy-850: #1b2340; /* sky/navy-850 */
-  --color-sky-navy-800: #26306a; /* sky/navy-800 */
-  --color-sky-navy-700: #2e3a78; /* sky/navy-700 */
-  --color-sky-coral-500: #e8825e; /* sky/coral-500 */
-  --color-sky-coral-400: #f08a5d; /* sky/coral-400 */
-  --color-sky-peach-300: #ffb27a; /* sky/peach-300 */
-  --color-sky-dawn-300: #ffc48f; /* sky/dawn-300 */
-  --color-sky-dawn-200: #ffd9a8; /* sky/dawn-200 */
-  --color-sky-dawn-50: #fff3e6; /* sky/dawn-50 */
-  --color-delivery-sun: #ffb27a; /* delivery/sun */
-  --color-delivery-sun-day: #ff8a4c; /* delivery/sun-day */
-  --color-delivery-sky-text-day: #1b2340; /* delivery/sky-text-day */
+  --color-scene-orange: #ff8a4c; /* 트럭 로고·과일 */
+  --color-scene-cream: #fff3e6; /* 상품 담는 중 바탕·가게 차양 줄 */
+  --color-scene-peach: #ffd9a8; /* 트럭 전조등·가게·집 창 */
+  --color-scene-amber: #e89a4a; /* 바구니 안쪽·띠 */
+  --color-scene-leaf: #3fae63; /* 채소 */
+  --color-scene-leaf-light: #7fd49a; /* 채소 하이라이트 */
+  --color-scene-green: #0e8a3a; /* 과일 꼭지·도착 체크 */
+  --color-scene-sand: #ffe9cf; /* 도착 바탕 */
+  --color-scene-ground: #f6c48c; /* 도착 땅 */
+  --color-scene-navy: #26306a; /* 집 문 */
+  /* 배송 중 가상 지도. 길은 surface(흰색)다. */
+  --color-map-land: #eceef7;
+  --color-map-block: #dde1f0;
+  --color-map-park: #d3ecd9;
+  --color-map-water: #cfe0fb;
+
+  /*
+   * 상품 사진의 1px 안쪽 외곽선 색(ROC-277, Figma에 없는 시각 변화). 흰 바탕에 놓인 밝은 사진의 가장자리가 번지지 않게 검정 10%를 쓴다.
+   * 외곽선은 사진 안쪽에 그려져(-outline-offset-1) 사진 크기·배치를 바꾸지 않는다. 로고·일러스트·배너 같은 상품 사진이 아닌 이미지에는 쓰지 않는다.
+   * 예: outline outline-1 -outline-offset-1 outline-image-edge
+   */
+  --color-image-edge: rgb(0 0 0 / 0.1);
 
   /* 모달 딤. Foundations 변수가 없어 SCR-008 장바구니 모달 프레임의 scrim(100:367) 값을 옮겼다. */
   --color-scrim: rgb(18 23 38 / 0.45);
+
+  /*
+   * SCR-005 홈 배너 배경 이미지(ROC-278)의 바탕색. 이미지를 불러오지 못해도 글·버튼이 같은 색 위에 보이게 한다.
+   * Foundations 변수가 없어 배너 이미지(데스크톱 파일)에서 값을 옮겼다. 배너 id와 이름을 맞춘다.
+   * 이미지는 왼쪽이 밝고 오른쪽이 약간 진해서 왼쪽 끝 색(--color-banner-*)과 오른쪽 끝 색(--color-banner-*-end)을 따로 둔다.
+   */
+  --color-banner-frozen-meal: #fde0c5; /* 냉동/간편조리식품 · 새벽 피치 */
+  --color-banner-frozen-meal-end: #fedcbd; /* 이미지 오른쪽 끝 색 */
+  --color-banner-snack: #dad9f5; /* 스낵/과자 · 인디고 틴트 */
+  --color-banner-snack-end: #cfcdef; /* 이미지 오른쪽 끝 색 */
+  --color-banner-noodle: #d6e2f6; /* 라면/면류 · 새벽 하늘 */
+  --color-banner-noodle-end: #bed1ed; /* 이미지 오른쪽 끝 색 */
+  --color-banner-meal-kit: #feedcf; /* 밀키트 · 새벽 크림 */
+  --color-banner-meal-kit-end: #f9ddb3; /* 이미지 오른쪽 끝 색 */
+  --color-banner-ice-cream: #efeafc; /* 아이스크림/빙수 · 라벤더 */
+  --color-banner-ice-cream-end: #e1dbf6; /* 이미지 오른쪽 끝 색 */
+
+  /* SCR-005 홈 배너를 넘길 때 새 배경 이미지가 나타나는 짧은 페이드(ROC-278). 동작 줄이기 설정이면 motion-reduce:animate-none으로 끈다. */
+  --animate-banner-fade: banner-fade 0.3s ease-out;
+  @keyframes banner-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 
   /* 카테고리 메뉴를 펼쳤을 때 아래 화면을 덮는 딤. Foundations 변수가 없어 프레임(187:2085)의 dim 값을 옮겼다. */
   --color-menu-dim: rgb(18 23 38 / 0.2);
 
   /*
    * 랜딩(SCR-001 v3 208:2835·209:2866)과 인증 화면 브랜드 영역 전용 색. Foundations 변수가 없어 프레임 값을 옮겼다.
-   * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·navy-tint·tint2·point와 값이 같아 그것을 쓴다.
+   * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·tint2·point와 값이 같아 그것을 쓴다(indigo/75였던 navy-tint는 tint와 값 차이가 눈에 띄지 않아 tint로 합쳤다).
    */
   --color-hero-from: #0f1430; /* hero 그라데이션 시작 */
   --color-hero-via: #2a2a7a; /* hero 그라데이션 중간 */
   --color-hero-to: #5b5bea; /* hero 그라데이션 끝 */
   --color-hero-sub: #c7cbf5; /* hero·모바일 기업 브랜드 영역의 보조 문구 */
   --color-hero-index: #8e93d9; /* hero 아래 '01 / DISCOVER TOMORROW' */
-  --color-illust-indigo: #eef0ff; /* 참여 단계 01 그림 바탕, 시작 영역 그라데이션 끝 */
+  --color-illust-indigo: #eef0ff; /* 참여 단계 01 그림 바탕 */
   --color-illust-apricot: #fff1e3; /* 참여 단계 02 그림 바탕 */
   --color-illust-lavender: #ecebff; /* 참여 단계 03 그림 바탕 */
   --color-illust-violet: #8b8bf5; /* 그림 속 상품 카드 */
   --color-illust-gray: #c9cce0; /* 그림 속 상품 카드 */
-  --color-start-from: #fff4e8; /* 시작 영역 그라데이션 시작 */
 
   /*
    * SCR-009 가상 카드(새벽·노을·한입카드, 128:1599·128:1602·128:1605) 그라데이션. Foundations 변수가 없어 프레임 값을 옮겼다.
@@ -103,7 +157,7 @@
    */
   --color-vcard-dawn-from: #1b2340;
   --color-vcard-dawn-to: #3a3466;
-  --color-vcard-sunset-from: #e0703a;
+  --color-vcard-sunset-from: #bf5420;
   --color-vcard-sunset-to: #9c4318;
   --color-vcard-bite-from: #2b2b2b;
   --color-vcard-bite-to: #5a5a5a;
@@ -201,7 +255,7 @@
   --text-display-title--letter-spacing: -0.14px;
   --text-display-title--font-weight: 700;
 
-  /* 가상 배송 하늘 배너 설명·진행 막대 칸 이름(Delivery Progress 450:242). Foundations 글자 스타일에 없는 프레임 값이다. */
+  /* 가상 배송 장면 아래 설명·진행 막대 칸 이름(Delivery Progress 조합안 681:427). Foundations 글자 스타일에 없는 프레임 값이다. */
   --text-delivery-desc: 0.78125rem; /* 12.5px Regular */
   --text-delivery-desc--line-height: 1.5;
   --text-delivery-step: 0.71875rem; /* 11.5px Regular, 현재 단계는 Bold */
@@ -237,7 +291,6 @@
   --border-width-emphasis: 1.5px;
 
   /* Effect · Elevation/Modal: DROP_SHADOW #0F14292E, y 12, blur 32 */
-  --shadow-delivery-sun: 0 0 26px 10px rgb(255 138 76 / 0.45); /* 가상 배송 하늘의 해(450:141). 변수 없이 프레임 효과 값 */
   --shadow-modal: 0 12px 32px 0 rgb(15 20 41 / 0.18);
 
   /* 카테고리 메뉴에서 고른 대분류 칸의 그림자. Foundations Effect에 없어 프레임(187:2086 major · 가공식품) 값을 옮겼다. */
@@ -252,18 +305,247 @@
   --shadow-float: 0 18px 36px 0 rgb(26 26 77 / 0.16); /* 소비자 패널 가상 카드·영수증 */
   --shadow-sticker: 0 8px 16px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 칩·스탬프 */
   --shadow-sticker-sm: 0 6px 12px 0 rgb(26 26 77 / 0.12); /* 모바일 소비자 상단 스티커 */
+
+  /*
+   * 헤더 장바구니 담기 애니메이션(ROC-280). 개수가 늘 때만 쓴다. 아이콘은 살짝 튀며 흔들리고, 배지는 커졌다 돌아온다.
+   * 동작 줄이기 설정이면 motion-reduce:animate-none으로 끈다.
+   */
+  --animate-cart-pop: cart-pop 0.5s ease-out;
+  --animate-cart-badge-pop: cart-badge-pop 0.5s ease-out;
+  @keyframes cart-pop {
+    0% {
+      transform: translateY(0) rotate(0) scale(1);
+    }
+    30% {
+      transform: translateY(-5px) rotate(-8deg) scale(1.15);
+    }
+    60% {
+      transform: translateY(0) rotate(5deg) scale(0.95);
+    }
+    100% {
+      transform: translateY(0) rotate(0) scale(1);
+    }
+  }
+  @keyframes cart-badge-pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.4);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  /*
+   * 모달·시트·토스트·카테고리 메뉴의 등장·퇴장 애니메이션(ROC-277, Figma에 없는 시각 변화. 규칙은 Figma Foundations 모션 메모).
+   * 등장은 300ms ease-out으로 아래에서 12px 올라오며 흐림 4px이 걷히고 나타난다(pop-in). 퇴장은 150ms로 같은 모습으로 돌아간다(pop-out).
+   * 뒤 딤(::backdrop·카테고리 메뉴 딤)은 불투명도만 바뀐다(dim-in·dim-out).
+   * 퇴장은 forwards로 끝 모습에 머문다. 요소는 EXIT_DURATION_MS(src/components/ui/exitPresenceContext.ts, 150)만큼 뒤에 빠진다. 시간을 바꾸면 둘을 같이 바꾼다.
+   * 등장은 fill-mode를 두지 않는다. 끝난 뒤에도 filter·transform이 남으면 안쪽 fixed 요소의 기준이 바뀌고 글자가 흐려질 수 있다.
+   * 동작 줄이기 설정이면 쓰는 곳에서 motion-safe:로 꺼서 애니메이션이 없다.
+   */
+  --animate-pop-in: pop-in 300ms ease-out;
+  --animate-pop-out: pop-out 150ms ease-out forwards;
+  --animate-dim-in: dim-in 300ms ease-out;
+  --animate-dim-out: dim-out 150ms ease-out forwards;
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(4px);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translateY(12px);
+      filter: blur(4px);
+    }
+  }
+  @keyframes dim-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes dim-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  /*
+   * 주문 카드 가상 배송 장면(ROC-293, Figma 조합안 681:427·모션 메모 681:428). 길이·지연·곡선·위치는 확정 프로토타입(조합안) 값이다.
+   * 그림은 viewBox 360×200 SVG라 SVG 요소의 transform px는 시안 좌표로 읽혀 장면과 함께 커진다.
+   * 요소의 기본 모습(애니메이션이 없을 때)은 Figma 정지 화면이고, 동작 줄이기 설정이면 장면 전체의 애니메이션을 끈다(DeliveryScene).
+   * 그래서 대부분 시작 모습만 keyframe에 두고 both로 끝 모습(= 기본 모습)에 머문다.
+   */
+  --animate-scene-fade: scene-fade 0.35s both; /* 그림 장면·지도가 들어올 때 */
+  --animate-delivered-in: delivered-in 0.35s ease-out both; /* 도착 장면 뒤 배송 완료 모습이 나타날 때(ROC-296) */
+  --animate-scene-wipe: scene-wipe 0.7s cubic-bezier(0.7, 0, 0.2, 1) both; /* 모션 그래픽이 들어올 때 */
+  --animate-scene-rise: scene-rise 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; /* 주문 완료 제목 글자 */
+  --animate-scene-slant: scene-slant 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; /* 배송 출발 제목 글자 */
+  --animate-scene-draw-ring: scene-draw 0.7s 0.35s both; /* 주문 완료 원 */
+  --animate-scene-draw-tick: scene-draw 0.35s 0.95s both; /* 주문 완료 체크 */
+  --animate-scene-drop: scene-drop 2.7s infinite backwards; /* 바구니에 떨어지는 상품 */
+  --animate-scene-pass: scene-pass 1.5s cubic-bezier(0.6, 0, 0.4, 1) 2 both; /* 배송 출발 트럭, 두 번만 */
+  --animate-scene-lines-out: scene-lines-out 0.6s 2.8s forwards; /* 트럭이 지나간 뒤 속도선 */
+  --animate-scene-fly: scene-fly linear infinite; /* 속도선. 길이·지연은 선마다 다르다 */
+  --animate-scene-wheel-pass: scene-spin 0.5s linear 6; /* 배송 출발 바퀴(두 번 지나가는 3초) */
+  --animate-scene-wheel-stop: scene-spin 0.5s linear 2; /* 도착 바퀴(들어와 멈추는 1초) */
+  --animate-scene-halo: scene-halo 1.6s ease-out infinite; /* 지도 트럭 마커 */
+  --animate-scene-ring: scene-halo 2s ease-out infinite; /* 지도 집 핀 */
+  --animate-scene-arrive: scene-arrive 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; /* 도착 트럭 */
+  --animate-scene-hop: scene-hop 0.8s 1s both; /* 문 앞으로 튀어 가는 상자 */
+  --animate-scene-pop: scene-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; /* 도착 체크 */
+  @keyframes scene-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes delivered-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.25rem);
+    }
+  }
+  @keyframes scene-wipe {
+    from {
+      clip-path: circle(0% at 10% 90%);
+    }
+    to {
+      clip-path: circle(150% at 10% 90%);
+    }
+  }
+  @keyframes scene-rise {
+    from {
+      transform: translateY(110%);
+    }
+  }
+  @keyframes scene-slant {
+    from {
+      transform: translateX(-10cqw) skewX(-18deg);
+      opacity: 0;
+    }
+  }
+  /* 선 길이(--scene-dash)만큼 밀어 두었다가 그린다. */
+  @keyframes scene-draw {
+    from {
+      stroke-dashoffset: var(--scene-dash);
+    }
+  }
+  @keyframes scene-drop {
+    0% {
+      transform: translateY(-160px);
+      opacity: 0;
+      animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+    }
+    6% {
+      opacity: 1;
+    }
+    24% {
+      transform: translateY(0);
+    }
+    30% {
+      transform: translateY(-9px);
+    }
+    36% {
+      transform: translateY(0);
+    }
+    88% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+  }
+  /* 왼쪽 밖(-50%)에서 들어와 가운데쯤 잠깐 멈췄다가 오른쪽 밖(140%)으로 나간다. 들어오고 나갈 때 가로로 늘어난다. */
+  @keyframes scene-pass {
+    0% {
+      transform: translateX(-180px) scaleX(1.5);
+    }
+    45% {
+      transform: translateX(122.4px) scaleX(1);
+    }
+    60% {
+      transform: translateX(136.8px) scaleX(1);
+    }
+    100% {
+      transform: translateX(504px) scaleX(1.6);
+    }
+  }
+  @keyframes scene-lines-out {
+    to {
+      opacity: 0;
+    }
+  }
+  /* 장면 오른쪽 밖(x 360)에서 왼쪽 밖(x -324)까지. 선마다 기본 위치가 달라 시작·끝 이동량을 변수로 받는다. */
+  @keyframes scene-fly {
+    from {
+      transform: translateX(var(--fly-from));
+    }
+    to {
+      transform: translateX(var(--fly-to));
+    }
+  }
+  @keyframes scene-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes scene-halo {
+    from {
+      transform: scale(0.6);
+      opacity: 0.5;
+    }
+    to {
+      transform: scale(1.9);
+      opacity: 0;
+    }
+  }
+  @keyframes scene-arrive {
+    from {
+      transform: translateX(-270px);
+    }
+  }
+  /* 트럭 짐칸 앞에서 작게 나와 포물선을 그리며 문 앞(기본 위치)에 내려앉는다. */
+  @keyframes scene-hop {
+    0% {
+      transform: translate(-154px, -8px) scale(0.5);
+      opacity: 0;
+    }
+    10% {
+      opacity: 1;
+    }
+    55% {
+      transform: translate(-64px, -52px) scale(1);
+      animation-timing-function: ease-in;
+    }
+    100% {
+      transform: translate(0, 0);
+    }
+  }
+  @keyframes scene-pop {
+    from {
+      transform: scale(0);
+      opacity: 0;
+    }
+  }
 }
 
 /*
- * 화면 높이(뷰포트 높이) 구간 variant. 인증 화면 왼쪽 패널(높이 = 화면 높이)이 낮은 화면에서 글이 잘리지 않게
+ * 높이 구간 variant(컨테이너 쿼리). 인증 화면 왼쪽 패널(aside, container-type: size)의 높이를 읽는다. 패널이 낮을 때 글이 잘리지 않게
  * 장식부터 숨기고, 그다음 간격을 줄이는 데 쓴다. 기준 높이는 각 패널 내용 높이를 계산한 값이다(AuthPanelPro·AuthPanelConsumer 주석).
- * 예: h-below-736:hidden → 화면 높이 736px 미만에서 숨김.
+ * 예: ch-below-736:hidden → 패널 높이 736px 미만에서 숨김. 소비자 패널은 그림을 숨기지 않고 축소하므로(ROC-277) 간격 줄이기 구간(352)만 쓴다.
+ * 화면 높이를 읽는 미디어 쿼리(max-height)가 아니라 컨테이너 쿼리인 이유: 낮은 데스크톱 화면에서 AuthShell이 CSS zoom으로 화면을 줄이면(ROC-277)
+ * 미디어 쿼리는 zoom을 반영하지 않아 실제 창 높이(예: 730)를 읽지만, 컨테이너 쿼리는 줄이기 전 안쪽 높이(811)를 읽어 패널이 보는 높이와 맞는다.
  */
-@custom-variant h-below-760 (@media (max-height: 759.98px));
-@custom-variant h-below-736 (@media (max-height: 735.98px));
-@custom-variant h-below-704 (@media (max-height: 703.98px));
-@custom-variant h-below-426 (@media (max-height: 425.98px));
-@custom-variant h-below-304 (@media (max-height: 303.98px));
+@custom-variant ch-below-760 (@container (max-height: 759.98px));
+@custom-variant ch-below-736 (@container (max-height: 735.98px));
+@custom-variant ch-below-426 (@container (max-height: 425.98px));
+@custom-variant ch-below-352 (@container (max-height: 351.98px));
 
 /*
  * hover 상태 레이어(공통 hover 규칙 3번). Figma에 hover 색이 없는, 색이 채워진 조작 요소(Point 버튼)에 쓴다.
@@ -291,6 +573,30 @@
 }
 
 /*
+ * 안쪽 스크롤 영역의 위·아래 가장자리 그림자와 얇은 스크롤바(SCR-018 해 볼 것 칸, ROC-320). 스크롤할 내용이 더 있는 쪽에만 보인다.
+ * 흰 덮개(local, 내용과 함께 움직임)가 맨 위·맨 아래에서 그림자(scroll, 고정)를 가린다. 색은 surface·fg 토큰으로만 만든다.
+ */
+@utility scroll-edge-shadow {
+  background:
+    linear-gradient(var(--color-surface) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--color-surface) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(
+        farthest-side at 50% 0,
+        color-mix(in srgb, var(--color-fg) 14%, transparent),
+        transparent
+      )
+      top / 100% 10px no-repeat scroll,
+    radial-gradient(
+        farthest-side at 50% 100%,
+        color-mix(in srgb, var(--color-fg) 14%, transparent),
+        transparent
+      )
+      bottom / 100% 10px no-repeat scroll;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line2) transparent;
+}
+
+/*
  * 남색 바탕의 48px 격자(Auth Panel/Pro grid 204:108, 랜딩 기업 소개 띠 grid 208:3029).
  * Figma는 1px 흰 선(불투명도 5%)으로 세로선을 x=48부터 높이 전체에, 가로선을 y=48부터 너비 전체에 그린다.
  * 반복 배경은 0 위치에도 선을 만들기 때문에 세로선·가로선을 나눠, 각각 왼쪽·위에서 48px 띄운 층에 그린다.
@@ -315,6 +621,42 @@
 }
 
 /*
+ * 가상 배송 장면(ROC-293) 안의 HTML 글자. 장면은 360×200 시안을 카드 안쪽 폭만큼 키우므로(데스크톱 686이면 686×381)
+ * 시안 1px을 장면 폭의 1/360(100cqw / 360)로 두고 Figma 값(시안 px)에 곱한다. 장면 상자가 @container다.
+ * SVG 그림은 viewBox로 같이 커진다. 색은 쓰는 곳에서 테마 토큰 클래스로 준다.
+ */
+@utility scene-title {
+  /* 주문 완료·배송 출발 큰 제목(Figma 682:149·681:240, Noto Sans KR Black 43, 행간 1.1, 자간 -0.86). 위치는 프로토타입(.mg .big) 값이다. */
+  --scene-px: calc(100cqw / 360);
+  position: absolute;
+  left: calc(var(--scene-px) * 18);
+  bottom: calc(var(--scene-px) * 16.2);
+  margin: 0;
+  display: flex;
+  overflow: hidden;
+  white-space: pre;
+  font-size: calc(var(--scene-px) * 43);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+@utility scene-chip {
+  /* 지도 칩(Figma 681:352·681:354, Label/Badge 11 Bold, 안쪽 여백 4·9, 그림자 0 2 8). 위치는 쓰는 곳에서 비율(left-1/36 등)로 준다. */
+  --scene-px: calc(100cqw / 360);
+  position: absolute;
+  padding: calc(var(--scene-px) * 4) calc(var(--scene-px) * 9);
+  border-radius: 999px;
+  font-size: calc(var(--scene-px) * 11);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: calc(var(--scene-px) * -0.2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 calc(var(--scene-px) * 2) calc(var(--scene-px) * 8) rgb(14 20 48 / 0.16);
+}
+
+/*
  * 전역 기본 스타일. 글꼴은 @theme의 --font-sans를 Tailwind preflight가 html에 적용한다.
  * 클래스를 따로 주지 않은 글자는 Body/Default(14px Regular), text/primary, bg/page를 따른다.
  */
@@ -326,5 +668,68 @@
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
     letter-spacing: var(--text-body--letter-spacing);
+  }
+
+  /*
+   * 소비자 모바일(1280px 미만)의 하단 고정 바(하단 탭, 상품 상세 행동 바) 뒤로 키보드 포커스 요소가 가려지지 않게
+   * 스크롤 영역(문서)에 아래 여백을 둔다(WCAG 2.4.11). 소비자 레이아웃(data-consumer-layout)이 있는 문서에만 건다.
+   * 하단 탭 높이 61(h-15.25) + 여유 16, 상품 상세 행동 바 73(h-18.25) + 여유 16.
+   * 값은 consumerTabBar의 CONSUMER_TAB_BAR_SPACER_CLASS·ProductDetailPage의 ACTION_BAR_SPACER_CLASS와 같이 바꾼다.
+   */
+  @media (max-width: 79.99rem) {
+    html:has([data-consumer-layout]) {
+      scroll-padding-bottom: 4.8125rem;
+    }
+    html:has([data-consumer-layout] [data-own-mobile-chrome]) {
+      scroll-padding-bottom: 5.5625rem;
+    }
+  }
+}
+
+/*
+ * 홈 배너 배경 이미지(SCR-005, ROC-278)가 1920px(120rem)을 넘는 화면에서 쓰는 규칙. 이미지는 1920×360 원래 비율로 가운데 두고(ConsumerHomePage),
+ * 남는 양옆은 배너 바탕 그라데이션으로 채운다. 그라데이션은 이미지 폭(가운데 1920) 안에서 왼쪽 끝 색에서 오른쪽 끝 색으로 바뀌므로,
+ * 이미지 양 끝(마스크로 투명해지는 가장자리)에서 이미지 색과 바탕 색이 같아 이음새가 보이지 않는다.
+ * 이미지가 없거나 불러오지 못해도 같은 그라데이션이 배경으로 남는다.
+ */
+@media (min-width: 120rem) {
+  .banner-edge-fade {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  }
+  .banner-wide-banner-frozen-meal {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-frozen-meal) calc(50% - 960px),
+      var(--color-banner-frozen-meal-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-snack {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-snack) calc(50% - 960px),
+      var(--color-banner-snack-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-noodle {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-noodle) calc(50% - 960px),
+      var(--color-banner-noodle-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-meal-kit {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-meal-kit) calc(50% - 960px),
+      var(--color-banner-meal-kit-end) calc(50% + 960px)
+    );
+  }
+  .banner-wide-banner-ice-cream {
+    background-image: linear-gradient(
+      to right,
+      var(--color-banner-ice-cream) calc(50% - 960px),
+      var(--color-banner-ice-cream-end) calc(50% + 960px)
+    );
   }
 }

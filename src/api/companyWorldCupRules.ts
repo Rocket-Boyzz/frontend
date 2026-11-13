@@ -1,0 +1,19 @@
+/*
+ * 상품 월드컵 규칙(공통 ADR-070). 서버가 같은 값으로 검사한다. 기업 화면의 입력 안내·검사, 소비자 대진 화면, companyWorldCups.ts가
+ * 함께 쓰는 값이라 따로 둔다.
+ */
+
+/** 월드컵 후보 수. 8강 고정이라 정확히 8개다(ADR-070 결정 4). */
+export const WORLD_CUP_CANDIDATE_COUNT = 8;
+/** 제목 최대 글자 수. 소비자 목록 카드에서 2줄을 넘지 않는 길이다(ADR-070 결정 11). */
+export const WORLD_CUP_TITLE_MAX_LENGTH = 30;
+/** 소개 최대 글자 수. */
+export const WORLD_CUP_DESCRIPTION_MAX_LENGTH = 40;
+
+/**
+ * 글자 수. 앞뒤 공백을 빼고, 공백을 포함해, 유니코드 코드 포인트 단위로 센다(ADR-070 결정 11, ADR-066·068과 같다).
+ * String.length는 UTF-16 단위라 이모지 같은 글자를 둘로 세서 쓰지 않는다.
+ */
+export function countCodePoints(text: string): number {
+  return Array.from(text.trim()).length;
+}

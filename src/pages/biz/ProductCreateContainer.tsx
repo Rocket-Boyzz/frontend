@@ -7,10 +7,13 @@ import {
   getCategories,
 } from '../../api/categories';
 import { ideaAnalysisApi as defaultIdeaAnalysisApi } from '../../api/ideaAnalyses';
+import { imageGenerationApi as defaultImageGenerationApi } from '../../api/imageGenerations';
+import { introDraftApi as defaultIntroDraftApi } from '../../api/introDrafts';
 import { createProductDraft, saveProductRevision } from '../../api/productDrafts';
 import { createSubmitAttempts } from '../../api/productSubmitAttempts';
 import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
+import { createUuidV4 } from '../../utils/uuid';
 import type { CreateRoute } from './createFlow';
 import { IdeaInputPage, type IdeaInputAnalysis } from './IdeaInputPage';
 import {
@@ -43,6 +46,8 @@ import { DRAFT_NOT_FOUND_CODE, toSaveFailure } from './productDraftErrors';
 import { clearProductDraft, loadProductDraft, saveProductDraft } from './productDraftStorage';
 import { toSubmitFailure } from './productSubmitErrors';
 import { type IdeaAnalysisApi, type IdeaAnalysisState, useIdeaAnalysis } from './useIdeaAnalysis';
+import { type ImageGenerationApi, useImageGeneration } from './useImageGeneration';
+import type { IntroDraftApi } from './useIntroDraft';
 import { usePriceReference } from './usePriceReference';
 import { useProductImageUpload } from './useProductImageUpload';
 
@@ -61,7 +66,6 @@ function toIdeaInputAnalysis(state: IdeaAnalysisState): IdeaInputAnalysis {
       return {
         status: 'running',
         agents: agentStatusesForRunning(state.jobStatus),
-        ...(state.traceId && { traceId: state.traceId }),
       };
     case 'failed':
       return {
@@ -78,6 +82,10 @@ function toIdeaInputAnalysis(state: IdeaAnalysisState): IdeaInputAnalysis {
 export interface ProductCreateContainerProps {
   /** 1차 분석 접수·작업 조회. 기본은 실제 API(src/api/ideaAnalyses.ts)다. 테스트·미리보기만 바꿔 넣는다. */
   ideaAnalysisApi?: IdeaAnalysisApi;
+  /** 설명 초안 접수·작업 조회. 기본은 실제 API(api/introDrafts.ts). 테스트만 바꿔 넣는다. */
+  introDraftApi?: IntroDraftApi;
+  /** 대표 이미지 생성 접수·작업 조회. 기본은 실제 API(api/imageGenerations.ts). 테스트만 바꿔 넣는다. */
+  imageGenerationApi?: ImageGenerationApi;
 }
 
 /**
@@ -95,7 +103,11 @@ export interface ProductCreateContainerProps {
  *   Idempotency-Key는 시도마다 새로 만들고 서버 처리 여부를 모를 때(연결 실패·5xx 등)만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
  * - 임시 저장은 브라우저(naeil.biz.productDraft)에만 두고, 바로 만들기를 열 때 채운다(탭 전환 자동 보관이 있으면 그것이 먼저).
  */
-export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContainerProps) {
+export function ProductCreateContainer({
+  ideaAnalysisApi,
+  introDraftApi,
+  imageGenerationApi,
+}: ProductCreateContainerProps) {
   const analysis = useIdeaAnalysis(ideaAnalysisApi ?? defaultIdeaAnalysisApi);
   const [route, setRoute] = useState<CreateRoute>('idea');
   const [ideaStage, setIdeaStage] = useState<IdeaStage>('input');
@@ -114,6 +126,25 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   const [productEntry, setProductEntry] = useState(0);
   const [subCategoryId, setSubCategoryId] = useState<number | null>(null);
   const image = useProductImageUpload(uploadProductImage);
+  /*
+   * 대표 이미지 생성 그룹 id와 생성 상태(결과 카드·남은 횟수·진행 중 작업, ROC-306). 시작 방식별로 상품 작성 한 번에 하나이고,
+   * 다시 만들기 횟수(그룹당 3번)를 서버가 그룹 단위로 센다. 상태는 그룹 id와 같은 범위로 이 컨테이너가 들고 있어,
+   * 탭을 바꿨다 돌아와 SCR-019를 새로 그려도 결과 카드와 남은 횟수가 남는다(진행 중이던 작업도 이어 조회한다).
+   * 새 상품 만들기·1차 결과로 새로 시작하거나 다른 그룹의 임시 저장을 열면 id를 바꾸고 상태를 비운다. 임시 저장에는 id를 함께 담는다.
+   */
+  const [generationGroupIds, setGenerationGroupIds] = useState<Record<CreateRoute, string>>(() => ({
+    idea: createUuidV4(),
+    direct: createUuidV4(),
+  }));
+  const resolvedImageGenerationApi = imageGenerationApi ?? defaultImageGenerationApi;
+  const imageGenerations = {
+    idea: useImageGeneration(resolvedImageGenerationApi),
+    direct: useImageGeneration(resolvedImageGenerationApi),
+  };
+  function renewGenerationGroupId(target: CreateRoute, next: string = createUuidV4()) {
+    setGenerationGroupIds((previous) => ({ ...previous, [target]: next }));
+    imageGenerations[target].reset();
+  }
   // 시작 방식별로 만든 등록 건 id. 이벤트 처리에서만 읽고 쓴다(화면에 그리지 않는다).
   const draftIdsRef = useRef<Partial<Record<CreateRoute, string>>>({});
   // 진열 요청 Idempotency-Key(등록 건별). 서버 처리 여부를 모를 때만 같은 키로 다시 보낸다(api/productSubmitAttempts.ts).
@@ -221,6 +252,10 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     if (kept) return { values: kept };
     const draft = loadProductDraft();
     if (!draft) return {};
+    // 임시 저장에 그룹 id가 있으면 이어 쓴다(같은 상품 작성의 생성 횟수를 이어 센다).
+    if (draft.generationGroupId && draft.generationGroupId !== generationGroupIds.direct) {
+      renewGenerationGroupId('direct', draft.generationGroupId);
+    }
     return { values: draft.values, notice: productDraftRestoredText(draft.savedAt) };
   }
 
@@ -272,6 +307,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
     delete keptProductValuesRef.current.idea;
     // 새 시작이라 이전 1차 경로의 등록 건과 임시 저장 값은 이어 쓰지 않는다(임시 저장 값은 지우지 않고 남긴다).
     delete draftIdsRef.current.idea;
+    renewGenerationGroupId('idea');
     setIdeaProductStart(start);
     openProductPage(start);
     setIdeaStage('product');
@@ -328,6 +364,7 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
   function handleNewProduct() {
     delete draftIdsRef.current[route];
     clearProductDraft();
+    renewGenerationGroupId(route);
   }
 
   const screen = (page: ReactNode) => (
@@ -381,7 +418,13 @@ export function ProductCreateContainer({ ideaAnalysisApi }: ProductCreateContain
       onSubCategoryChange={setSubCategoryId}
       onRequestPreview={handleRequestPreview}
       onSubmit={handleSubmit}
-      onSaveDraft={(values) => saveProductDraft(values)}
+      onSaveDraft={(values) =>
+        saveProductDraft(values, undefined, undefined, generationGroupIds[route])
+      }
+      introDraftApi={introDraftApi ?? defaultIntroDraftApi}
+      imageGeneration={imageGenerations[route]}
+      generationGroupId={generationGroupIds[route]}
+      onApplyGeneratedImage={image.applyGenerated}
       onNewProduct={handleNewProduct}
       image={image.state}
       onSelectImage={(file) => void image.select(file)}

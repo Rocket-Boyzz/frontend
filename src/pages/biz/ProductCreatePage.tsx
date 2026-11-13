@@ -12,6 +12,7 @@ import { LoadErrorNotice, type LoadError } from '../../components/shop/LoadError
 import {
   Button,
   buttonClassName,
+  ConfirmModal,
   Notice,
   SelectField,
   TextareaField,
@@ -29,7 +30,34 @@ import { PriceReference } from './PriceReference';
 import { ProductFinalReview } from './ProductFinalReview';
 import { ProductSubmitComplete } from './ProductSubmitComplete';
 import { ProductDraftPreview } from './ProductDraftPreview';
-import { ProductImageField } from './ProductImageField';
+import { IntroDraftPanel } from './IntroDraftPanel';
+import { buildIntroDraftRequest } from './introDraftForm';
+import {
+  descriptionPlaceholder,
+  INTRO_DRAFT_BUTTON_LABEL,
+  INTRO_DRAFT_FAILED_NOTICE,
+  INTRO_DRAFT_REPLACE_CANCEL,
+  INTRO_DRAFT_REPLACE_CONFIRM,
+  INTRO_DRAFT_REPLACE_DESCRIPTION,
+  INTRO_DRAFT_REPLACE_TITLE,
+  INTRO_DRAFT_RUNNING_BUTTON_LABEL,
+  INTRO_DRAFT_RUNNING_NOTICE,
+  introDraftFailedCheckText,
+  introDraftFailedDetail,
+  introDraftPassedText,
+  introDraftUnknownNumbersText,
+} from './introDraftText';
+import type { IntroDraftJobResult } from './introDraftTypes';
+import { type IntroDraftApi, useIntroDraft } from './useIntroDraft';
+import { ImageGenerationControls } from './ImageGenerationControls';
+import {
+  buildImageGenerationRequest,
+  imageGenerationInputIssue,
+  imageInputSignature,
+} from './imageGenerationForm';
+import type { GeneratedImage } from './imageGenerationTypes';
+import type { ImageGenerationController } from './useImageGeneration';
+import { ProductImageField, type ProductImageFieldHandle } from './ProductImageField';
 import {
   IMAGE_MISSING_MESSAGE,
   IMAGE_UPLOADING_MESSAGE,
@@ -39,6 +67,9 @@ import {
 import { priceStatsSummary } from './priceReferenceText';
 import {
   buildErrorSummary,
+  DESCRIPTION_MAX_LENGTH,
+  DESCRIPTION_TOO_LONG_MESSAGE,
+  descriptionLength,
   EMPTY_PRODUCT_CREATE_VALUES,
   type ImageIssue,
   parseKeywords,
@@ -92,6 +123,12 @@ const CATEGORY_LOAD_ERROR = '분류 목록을 불러오지 못했어요. 잠시 
 const SAVE_ERROR_MESSAGE = '상품 정보를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 /** Figma에 없는 상태. 입력한 것이 없을 때 임시 저장을 누르면 저장하지 않고 알린다. */
 const DRAFT_EMPTY_MESSAGE = '입력한 내용이 없어 임시 저장하지 않았어요.';
+/**
+ * 상세 설명이 500자를 넘어 임시 저장·최종 미리보기(재요청은 수정하고 재요청)가 막혔을 때 버튼 설명(화면 읽기 프로그램용, ADR-068).
+ * Figma에 없는 상태라 보이는 문구는 칸 아래 오류·글자 수로 알리고, 이 문구는 보이지 않게 둔다.
+ */
+const DESCRIPTION_LIMIT_BLOCK_HINT = `상품 상세 설명이 ${DESCRIPTION_MAX_LENGTH}자를 넘었어요. ${DESCRIPTION_MAX_LENGTH}자 이내로 줄이면 임시 저장과 최종 미리보기를 할 수 있어요.`;
+const DESCRIPTION_LIMIT_BLOCK_HINT_RESUBMIT = `상품 상세 설명이 ${DESCRIPTION_MAX_LENGTH}자를 넘었어요. ${DESCRIPTION_MAX_LENGTH}자 이내로 줄이면 수정하고 재요청할 수 있어요.`;
 const DRAFT_SAVE_FAILED_MESSAGE =
   '임시 저장하지 못했어요. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.';
 /** 전체 중량 도움말. 묶음이면 합계로 넣는다(backend ADR product-total-amount). */
@@ -113,6 +150,11 @@ const DIRECT_ROUTE_NOTICE =
   '1차 분석 없이 바로 작성합니다. 상품 정보와 테스트 가격을 직접 입력해 주세요.';
 
 const EMPTY_IMAGE: ProductImageState = { status: 'empty' };
+/** introDraftApi가 없을 때 쓰는 빈 구현. handleRequestIntroDraft가 요청 전에 돌아가 부르지 않는다. */
+const NO_INTRO_DRAFT_API: IntroDraftApi = {
+  submit: () => Promise.reject(new Error('introDraftApi가 없습니다.')),
+  getJob: () => Promise.reject(new Error('introDraftApi가 없습니다.')),
+};
 
 /**
  * forbiddenHits(SCR-019 금지어 목 상태)를 backend productCheck 모양으로 바꾼다. 걸린 단어가 없으면 통과.
@@ -230,8 +272,23 @@ export interface ProductCreatePageProps {
   /** 상태 미리보기용 처음 단계와 SCR-020 확인 동의. */
   initialStep?: ProductCreateStep;
   initialIsAgreed?: boolean;
-  /** 실시간 미리보기 아래 자리(데스크톱 오른쪽 열). 설명 초안 에이전트(ROC-42)가 들어갈 자리. */
+  /** 설명 초안 에이전트 카드 아래 자리(데스크톱 오른쪽 열). */
   aside?: ReactNode;
+  /**
+   * 설명 초안(2차) 접수·작업 조회(POST /intro-drafts, GET /ai-jobs/{jobId}). 운영 화면은 api/introDrafts.ts의 introDraftApi를 넣는다.
+   * 없으면 "✧ 설명 초안 만들기"는 입력 검사만 하고 요청하지 않는다(상태 미리보기).
+   */
+  introDraftApi?: IntroDraftApi;
+  /**
+   * 대표 이미지 AI 생성(POST /product-image-generations, GET /ai-jobs/{jobId}, ROC-306)의 상태·동작(useImageGeneration).
+   * 컨테이너가 그룹 id와 같은 범위로 들고 있어, 시작 방식 탭을 바꿔 이 화면을 다시 그려도 결과 카드·남은 횟수가 남는다.
+   * 없으면 "사진 올리기"·"AI로 만들기" 버튼 줄 없이 파일 상자만 그린다.
+   */
+  imageGeneration?: ImageGenerationController;
+  /** 이 상품 작성 한 번에 하나인 생성 그룹 id(uuid). 다시 만들기 횟수를 이 단위로 센다. 컨테이너가 만들어 임시 저장과 함께 보관한다. */
+  generationGroupId?: string;
+  /** 결과 카드의 "적용". 대표 이미지를 그 생성 이미지로 바꾼다(수정본의 mainProductImageId가 image.id가 된다). */
+  onApplyGeneratedImage?: (image: GeneratedImage) => void;
   /** 시작 방식. 1차 분석에서 왔으면 idea(탭·단계가 1차 경로로 보인다, 50:347). 기본은 바로 만들기. */
   route?: CreateRoute;
   onRouteChange?: (route: CreateRoute) => void;
@@ -287,12 +344,16 @@ export function ProductCreatePage({
   onSelectImage,
   onRemoveImage,
   onRetryImageUpload,
+  imageGeneration,
+  generationGroupId,
+  onApplyGeneratedImage,
   initialImageSelectionError,
   onSubmit,
   productCheck,
   initialStep = 'edit',
   initialIsAgreed = false,
   aside,
+  introDraftApi,
   route = 'direct',
   onRouteChange,
   routeNotice,
@@ -300,6 +361,13 @@ export function ProductCreatePage({
   resubmit,
 }: ProductCreatePageProps) {
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
+  const introDraft = useIntroDraft(introDraftApi ?? NO_INTRO_DRAFT_API);
+  const introDraftState = introDraft.state;
+  const isImageGenerationShown = imageGeneration !== undefined && generationGroupId !== undefined;
+  // 결과 카드에서 "적용"을 누른 뒤 카드가 사라지면 포커스를 대표 이미지 파일 줄로 옮긴다(누른 버튼이 사라지기 때문).
+  const focusImageAfterApplyRef = useRef(false);
+  // "사진 올리기"(대표 이미지 AI 생성 영역)가 파일 선택창을 여는 손잡이.
+  const imageFieldRef = useRef<ProductImageFieldHandle>(null);
   // 상태 미리보기용 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장 응답의 checkedAt이다.
   const [mockCheckedAt] = useState(() => new Date().toISOString());
   // 수정본 저장 상태. 저장하는 동안 버튼을 막고, 서버가 돌려준 칸별 오류·금지어·검사 결과를 보인다.
@@ -330,6 +398,17 @@ export function ProductCreatePage({
     ...EMPTY_PRODUCT_CREATE_VALUES,
     ...initialValues,
   });
+  // 설명 초안 요청 전 검사·접수 거절로 칸에 보이는 오류. 최종 미리보기 오류(validationErrors)와 따로 두어 요약 문구에 섞이지 않게 한다.
+  const [draftErrors, setDraftErrors] = useState<ProductCreateErrors>({});
+  // 상세 설명 칸에 채운 초안의 검사 결과·확인할 숫자. 직접 고치면 더 이상 이 초안의 결과가 아니라 지운다.
+  const [introDraftResult, setIntroDraftResult] = useState<IntroDraftJobResult>();
+  // 쓴 글이 있어 덮어써도 되는지 묻는 중인 초안.
+  const [pendingIntroDraft, setPendingIntroDraft] = useState<IntroDraftJobResult>();
+  // 초안은 버튼을 누른 뒤 한참 만에 도착한다. 그 사이 고친 값을 잃지 않으려고 최신 입력값을 ref에 둔다(이벤트·비동기 처리에서만 읽는다).
+  const latestValuesRef = useRef<ProductCreateValues>({
+    ...EMPTY_PRODUCT_CREATE_VALUES,
+    ...initialValues,
+  });
   const [hasSubmitAttempt, setHasSubmitAttempt] = useState(initialHasSubmitAttempt);
   const [imageSelectionError, setImageSelectionError] = useState<ImageSelectionError | null>(
     initialImageSelectionError ?? null,
@@ -345,6 +424,9 @@ export function ProductCreatePage({
   const imageHeadingId = `${baseId}-image-heading`;
   const imageFieldId = `${baseId}-image`;
   const previewButtonId = `${baseId}-preview-button`;
+  const previewHintId = `${baseId}-preview-hint`;
+  const descriptionCountId = `${baseId}-description-count`;
+  const descriptionLimitHintId = `${baseId}-description-limit-hint`;
   /*
    * 상품 정보 입력(SCR-019)으로 돌아온 뒤 포커스를 옮길 곳.
    * '← 수정'(SCR-020)은 누른 곳인 최종 미리보기 버튼, '새 상품 만들기'(SCR-021)는 첫 칸인 상품명.
@@ -352,10 +434,21 @@ export function ProductCreatePage({
   const focusOnEditRef = useRef<string | null>(null);
 
   useEffect(() => {
+    latestValuesRef.current = values;
+  }, [values]);
+
+  useEffect(() => {
     if (step !== 'edit' || !focusOnEditRef.current) return;
     document.getElementById(focusOnEditRef.current)?.focus();
     focusOnEditRef.current = null;
   }, [step]);
+
+  const hasImageCandidate = imageGeneration?.state.candidate !== undefined;
+  useEffect(() => {
+    if (!focusImageAfterApplyRef.current || hasImageCandidate) return;
+    focusImageAfterApplyRef.current = false;
+    document.getElementById(imageFieldId)?.focus();
+  }, [hasImageCandidate, imageFieldId, image]);
 
   function handleEdit() {
     focusOnEditRef.current = previewButtonId;
@@ -402,6 +495,19 @@ export function ProductCreatePage({
         ? IMAGE_MISSING_MESSAGE
         : serverImageError;
   const isFormEmpty = isProductCreateEmpty(values) && image.status === 'empty';
+  // 지금 입력으로 만든 대표 이미지 생성 요청. 상품명·소분류·핵심 특징이 비면 null이라 "AI로 만들기"를 누를 수 없다.
+  const imageRequest = generationGroupId
+    ? buildImageGenerationRequest(values, generationGroupId)
+    : null;
+  const imageSignature = imageRequest ? imageInputSignature(imageRequest) : null;
+  const imageInputIssue = imageSignature === null ? imageGenerationInputIssue(values) : null;
+  // 결과 카드(적용 전)와 생성 중 진행 표시가 파일 상자 자리를 대신한다.
+  const isImageBoxHidden =
+    isImageGenerationShown &&
+    (imageGeneration.state.isRunning || imageGeneration.state.candidate !== undefined);
+  // 입력값에서 계산한다. 직접 입력·AI 초안·불러온 임시 저장 모두 칸의 값 기준이다(ADR-068).
+  const descriptionCount = descriptionLength(values.description);
+  const isDescriptionTooLong = descriptionCount > DESCRIPTION_MAX_LENGTH;
   const midCategoryName = midCategories.find(
     (item) => String(item.id) === values.midCategoryId,
   )?.name;
@@ -411,8 +517,11 @@ export function ProductCreatePage({
   const totalAmountUnit = subCategory?.amountUnit ?? TOTAL_AMOUNT_UNIT_UNSELECTED;
 
   function fieldError(field: ProductCreateFieldName): string | undefined {
+    // 500자 초과는 최종 미리보기를 누르기 전에도 바로 보이고, 다른 칸 오류보다 먼저 보인다(막힌 이유라서).
+    if (field === 'description' && isDescriptionTooLong) return DESCRIPTION_TOO_LONG_MESSAGE;
     if (validationErrors[field]) return validationErrors[field];
     if (serverErrors[field]) return serverErrors[field];
+    if (draftErrors[field]) return draftErrors[field];
     const words = forbiddenByField.get(field);
     return words ? forbiddenWordMessage(words) : undefined;
   }
@@ -426,9 +535,12 @@ export function ProductCreatePage({
       ? `${priceError} 가격 참고: ${priceStatsSummary(priceReference.stats)}`
       : priceError;
 
-  /** 입력값을 바꾸고 바뀐 전체 값을 알린다(탭 전환 자동 보관, ROC-41). 이벤트마다 지금 값에서 계산한다. */
-  function changeValues(patch: Partial<ProductCreateValues>) {
-    const next = { ...values, ...patch };
+  /**
+   * 입력값을 바꾸고 바뀐 전체 값을 알린다(탭 전환 자동 보관, ROC-41). 이벤트마다 지금 값에서 계산한다.
+   * 이벤트가 아니라 이전 렌더의 함수가 늦게 부르는 경우(설명 초안 도착)는 base에 최신 값(latestValuesRef)을 넘긴다.
+   */
+  function changeValues(patch: Partial<ProductCreateValues>, base: ProductCreateValues = values) {
+    const next = { ...base, ...patch };
     setValues(next);
     onValuesChange?.(next);
     clearServerFeedback(Object.keys(patch) as ProductCreateFieldName[]);
@@ -447,12 +559,63 @@ export function ProductCreatePage({
       return next;
     });
     setServerHits((previous) => previous?.filter((hit) => !fields.includes(hit.field)));
+    setDraftErrors((previous) => {
+      if (!fields.some((field) => previous[field])) return previous;
+      const next = { ...previous };
+      for (const field of fields) delete next[field];
+      return next;
+    });
   }
 
   function updateField(field: ProductCreateFieldName) {
     return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
       changeValues({ [field]: event.target.value });
     };
+  }
+
+  function handleDescriptionChange(
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+  ) {
+    setIntroDraftResult(undefined);
+    updateField('description')(event);
+  }
+
+  /** 초안을 상세 설명 칸에 채운다. 채운 내용은 실시간 미리보기에도 바로 반영된다. */
+  function applyIntroDraft(result: IntroDraftJobResult) {
+    // 초안은 한참 뒤 도착하므로, 요청한 때의 값이 아니라 그 사이 고친 값을 기준으로 상세 설명만 바꾼다.
+    changeValues({ description: result.description }, latestValuesRef.current);
+    setIntroDraftResult(result);
+  }
+
+  /**
+   * "✧ 설명 초안 만들기". 필수 칸이 비었거나 형식이 맞지 않으면 요청하지 않고 그 칸에 안내한다.
+   * 초안이 오면 칸이 비어 있을 때 바로 채우고, 쓴 글이 있으면 바꿀지 묻는다(그 사이 쓴 글도 지금 값으로 본다).
+   * 검사(productCheck)가 fail이어도 채우고 경고한다. 근거: docs/adr/2026-11-10-intro-draft-fill-and-check-fail.md
+   */
+  async function handleRequestIntroDraft() {
+    if (introDraftState.status === 'running') return;
+    const { errors, request } = buildIntroDraftRequest(values);
+    setDraftErrors(errors);
+    if (!request) {
+      focusFirstProblemField(errors, [], false);
+      return;
+    }
+    if (!introDraftApi) return;
+    setIntroDraftResult(undefined);
+    const outcome = await introDraft.start(request);
+    if (!outcome || outcome.status === 'failed') return;
+    if (outcome.status === 'rejected') {
+      setDraftErrors(outcome.fieldErrors);
+      focusFirstProblemField(outcome.fieldErrors, [], false);
+      return;
+    }
+    if (latestValuesRef.current.description.trim()) setPendingIntroDraft(outcome.result);
+    else applyIntroDraft(outcome.result);
+  }
+
+  function handleConfirmReplaceDescription() {
+    if (pendingIntroDraft) applyIntroDraft(pendingIntroDraft);
+    setPendingIntroDraft(undefined);
   }
 
   function handleMidCategoryChange(event: ChangeEvent<HTMLSelectElement>) {
@@ -474,7 +637,28 @@ export function ProductCreatePage({
     if (error) return;
     // 이미지를 고르면 '입력 없음' 임시 저장 안내는 더 이상 맞지 않는다. 저장 성공 안내·실패 오류는 이미지와 관계없어 그대로 둔다.
     setIsDraftEmpty(false);
+    // 결과 카드가 파일 상자 자리를 차지하고 있으면 카드를 닫아 업로드 진행·결과(파일 줄)와 오류가 보이게 한다.
+    // 후보만 치운다: 마지막 완료 생성·남은 횟수·같은 입력 기억은 그대로라 "다시 만들기" 규칙은 이어진다.
+    imageGeneration?.dismissCandidate();
     onSelectImage?.(file);
+  }
+
+  /** "✧ AI로 만들기"·"다시 만들기". 입력이 같거나 진행 중이면 보내지 않는다(훅이 막는다). */
+  function handleGenerateImage() {
+    if (!imageRequest || !imageGeneration) return;
+    void imageGeneration.start(imageRequest);
+  }
+
+  /** 결과 카드의 "적용". 생성 이미지를 대표 이미지로 바꾸고 카드를 닫는다. */
+  function handleApplyGeneratedImage() {
+    const candidate = imageGeneration?.state.candidate;
+    if (!imageGeneration || !candidate) return;
+    setServerImageError(undefined);
+    setImageSelectionError(null);
+    setIsDraftEmpty(false);
+    focusImageAfterApplyRef.current = true;
+    onApplyGeneratedImage?.(candidate.image);
+    imageGeneration.dismissCandidate();
   }
 
   function handleRemoveImage() {
@@ -551,7 +735,7 @@ export function ProductCreatePage({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSaving) return;
+    if (isSaving || isDescriptionTooLong) return;
     setHasSubmitAttempt(true);
     const errors = validateProductCreate(values);
     const firstErrorField = PRODUCT_CREATE_FIELD_ORDER.find((field) => errors[field]);
@@ -581,6 +765,7 @@ export function ProductCreatePage({
   }
 
   function handleSaveDraft() {
+    if (isDescriptionTooLong) return;
     setDraftSavedAt(undefined);
     setIsDraftSaveFailed(false);
     // 아무것도 입력하지 않았으면 저장하지 않는다(이전 임시 저장을 빈 값으로 덮어쓰지 않도록). 버튼은 Figma(193:3440)대로 눌러지게 둔다.
@@ -666,11 +851,16 @@ export function ProductCreatePage({
    */
   const isCompleteMobileCardOnly = step === 'complete';
   const isBusy = isSaving || isSubmitting;
+  const isIntroDraftRunning = introDraftState.status === 'running';
 
   /** 새 상품 만들기: 입력·대표 이미지·검사 상태를 비우고 상품 정보 입력으로 돌아간다(바로 만들기 경로). */
   function handleNewProduct() {
     setValues(EMPTY_PRODUCT_CREATE_VALUES);
     onValuesChange?.(EMPTY_PRODUCT_CREATE_VALUES);
+    setDraftErrors({});
+    setIntroDraftResult(undefined);
+    setPendingIntroDraft(undefined);
+    introDraft.reset();
     setHasSubmitAttempt(false);
     setImageSelectionError(null);
     setServerErrors({});
@@ -941,29 +1131,87 @@ export function ProductCreatePage({
                 >
                   상품 상세 설명<span aria-hidden="true"> *</span>
                 </h2>
-                {/* 설명 초안 만들기(소개문 초안 에이전트)는 ROC-42에서 연결한다. 지금은 자리만 둔다. */}
-                <Button size="sm" className="w-full xl:w-auto">
-                  <span>
-                    <span aria-hidden="true">✧ </span>설명 초안 만들기
-                  </span>
+                {/* 진행 중에는 Figma(193:3672) 비활성 버튼 "초안 만드는 중…"이고 다시 누를 수 없다. */}
+                <Button
+                  size="sm"
+                  className="w-full xl:w-auto"
+                  onClick={() => void handleRequestIntroDraft()}
+                  disabled={isIntroDraftRunning}
+                  aria-busy={isIntroDraftRunning || undefined}
+                >
+                  {isIntroDraftRunning ? (
+                    <span>{INTRO_DRAFT_RUNNING_BUTTON_LABEL}</span>
+                  ) : (
+                    <span>
+                      <span aria-hidden="true">✧ </span>
+                      {INTRO_DRAFT_BUTTON_LABEL}
+                    </span>
+                  )}
                 </Button>
               </div>
-              <TextareaField
-                id={fieldId('description')}
-                label="상품 상세 설명"
-                isLabelHidden
-                required
-                placeholder="직접 쓰거나 ‘설명 초안 만들기’로 초안을 받아 보세요."
-                value={values.description}
-                onChange={updateField('description')}
-                errorMessage={fieldError('description')}
-              />
+              <div className="flex flex-col gap-1.5">
+                <TextareaField
+                  id={fieldId('description')}
+                  label="상품 상세 설명"
+                  isLabelHidden
+                  required
+                  placeholder={descriptionPlaceholder(introDraftState)}
+                  value={values.description}
+                  onChange={handleDescriptionChange}
+                  errorMessage={fieldError('description')}
+                  isInvalid={isDescriptionTooLong}
+                  aria-describedby={descriptionCountId}
+                />
+                {/* Figma에 글자 수 표시가 없어 Field의 도움말과 같은 caption으로 칸 아래 오른쪽에 둔다. 넘으면 오류 색(ADR-068). */}
+                <p
+                  id={descriptionCountId}
+                  className={cx(
+                    'self-end text-caption',
+                    isDescriptionTooLong ? 'text-err' : 'text-cap',
+                  )}
+                >
+                  {`${descriptionCount}/${DESCRIPTION_MAX_LENGTH}자`}
+                </p>
+                {/* 입력하는 중 500자를 넘거나 되돌아올 때 화면 읽기 프로그램에 알린다. 문구가 바뀌는 때는 그 경계뿐이다. */}
+                <p aria-live="polite" className="sr-only">
+                  {isDescriptionTooLong ? `${DESCRIPTION_MAX_LENGTH}자를 넘었어요.` : ''}
+                </p>
+              </div>
+              {/* 초안 상태 안내(Figma draft-result 193:3674·50:481·50:772). 진행·실패는 작업 상태를, 검사·확인은 채운 초안의 결과를 따른다. */}
+              {isIntroDraftRunning && (
+                <div role="status">
+                  <Notice>{INTRO_DRAFT_RUNNING_NOTICE}</Notice>
+                </div>
+              )}
+              {introDraftState.status === 'failed' && (
+                <Notice tone="error">
+                  {INTRO_DRAFT_FAILED_NOTICE}
+                  {/* 데스크톱(Figma 50:772)은 서버 문구를 에이전트 카드에 보인다. 카드가 없는 모바일(53:1312)에서만 안내 상자에 넣는다. */}
+                  <span className="xl:hidden">{introDraftFailedDetail(introDraftState.error)}</span>
+                </Notice>
+              )}
+              {introDraftResult && (
+                <>
+                  {introDraftResult.productCheck.result === 'pass' ? (
+                    <Notice tone="success">{introDraftPassedText()}</Notice>
+                  ) : (
+                    <Notice tone="warn">
+                      {introDraftFailedCheckText(introDraftResult.productCheck.hits)}
+                    </Notice>
+                  )}
+                  {introDraftResult.unknownNumbers.length > 0 && (
+                    <Notice tone="warn">
+                      {introDraftUnknownNumbersText(introDraftResult.unknownNumbers)}
+                    </Notice>
+                  )}
+                </>
+              )}
             </section>
 
             {/*
-            대표 이미지(Figma 193:3475·53:1409). "AI 이미지 생성 (예시)"는 사용자 결정으로 숨겼고(FR-020 Should, API 없음),
-            "이미지 업로드" 칩 하나만 남으면 고를 것이 없어 탭 줄을 두지 않았다(모바일 53:1409에도 탭이 없다).
-          */}
+              대표 이미지. Figma "SCR-019 … 대표 이미지 AI 생성" 프레임(ROC-306)이 기준이다. 옛 탭 칩(이미지 업로드 / AI 이미지 생성 (예시))은
+              "사진 올리기"·"✧ AI로 만들기" 버튼 두 개로 바뀌었고, 끌어 놓기 상자는 그대로 둔다. 결과 카드·진행 표시는 상자 자리를 대신한다.
+            */}
             <section
               aria-labelledby={imageHeadingId}
               className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
@@ -980,10 +1228,30 @@ export function ProductCreatePage({
                 onFile={handleImageFile}
                 onRemove={handleRemoveImage}
                 onRetry={onRetryImageUpload}
+                isBoxHidden={isImageBoxHidden}
+                ref={imageFieldRef}
+                generator={
+                  isImageGenerationShown ? (
+                    <ImageGenerationControls
+                      state={imageGeneration.state}
+                      signature={imageSignature}
+                      inputIssue={imageInputIssue}
+                      openPicker={() => imageFieldRef.current?.openPicker()}
+                      onGenerate={handleGenerateImage}
+                      onApply={handleApplyGeneratedImage}
+                      applyButtonId={imageFieldId}
+                    />
+                  ) : undefined
+                }
               />
             </section>
 
-            {/* 모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다. */}
+            {/*
+              모바일은 미리보기 카드(오른쪽 열) 다음에 버튼이 온다(53:1433). form이 contents라 order로 순서를 바꾼다.
+              DOM 순서는 데스크톱 보이는 순서(입력 카드 안 입력칸 → 버튼, 그다음 오른쪽 미리보기)다. 미리보기에는 포커스를 받는 요소가 없어
+              모바일에서도 Tab 순서는 보이는 순서와 같고, 화면 읽기 프로그램만 모바일에서 버튼 → 미리보기 순으로 읽는다(ROC-273).
+              버튼을 미리보기 뒤로 옮기면 데스크톱에서 버튼이 입력 카드 밖으로 나가므로 모양(Figma)을 지키려고 옮기지 않았다.
+            */}
             {resubmit ? (
               <div className="flex gap-2 max-xl:order-1">
                 <Link
@@ -997,16 +1265,27 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  disabled={isBusy}
+                  aria-disabled={isBusy || isDescriptionTooLong}
+                  aria-describedby={isDescriptionTooLong ? descriptionLimitHintId : undefined}
                   aria-busy={isBusy || undefined}
                 >
                   {isSaving ? '저장하는 중…' : isSubmitting ? '재요청하는 중…' : '수정하고 재요청'}
                 </Button>
+                {isDescriptionTooLong && (
+                  <span id={descriptionLimitHintId} className="sr-only">
+                    {DESCRIPTION_LIMIT_BLOCK_HINT_RESUBMIT}
+                  </span>
+                )}
               </div>
             ) : (
               <div className="flex gap-2 max-xl:order-1">
                 {/* 임시 저장은 서버에 두지 않고 브라우저에만 둔다(ADR-005). */}
-                <Button className="min-w-0 flex-1" onClick={handleSaveDraft}>
+                <Button
+                  className="min-w-0 flex-1"
+                  aria-disabled={isDescriptionTooLong}
+                  aria-describedby={isDescriptionTooLong ? descriptionLimitHintId : undefined}
+                  onClick={handleSaveDraft}
+                >
                   임시 저장
                 </Button>
                 <Button
@@ -1014,7 +1293,14 @@ export function ProductCreatePage({
                   type="submit"
                   variant="point"
                   className="min-w-0 flex-1"
-                  disabled={isFormEmpty || isSaving}
+                  aria-disabled={isFormEmpty || isSaving || isDescriptionTooLong}
+                  aria-describedby={
+                    isDescriptionTooLong
+                      ? descriptionLimitHintId
+                      : isFormEmpty
+                        ? previewHintId
+                        : undefined
+                  }
                   aria-busy={isSaving || undefined}
                 >
                   {isSaving ? (
@@ -1025,6 +1311,18 @@ export function ProductCreatePage({
                     </span>
                   )}
                 </Button>
+                {/* 입력 전에는 Figma대로 막아 두되(aria-disabled라 포커스는 받는다) 이유를 버튼 설명으로 알린다. 보이는 문구는 늘리지 않는다. */}
+                {isFormEmpty && (
+                  <span id={previewHintId} className="sr-only">
+                    상품 정보를 하나라도 입력하면 최종 미리보기로 넘어갈 수 있어요.
+                  </span>
+                )}
+                {/* 500자를 넘으면 임시 저장·최종 미리보기가 함께 막혀 같은 이유를 두 버튼이 나눠 쓴다(ADR-068). */}
+                {isDescriptionTooLong && (
+                  <span id={descriptionLimitHintId} className="sr-only">
+                    {DESCRIPTION_LIMIT_BLOCK_HINT}
+                  </span>
+                )}
               </div>
             )}
           </form>
@@ -1042,10 +1340,23 @@ export function ProductCreatePage({
               keywords={parseKeywords(values.keywords)}
               isEmpty={isFormEmpty}
             />
+            <IntroDraftPanel
+              state={introDraftState}
+              onRetry={() => void handleRequestIntroDraft()}
+            />
             {aside}
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={pendingIntroDraft !== undefined}
+        title={INTRO_DRAFT_REPLACE_TITLE}
+        description={INTRO_DRAFT_REPLACE_DESCRIPTION}
+        confirmLabel={INTRO_DRAFT_REPLACE_CONFIRM}
+        cancelLabel={INTRO_DRAFT_REPLACE_CANCEL}
+        onConfirm={handleConfirmReplaceDescription}
+        onCancel={() => setPendingIntroDraft(undefined)}
+      />
     </main>
   );
 }

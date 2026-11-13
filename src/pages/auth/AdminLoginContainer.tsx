@@ -24,6 +24,7 @@ export function AdminLoginContainer() {
       onSubmit={submit}
       isSubmitting={isSubmitting}
       errorMessage={errorMessage}
+      isErrorOnArrival={errorMessage !== undefined && errorMessage === signOutMessage}
       showLoggedOutToast={isLoggedOut}
     />
   );

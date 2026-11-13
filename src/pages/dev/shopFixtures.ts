@@ -4,11 +4,7 @@
  * imageUrl을 비워 둔다(ProductImage가 이미지 자리 바탕만 그린다).
  */
 import type { CartItem } from '../../components/cart/cartTypes';
-import type {
-  CheckoutItem,
-  CompletedOrder,
-  PriceRatingItem,
-} from '../../components/checkout/checkoutTypes';
+import type { CheckoutItem, CompletedOrder } from '../../components/checkout/checkoutTypes';
 import { middleCategoryChips } from '../../components/shop/categoryTree';
 import type {
   ProductCategory,
@@ -170,13 +166,6 @@ export const DEV_COMPLETED_ORDER: CompletedOrder = {
   payLabel: '새벽카드',
   totalAmount: 8600,
 };
-
-/** SCR-010 가격 평가를 묻는 상품(100:1237·100:1248). 감자칩은 묻지 않는 예시다. */
-export const DEV_PRICE_RATING_ITEMS: readonly PriceRatingItem[] = [COLA, GIMBAP].map((product) => ({
-  productId: product.id,
-  productName: product.name,
-  price: product.price,
-}));
 
 /** 소비자 헤더 예시(Header/Consumer 93:52). */
 export const DEV_CONSUMER_HEADER = {

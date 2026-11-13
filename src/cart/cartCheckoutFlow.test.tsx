@@ -92,6 +92,10 @@ function createdFor(call: MockApiCall, orderNo = '20261109-000001'): MockApiRepl
     productName: SHELF_PRICES[productId].name,
     presentedPrice: SHELF_PRICES[productId].price,
     quantity,
+    imageUrl: null,
+    productStatus: 'listed',
+    productType: 'existing',
+    priceRating: null,
   }));
   return {
     status: 201,

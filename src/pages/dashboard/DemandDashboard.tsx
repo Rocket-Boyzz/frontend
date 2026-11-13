@@ -3,7 +3,7 @@ import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadError
 import { formatPrice } from '../../components/shop/formatPrice';
 import { Skeleton, SkeletonGroup } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
-import { CoreFunnelPanel, IMPRESSION_BASIS_HINT } from './CoreFunnelPanel';
+import { CoreFunnelPanel, HintForAssistiveTech, IMPRESSION_BASIS_HINT } from './CoreFunnelPanel';
 import { CollectionBasisCaption, NoCollectedData, SampleHeldNotice } from './DashboardSampleState';
 import { hasCollectedData, isSmallSample } from './dashboardGroups';
 import { DEFAULT_PERIOD_ID, formatCollectionSpan } from './dashboardPeriods';
@@ -15,6 +15,7 @@ import {
 } from './DashboardProductBar';
 import { JudgementPill } from './DashboardSummary';
 import { PricePositionPanel } from './PricePositionPanel';
+import { PriceSurveyPanel } from './PriceSurveyPanel';
 import { ProductComparisonPanel } from './ProductComparisonPanel';
 import { RateText } from './RateText';
 import { Responsive } from './Responsive';
@@ -122,8 +123,9 @@ export function DemandDashboard(props: DemandDashboardProps) {
               <ProductComparisonPanel metrics={metrics} />
             </div>
             <SegmentPanels metrics={metrics} />
-            <div className="xl:grid xl:grid-cols-2 xl:gap-4">
+            <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:gap-4">
               <PricePositionPanel metrics={metrics} />
+              <PriceSurveyPanel metrics={metrics} testPrice={product.price} />
             </div>
           </>
         ) : (
@@ -161,6 +163,8 @@ interface MetricCardDef {
    * 제약: 표본 문구도 서버 응답 proposed.sample.label(ADR-029 제안)이라 문구가 고정이 아니다. 지금 문구 3종
    * (표본 판정 가능 (100명 이상) · 표본 적음 (100명 미만) · 표본 보류 (30명 미만)) 기준으로 맞췄고,
    * 서버 문구가 길어지면 148을 넘어 카드 밖으로 넘칠 수 있으니 문구가 바뀔 때 다시 확인한다.
+   * 한 줄 고정은 1400px 이상에서만이다(ROC-274). 1280~1400에서는 카드 폭이 155~172로 줄어 137px 문구가 안쪽 여백 16을 넘어 카드 테두리에 닿거나
+   * (Windows 세로 스크롤바가 있으면 2px 넘쳐) 잘리므로, 그 구간에서는 줄바꿈을 허용한다(카드 6장이 함께 한 줄 높아진다).
    */
   isLine1Unwrapped?: boolean;
   /** 레이블에 마우스를 올리면 보이는 보충 설명(title). Figma에 자리가 없는 설명을 레이아웃 변화 없이 덧붙인다. */
@@ -307,7 +311,7 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
           key={card.key}
           role="group"
           aria-label={card.label}
-          className="flex min-w-0 flex-col gap-1 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
+          className="flex min-w-0 flex-col gap-1 rounded-md border border-line bg-surface p-4 xl:flex-1"
         >
           <p
             title={card.hint}
@@ -317,13 +321,14 @@ function MetricCards({ metrics, unit }: { metrics: ProductMetrics; unit: TrendUn
             )}
           >
             <Responsive long={card.label} short={card.shortLabel} />
+            <HintForAssistiveTech hint={card.hint} />
           </p>
           <p className="text-kpi text-fg">{card.value}</p>
           {card.line1 && (
             <p
               className={cx(
                 'text-caption text-cap',
-                card.isLine1Unwrapped && 'xl:whitespace-nowrap',
+                card.isLine1Unwrapped && 'min-[1400px]:whitespace-nowrap',
               )}
             >
               <Responsive {...card.line1} />
@@ -373,7 +378,7 @@ function MetricsSkeletonBody() {
         {Array.from({ length: 6 }, (_, index) => (
           <div
             key={index}
-            className="flex min-w-0 flex-col gap-2 rounded-md border border-line3 bg-surface p-4 xl:flex-1"
+            className="flex min-w-0 flex-col gap-2 rounded-md border border-line bg-surface p-4 xl:flex-1"
           >
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-4 w-1/2" />
@@ -395,7 +400,7 @@ function MetricsSkeletonBody() {
 }
 
 const PANEL_SKELETON_CLASS =
-  'flex flex-col gap-3 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5';
+  'flex flex-col gap-3 rounded-md border border-line bg-surface px-3.5 py-4 xl:p-5';
 
 /** 기간별 추이 자리(Figma 200:4267). 제목·설명·범례 막대와 주별 막대 3개 */
 function TrendPanelSkeleton() {

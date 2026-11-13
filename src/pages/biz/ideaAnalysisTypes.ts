@@ -24,7 +24,7 @@ export const IDEA_ANALYSIS_ERROR_CODES = {
   forbiddenCompany: 'FORBIDDEN_COMPANY',
   /** 작업 FAILED. 식품 안에서 맞는 소분류·외부 분류 코드를 찾지 못했다. */
   categoryUnmapped: 'CATEGORY_UNMAPPED',
-  /** 작업 FAILED. LLM 호출 설정·오류로 분류나 요소 분해를 끝내지 못했다. details.traceId가 있을 수 있다. */
+  /** 작업 FAILED. LLM 호출 설정·오류로 분류나 요소 분해를 끝내지 못했다. */
   aiUnavailable: 'AI_UNAVAILABLE',
   /** 503 · 접수 응답. AI 월 예산 상한에 닿았다. */
   aiBudgetExceeded: 'AI_BUDGET_EXCEEDED',
@@ -47,7 +47,7 @@ export interface AiJobError {
   code: string;
   message: string;
   requestId?: string;
-  details?: { traceId?: string; [key: string]: unknown };
+  details?: Record<string, unknown>;
 }
 
 /** 분류 결과. id는 서비스 소분류(depth 3) id, path는 대분류부터 소분류까지 이름이다. */
@@ -242,10 +242,6 @@ export interface IdeaAnalysisResult {
   attempts: number;
   priceStats: PriceStatsResponse | null;
   trend?: IdeaTrend;
-  /**
-   * 실행 ID(LangSmith·Langfuse). 서버 result에는 없고 작업 조회 응답의 traceId를 화면에서 붙인 값이다(useIdeaAnalysis).
-   */
-  traceId?: string;
 }
 
 /** GET /api/v1/ai-jobs/{jobId} 응답(1차 분석). */
@@ -253,7 +249,6 @@ export interface IdeaAnalysisJob {
   jobId: string;
   type: 'idea_analysis';
   status: AiJobStatus;
-  traceId?: string;
   createdAt?: string;
   result?: IdeaAnalysisResult;
   error?: AiJobError;

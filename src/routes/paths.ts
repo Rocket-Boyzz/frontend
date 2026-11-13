@@ -34,6 +34,17 @@ export const ROUTES = {
     screenName: '추가 정보 입력',
     source: 'poc',
   },
+  /*
+   * 법적 고지 두 화면은 어떤 가드도 거치지 않는 공개 주소다(ROC-254). 소셜 로그인 제공자 검수에 /privacy를 개인정보 처리방침 URL로 낸다.
+   * 주소는 Jira ROC-254에서 정했고 Figma 프레임에는 주소가 없어 proposed로 둔다.
+   */
+  privacy: {
+    path: '/privacy',
+    screenId: 'SCR-035',
+    screenName: '개인정보 처리방침',
+    source: 'proposed',
+  },
+  terms: { path: '/terms', screenId: 'SCR-036', screenName: '이용약관', source: 'proposed' },
   bizLogin: { path: '/biz/login', screenId: 'SCR-014', screenName: '기업 로그인', source: 'poc' },
   bizSignup: {
     path: '/biz/signup',
@@ -55,6 +66,23 @@ export const ROUTES = {
     screenName: '상품 상세',
     source: 'proposed',
   },
+  /*
+   * 상품 월드컵 소비자 화면(FR-043, ROC-271). 화면 ID·주소를 정한 문서가 없어 주소는 제안값이고, 화면 ID는 미정이다.
+   * 목록(/worldcup)에서 월드컵을 고르면 /worldcup/:worldCupId에서 대결부터 우승 결과까지 한 주소로 진행한다.
+   * 근거: docs/adr/2026-11-10-worldcup-mock-first.md
+   */
+  worldCup: {
+    path: '/worldcup',
+    screenId: '상품 월드컵(ID 미정)',
+    screenName: '상품 월드컵',
+    source: 'proposed',
+  },
+  worldCupPlay: {
+    path: '/worldcup/:worldCupId',
+    screenId: '상품 월드컵(ID 미정)',
+    screenName: '상품 월드컵 대결',
+    source: 'proposed',
+  },
   myPage: { path: '/my', screenId: 'SCR-011', screenName: '마이페이지', source: 'poc' },
   myProfile: {
     path: '/my/profile',
@@ -73,6 +101,16 @@ export const ROUTES = {
     screenId: 'SCR-017~021',
     screenName: '상품 생성 도우미',
     source: 'poc',
+  },
+  /*
+   * 기업 상품 월드컵 만들기(FR-044, ROC-285). 화면 ID·주소를 정한 문서가 없어 주소는 제안값이고, 화면 ID는 미정이다.
+   * Figma 상품 월드컵 만들기 (기업) 174:4933. 근거: docs/adr/2026-11-10-worldcup-mock-first.md
+   */
+  bizWorldCup: {
+    path: '/biz/worldcup',
+    screenId: '상품 월드컵 만들기(ID 미정)',
+    screenName: '상품 월드컵',
+    source: 'proposed',
   },
   bizProductEdit: {
     path: '/biz/products/:productDraftId/edit',

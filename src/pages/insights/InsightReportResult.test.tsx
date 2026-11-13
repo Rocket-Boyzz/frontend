@@ -10,6 +10,7 @@ import { ADR_061_NORMAL_RESULT, ADR_061_SMALL_SAMPLE_RESULT } from './insightExa
 import { MOCK_INSIGHT_RESULT } from './insightMocks';
 import { InsightReportPanel, type InsightReportPanelProps } from './InsightReportPanel';
 import type { InsightPanelState, InsightResult } from './insightTypes';
+import { visibleText } from '../../test/visibleText';
 
 /*
  * ROC-219 인사이트 결과 JSON 렌더링(공통 ADR-061, 2026-11-10 확정). 강조 표기·근거 지표 단위·차트 여부·항목 단위 대체.
@@ -63,7 +64,7 @@ function drawn(panel: ReturnType<typeof within>): ChartKey[] {
 function evidenceRows(): string[] {
   return within(screen.getByRole('list', { name: '근거 지표 목록' }))
     .getAllByRole('listitem')
-    .map((row) => row.textContent ?? '');
+    .map((row) => visibleText(row));
 }
 
 describe('ROC-219 인사이트 결과 JSON 렌더링', () => {

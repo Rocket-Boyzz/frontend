@@ -55,7 +55,7 @@ describe('ROC-60 실제 backend 응답으로 카테고리 비교 화면을 그�
     const card = within(screen.getByRole('group', { name: '기존 햄버거 평균 대비' }));
     expect(card.getByText('0.20배')).toBeInTheDocument();
     expect(card.getByText('기존 평균 50.0%')).toBeInTheDocument();
-    expect(card.getByText('낮음')).toHaveClass('text-point-ink');
+    expect(card.getByText('낮음')).toHaveClass('text-warn-ink');
   });
 
   it('ROC-60: 추이 그래프는 기존 평균 50.0%를 기준선으로 그린다', async () => {
@@ -113,11 +113,11 @@ describe('ROC-60 실제 backend 응답의 판정 카드(AI 인사이트 탭)', (
     const byName = (name: string) =>
       within(cards.find((item) => item.querySelector('p')?.textContent === name) as HTMLElement);
 
-    expect(byName('카테고리 대비 반응').getByText('낮음')).toHaveClass('text-point-ink');
+    expect(byName('카테고리 대비 반응').getByText('낮음')).toHaveClass('text-warn-ink');
     expect(
       byName('카테고리 대비 반응').getByText(/기존 상품 평균\(50\.0%\)보다 낮습니다/),
     ).toBeInTheDocument();
-    expect(byName('가격 검토 방향').getByText('가격 먼저 점검')).toHaveClass('text-point-ink');
+    expect(byName('가격 검토 방향').getByText('가격 먼저 점검')).toHaveClass('text-warn-ink');
   });
 
   it('ROC-60: categoryBaseline이 null이어도 서버는 판정 카드 5장을 주므로 category 카드는 서버 값(판정 보류) 그대로 그린다', async () => {

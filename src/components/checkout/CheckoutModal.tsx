@@ -1,10 +1,9 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import radioCheckedIcon from '../../assets/checkout/radio-checked.svg';
 import radioUncheckedIcon from '../../assets/checkout/radio-unchecked.svg';
-import stepCheckIcon from '../../assets/checkout/step-check.svg';
 import { formatPrice } from '../shop/formatPrice';
-import { Button, Checkbox, Icon, ModalFrame, Notice } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { Button, Checkbox, ExitPresence, Icon, ModalFrame, Notice, StepList } from '../ui';
+import { cx, ICON_BUTTON_CLASS, PANEL_EDGE_CLASS } from '../ui/classNames';
 import type {
   CheckoutError,
   CheckoutItem,
@@ -120,8 +119,9 @@ export interface CheckoutModalProps {
  * 데스크톱(1280px 이상)은 가운데 상자, 그보다 좁으면 화면 전체를 덮는 시트이고 동의·결제 버튼이 아래에 고정된다.
  */
 export function CheckoutModal(props: CheckoutModalProps) {
-  if (!props.open) return null;
-  return <CheckoutDialog {...props} />;
+  return (
+    <ExitPresence show={props.open}>{props.open && <CheckoutDialog {...props} />}</ExitPresence>
+  );
 }
 
 function CheckoutDialog({
@@ -177,26 +177,29 @@ function CheckoutDialog({
       ) : (
         <div
           data-screen-id={SCREEN_ID}
-          className="flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-130 xl:overflow-y-auto xl:rounded-md xl:shadow-modal"
+          className={cx(
+            'flex h-full w-full flex-col bg-surface xl:h-auto xl:max-h-full xl:w-130 xl:overflow-y-auto xl:overscroll-contain xl:rounded-md xl:shadow-modal',
+            PANEL_EDGE_CLASS,
+          )}
         >
           {/* 머리: 모바일 시트(103:1176)는 아래 테두리·H3, 데스크톱(100:549)은 H2. */}
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line3 px-4 pt-4 pb-3 xl:border-b-0 xl:px-6 xl:pt-6 xl:pb-0">
             <h2 id={titleId} className="text-h3 text-fg xl:text-h2">
               가상 주문·결제
             </h2>
-            {/* 누르는 영역은 바깥 여백을 음수로 둬 배치를 바꾸지 않고 32px로 넓힌다. hover 규칙 2(흰 바탕 → bg/sunken). */}
+            {/* 닫기 아이콘은 Icon/Close(92:83) 24px·text/primary(장바구니 100:371·103:1112, 결제 100:551·103:1178, 주문 완료 103:1228, 카테고리 187:2162). 누르는 영역은 ICON_BUTTON_CLASS가 아이콘 크기 + 8px(32×32)로 넓힌다. */}
             <button
               type="button"
               aria-label="닫기"
               onClick={onClose}
-              className={cx('-m-1 flex shrink-0 rounded-xs p-1 text-fg hover:bg-sunk', FOCUS_RING)}
+              className={cx(ICON_BUTTON_CLASS, 'text-fg')}
             >
               <Icon name="close" />
             </button>
           </div>
 
           {/* 본문: 모바일은 머리·아래 고정 영역 사이에서 스크롤한다. 데스크톱은 상자 전체가 스크롤한다. */}
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 xl:flex-none xl:overflow-visible xl:px-6 xl:pt-4 xl:pb-0">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4 xl:flex-none xl:overflow-visible xl:px-6 xl:pt-4 xl:pb-0">
             <OrderItems items={items} totalQuantity={totalQuantity} />
             <PaymentMethods
               paymentMethod={paymentMethod}
@@ -388,20 +391,6 @@ function VirtualCardPicker({
   );
 }
 
-type StepState = 'done' | 'current' | 'todo';
-
-const STEP_DOT_CLASS: Record<StepState, string> = {
-  done: 'bg-ok-tint',
-  current: 'bg-primary text-caption text-on-primary',
-  todo: 'bg-sunk2 text-caption text-sub',
-};
-
-const STEP_LABEL_CLASS: Record<StepState, string> = {
-  done: 'text-body-sm text-cap',
-  current: 'text-body-sm-strong text-fg',
-  todo: 'text-body-sm text-cap',
-};
-
 /**
  * 결제 처리 중(Figma 100:602). 닫기 버튼 없이 단계만 보여 준다(Figma Step 29:67 모양).
  * 단계는 진행 표시용이라 2단계(승인 요청 중)에 머문다. 요청이 끝나면 부르는 쪽이 완료 모달이나 오류로 바꾼다.
@@ -417,11 +406,7 @@ function ProcessingPanel({
   const approvingStepLabel =
     PAYMENT_METHODS.find((option) => option.id === paymentMethod)?.approvingStepLabel ??
     PAYMENT_METHODS[0].approvingStepLabel;
-  const steps: ReadonlyArray<{ label: string; state: StepState }> = [
-    { label: '결제 정보를 확인했어요', state: 'done' },
-    { label: approvingStepLabel, state: 'current' },
-    { label: '승인 완료', state: 'todo' },
-  ];
+  const steps = ['결제 정보를 확인했어요', approvingStepLabel, '승인 완료'];
 
   useEffect(() => {
     // 누른 결제 버튼이 사라지므로 포커스를 이 상자로 옮겨 모달 밖으로 빠지지 않게 한다.
@@ -433,38 +418,16 @@ function ProcessingPanel({
       ref={panelRef}
       tabIndex={-1}
       data-screen-id={SCREEN_ID}
-      className="flex w-full max-w-120 flex-col gap-4 rounded-md bg-surface p-6 shadow-modal outline-none"
+      // 프로그램으로 포커스를 받는 상자라 평소에는 포커스 외곽선이 없고, 고대비 모드에서만 투명 외곽선이 경계로 남는다(PANEL_EDGE_CLASS).
+      className={cx(
+        'flex w-full max-w-120 flex-col gap-4 rounded-md bg-surface p-6 shadow-modal',
+        PANEL_EDGE_CLASS,
+      )}
     >
       <h2 id={titleId} className="text-h2 text-fg">
         가상 결제 진행 중
       </h2>
-      <ol className="flex flex-col gap-2">
-        {steps.map((step, index) => (
-          <li
-            key={step.label}
-            aria-current={step.state === 'current' ? 'step' : undefined}
-            className="flex items-center gap-2"
-          >
-            <span
-              aria-hidden="true"
-              className={cx(
-                'flex size-6.5 shrink-0 items-center justify-center rounded-full',
-                STEP_DOT_CLASS[step.state],
-              )}
-            >
-              {step.state === 'done' ? (
-                <img src={stepCheckIcon} alt="" width={14} height={14} />
-              ) : (
-                index + 1
-              )}
-            </span>
-            <span className={STEP_LABEL_CLASS[step.state]}>
-              {step.label}
-              {step.state === 'done' && <span className="sr-only"> (완료)</span>}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <StepList label="결제 진행 단계" steps={steps} currentIndex={1} />
       <p className="text-body-sm text-sub">
         가상 결제라 실제 돈은 나가지 않아요. 창을 닫지 말고 잠시 기다려 주세요.
       </p>

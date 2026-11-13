@@ -94,7 +94,9 @@ describe('ROC-42 1차 분석 접수 POST /idea-analyses', () => {
 });
 
 describe('ROC-42 작업 조회 GET /ai-jobs/{jobId}', () => {
+  // 서버는 작업 응답에 traceId(실행 ID)를 계속 보낸다. 화면이 쓰지 않아 읽은 결과에는 없다(ROC-313).
   const RUNNING = { jobId: 'job-1', type: 'idea_analysis', status: 'RUNNING', traceId: 'run-1' };
+  const RUNNING_JOB = { jobId: 'job-1', type: 'idea_analysis', status: 'RUNNING' };
 
   it('진행 중 응답은 값이 있는 키만 받는다(result·error 없음)', async () => {
     server = mockApi(() => ({
@@ -105,7 +107,7 @@ describe('ROC-42 작업 조회 GET /ai-jobs/{jobId}', () => {
     const job = await getIdeaAnalysisJob('job-1');
 
     expect(server.calls[0]).toMatchObject({ method: 'GET', url: '/ai-jobs/job-1' });
-    expect(job).toEqual({ ...RUNNING, createdAt: '2026-11-05T01:00:00Z' });
+    expect(job).toEqual({ ...RUNNING_JOB, createdAt: '2026-11-05T01:00:00Z' });
   });
 
   it('CREATED는 traceId가 아직 없어도 받는다', async () => {
@@ -130,7 +132,7 @@ describe('ROC-42 작업 조회 GET /ai-jobs/{jobId}', () => {
   });
 
   it('COMPLETED는 result를 그대로 받는다', async () => {
-    const result = { ...MOCK_IDEA_ANALYSIS_RESULT, traceId: undefined };
+    const result = MOCK_IDEA_ANALYSIS_RESULT;
     server = mockApi(() => ({ status: 200, data: { ...RUNNING, status: 'COMPLETED', result } }));
 
     const job = await getIdeaAnalysisJob('job-1');
@@ -155,11 +157,11 @@ describe('ROC-42 작업 조회 GET /ai-jobs/{jobId}', () => {
     });
   });
 
-  it('FAILED는 error의 code·message·details(traceId)를 받는다', async () => {
+  it('FAILED는 error의 code·message·details를 받는다', async () => {
     const error = {
       code: 'CATEGORY_UNMAPPED',
       message: '분류할 수 없습니다.',
-      details: { traceId: 'run-9', attempts: 3 },
+      details: { attempts: 3 },
     };
     server = mockApi(() => ({ status: 200, data: { ...RUNNING, status: 'FAILED', error } }));
 
@@ -168,7 +170,10 @@ describe('ROC-42 작업 조회 GET /ai-jobs/{jobId}', () => {
 
   it('FAILED인데 error가 없거나 읽을 수 없으면 error 없이 받는다(화면 기본 문구)', async () => {
     server = mockApi(() => ({ status: 200, data: { ...RUNNING, status: 'FAILED' } }));
-    await expect(getIdeaAnalysisJob('job-1')).resolves.toEqual({ ...RUNNING, status: 'FAILED' });
+    await expect(getIdeaAnalysisJob('job-1')).resolves.toEqual({
+      ...RUNNING_JOB,
+      status: 'FAILED',
+    });
 
     server.restore();
     server = mockApi(() => ({
@@ -180,19 +185,25 @@ describe('ROC-42 작업 조회 GET /ai-jobs/{jobId}', () => {
     expect(job.error).toBeUndefined();
   });
 
-  it('FAILED error.details의 traceId가 문자열이 아니면 버린다', async () => {
+  it('FAILED error.details의 traceId는 오류에 싣지 않는다(ROC-313)', async () => {
     server = mockApi(() => ({
       status: 200,
       data: {
         ...RUNNING,
         status: 'FAILED',
-        error: { code: 'INTERNAL_ERROR', message: '', details: { traceId: 7, attempts: 1 } },
+        error: { code: 'INTERNAL_ERROR', message: '', details: { traceId: 'run-9', attempts: 1 } },
       },
     }));
 
     const job = await getIdeaAnalysisJob('job-1');
 
     expect(job.error?.details).toEqual({ attempts: 1 });
+  });
+
+  it('traceId는 어떤 모양이어도 응답을 거부하지 않고 읽지 않는다(ROC-313)', async () => {
+    server = mockApi(() => ({ status: 200, data: { ...RUNNING, traceId: 1 } }));
+
+    await expect(getIdeaAnalysisJob('job-1')).resolves.toEqual(RUNNING_JOB);
   });
 
   it.each([
@@ -221,7 +232,6 @@ describe('ROC-42 작업 조회 GET /ai-jobs/{jobId}', () => {
       'COMPLETED인데 result 모양이 다름(예전 trends[])',
       { ...RUNNING, status: 'COMPLETED', result: { oneLiner: '소개', trends: [] } },
     ],
-    ['traceId가 문자열이 아님', { ...RUNNING, traceId: 1 }],
     ['본문이 배열', []],
   ])('200이어도 %s이면 예외 대신 UNEXPECTED_RESPONSE ApiError로 던진다', async (_name, data) => {
     server = mockApi(() => ({ status: 200, data }));

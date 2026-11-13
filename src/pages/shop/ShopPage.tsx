@@ -9,7 +9,6 @@ import {
   useState,
 } from 'react';
 import { Link } from 'react-router';
-import menuIcon16 from '../../assets/shop/icon-menu-16.svg';
 import { CategorySheet } from '../../components/consumer/CategorySheet';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
 import {
@@ -29,12 +28,16 @@ import { SubcategoryPanel } from '../../components/shop/SubcategoryPanel';
 import {
   Button,
   buttonClassName,
+  ExitPresence,
+  Icon,
   SkeletonGroup,
   TabChip,
   tabChipClassName,
 } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
+import { useDocumentTitle } from '../../routes/useDocumentTitle';
+import { useLoadMoreMessage } from './useLoadMoreMessage';
 import type { CategoryItem } from '../biz/productCreateTypes';
 
 const SCREEN_ID = 'SCR-006';
@@ -306,7 +309,7 @@ function CategoryChips({
         className="scrollbar-none -my-1 -mr-4 -ml-1 flex items-center gap-2 overflow-x-auto py-1 pr-4 pl-1 xl:m-0 xl:flex-wrap xl:overflow-visible xl:p-0"
       >
         <TabChip onClick={onOpenCategoryMenu} className="xl:hidden">
-          <img src={menuIcon16} alt="" width={16} height={16} />
+          <Icon name="menu" size={16} className="text-fg2" />
           카테고리
         </TabChip>
         <div aria-hidden="true" className="h-5 w-px shrink-0 bg-line xl:hidden" />
@@ -327,15 +330,21 @@ function CategoryChips({
                 onPointerLeave={handlePointerLeave}
                 onBlur={handleFocusOut}
               >
-                {/* 한 덩어리 글자(Figma "스낵/과자 › 쿠키/비스킷 ▴")로 놓는다. ›와 화살표는 장식이라 스크린리더에서 빼고, 이름은 보이는 글자 "스낵/과자 쿠키/비스킷"이 된다. */}
+                {/* "스낵/과자 › 쿠키/비스킷 ▴" 모양. ›와 화살표는 Icon(장식)이라 스크린리더에서 빠지고, 이름은 보이는 글자 "스낵/과자 쿠키/비스킷"이 된다. 글자 사이 공백은 실제 공백 글자라 이름에서도 띄어 읽힌다. */}
                 <span>
                   {category.name}
                   {selectedSubcategory && (
                     <>
-                      <span aria-hidden="true"> › </span> {selectedSubcategory.name}
+                      {' '}
+                      <Icon name="next" size={16} className="align-middle" />{' '}
+                      {selectedSubcategory.name}
                     </>
                   )}{' '}
-                  <span aria-hidden="true">{isOpen ? '▴' : '▾'}</span>
+                  <Icon
+                    name="chevDown"
+                    size={16}
+                    className={cx('align-middle', isOpen && 'rotate-180')}
+                  />
                 </span>
               </TabChip>
             ) : (
@@ -361,21 +370,24 @@ function CategoryChips({
           </SkeletonGroup>
         )}
       </div>
-      {isOpen && selectedMiddle && (
-        <SubcategoryPanel
-          ref={panelRef}
-          id={panelId}
-          middle={selectedMiddle}
-          subcategories={subcategories}
-          selectedSubcategoryId={selectedSubcategory?.id ?? null}
-          onSelectSubcategory={handleSelectSubcategory}
-          onSelectMiddle={handleSelectMiddle}
-          onPointerEnter={handlePointerEnter}
-          onPointerLeave={handlePointerLeave}
-          onBlur={handleFocusOut}
-          onKeyDown={handlePanelKeyDown}
-        />
-      )}
+      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 패널을 그대로 그린다(ROC-277). */}
+      <ExitPresence show={isOpen && selectedMiddle !== undefined}>
+        {isOpen && selectedMiddle && (
+          <SubcategoryPanel
+            ref={panelRef}
+            id={panelId}
+            middle={selectedMiddle}
+            subcategories={subcategories}
+            selectedSubcategoryId={selectedSubcategory?.id ?? null}
+            onSelectSubcategory={handleSelectSubcategory}
+            onSelectMiddle={handleSelectMiddle}
+            onPointerEnter={handlePointerEnter}
+            onPointerLeave={handlePointerLeave}
+            onBlur={handleFocusOut}
+            onKeyDown={handlePanelKeyDown}
+          />
+        )}
+      </ExitPresence>
     </div>
   );
 }
@@ -419,7 +431,28 @@ export function ShopPage({
   onLoadMore,
 }: ShopPageProps) {
   const isSearching = keyword !== '';
+  // 화면 제목(h1)과 같은 이름. 검색어마다 탭 제목이 달라진다.
+  useDocumentTitle(isSearching ? `“${keyword}” 검색 결과` : '장보기');
   const hasCondition = isSearching || selectedCategoryId !== null;
+
+  // "상품 더 보기": 결과를 알림 영역으로 알리고, 마지막 쪽이라 버튼이 사라지면 포커스를 새로 붙은 첫 상품으로 옮긴다.
+  const loadMoreMessage = useLoadMoreMessage(isLoadingMore, products.length);
+  const listRef = useRef<HTMLUListElement>(null);
+  const countBeforeLoadMoreRef = useRef<number | null>(null);
+  function handleLoadMoreClick() {
+    countBeforeLoadMoreRef.current = products.length;
+    onLoadMore?.();
+  }
+  useEffect(() => {
+    const countBefore = countBeforeLoadMoreRef.current;
+    if (isLoadingMore || countBefore === null) return;
+    countBeforeLoadMoreRef.current = null;
+    if (hasMore) return;
+    // 버튼이 사라지면서 포커스가 body로 빠졌을 때만 옮긴다. 사용자가 다른 곳으로 옮겼으면 그대로 둔다.
+    const focused = document.activeElement;
+    if (focused && focused !== document.body) return;
+    listRef.current?.querySelectorAll<HTMLElement>('li a')[countBefore]?.focus();
+  }, [hasMore, isLoadingMore]);
   // 분류를 불러오는 중이거나 실패했으면 소분류 화살표와 패널을 두지 않는다(분류 칩도 자리표시·오류 안내다).
   const panelSubcategories = categoryLoad?.isLoading || categoryLoad?.error ? [] : subcategories;
 
@@ -475,7 +508,7 @@ export function ShopPage({
     }
     return (
       <div className="flex flex-col gap-6 xl:gap-8">
-        <ul className={PRODUCT_GRID_CLASS} aria-busy={isLoadingMore || undefined}>
+        <ul ref={listRef} className={PRODUCT_GRID_CLASS} aria-busy={isLoadingMore || undefined}>
           {products.map((product) => (
             <li key={product.id}>
               <ProductCard product={product} />
@@ -488,14 +521,19 @@ export function ShopPage({
             />
           )}
         </ul>
-        {isLoadingMore && (
-          <p role="status" className="sr-only">
-            상품을 더 불러오는 중
-          </p>
-        )}
-        {hasMore && !isLoadingMore && (
+        {/* 알림 영역은 늘 그려 두고 문구만 바꾼다(처음부터 있어야 새 문구가 읽힌다, WCAG 4.1.3). */}
+        <p role="status" className="sr-only">
+          {loadMoreMessage}
+        </p>
+        {hasMore && (
           // Figma에 없는 요소. 다음 페이지 방식이 정해지지 않아 키보드로도 쓸 수 있는 버튼으로 둔다.
-          <Button className="self-center" onClick={onLoadMore}>
+          // 불러오는 동안에도 버튼을 지우지 않고 aria-disabled로 막아, 키보드 포커스가 body로 빠지지 않게 한다(WCAG 2.4.3).
+          <Button
+            className="self-center"
+            aria-disabled={isLoadingMore}
+            aria-busy={isLoadingMore || undefined}
+            onClick={handleLoadMoreClick}
+          >
             상품 더 보기
           </Button>
         )}
@@ -558,13 +596,16 @@ export function ShopPage({
         />
       )}
       {renderList()}
-      {isCategoryMenuOpen && categoryItems && (
-        <CategorySheet
-          categories={categoryItems}
-          loadState={categoryLoad}
-          onClose={() => onCloseCategoryMenu?.()}
-        />
-      )}
+      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 시트를 그대로 그린다(ROC-277). */}
+      <ExitPresence show={isCategoryMenuOpen && Boolean(categoryItems)}>
+        {isCategoryMenuOpen && categoryItems && (
+          <CategorySheet
+            categories={categoryItems}
+            loadState={categoryLoad}
+            onClose={() => onCloseCategoryMenu?.()}
+          />
+        )}
+      </ExitPresence>
     </main>
   );
 }

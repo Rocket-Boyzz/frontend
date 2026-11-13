@@ -2,6 +2,7 @@ import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { Notice, TabChip } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { DirectionBadge, StatTile } from './AnalysisBadges';
+import { SectionHead } from './SectionHead';
 import type {
   CompoundTrendCard,
   ElementTrendCard,
@@ -45,8 +46,8 @@ const AGE_FLEX = 'flex-[185.39]';
 const GENDER_FLEX = 'flex-[142.61]';
 
 const SPARKLINE_TONE = {
-  up: 'text-primary-d',
-  down: 'text-point-ink',
+  up: 'text-ok',
+  down: 'text-warn-ink',
   flat: 'text-sub',
   undetermined: 'text-sub',
 } as const;
@@ -85,7 +86,7 @@ function Sparkline({
           x2="98.18"
           y1="93.6"
           y2="93.6"
-          className="stroke-line2"
+          className="stroke-chart-muted"
           vectorEffect="non-scaling-stroke"
         />
         {view.segments.map((segment) => (
@@ -137,7 +138,10 @@ function AgeChart({ share }: { share: Record<string, number> }) {
             </span>
             <span
               aria-hidden="true"
-              className={cx('block w-full rounded-t-xs', bar.isTop ? 'bg-primary-d' : 'bg-tint2')}
+              className={cx(
+                'block w-full rounded-t-xs',
+                bar.isTop ? 'bg-chart-main-strong' : 'bg-chart-range',
+              )}
               style={{ height: bar.height }}
             />
           </li>
@@ -160,13 +164,13 @@ function GenderChart({ share }: { share: Record<string, number> }) {
   return (
     <div className={cx('flex min-w-0 flex-col gap-1.5', GENDER_FLEX)}>
       <h5 className="text-micro font-bold text-sub">성별 클릭 비중</h5>
-      <span aria-hidden="true" className="relative block h-2.5 w-full overflow-hidden rounded-bar">
+      <span aria-hidden="true" className="relative block h-2.5 w-full overflow-hidden rounded-full">
         <span
-          className="absolute inset-y-0 left-0 block bg-primary-soft"
+          className="absolute inset-y-0 left-0 block bg-chart-main-soft"
           style={{ width: `${bar.femaleWidth}%` }}
         />
         <span
-          className="absolute inset-y-0 right-0 block bg-primary-d"
+          className="absolute inset-y-0 right-0 block bg-chart-main-strong"
           style={{ width: `${100 - bar.femaleWidth}%` }}
         />
       </span>
@@ -228,7 +232,7 @@ function CardFrame({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col rounded-md border border-line3 bg-surface p-4"
+      className="flex min-w-0 flex-col rounded-md border border-line bg-surface p-4"
     >
       <div className="flex flex-col gap-3">{children}</div>
       <div className="mt-auto pt-3">
@@ -411,9 +415,12 @@ function CompoundCardView({
 export function IdeaNaverSection({
   trend,
   elements,
+  sectionNumber,
 }: {
   trend: IdeaTrend;
   elements: readonly IdeaElement[];
+  /** 섹션 머리의 동그라미 번호(ROC-320). 없으면 번호를 그리지 않는다. */
+  sectionNumber?: number;
 }) {
   const headingId = useId();
   const groups = trendGroups(trend);
@@ -424,12 +431,9 @@ export function IdeaNaverSection({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-panel text-fg">
-          네이버 쇼핑인사이트 조회 결과
-        </h2>
+      <SectionHead number={sectionNumber} titleId={headingId} title="네이버 쇼핑인사이트 조회 결과">
         <p className="text-body-sm text-sub">{DESCRIPTION}</p>
-      </div>
+      </SectionHead>
       <div className="flex flex-wrap gap-2">
         {groups.map((item) => (
           <TabChip

@@ -39,11 +39,10 @@ function fakeApi(
   };
 }
 
-const RUNNING = { status: 'RUNNING' as const, traceId: 'run-1' };
+const RUNNING = { status: 'RUNNING' as const };
 const FAILED = {
   status: 'FAILED' as const,
-  traceId: 'run-1',
-  error: { code: 'AI_UNAVAILABLE', message: '실패', details: { traceId: 'run-1', attempts: 3 } },
+  error: { code: 'AI_UNAVAILABLE', message: '실패', details: { attempts: 3 } },
 };
 
 /**
@@ -78,7 +77,7 @@ describe('ROC-61 AI 인사이트 작업: 접수(202 + jobId) → 2초 간격 조
 
     await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS));
     expect(api.getJob).toHaveBeenCalledWith('job-1');
-    expect(result.current.state).toMatchObject({ job: { status: 'RUNNING', traceId: 'run-1' } });
+    expect(result.current.state).toMatchObject({ job: { status: 'RUNNING' } });
 
     await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
     expect(result.current.state).toMatchObject({ job: { status: 'FAILED' } });
@@ -136,7 +135,7 @@ describe('ROC-61 AI 인사이트 작업: 접수(202 + jobId) → 2초 간격 조
   });
 
   it('CREATED·RUNNING이 아닌 상태(명세에 없는 상태 포함)가 오면 조회를 멈춘다', async () => {
-    const api = fakeApi([RUNNING, { status: 'WAITING' as unknown as 'RUNNING', traceId: 'run-1' }]);
+    const api = fakeApi([RUNNING, { status: 'WAITING' as unknown as 'RUNNING' }]);
     const { result } = renderHook(() => useInsightJob(api, 'p1', ALL));
     await startJob(result.current);
     await act(() => vi.advanceTimersByTimeAsync(AI_JOB_POLL_INTERVAL_MS * 2));
@@ -147,7 +146,7 @@ describe('ROC-61 AI 인사이트 작업: 접수(202 + jobId) → 2초 간격 조
   });
 
   it('ROC-229 완료(COMPLETED + result)되면 그 상품·기간과 작업을 onCompleted로 알리고, 실패는 알리지 않는다', async () => {
-    const result = { traceId: 'run-1' } as InsightJob['result'];
+    const result = { attempts: 1 } as InsightJob['result'];
     const onCompleted = vi.fn();
     const done = fakeApi([RUNNING, { status: 'COMPLETED', traceId: 'run-1', result }]);
     const { result: hook } = renderHook(() => useInsightJob(done, 'p1', ALL, onCompleted));
@@ -203,7 +202,7 @@ describe('ROC-62 AI 인사이트 연동: 같은 날 완료 즉시 조회·폴링
     expect(api.getJob).toHaveBeenCalledTimes(1);
   });
 
-  it('5분 안에 끝나지 않으면 조회를 멈추고 일반 실패로 보이며, 마지막으로 받은 실행 ID는 남긴다', async () => {
+  it('5분 안에 끝나지 않으면 조회를 멈추고 일반 실패로 보인다', async () => {
     const api = fakeApi([RUNNING]);
     const { result } = renderHook(() => useInsightJob(api, 'p1', ALL));
     await startJob(result.current);
@@ -217,7 +216,6 @@ describe('ROC-62 AI 인사이트 연동: 같은 날 완료 즉시 조회·폴링
       job: {
         jobId: 'job-1',
         status: 'FAILED',
-        traceId: 'run-1',
         error: { code: INSIGHT_POLL_TIMEOUT_CODE },
       },
     });
@@ -241,7 +239,7 @@ describe('ROC-62 AI 인사이트 연동: 같은 날 완료 즉시 조회·폴링
   });
 
   it('조회 중 AI 연결 오류(503·504·500·연결 실패)는 작업을 바꾸지 않고 다음 조회가 다시 시도한다', async () => {
-    const api = fakeApi([{ status: 'COMPLETED', traceId: 'run-1' }]);
+    const api = fakeApi([{ status: 'COMPLETED' }]);
     const errors = [
       new ApiError({ status: 503, code: 'AI_UNAVAILABLE', message: 'x' }),
       new ApiError({ status: 504, code: 'AI_TIMEOUT', message: 'x' }),
@@ -251,7 +249,7 @@ describe('ROC-62 AI 인사이트 연동: 같은 날 완료 즉시 조회·폴링
     api.getJob = vi.fn(async (jobId: string) => {
       const error = errors.shift();
       if (error) throw error;
-      return { jobId, status: 'COMPLETED' as const, traceId: 'run-1' };
+      return { jobId, status: 'COMPLETED' as const };
     });
     const { result } = renderHook(() => useInsightJob(api, 'p1', ALL));
     await startJob(result.current);

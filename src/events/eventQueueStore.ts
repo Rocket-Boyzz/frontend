@@ -1,4 +1,5 @@
 import type { BehaviorEvent, BehaviorEventType } from '../api/events';
+import { MAX_EVENT_AGE_MS } from '../api/retryPolicy';
 
 /**
  * 보내지 못한 행동 이벤트의 임시 큐(ROC-52).
@@ -16,8 +17,8 @@ export const EVENT_QUEUE_KEY_PREFIX = 'rocket.behaviorEventQueue.v1:';
 /** 계정당 보관 한도. 넘치면 오래된 impression부터, 없으면 다른 이벤트를 오래된 순서로 버린다(localStorage 용량과 한 번에 다시 보낼 양을 제한). */
 export const MAX_QUEUED_EVENTS = 500;
 
-/** 발생 후 이만큼 지난 이벤트는 보내지 않고 버린다. 지표 기간과 맞지 않는 오래된 행동이 늦게 들어가지 않게 한다. */
-export const MAX_EVENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** 발생 후 이만큼 지난 이벤트는 보내지 않고 버린다. 값은 월드컵 결과 전송과 함께 쓰므로 api/retryPolicy.ts에 있고, 기존 import 자리를 위해 다시 내보낸다. */
+export { MAX_EVENT_AGE_MS };
 
 /** 같은 밀리초에 넣은 이벤트의 순서를 지키기 위한 일련번호 범위. */
 const ORDER_SEQUENCE_SIZE = 1000;

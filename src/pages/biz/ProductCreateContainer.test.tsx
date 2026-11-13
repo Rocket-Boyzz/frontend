@@ -314,7 +314,10 @@ describe('ROC-41 /biz/create 1차 흐름(SCR-017 → 018 → 019)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
 
-    expect(screen.getByRole('status')).toHaveTextContent(/^임시 저장했어요/);
+    // 1차 분석 진행 알림 영역(비어 있음)도 status라 문구로 찾는다.
+    expect(screen.getByText(/^임시 저장했어요/).closest('[role="status"]')).toHaveTextContent(
+      /^임시 저장했어요/,
+    );
     expect(window.localStorage.getItem(IDEA_DRAFT_STORAGE_KEY)).toContain('저당 초콜릿 그래놀라바');
     first.unmount();
 
@@ -564,7 +567,8 @@ describe('ROC-44 가격 참고(GET /categories/{id}/price-stats)', () => {
       screen.getByText('중분류·소분류를 고르면 같은 분류 상품의 가격 참고를 보여 드려요.'),
     ).toBeInTheDocument();
     choose(/소분류/, '101');
-    expect(screen.getByRole('status')).toHaveTextContent('가격 참고를 불러오는 중');
+    // 대표 이미지 생성 영역의 진행 알림(빈 status)도 있어 문구로 찾는다.
+    expect(screen.getByText(/가격 참고를 불러오는 중/).closest('[role="status"]')).not.toBeNull();
 
     expect(
       await screen.findByText(
@@ -791,7 +795,10 @@ describe('ROC-44 등록 건 생성·수정본 저장(POST /product-drafts, …/r
     await fillDirectForm();
 
     clickPreview();
-    expect(await screen.findByRole('button', { name: /저장하는 중/ })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: /저장하는 중/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await waitFor(() =>
       expect(container.querySelector('[data-screen-id="SCR-020"]')).toBeInTheDocument(),
     );
@@ -916,7 +923,10 @@ describe('ROC-44 등록 건 생성·수정본 저장(POST /product-drafts, …/r
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/전체 중량/)).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByLabelText(/전체 중량/)).toHaveFocus();
-    expect(screen.getByRole('button', { name: '최종 미리보기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '최종 미리보기' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it.each([
@@ -1040,7 +1050,10 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
 
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
 
-    expect(screen.getByRole('status')).toHaveTextContent(/^임시 저장했어요/);
+    // 1차 분석 진행 알림 영역(비어 있음)도 status라 문구로 찾는다.
+    expect(screen.getByText(/^임시 저장했어요/).closest('[role="status"]')).toHaveTextContent(
+      /^임시 저장했어요/,
+    );
     const stored = JSON.parse(window.localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY) ?? 'null');
     expect(stored.values).toMatchObject({
       name: '버터풍미 오징어채',
@@ -1073,6 +1086,83 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
     expect(screen.queryByText('butter_squid.png')).not.toBeInTheDocument();
     // 가격 참고도 채운 소분류로 다시 조회한다.
     expect(await screen.findByText(/^가격 참고\(같은 소분류 기준\)/)).toBeInTheDocument();
+  });
+
+  it('ROC-306: 임시 저장에 대표 이미지 생성 그룹 id를 함께 담고, 다시 열면 같은 그룹 id로 접수한다', async () => {
+    installApi();
+    const submit = vi.fn().mockResolvedValue({
+      jobId: 'job-img-1',
+      type: 'image_draft',
+      status: 'CREATED',
+      statusUrl: '/api/v1/ai-jobs/job-img-1',
+      attemptNo: 1,
+      remainingRetries: 2,
+    });
+    const imageGenerationApi = {
+      submit,
+      getJob: vi
+        .fn()
+        .mockResolvedValue({ jobId: 'job-img-1', type: 'image_draft', status: 'RUNNING' }),
+    };
+    const first = renderContainer(
+      <ProductCreateContainer imageGenerationApi={imageGenerationApi} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    await fillDirectForm();
+    fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
+    const stored = JSON.parse(window.localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY) ?? 'null');
+    expect(stored.generationGroupId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    first.unmount();
+
+    renderContainer(<ProductCreateContainer imageGenerationApi={imageGenerationApi} />);
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    await screen.findByText(/^임시 저장한 내용을 불러왔어요/);
+    fireEvent.click(screen.getByRole('button', { name: /AI로 만들기/ }));
+
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0][0]).toMatchObject({
+      generationGroupId: stored.generationGroupId,
+      name: '버터풍미 오징어채',
+      categoryId: 101,
+    });
+  });
+
+  it('ROC-306: 시작 방식 탭을 바꿨다 돌아와도 결과 카드와 남은 횟수가 남는다(그룹 id와 같은 범위)', async () => {
+    installApi();
+    const imageGenerationApi = {
+      submit: vi.fn().mockResolvedValue({
+        jobId: 'job-img-1',
+        type: 'image_draft',
+        status: 'COMPLETED',
+        statusUrl: '/api/v1/ai-jobs/job-img-1',
+        attemptNo: 2,
+        remainingRetries: 1,
+      }),
+      getJob: vi.fn().mockResolvedValue({
+        jobId: 'job-img-1',
+        type: 'image_draft',
+        status: 'COMPLETED',
+        result: {
+          image: { id: 'N1', url: 'https://images.example/N1.webp', mimeType: 'image/webp' },
+          attemptNo: 2,
+          remainingRetries: 1,
+        },
+      }),
+    };
+    renderContainer(<ProductCreateContainer imageGenerationApi={imageGenerationApi} />);
+    fireEvent.click(screen.getByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+    await fillDirectForm();
+    fireEvent.click(screen.getByRole('button', { name: /AI로 만들기/ }));
+    await screen.findByRole('region', { name: 'AI가 만든 대표 이미지' });
+
+    fireEvent.click(screen.getByRole('button', { name: '1차 · 아이디어 사전 분석' }));
+    fireEvent.click(await screen.findByRole('button', { name: '2차 · 상품 페이지 바로 만들기' }));
+
+    const card = await screen.findByRole('region', { name: 'AI가 만든 대표 이미지' });
+    expect(within(card).getByRole('button', { name: '다시 만들기 (남은 1회)' })).toBeVisible();
+    expect(imageGenerationApi.submit).toHaveBeenCalledTimes(1);
   });
 
   it('탭을 떠날 때 자동 보관한 값이 있으면 임시 저장 값보다 우선한다(방금 떠난 화면이 더 나중 것)', async () => {
@@ -1142,7 +1232,7 @@ describe('ROC-44 SCR-019 임시 저장(브라우저 naeil.biz.productDraft)', ()
 
     fireEvent.click(screen.getByRole('button', { name: '임시 저장' }));
 
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^임시 저장했어요/)).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('임시 저장하지 못했어요');
   });
 });
@@ -1246,7 +1336,7 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(POST /product-drafts/{id}/subm
     agreeAndSubmit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '필수 항목이 비어 있습니다. 빠진 항목: 상품명, 대표 이미지. ‘← 수정’에서 채워 주세요.',
+      '필수 항목이 비어 있습니다. 빠진 항목: 상품명, 대표 이미지. ‘수정’에서 채워 주세요.',
     );
   });
 
@@ -1335,7 +1425,7 @@ describe('ROC-49 SCR-020 확정 및 진열 요청(POST /product-drafts/{id}/subm
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '요청을 처리할 수 없는 상태입니다. 반려된 내용 그대로라면 ‘← 수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
+        '요청을 처리할 수 없는 상태입니다. 반려된 내용 그대로라면 ‘수정’에서 고쳐 저장한 뒤 다시 요청해 주세요.',
       ),
     );
     const [first, second] = keysOf(server);
@@ -1410,7 +1500,7 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
   const COMPLETED_BODY = {
     ...RUNNING_BODY,
     status: 'COMPLETED',
-    result: { ...MOCK_IDEA_ANALYSIS_RESULT, traceId: undefined },
+    result: MOCK_IDEA_ANALYSIS_RESULT,
   };
 
   async function advance(ms: number) {
@@ -1451,11 +1541,10 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
 
     expect(server.calls.filter((call) => call.url === '/ai-jobs/job-1')).toHaveLength(3);
     expect(container.querySelector('[data-screen-id="SCR-018"]')).toBeInTheDocument();
-    // 실행 ID는 작업 응답의 traceId를 결과에 붙인 값이다.
-    expect(JSON.parse(window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY) ?? 'null')).toEqual({
-      ...MOCK_IDEA_ANALYSIS_RESULT,
-      traceId: 'run-1',
-    });
+    // 서버가 작업 응답에 실어 보내는 traceId(실행 ID)는 결과에 붙이지 않는다(ROC-313).
+    expect(JSON.parse(window.localStorage.getItem(IDEA_ANALYSIS_STORAGE_KEY) ?? 'null')).toEqual(
+      MOCK_IDEA_ANALYSIS_RESULT,
+    );
     expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
   });
 
@@ -1478,7 +1567,8 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     const chips = agentChips();
     expect(chips.filter((text) => text.startsWith('진행 중'))).toHaveLength(3);
     expect(chips.some((text) => text.startsWith('완료'))).toBe(false);
-    expect(screen.getByText(/실행 ID run-1/)).toBeInTheDocument();
+    expect(screen.getByText('보통 20초 안에 끝나요')).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID/)).not.toBeInTheDocument();
   });
 
   it('분석 중에는 다시 시작할 수 없다(서버가 중복 요청을 막지 않는다)', async () => {
@@ -1493,7 +1583,7 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(0);
 
     const button = screen.getByRole('button', { name: '분석 중…' });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     fireEvent.submit(screen.getByRole('form', { name: '아이디어 입력' }));
     await advance(0);
 
@@ -1539,7 +1629,7 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     },
   );
 
-  it('작업 FAILED는 실행 ID와 함께 보이고 다시 시도·바로 만들기로 갈 수 있다', async () => {
+  it('작업 FAILED는 실행 ID 없이 보이고 다시 시도·바로 만들기로 갈 수 있다(ROC-313)', async () => {
     vi.useFakeTimers();
     installApi({
       ideaSubmit: () => ({ status: 202, data: ACCEPTED_BODY }),
@@ -1559,7 +1649,8 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(AI_JOB_POLL_INTERVAL_MS);
 
     expect(screen.getByText(/네이버 조회 결과를 제때 받지 못해/)).toBeInTheDocument();
-    expect(screen.getByText('run-failed')).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID/)).not.toBeInTheDocument();
+    expect(screen.queryByText('run-failed')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '상품 페이지 바로 만들기' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeEnabled();
     expect(window.localStorage.getItem(IDEA_JOB_STORAGE_KEY)).toBeNull();
@@ -1583,7 +1674,10 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     expect(server.calls.some((call) => call.url === '/idea-analyses')).toBe(false);
     expect(server.calls.filter((call) => call.url === '/ai-jobs/job-1')).toHaveLength(1);
     expect(screen.getByLabelText(/상품 한 줄 소개/)).toHaveValue('이어 가는 소개');
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     await advance(AI_JOB_POLL_INTERVAL_MS);
 
@@ -1660,7 +1754,10 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(0);
     await advance(AI_JOB_POLL_INTERVAL_MS);
 
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(container.querySelector('[data-screen-id="SCR-017"]')).toBeInTheDocument();
 
     await advance(AI_JOB_POLL_INTERVAL_MS);
@@ -1708,6 +1805,9 @@ describe('ROC-42 /biz/create 1차 분석 실제 API 연동(POST /idea-analyses �
     await advance(0);
 
     expect(server.calls).toHaveLength(callsAfterLeave + 1);
-    expect(screen.getByRole('button', { name: '분석 중…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '분석 중…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 });

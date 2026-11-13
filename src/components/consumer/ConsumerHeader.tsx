@@ -3,10 +3,16 @@ import { Link } from 'react-router';
 import type { CategoryItem } from '../../pages/biz/productCreateTypes';
 import type { CategoryLoadState } from '../shop/categoryLoadState';
 import { ROUTES } from '../../routes/paths';
-import { Icon, Logo } from '../ui';
-import { cx, FOCUS_RING, HEADER_UTIL_LINK_CLASS } from '../ui/classNames';
+import { ExitPresence, Icon, Logo } from '../ui';
+import {
+  cx,
+  FOCUS_RING,
+  HEADER_UTIL_LINK_CLASS,
+  ICON_BUTTON_CLASS,
+  NAV_ITEM_CLASS,
+} from '../ui/classNames';
 import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
-import { CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
+import { CONSUMER_CONTAINER_CLASS, CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
 import { MobileSearchSheet } from './MobileSearchSheet';
 import { SearchField } from './SearchField';
 import { isCurrentMenu, useCurrentMenuPath } from './useCurrentMenuPath';
@@ -34,12 +40,11 @@ export interface ConsumerHeaderProps {
   isMobileSearchPreview?: boolean;
 }
 
-// 현재 메뉴는 포인트 밑줄 3px(Nav Item 30:97). 다른 메뉴는 밑줄이 없어 Figma처럼 높이가 3px 작다.
-const NAV_ITEM_CLASS = cx(
-  'block py-2 text-nav whitespace-nowrap text-sub hover:text-fg',
-  'aria-[current=page]:border-b-3 aria-[current=page]:border-point aria-[current=page]:text-fg',
-  FOCUS_RING,
-);
+/**
+ * 데스크톱 검색창 고정 너비 560(Header/Consumer search 93:64). 로고·검색·장바구니 줄은 [1fr · 검색창 · 1fr] 세 칸이라
+ * 검색창이 열(1152)의 정가운데에 놓이고, 장바구니 배지 유무·자릿수와 상관없이 움직이지 않는다.
+ */
+const DESKTOP_SEARCH_WIDTH_CLASS = 'w-140 shrink-0';
 
 interface NavItemProps {
   to: string;
@@ -60,27 +65,74 @@ function NavItem({ to, currentPath, label }: NavItemProps) {
   );
 }
 
+/**
+ * 장바구니 버튼 크기. 아이콘은 데스크톱 32, 모바일 28이고, 안쪽 여백으로 눌리는 영역을 44×44로 키운다.
+ * 같은 크기의 음수 바깥 여백을 줘서 배치에 쓰는 자리는 아이콘 크기 그대로 둔다(아이콘 오른쪽 끝이 열 끝에 맞는다).
+ */
+const CART_BUTTON_SIZE_CLASS = {
+  desktop: { button: 'p-1.5 -m-1.5', icon: 'size-8' },
+  mobile: { button: 'p-2 -m-2', icon: 'size-7' },
+} as const;
+
 interface CartButtonProps {
   cartCount?: number;
   onOpenCart?: () => void;
   className?: string;
+  size: keyof typeof CART_BUTTON_SIZE_CLASS;
 }
 
-function CartButton({ cartCount = 0, onOpenCart, className }: CartButtonProps) {
+/** 이전 개수와 지금 개수를 렌더 중에 비교한 기록. pop은 늘어난 횟수(애니메이션 요소의 key)이고 0이면 애니메이션이 없다. */
+interface CartCountChange {
+  count: number;
+  pop: number;
+}
+
+/**
+ * 헤더 장바구니 버튼. 0개면 빈 바구니, 1개 이상이면 물건이 담긴 바구니 아이콘이다.
+ * 개수가 이전보다 늘어난 렌더에서만 아이콘이 튀고 배지가 커졌다 돌아온다(첫 렌더·줄어듦·그대로는 없음).
+ * 연속으로 늘어도 다시 시작하도록 pop을 key로 쓴다. 개수 알림은 버튼 이름(aria-label)이 맡고, 아이콘·배지는 읽지 않는다.
+ */
+function CartButton({ cartCount = 0, onOpenCart, className, size }: CartButtonProps) {
   const hasItems = cartCount > 0;
+  const [change, setChange] = useState<CartCountChange>({ count: cartCount, pop: 0 });
+  if (change.count !== cartCount) {
+    setChange({ count: cartCount, pop: cartCount > change.count ? change.pop + 1 : 0 });
+  }
+  const isPopping = change.pop > 0;
+  const sizeClass = CART_BUTTON_SIZE_CLASS[size];
   return (
     <button
       type="button"
       aria-label={hasItems ? `장바구니, ${cartCount}개 담김` : '장바구니'}
       onClick={onOpenCart}
       // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken).
-      className={cx('flex shrink-0 items-center rounded-xs hover:bg-sunk', FOCUS_RING, className)}
+      className={cx(
+        'relative flex shrink-0 items-center rounded-xs hover:bg-sunk',
+        sizeClass.button,
+        FOCUS_RING,
+        className,
+      )}
     >
-      <Icon name="cart" className="text-fg" />
+      <span
+        key={`icon-${change.pop}`}
+        className={cx(
+          'flex origin-bottom',
+          isPopping && 'animate-cart-pop motion-reduce:animate-none',
+        )}
+      >
+        <Icon
+          name={hasItems ? 'cartFilled' : 'cartEmpty'}
+          className={cx('text-fg', sizeClass.icon)}
+        />
+      </span>
       {hasItems && (
         <span
+          key={`badge-${change.pop}`}
           aria-hidden="true"
-          className="rounded-full bg-point px-1.5 py-0.5 text-badge text-on-point"
+          className={cx(
+            'absolute -top-0.5 -right-1.5 rounded-full bg-point px-1.5 py-0.5 text-badge text-on-point',
+            isPopping && 'animate-cart-badge-pop motion-reduce:animate-none',
+          )}
         >
           {cartCount}
         </span>
@@ -89,7 +141,11 @@ function CartButton({ cartCount = 0, onOpenCart, className }: CartButtonProps) {
   );
 }
 
-/** 데스크톱 헤더(Header/Consumer 93:52, 1440 기준). */
+/**
+ * 데스크톱 헤더(Header/Consumer 93:52, 1440 기준). 안내 띠·흰 바탕은 화면 전체 너비를 쓰고,
+ * 오른쪽 링크·로고·검색·장바구니·메뉴 줄의 내용은 본문과 같은 가운데 1152 열(CONSUMER_CONTAINER_CLASS)에 모은다.
+ * 각 줄이 열을 가운데에 두려면 가로 자동 여백이 먹도록 헤더를 block으로 둔다(flex-col이면 줄 너비가 내용만큼 줄어든다).
+ */
 function DesktopHeader({
   currentPath,
   nickname,
@@ -103,11 +159,11 @@ function DesktopHeader({
   categoryMenuPreview,
 }: ConsumerHeaderProps & { currentPath: string }) {
   return (
-    <header className="hidden flex-col border-b border-line3 bg-surface xl:flex">
+    <header className="hidden border-b border-line3 bg-surface xl:block">
       <p className="bg-strip-bg py-2 text-center text-caption text-strip-fg">
         가상 쇼핑 체험 · 결제와 배송은 실제로 일어나지 않아요
       </p>
-      <div className="flex items-center justify-end gap-3 px-12 pt-2">
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center justify-end gap-3 pt-2')}>
         {nickname && <span className="text-body-sm-strong text-fg">{nickname} 님</span>}
         <Link to={ROUTES.myPage.path} className={HEADER_UTIL_LINK_CLASS}>
           마이페이지
@@ -116,15 +172,33 @@ function DesktopHeader({
           로그아웃
         </button>
       </div>
-      <div className="flex items-center gap-6 px-12 py-3">
-        <Link to={ROUTES.consumerHome.path} className={cx('shrink-0 rounded-xs', FOCUS_RING)}>
+      <div
+        className={cx(
+          CONSUMER_CONTAINER_CLASS,
+          'grid grid-cols-[1fr_auto_1fr] items-center gap-6 py-3',
+        )}
+      >
+        <Link
+          to={ROUTES.consumerHome.path}
+          className={cx('shrink-0 justify-self-start rounded-xs', FOCUS_RING)}
+        >
           <Logo variant="horizontal" className="h-10 w-36.5" />
         </Link>
         {/* 검색어가 바뀌면 입력칸을 새로 만들어 입력 중이던 글자 대신 지금 검색어를 보여 준다. */}
-        <SearchField key={searchKeyword ?? ''} keyword={searchKeyword} onSubmit={onSearchSubmit} />
-        <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-1" />
+        <SearchField
+          key={searchKeyword ?? ''}
+          keyword={searchKeyword}
+          onSubmit={onSearchSubmit}
+          className={DESKTOP_SEARCH_WIDTH_CLASS}
+        />
+        <CartButton
+          cartCount={cartCount}
+          onOpenCart={onOpenCart}
+          className="justify-self-end"
+          size="desktop"
+        />
       </div>
-      <div className="flex items-center gap-7 px-12">
+      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center gap-7')}>
         <CategoryMenu
           categories={categories}
           loadState={categoryLoad}
@@ -139,10 +213,11 @@ function DesktopHeader({
               <NavItem to={ROUTES.shop.path} currentPath={currentPath} label="장보기" />
             </li>
             <li>
-              {/* 신상 월드컵은 이동할 화면이 아직 없어(화면 흐름도에 없음) 랜딩처럼 글자만 둔다. */}
-              <span className="block py-2 text-nav whitespace-nowrap text-sub">
-                {WORLD_CUP_LABEL.desktop}
-              </span>
+              <NavItem
+                to={ROUTES.worldCup.path}
+                currentPath={currentPath}
+                label={WORLD_CUP_LABEL.desktop}
+              />
             </li>
           </ul>
         </nav>
@@ -181,22 +256,25 @@ export function ConsumerMobileHeader({
           type="button"
           aria-label="상품 검색"
           onClick={() => setIsSearchOpen(true)}
-          className={cx('flex shrink-0 rounded-xs hover:bg-sunk', FOCUS_RING)}
+          className={cx(ICON_BUTTON_CLASS, 'text-fg')}
         >
-          <Icon name="search" className="text-fg" />
+          <Icon name="search" />
         </button>
-        <CartButton cartCount={cartCount} onOpenCart={onOpenCart} className="gap-0.5" />
+        <CartButton cartCount={cartCount} onOpenCart={onOpenCart} size="mobile" />
       </div>
-      {isSearchOpen && (
-        <MobileSearchSheet
-          keyword={searchKeyword}
-          onSubmit={(keyword) => {
-            setIsSearchOpen(false);
-            onSearchSubmit?.(keyword);
-          }}
-          onClose={() => setIsSearchOpen(false)}
-        />
-      )}
+      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 시트를 그대로 그린다(ROC-277). */}
+      <ExitPresence show={isSearchOpen}>
+        {isSearchOpen && (
+          <MobileSearchSheet
+            keyword={searchKeyword}
+            onSubmit={(keyword) => {
+              setIsSearchOpen(false);
+              onSearchSubmit?.(keyword);
+            }}
+            onClose={() => setIsSearchOpen(false)}
+          />
+        )}
+      </ExitPresence>
     </header>
   );
 }

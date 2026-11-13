@@ -8,8 +8,8 @@ import type { DirectionBadgeView, SignalTone } from './ideaAnalysisView';
  */
 
 const CHIP_TONE: Record<SignalTone, string> = {
-  positive: 'bg-tint text-primary-d',
-  negative: 'border border-point bg-surface px-1.75 py-px text-point-ink',
+  positive: 'bg-ok-tint text-ok',
+  negative: 'bg-warn-tint text-warn-ink',
   neutral: 'bg-sunk text-sub',
 };
 
@@ -18,9 +18,7 @@ export function BasisChip({ tone, children }: { tone: SignalTone; children: Reac
   return (
     <span
       className={cx(
-        'inline-flex max-w-full rounded-pill text-caption break-words',
-        // Figma는 테두리를 안쪽에 그려 테두리가 있어도 칩 크기가 같다(좌우 8·위아래 2).
-        tone === 'negative' ? undefined : 'px-2 py-0.5',
+        'inline-flex max-w-full rounded-pill px-2 py-0.5 text-caption break-words',
         CHIP_TONE[tone],
       )}
     >
@@ -29,23 +27,17 @@ export function BasisChip({ tone, children }: { tone: SignalTone; children: Reac
   );
 }
 
-/** 칩 목록. 칩마다 한 줄이고, 긴 문구는 칩 안에서 줄바꿈한다(Figma 칩 줄). */
+/** 근거 칩 목록. 칩은 가로로 놓고 줄이 차면 다음 줄로 넘기며, 긴 문구는 칩 안에서 줄바꿈한다. */
 export function BasisChipList({
   chips,
-  isInline = false,
   label,
 }: {
   chips: ReadonlyArray<{ id: string; text: string; tone: SignalTone }>;
-  /** 칩을 한 줄에 이어 놓는다(해석 카드가 하나뿐일 때). */
-  isInline?: boolean;
   label: string;
 }) {
   if (chips.length === 0) return null;
   return (
-    <ul
-      aria-label={label}
-      className={cx('flex gap-1', isInline ? 'flex-row flex-wrap' : 'flex-col items-start')}
-    >
+    <ul aria-label={label} className="flex flex-row flex-wrap gap-1">
       {chips.map((chip) => (
         <li key={chip.id} className="max-w-full">
           <BasisChip tone={chip.tone}>{chip.text}</BasisChip>
@@ -60,8 +52,8 @@ export type TagBadgeKind = 'suggest' | 'virtual' | 'hypothesis' | 'weak';
 const TAG_TONE: Record<TagBadgeKind, string> = {
   suggest: 'bg-illust-apricot text-fg',
   virtual: 'bg-ok-tint text-ok',
-  hypothesis: 'bg-tint text-primary-d',
-  weak: 'border border-point bg-surface px-1.25 py-px text-point-ink',
+  hypothesis: 'bg-tint text-primary-ink',
+  weak: 'bg-warn-tint text-warn-ink',
 };
 
 /** 항목 종류 태그(11px 굵게). */
@@ -69,8 +61,7 @@ export function TagBadge({ kind, children }: { kind: TagBadgeKind; children: Rea
   return (
     <span
       className={cx(
-        'inline-flex w-fit max-w-full rounded-xs text-badge',
-        kind === 'weak' ? undefined : 'px-1.5 py-0.5',
+        'inline-flex w-fit max-w-full rounded-xs px-1.5 py-0.5 text-badge',
         TAG_TONE[kind],
       )}
     >
@@ -80,8 +71,8 @@ export function TagBadge({ kind, children }: { kind: TagBadgeKind; children: Rea
 }
 
 const DIRECTION_TONE: Record<DirectionBadgeView['direction'], string> = {
-  up: 'bg-tint text-primary-d',
-  down: 'border border-point bg-surface px-1.25 py-px text-point-ink',
+  up: 'bg-ok-tint text-ok',
+  down: 'bg-warn-tint text-warn-ink',
   flat: 'bg-sunk text-fg2',
   undetermined: 'bg-sunk text-sub',
 };
@@ -96,8 +87,7 @@ export function DirectionBadge({
   return (
     <span
       className={cx(
-        'inline-flex w-fit shrink-0 rounded-xs text-caption leading-[1.25] font-bold whitespace-nowrap',
-        'direction' in view && view.direction === 'down' ? undefined : 'px-1.5 py-0.5',
+        'inline-flex w-fit shrink-0 rounded-xs px-1.5 py-0.5 text-caption leading-[1.25] font-bold whitespace-nowrap',
         tone,
       )}
     >

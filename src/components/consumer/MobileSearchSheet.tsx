@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Icon, ModalFrame } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, ICON_BUTTON_CLASS } from '../ui/classNames';
 import { useCloseAtDesktopWidth } from './useCloseAtDesktopWidth';
 import { SearchField } from './SearchField';
 
@@ -41,12 +41,16 @@ export function MobileSearchSheet({ keyword, onSubmit, onClose }: MobileSearchSh
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken)
-            className={cx('flex shrink-0 rounded-xs hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
-            <Icon name="back" className="text-fg" />
+            <Icon name="back" />
           </button>
-          <SearchField keyword={keyword} onSubmit={onSubmit} inputRef={inputRef} />
+          <SearchField
+            keyword={keyword}
+            onSubmit={onSubmit}
+            inputRef={inputRef}
+            className="flex-1"
+          />
         </div>
         <p className="p-4 text-body-sm text-cap">상품 이름이나 키워드로 찾아 보세요.</p>
       </div>

@@ -6,7 +6,7 @@ import { CategoryLoadStatus } from '../shop/CategoryLoadStatus';
 import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categoryTree';
 import { shopCategoryPath } from '../shop/productPaths';
 import { Icon, ModalFrame, TabChip } from '../ui';
-import { cx, FOCUS_RING } from '../ui/classNames';
+import { cx, FOCUS_RING, ICON_BUTTON_CLASS } from '../ui/classNames';
 import { useCloseAtDesktopWidth } from './useCloseAtDesktopWidth';
 
 export interface CategorySheetProps {
@@ -47,10 +47,9 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
             type="button"
             aria-label="닫기"
             onClick={onClose}
-            // hover 규칙 2(흰 바탕 조작 요소 → bg/sunken)
-            className={cx('flex rounded-xs hover:bg-sunk', FOCUS_RING)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
-            <Icon name="close" className="text-fg" />
+            <Icon name="close" />
           </button>
         </div>
         <div role="group" aria-label="대분류" className="flex gap-2 overflow-x-auto px-4 py-3">
@@ -67,7 +66,7 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
           )}
         </div>
         <div className="flex min-h-0 flex-1">
-          <div className="w-33 shrink-0 overflow-y-auto bg-sunk">
+          <div className="w-33 shrink-0 overflow-y-auto overscroll-contain bg-sunk">
             {middles.length > 0 && (
               <ul aria-label="중분류">
                 {middles.map(({ category }) => {
@@ -94,7 +93,7 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
               </ul>
             )}
           </div>
-          <div className="min-w-0 flex-1 overflow-y-auto p-4">
+          <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-4">
             {activeMiddle ? (
               <>
                 <div className="flex items-center justify-between pb-2">
@@ -102,9 +101,13 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
                   <Link
                     to={shopCategoryPath(activeMiddle.category.id)}
                     onClick={onClose}
-                    className={cx('rounded-xs text-body-sm-strong text-primary', FOCUS_RING)}
+                    className={cx(
+                      'inline-flex items-center rounded-xs text-body-sm-strong text-primary',
+                      FOCUS_RING,
+                    )}
                   >
-                    전체 ›
+                    전체
+                    <Icon name="next" size={16} />
                   </Link>
                 </div>
                 {subs.length > 0 && (
@@ -120,9 +123,7 @@ export function CategorySheet({ categories, loadState, onClose }: CategorySheetP
                           )}
                         >
                           {category.name}
-                          <span aria-hidden="true" className="text-cap">
-                            ›
-                          </span>
+                          <Icon name="next" size={16} className="text-cap" />
                         </Link>
                       </li>
                     ))}

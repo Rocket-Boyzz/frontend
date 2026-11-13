@@ -14,6 +14,7 @@ import {
   SelectField,
   Skeleton,
   SkeletonGroup,
+  Spinner,
   TabChip,
   TextareaField,
   TextField,
@@ -199,6 +200,15 @@ function SkeletonSection() {
   );
 }
 
+function SpinnerSection() {
+  return (
+    <Section title="Spinner" figmaNode="642:137">
+      <Spinner />
+      <Spinner size={14} />
+    </Section>
+  );
+}
+
 function NoticeSection() {
   return (
     <Section title="Notice" figmaNode="29:82">
@@ -212,7 +222,6 @@ function NoticeSection() {
       <Notice
         tone="error"
         requestId="req_7f3c21"
-        traceId="run-q8w2e5r1t9"
         actions={
           <>
             <Button variant="default" size="sm">
@@ -245,6 +254,18 @@ function ToastSection() {
   );
 }
 
+const SIZED_ICON_PREVIEWS = [
+  { key: 'back-16', icon: <Icon name="back" size={16} />, caption: 'back 16' },
+  { key: 'menu-16', icon: <Icon name="menu" size={16} />, caption: 'menu 16' },
+  { key: 'close-16', icon: <Icon name="close" size={16} />, caption: 'close 16' },
+  { key: 'close-20', icon: <Icon name="close" size={20} />, caption: 'close 20' },
+  { key: 'check-14', icon: <Icon name="check" size={14} />, caption: 'check 14' },
+  { key: 'check-16', icon: <Icon name="check" size={16} />, caption: 'check 16' },
+  { key: 'dash-16', icon: <Icon name="dash" size={16} />, caption: 'dash 16' },
+  { key: 'disclosure-10', icon: <Icon name="disclosure" size={10} />, caption: 'disclosure 10' },
+  { key: 'chevDown-18', icon: <Icon name="chevDown" size={18} />, caption: 'chevDown 18' },
+] as const;
+
 function IconSection() {
   return (
     <Section title="Icon" figmaNode="92:55~92:83">
@@ -262,6 +283,15 @@ function IconSection() {
         </span>
         <span className="text-caption text-cap">글자색(text-primary)으로 선 색을 바꾼 예</span>
       </div>
+      {/* 24px가 아닌 크기: size로 고른다(Figma가 크기마다 선 굵기를 따로 그린 원본). */}
+      <ul className="flex flex-wrap gap-4">
+        {SIZED_ICON_PREVIEWS.map(({ key, icon, caption }) => (
+          <li key={key} className="flex w-16 flex-col items-center gap-1 text-fg">
+            {icon}
+            <span className="text-caption text-cap">{caption}</span>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -312,6 +342,7 @@ export function UiPreviewPage() {
         <CheckboxSection />
         <ModalSection />
         <SkeletonSection />
+        <SpinnerSection />
         <NoticeSection />
         <ToastSection />
         <IconSection />

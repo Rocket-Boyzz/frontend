@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
@@ -7,11 +8,12 @@ import {
   type LoadError,
   LoadErrorNotice,
 } from '../../components/shop/LoadErrorNotice';
-import { Button, buttonClassName, SkeletonGroup, Skeleton } from '../../components/ui';
+import { Button, buttonClassName, SkeletonGroup, Skeleton, Toast } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { ROUTES } from '../../routes/paths';
 import { deliveryStageOf } from './deliveryStatus';
 import { OrderCard } from './OrderCard';
+import type { SubmitPriceRating } from './OrderPriceRatings';
 import { useDeliveryNow } from './useDeliveryNow';
 
 const SCREEN_ID = 'SCR-011';
@@ -22,6 +24,15 @@ export const DEFAULT_ORDERS_LOAD_ERROR =
 
 /** "주문 더 보기" 실패 안내의 제목. 받은 주문은 그대로 보이므로 목록 전체 실패와 구분한다. Figma에 없는 문구다. */
 const LOAD_MORE_ERROR_TITLE = '주문을 더 불러오지 못했어요';
+
+/** 내려간 상품 줄을 눌렀을 때의 안내(ROC-296 사용자 결정, Figma 내려간 상품 안내 753:4752). */
+const UNAVAILABLE_PRODUCT_MESSAGE = '지금은 판매하지 않는 상품이에요';
+
+/**
+ * 안내 Toast 위치. 모바일(xl 미만)은 하단 탭(61px = h-15.25) 위로 16px 띄우고(77px = 19.25), 데스크톱은 Toast 기본 위치(아래 48px)다.
+ * Figma 753:4752(데스크톱 하단 48)·753:4770(모바일 하단 탭 위 16)과 같다.
+ */
+const UNAVAILABLE_PRODUCT_TOAST_PLACEMENT = 'inset-x-4 bottom-19.25 xl:bottom-12';
 
 /** 불러오는 중 자리표시 카드 수(Figma 기본 프레임의 카드 수). */
 const LOADING_CARD_COUNT = 2;
@@ -44,7 +55,7 @@ export interface MyPageProps {
    * 이 화면은 props로 받은 값만 그린다. 조회·페이지네이션(cursor)은 MyPageContainer가 연결한다(ROC-40).
    */
   orders?: readonly VirtualOrder[];
-  /** 가상 배송 단계를 정할 현재 시각. 없으면 지금 시각을 쓰고 1초마다 갱신한다. 넘기면 고정하고 갱신하지 않는다(테스트·화면 상태 미리보기). */
+  /** 가상 배송 단계를 정할 현재 시각. 없으면 지금 시각을 쓰고 다음 단계 전환 시각에 맞춰 갱신한다. 넘기면 고정하고 갱신하지 않는다(테스트·화면 상태 미리보기). */
   now?: number | Date;
   /** 주문 목록을 불러오는 중(Figma에 없는 상태). */
   isLoading?: boolean;
@@ -66,6 +77,11 @@ export interface MyPageProps {
    */
   loadMoreError?: LoadError;
   onLogout?: () => void;
+  /**
+   * 배송 완료 카드 하단 가격 평가를 저장하는 일(ROC-315). 없으면 저장된 것으로 다룬다(화면 상태 미리보기).
+   * 부르는 쪽이 POST /virtual-orders/{id}/price-ratings와 주문 목록 갱신을 한다. memo 카드가 풀리지 않게 안정된 함수를 넘긴다.
+   */
+  onSubmitPriceRating?: SubmitPriceRating;
 }
 
 function ProfileCard({ profile, onLogout }: { profile: MyPageProfile; onLogout?: () => void }) {
@@ -141,26 +157,47 @@ function EmptyOrders() {
 interface OrderListProps {
   orders: readonly VirtualOrder[];
   now?: number | Date;
+  onSubmitPriceRating?: SubmitPriceRating;
 }
 
 /**
  * 주문 카드 목록. 가상 배송 단계를 계산할 현재 시각(useDeliveryNow)을 여기서 들고 있어서, 도착하지 않은 주문이 있는 동안
- * 1초마다 이 목록만 다시 그려지고 MyPage(프로필 카드 등)는 그대로다(공통 ADR-051 결정 3).
- * 카드는 memo라 단계가 바뀐 카드만 다시 그려진다. now를 넘기면 시각이 고정되고 타이머는 없다.
+ * 다음 단계 전환 시각마다 이 목록만 다시 그려지고 MyPage(프로필 카드 등)는 그대로다(공통 ADR-051 결정 3, 전환 시각에 맞춘 갱신은 ROC-293).
+ * 카드는 memo라 단계가 바뀐 카드만 다시 그려진다. now를 넘기면 시각이 고정되고 타이머는 없다(배송 중 지도도 그 시각에 멈춘다).
  */
-function OrderList({ orders, now }: OrderListProps) {
+function OrderList({ orders, now, onSubmitPriceRating }: OrderListProps) {
   const currentTime = useDeliveryNow(
     orders.map((order) => order.createdAt),
     now,
   );
+  const fixedNow = now === undefined ? undefined : new Date(now).getTime();
+  const [isUnavailableToastOpen, setIsUnavailableToastOpen] = useState(false);
+  const showUnavailableToast = useCallback(() => setIsUnavailableToastOpen(true), []);
+  const closeUnavailableToast = useCallback(() => setIsUnavailableToastOpen(false), []);
   return (
-    <ul className="flex flex-col gap-4 xl:gap-6">
-      {orders.map((order) => (
-        <li key={order.id}>
-          <OrderCard order={order} stage={deliveryStageOf(order.createdAt, currentTime)} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="flex flex-col gap-4 xl:gap-6">
+        {orders.map((order) => (
+          <li key={order.id}>
+            <OrderCard
+              order={order}
+              stage={deliveryStageOf(order.createdAt, currentTime)}
+              fixedNow={fixedNow}
+              onUnavailableProduct={showUnavailableToast}
+              onSubmitPriceRating={onSubmitPriceRating}
+            />
+          </li>
+        ))}
+      </ul>
+      {/* 내려간 상품 줄(productStatus 'hidden')을 누르면 이동하지 않고 알린다. 알림 영역(role="status")은 항상 그려 둔다. */}
+      <Toast
+        open={isUnavailableToastOpen}
+        message={UNAVAILABLE_PRODUCT_MESSAGE}
+        showIcon={false}
+        onClose={closeUnavailableToast}
+        placementClassName={UNAVAILABLE_PRODUCT_TOAST_PLACEMENT}
+      />
+    </>
   );
 }
 
@@ -187,10 +224,11 @@ function OrdersSkeleton() {
 
 /**
  * SCR-011 마이페이지·주문 내역(Figma 기본 108:1264, 주문 없음 108:1340, 모바일 108:1396). 소비자 헤더·하단 탭은 레이아웃이 그린다.
- * 내 정보 카드와 가상 주문 목록을 보여 준다. 주문 상세 화면은 따로 없고 카드 안 품목 줄이 FR-049의 "주문 당시 상품명·가격·수량"이다.
+ * 내 정보 카드와 가상 주문 목록을 보여 준다. 주문 상세 화면은 따로 없고 카드 안 품목이 FR-049의 "주문 당시 상품명·가격·수량"이다.
+ * 도착한 주문 카드는 배송 완료 모습(상품 줄 목록, 줄 전체가 상품 상세 링크, ROC-296)이다. 내려간 상품 줄은 안내 Toast를 띄운다.
  * 로딩·오류 상태는 Figma에 없어 기존 소비자 화면(장보기)의 자리표시·오류 안내 컴포넌트로 만들었다.
- * 가상 배송 진행(하늘 배너·진행 막대)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
- * 미응답 가격 평가 카드(SCR-012)·후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
+ * 가상 배송 진행(단계별 장면·진행 막대, ROC-293)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
+ * 가격 평가(SCR-012)는 배송 완료 주문 카드 맨 아래에서 받는다(OrderPriceRatings, ROC-315). 후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
  */
 export function MyPage({
   profile = {},
@@ -204,6 +242,7 @@ export function MyPage({
   onLoadMore,
   loadMoreError,
   onLogout,
+  onSubmitPriceRating,
 }: MyPageProps) {
   function renderOrders() {
     if (isLoading) {
@@ -236,7 +275,7 @@ export function MyPage({
     return (
       <>
         <OrdersHead showDescription count={hasMore ? undefined : orders.length} />
-        <OrderList orders={orders} now={now} />
+        <OrderList orders={orders} now={now} onSubmitPriceRating={onSubmitPriceRating} />
         {loadMoreError && (
           <LoadErrorNotice
             error={{
@@ -251,7 +290,7 @@ export function MyPage({
             size="sm"
             className="self-center"
             onClick={onLoadMore}
-            disabled={isLoadingMore}
+            aria-disabled={isLoadingMore}
             aria-busy={isLoadingMore || undefined}
           >
             주문 더 보기

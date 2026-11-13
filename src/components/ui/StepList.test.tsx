@@ -27,4 +27,72 @@ describe('ROC-61 StepList(Figma Step 29:67, 세로 목록)', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it('ROC-276: direction이 세로(기본)면 flex-col, 가로면 flex-row 하나만 가진다', () => {
+    const { rerender } = render(<StepList label="단계" steps={['가', '나']} currentIndex={0} />);
+
+    let list = screen.getByRole('list', { name: '단계' });
+    expect(list).toHaveClass('flex', 'gap-2', 'flex-col');
+    expect(list).not.toHaveClass('flex-row');
+
+    rerender(
+      <StepList label="단계" steps={['가', '나']} currentIndex={0} direction="horizontal" />,
+    );
+    list = screen.getByRole('list', { name: '단계' });
+    expect(list).toHaveClass('flex', 'gap-2', 'flex-row');
+    expect(list).not.toHaveClass('flex-col');
+  });
+
+  it('ROC-276: itemClassName은 단계 상태(done·current·todo)를 받아 항목마다 다른 클래스를 준다', () => {
+    render(
+      <StepList
+        label="단계"
+        steps={['가', '나', '다']}
+        currentIndex={1}
+        itemClassName={(state) => `item-${state}`}
+      />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveClass('item-done');
+    expect(items[1]).toHaveClass('item-current');
+    expect(items[2]).toHaveClass('item-todo');
+  });
+
+  it('ROC-276: labelClassName은 모든 단계 글자에 붙는다', () => {
+    render(<StepList label="단계" steps={['가', '나']} currentIndex={0} labelClassName="nowrap" />);
+
+    const labels = screen.getAllByRole('listitem').map((item) => item.lastElementChild);
+    expect(labels).toHaveLength(2);
+    labels.forEach((label) => expect(label).toHaveClass('nowrap'));
+  });
+
+  it('ROC-276: renderCurrentPrefix는 현재 단계 글자 앞에만, 그 단계 번호(0부터)와 함께 붙는다', () => {
+    render(
+      <StepList
+        label="단계"
+        steps={['가', '나', '다']}
+        currentIndex={1}
+        renderCurrentPrefix={(index) => <span data-testid="prefix">{index + 1}/3 · </span>}
+      />,
+    );
+
+    const prefixes = screen.getAllByTestId('prefix');
+    expect(prefixes).toHaveLength(1);
+    expect(prefixes[0]).toHaveTextContent('2/3 ·');
+    expect(screen.getAllByRole('listitem')[1]).toContainElement(prefixes[0]);
+  });
+
+  it('ROC-276: 완료 단계는 체크 아이콘을 그리고, 현재·할 일 단계는 번호를 그린다', () => {
+    const { container } = render(
+      <StepList label="단계" steps={['가', '나', '다']} currentIndex={1} />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    expect(items[0].querySelector('[data-icon="check"]')).not.toBeNull();
+    expect(items[1].querySelector('[data-icon]')).toBeNull();
+    expect(container.querySelectorAll('[data-icon="check"]')).toHaveLength(1);
+    expect(items[1]).toHaveTextContent('2나');
+    expect(items[2]).toHaveTextContent('3다');
+  });
 });

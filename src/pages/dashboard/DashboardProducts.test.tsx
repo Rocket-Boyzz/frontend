@@ -166,6 +166,10 @@ describe('ROC-54 대시보드 상품 목록 연동', () => {
 
     expect(await screen.findByText('아직 진열된 상품이 없어요')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '상품 생성 도우미로 가기' })).toBeInTheDocument();
+    // ROC-276: 대시보드 빈 상태는 Business 프레임(122:2427)대로 border/default(line) 테두리다.
+    const emptyBox = screen.getByRole('region', { name: '아직 진열된 상품이 없어요' });
+    expect(emptyBox).toHaveClass('border-line');
+    expect(emptyBox).not.toHaveClass('border-line3');
     expect(metricsCalls()).toHaveLength(0);
     expect(
       screen.queryByText('대시보드를 불러오지 못했어요', { exact: false }),

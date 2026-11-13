@@ -3,6 +3,7 @@ import {
   anchorOf,
   dotFraction,
   placeOf,
+  plotFraction,
   plotLeft,
   RANGE_LEFT_PERCENT,
   RANGE_WIDTH_PERCENT,
@@ -74,5 +75,16 @@ describe('ROC-200 anchorOf', () => {
     expect(anchorOf(0.05, 0.2)).toBe('start');
     expect(anchorOf(0.5, 0.2)).toBe('center');
     expect(anchorOf(0.95, 0.2)).toBe('end');
+  });
+});
+
+describe('ROC-274 plotFraction', () => {
+  it('띠 기준 위치를 그림 너비에 대한 0~1 위치로 바꾸고 그림 밖 값은 가장자리로 자른다', () => {
+    // 띠 왼쪽 끝 60px, 오른쪽 끝 468px (그림 526)
+    expect(plotFraction(0)).toBeCloseTo(60 / 526, 5);
+    expect(plotFraction(1)).toBeCloseTo(468 / 526, 5);
+    expect(plotFraction(0.5)).toBeCloseTo(264 / 526, 5);
+    expect(plotFraction(-10)).toBe(0);
+    expect(plotFraction(10)).toBe(1);
   });
 });

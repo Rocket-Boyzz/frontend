@@ -69,7 +69,7 @@ export function SegmentPanels({ metrics }: SegmentPanelsProps) {
 }
 
 const PANEL_CLASS =
-  'flex flex-col gap-3 rounded-md border border-line3 bg-surface px-3.5 py-4 xl:p-5';
+  'flex flex-col gap-3 rounded-md border border-line bg-surface px-3.5 py-4 xl:p-5';
 
 /** "45.1% · 82명", 조회자 0명은 "- · 0명"(뜻은 화면 읽기 프로그램에 "조회자 없음") */
 function RateAndCount({ item }: { item: SegmentMetric }) {
@@ -97,9 +97,9 @@ const GENDER_HEADER_TOP = AGE_HEADER_TOP + ROW_GAP * (AGE_GROUPS.length + 1);
 const fx = (value: number) => percentOf(value, FOREST_WIDTH);
 
 const TONE_MARK: Record<Tone, string> = {
-  key: 'bg-point',
-  normal: 'bg-primary',
-  small: 'bg-line2',
+  key: 'bg-chart-highlight',
+  normal: 'bg-chart-main',
+  small: 'bg-chart-muted',
 };
 const TONE_LABEL: Record<Tone, string> = {
   key: 'text-body-sm-strong text-fg',
@@ -384,7 +384,7 @@ function CrossTablePanel({
 }
 
 const CELL_CLASS: Record<Tone, string> = {
-  key: 'border-2 border-fg bg-point',
+  key: 'border-2 border-fg bg-chart-highlight',
   normal: 'border-t border-line3 bg-tint',
   small: 'border-t border-line3 bg-sunk',
 };
@@ -412,7 +412,7 @@ function CrossCell({
         <span className={isSmall ? 'text-body-sm text-sub' : 'text-body-sm-strong text-fg'}>
           <RateText rate={item.rate} />
         </span>
-        <span className="text-caption text-cap">
+        <span className={cx('text-caption', tone === 'key' ? 'text-fg2' : 'text-cap')}>
           n={formatCount(item.uniqueViewers, '')}
           {isSmall && ' · 표본 적음'}
         </span>

@@ -9,10 +9,10 @@ import type {
 } from '../pages/insights/insightTypes';
 import type { InsightHistoryApi } from '../pages/insights/useInsightHistory';
 import type { InsightJobApi } from '../pages/insights/useInsightJob';
+import { aiJobPath, isAiJobStatus } from './aiJobs';
 import { unexpectedResponseError } from './apiError';
 import { getJson, postJson } from './client';
 import { COMPANY_PRODUCTS_PATH } from './companyProducts';
-import { AI_JOBS_PATH } from './ideaAnalyses';
 import { isInsightResult } from './insightGuards';
 import { isNonEmptyString, isRecord } from './metricsGuards';
 
@@ -42,17 +42,6 @@ import { isNonEmptyString, isRecord } from './metricsGuards';
  */
 
 const INSIGHT_TYPE = 'insight';
-
-const AI_JOB_STATUSES: ReadonlySet<string> = new Set<AiJobStatus>([
-  'CREATED',
-  'RUNNING',
-  'COMPLETED',
-  'FAILED',
-]);
-
-function isAiJobStatus(value: unknown): value is AiJobStatus {
-  return typeof value === 'string' && AI_JOB_STATUSES.has(value);
-}
 
 function insightsPath(productId: string): string {
   return `${COMPANY_PRODUCTS_PATH}/${encodeURIComponent(productId)}/insights`;
@@ -94,23 +83,16 @@ function readJobError(value: unknown): AiError | undefined {
   const requestId = optionalString(value.requestId);
   if (requestId !== undefined) error.requestId = requestId;
   if (isRecord(value.details)) {
-    const { traceId, attempts } = value.details;
+    const { attempts } = value.details;
     const details: NonNullable<AiError['details']> = {};
-    // 화면이 실행 ID·운영자 알림 안내로 그대로 쓰므로 모양이 다른 값은 버린다.
-    if (typeof traceId === 'string') details.traceId = traceId;
+    // 실행 ID(traceId)는 화면에 보이지 않아 읽지 않는다. 서버가 보내도 응답은 거부하지 않는다.
     if (typeof attempts === 'number') details.attempts = attempts;
     if (Object.keys(details).length > 0) error.details = details;
   }
   return error;
 }
 
-const JOB_STRING_KEYS = [
-  'traceId',
-  'createdAt',
-  'generatedAt',
-  'regenerableAt',
-  'insightId',
-] as const;
+const JOB_STRING_KEYS = ['createdAt', 'generatedAt', 'regenerableAt', 'insightId'] as const;
 
 function parseJob(data: unknown, status: number): InsightJob {
   if (
@@ -146,8 +128,6 @@ function parseHistoryItem(value: unknown): InsightHistoryItem | undefined {
     return undefined;
   }
   const item: InsightHistoryItem = { id: value.id, generatedAt: value.generatedAt };
-  const traceId = optionalString(value.traceId);
-  if (traceId !== undefined) item.traceId = traceId;
   return item;
 }
 
@@ -180,7 +160,7 @@ export function submitInsight(request: {
 
 /** 인사이트 작업의 상태·결과를 조회한다. */
 export function getInsightJob(jobId: string): Promise<InsightJob> {
-  return getJson(`${AI_JOBS_PATH}/${encodeURIComponent(jobId)}`, parseJob);
+  return getJson(aiJobPath(jobId), parseJob);
 }
 
 /** 고른 기간의 생성 기록 목록(최신순)을 조회한다. */

@@ -5,6 +5,7 @@ import type { ProductCategory, ProductSummary } from '../../components/shop/prod
 import { renderInRouter } from '../../test/renderInRouter';
 import { SHOP_CATEGORY_MOCKS } from './categoryMocks';
 import { ShopPage, type ShopPageProps } from './ShopPage';
+import { visibleText } from '../../test/visibleText';
 
 function inRouter(props: ShopPageProps) {
   return (
@@ -115,7 +116,7 @@ describe('ShopPage(SCR-006)', () => {
     expect(screen.getByRole('heading', { name: '아직 진열된 상품이 없어요' })).toBeInTheDocument();
   });
 
-  it('다음 페이지가 있으면 더 보기 버튼, 불러오는 중이면 자리표시, 끝이면 둘 다 없다', () => {
+  it('다음 페이지가 있으면 더 보기 버튼이 있고, 불러오는 중이면 자리표시를 더하며, 끝이면 버튼이 없다', () => {
     const handleLoadMore = vi.fn();
     const { rerender } = render(
       inRouter({ products: PRODUCTS, hasMore: true, onLoadMore: handleLoadMore }),
@@ -124,12 +125,97 @@ describe('ShopPage(SCR-006)', () => {
     expect(handleLoadMore).toHaveBeenCalledTimes(1);
 
     rerender(inRouter({ products: PRODUCTS, hasMore: true, isLoadingMore: true }));
-    expect(screen.queryByRole('button', { name: '상품 더 보기' })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('상품을 더 불러오는 중');
 
     rerender(inRouter({ products: PRODUCTS, hasMore: false }));
     expect(screen.queryByRole('button', { name: '상품 더 보기' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  // TC 시나리오 없음: ROC-273 — 상품 더 보기를 누른 뒤에도 포커스가 버튼에 남고, 결과를 알림 영역으로 알린다(WCAG 2.4.3·4.1.3)
+  it('ROC-273: 불러오는 동안에도 더 보기 버튼을 유지하고(aria-disabled·aria-busy) 포커스를 잃지 않으며 다시 눌러도 요청하지 않는다', () => {
+    const handleLoadMore = vi.fn();
+    const { rerender } = render(
+      inRouter({ products: PRODUCTS, hasMore: true, onLoadMore: handleLoadMore }),
+    );
+    const button = screen.getByRole('button', { name: '상품 더 보기' });
+    button.focus();
+    fireEvent.click(button);
+    expect(handleLoadMore).toHaveBeenCalledTimes(1);
+
+    rerender(
+      inRouter({
+        products: PRODUCTS,
+        hasMore: true,
+        isLoadingMore: true,
+        onLoadMore: handleLoadMore,
+      }),
+    );
+    const sameButton = screen.getByRole('button', { name: '상품 더 보기' });
+    expect(sameButton).toBe(button);
+    expect(sameButton).toHaveFocus();
+    expect(sameButton).toHaveAttribute('aria-disabled', 'true');
+    expect(sameButton).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(sameButton);
+    expect(handleLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-273: 알림 영역(status)은 처음부터 비어 있는 채로 그려 두고, 불러오는 중 → "N개 더 불러왔어요"로 문구만 바꾼다', () => {
+    const more: ProductSummary[] = [
+      {
+        id: 'p-3',
+        name: '크림 파스타',
+        price: 5200,
+        unitLabel: '1인분',
+        imageUrl: '',
+        categoryId: 1,
+      },
+      { id: 'p-4', name: '꿀 땅콩', price: 3000, unitLabel: '200g', imageUrl: '', categoryId: 1 },
+      {
+        id: 'p-5',
+        name: '토마토 수프',
+        price: 2800,
+        unitLabel: '300g',
+        imageUrl: '',
+        categoryId: 1,
+      },
+    ];
+    const { rerender } = render(inRouter({ products: PRODUCTS, hasMore: true }));
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    rerender(inRouter({ products: PRODUCTS, hasMore: true, isLoadingMore: true }));
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('상품을 더 불러오는 중');
+
+    rerender(inRouter({ products: [...PRODUCTS, ...more], hasMore: true }));
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('3개 더 불러왔어요');
+  });
+
+  it('ROC-273: 마지막 쪽을 불러와 더 보기 버튼이 사라지면 새로 붙은 첫 상품으로 포커스를 옮긴다', () => {
+    const more: ProductSummary[] = [
+      {
+        id: 'p-3',
+        name: '크림 파스타',
+        price: 5200,
+        unitLabel: '1인분',
+        imageUrl: '',
+        categoryId: 1,
+      },
+    ];
+    const { rerender } = render(
+      inRouter({ products: PRODUCTS, hasMore: true, onLoadMore: () => {} }),
+    );
+    const button = screen.getByRole('button', { name: '상품 더 보기' });
+    button.focus();
+    fireEvent.click(button);
+    rerender(
+      inRouter({ products: PRODUCTS, hasMore: true, isLoadingMore: true, onLoadMore: () => {} }),
+    );
+    rerender(inRouter({ products: [...PRODUCTS, ...more], hasMore: false }));
+
+    expect(screen.queryByRole('button', { name: '상품 더 보기' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /크림 파스타/ })).toHaveFocus();
   });
 });
 
@@ -257,7 +343,10 @@ describe('ShopPage 분류 목록 로딩·오류 (ROC-36)', () => {
   it('ROC-36: 분류를 불러오는 중이면 분류 칩 자리에 자리표시를 보이고, 전체 칩과 상품 목록은 그대로 쓴다', () => {
     renderInRouter(<ShopPage products={PRODUCTS} categoryLoad={{ isLoading: true }} />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('분류를 불러오는 중');
+    // 상품 목록의 "더 보기" 알림 영역(비어 있음)도 status라 문구로 찾는다.
+    expect(screen.getAllByRole('status').map((status) => status.textContent)).toContain(
+      '분류를 불러오는 중',
+    );
     const group = screen.getByRole('group', { name: '분류' });
     expect(within(group).getByRole('button', { name: '전체' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /불향 마라 비빔면/ })).toBeInTheDocument();
@@ -268,7 +357,8 @@ describe('ShopPage 분류 목록 로딩·오류 (ROC-36)', () => {
       <ShopPage categories={CATEGORIES} products={PRODUCTS} categoryLoad={{ isLoading: false }} />,
     );
 
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // 분류 자리표시 알림은 없고, 상품 목록의 "더 보기" 알림 영역만 비어 있는 채로 있다.
+    expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual(['']);
   });
 
   it('ROC-36: 분류 조회가 실패하면 칩 줄 아래에 오류 안내를 보이고 다시 시도하면 다시 불러온다. 상품 목록은 그대로다', () => {
@@ -374,15 +464,15 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(chip).toHaveAttribute('aria-expanded', 'false');
       expect(chip).not.toHaveAttribute('aria-haspopup');
       expect(chip).not.toHaveAttribute('aria-label');
-      expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 › 쿠키/비스킷 ▾');
-      expect(chip.querySelector('[aria-hidden="true"]')).not.toBeNull();
+      expect(visibleText(chip)).toBe('라면/면류 › 쿠키/비스킷 ▾');
+      expect(chip.querySelector('[data-icon]')).not.toBeNull();
     });
 
     it('ROC-232: 소분류를 고르지 않았으면 중분류 이름만 쓰고 ▾를 붙인다', () => {
       renderPanelPage();
 
       const chip = trigger('라면/면류');
-      expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 ▾');
+      expect(visibleText(chip)).toBe('라면/면류 ▾');
       expect(chip).toHaveAttribute('aria-expanded', 'false');
     });
 
@@ -390,7 +480,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       renderPanelPage({ selectedSubcategoryId: 99999 });
 
       const chip = trigger('라면/면류');
-      expect(chip.textContent?.replace(/\s+/g, ' ').trim()).toBe('라면/면류 ▾');
+      expect(visibleText(chip)).toBe('라면/면류 ▾');
       fireEvent.click(chip, { detail: 1 });
       expect(pressedPanelChips()).toEqual(['라면/면류']);
     });
@@ -422,12 +512,12 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
           products: PRODUCTS,
         }),
       );
-      expect(screen.queryByText('▾')).not.toBeInTheDocument();
+      expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
     });
 
     it('ROC-232: 분류를 불러오는 중이거나 불러오지 못했을 때는 화살표와 패널을 두지 않는다', () => {
       const { rerender } = renderPanelPage({ categoryLoad: { isLoading: true } });
-      expect(screen.queryByText('▾')).not.toBeInTheDocument();
+      expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
       expect(panel()).not.toBeInTheDocument();
 
       rerender(
@@ -440,7 +530,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
           isSubcategoryPanelDefaultOpen: true,
         }),
       );
-      expect(screen.queryByText('▾')).not.toBeInTheDocument();
+      expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
       expect(panel()).not.toBeInTheDocument();
     });
 
@@ -469,13 +559,13 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       const chip = trigger(/라면\/면류/);
       expect(chip).toHaveAttribute('aria-expanded', 'true');
       expect(chip).toHaveAttribute('aria-controls', group.id);
-      expect(chip).toHaveTextContent('▴');
+      expect(visibleText(chip)).toContain('▴');
       expect(onSelectCategory).not.toHaveBeenCalled();
 
       fireEvent.click(chip, { detail: 1 });
       expect(panel()).not.toBeInTheDocument();
       expect(trigger(/라면\/면류/)).toHaveAttribute('aria-expanded', 'false');
-      expect(trigger(/라면\/면류/)).toHaveTextContent('▾');
+      expect(visibleText(trigger(/라면\/면류/))).toContain('▾');
     });
 
     it('ROC-232: 키보드(Enter·Space)로 열면 패널의 첫 칩(중분류 칩)으로 포커스가 가고, 마우스·탭으로 열면 포커스를 옮기지 않는다', () => {
@@ -752,7 +842,10 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
         'aria-pressed',
         'true',
       );
-      expect(group.getByRole('button', { name: '소분류6' })).toHaveClass('bg-tint', 'text-primary');
+      expect(group.getByRole('button', { name: '소분류6' })).toHaveClass(
+        'bg-tint',
+        'text-primary-ink',
+      );
       expect(group.getByRole('button', { name: '소분류1' })).toHaveAttribute(
         'aria-pressed',
         'false',
@@ -776,7 +869,7 @@ describe('ShopPage 소분류 패널 (ROC-232, Figma 544:3191·545:3295·545:3519
       expect(pressedPanelChips()).toEqual(['라면/면류']);
       expect(
         within(panel() as HTMLElement).getByRole('button', { name: '라면/면류 전체' }),
-      ).toHaveClass('bg-tint', 'text-primary');
+      ).toHaveClass('bg-tint', 'text-primary-ink');
     });
 
     it('ROC-232: 첫 칩은 화면 글자가 중분류 이름뿐이고 스크린리더에는 "중분류 전체"로 읽힌다', () => {

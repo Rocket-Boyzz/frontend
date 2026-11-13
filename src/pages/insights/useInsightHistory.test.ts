@@ -18,21 +18,18 @@ const LAST_WEEK: DashboardPeriod = { id: 'last-week', from: '2026-10-19', to: '2
 const OLD: InsightHistoryItem = {
   id: 'i-1',
   generatedAt: '2026-10-24T05:05:00Z',
-  traceId: 'run-1',
 };
 const MID: InsightHistoryItem = {
   id: 'i-2',
   generatedAt: '2026-10-25T01:40:00Z',
-  traceId: 'run-2',
 };
 const NEW: InsightHistoryItem = {
   id: 'i-3',
   generatedAt: '2026-10-26T00:12:00Z',
-  traceId: 'run-3',
 };
 
 function resultOf(item: InsightHistoryItem): InsightResult {
-  return { ...MOCK_INSIGHT_RESULT, traceId: item.traceId, generatedAt: item.generatedAt };
+  return { ...MOCK_INSIGHT_RESULT, generatedAt: item.generatedAt };
 }
 
 function fakeApi(lists: Record<string, InsightHistoryItem[]>) {

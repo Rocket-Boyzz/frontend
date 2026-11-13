@@ -21,6 +21,16 @@ describe('buttonClassName', () => {
     );
   });
 
+  // TC 시나리오 없음: ROC-277 — 버튼 누름 효과(96% 축소)는 비활성에는 걸리지 않고 동작 줄이기 설정이면 꺼진다. :active는 jsdom에서 재현할 수 없어 클래스로 확인하고 모양은 브라우저에서 본다.
+  it('ROC-277: 누르는 동안 줄어드는 효과가 비활성(disabled·aria-disabled)을 빼고 동작 줄이기 설정에서만 꺼지게 걸린다', () => {
+    const classNames = buttonClassName().split(' ');
+
+    expect(classNames).toContain('motion-safe:not-disabled:not-aria-disabled:active:scale-[0.96]');
+    // 크기와 hover 배경색만 150ms로 바뀐다.
+    expect(classNames).toContain('transition-[scale,background-color]');
+    expect(classNames).toContain('duration-150');
+  });
+
   it('className은 뒤에 덧붙인다', () => {
     expect(buttonClassName({ className: 'mt-4' }).endsWith(' mt-4')).toBe(true);
   });

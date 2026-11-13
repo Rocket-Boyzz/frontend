@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { errorBody, mockApi, type MockApiCall, type MockApiReply } from '../../test/mockApi';
+import { visibleText } from '../../test/visibleText';
 import {
   LOCATION_SEARCH_TEST_ID,
   renderWithRoute,
@@ -62,7 +63,7 @@ function panel(middleName: string) {
 }
 
 function labelOf(chip: HTMLElement) {
-  return chip.textContent?.replace(/\s+/g, ' ').trim();
+  return visibleText(chip);
 }
 
 async function renderShop(path: string, categories?: typeof SHOP_CATEGORY_MOCKS | null) {
@@ -200,12 +201,12 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
 
   it('ROC-232: 전체 칩이나 대분류 id로 들어오면 화살표도 패널도 없다', async () => {
     const { unmount } = await renderShop('/shop');
-    expect(screen.queryByText('▾')).not.toBeInTheDocument();
+    expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
     unmount();
     server?.restore();
 
     await renderShop(`/shop?categoryId=${FOOD_CATEGORY_ID}`);
-    expect(screen.queryByText('▾')).not.toBeInTheDocument();
+    expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
   });
 
   it('ROC-232: 준비 중(isOpen=false) 소분류는 패널에 보이지 않는다(ROC-35 규칙)', async () => {
@@ -250,12 +251,12 @@ describe('ShopContainer 소분류 패널 (ROC-232)', () => {
     });
 
     const alert = await screen.findByRole('alert');
-    expect(screen.queryByText('▾')).not.toBeInTheDocument();
+    expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
 
     shouldFail = false;
     fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }));
     await screen.findByText('분류를 불러오는 중');
-    expect(screen.queryByText('▾')).not.toBeInTheDocument();
+    expect(document.querySelector('.size-4[data-icon="chevDown"]')).toBeNull();
 
     expect(await chips().findByRole('button', { name: '라면/면류 컵라면' })).toBeInTheDocument();
   });

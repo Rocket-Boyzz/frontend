@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import cardCirclePrimary from '../../assets/auth/card-circle-primary.svg';
 import cardCircleWhite from '../../assets/auth/card-circle-white.svg';
 import confettiDot10 from '../../assets/auth/confetti-dot-10.svg';
@@ -7,16 +8,27 @@ import iconCart from '../../assets/auth/icon-cart-18.svg';
 import iconCheck from '../../assets/auth/icon-check-14.svg';
 import iconTap from '../../assets/auth/icon-tap-40.svg';
 import sampleProduct from '../../assets/auth/sample-product.jpg';
-import { cx } from '../ui/classNames';
+import { cx, PRODUCT_PHOTO_EDGE_CLASS } from '../ui/classNames';
 
 /*
  * Figma Auth Panel/Consumer의 stage(206:118, 508×400) 장식 그림.
  * 기울어진 요소는 Figma처럼 "회전 전 경계 상자(flex 가운데 정렬) + 안쪽 요소 회전"으로 옮겼다.
  * 경계 상자 좌표·크기는 Figma 프레임 좌표를 그대로 쓴 한 번만 쓰는 값이라 테마 토큰으로 만들지 않았다.
  */
-export function ConsumerPanelStage({ className }: { className?: string }) {
+export function ConsumerPanelStage({
+  className,
+  style,
+}: {
+  className?: string;
+  /** 낮은 화면에서 비례 축소할 때 scale을 넘긴다(AuthPanelConsumer). 크기는 508×400 그대로 두고 그린 모습만 줄인다. */
+  style?: CSSProperties;
+}) {
   return (
-    <div aria-hidden="true" className={cx('relative h-100 w-127 shrink-0', className)}>
+    <div
+      aria-hidden="true"
+      style={style}
+      className={cx('relative h-100 w-127 shrink-0', className)}
+    >
       {/* 색종이 */}
       <div className="absolute top-4 left-27.5 flex h-[16.471px] w-[14.128px] items-center justify-center">
         <div className="h-[14.4px] w-2 -rotate-30 rounded-hair bg-tint2" />
@@ -90,7 +102,8 @@ export function ConsumerPanelStage({ className }: { className?: string }) {
               alt=""
               width={52}
               height={52}
-              className="size-13 shrink-0 rounded-xl object-cover"
+              // 흰 카드 위 샘플 상품 사진이라 상품 사진과 같은 안쪽 1px 외곽선을 둔다(ROC-277). 크기·모서리는 Figma 그대로다.
+              className={cx('size-13 shrink-0 rounded-xl object-cover', PRODUCT_PHOTO_EDGE_CLASS)}
             />
             <div className="flex flex-col gap-0.5 whitespace-nowrap">
               <span className="text-body-strong text-fg">버터풍미 오징어채</span>

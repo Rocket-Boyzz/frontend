@@ -41,7 +41,7 @@ const COLUMNS_CLASS: Record<SelectTileGroupProps<string>['columns'], string> = {
  */
 const TILE_CLASS = cx(
   'flex h-13 w-full items-center justify-center rounded-xl border border-line bg-surface text-body-strong text-fg lg:h-14',
-  'peer-checked:border-2 peer-checked:border-primary peer-checked:bg-tint peer-checked:text-primary',
+  'peer-checked:border-2 peer-checked:border-primary peer-checked:bg-tint peer-checked:text-primary-ink',
   'peer-[:enabled:not(:checked)]:hover:bg-sunk',
   'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary',
 );

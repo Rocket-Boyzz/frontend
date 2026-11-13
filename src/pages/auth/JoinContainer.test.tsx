@@ -84,7 +84,7 @@ describe('추가 정보 입력 가입 연동 (ROC-29)', () => {
 
     fillProfile('   ');
 
-    expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled();
+    expect(screen.getByRole('button', { name: SUBMIT })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('닉네임을 입력해 주세요.')).toBeInTheDocument();
     expect(profileCalls()).toHaveLength(0);
   });
@@ -146,7 +146,9 @@ describe('추가 정보 입력 가입 연동 (ROC-29)', () => {
       fireEvent.submit(form);
     });
 
-    await waitFor(() => expect(screen.getByRole('button', { name: SUBMIT })).toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: SUBMIT })).toHaveAttribute('aria-disabled', 'true'),
+    );
     await screen.findByRole('link', { name: '장보기 시작하기' });
     expect(profileCalls()).toHaveLength(1);
   });
@@ -167,7 +169,10 @@ describe('추가 정보 입력 가입 연동 (ROC-29)', () => {
       );
       expect(input).toHaveAttribute('aria-invalid', 'true');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: SUBMIT })).toBeEnabled();
+      expect(screen.getByRole('button', { name: SUBMIT })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
 
       fireEvent.change(input, { target: { value: '장보는곰2' } });
       expect(input).not.toHaveAttribute('aria-invalid');
@@ -219,7 +224,10 @@ describe('추가 정보 입력 가입 연동 (ROC-29)', () => {
 
         expect(await screen.findByRole('alert')).toHaveTextContent(RETRY_LATER_MESSAGE);
         expect(profileCalls()).toHaveLength(1);
-        expect(screen.getByRole('button', { name: SUBMIT })).toBeEnabled();
+        expect(screen.getByRole('button', { name: SUBMIT })).not.toHaveAttribute(
+          'aria-disabled',
+          'true',
+        );
       },
     );
   });
@@ -283,7 +291,7 @@ describe('추가 정보 입력 가입 연동 (ROC-29)', () => {
       submit();
       await screen.findByRole('link', { name: '장보기 시작하기' });
 
-      fireEvent.click(screen.getByRole('button', { name: '← 처음으로' }));
+      fireEvent.click(screen.getAllByRole('button', { name: '처음으로' })[0]);
 
       await waitFor(() => expectPathname('/home'));
       expect(getSession()).toMatchObject({ role: 'consumer', profileComplete: true });

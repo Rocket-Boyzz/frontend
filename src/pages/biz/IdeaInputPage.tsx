@@ -1,7 +1,7 @@
 import { type FormEvent, useId, useState } from 'react';
 import { Button, Notice, TextField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
-import { AgentRow } from './AgentRow';
+import { AgentProgressStatus, AgentRow } from './AgentRow';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
 import { draftSavedText, ideaErrorMessage, ONE_LINER_REQUIRED_MESSAGE } from './ideaAnalysisText';
@@ -42,7 +42,7 @@ const ALL_WAITING: AnalysisAgentStatuses = {
 /** SCR-017의 분석 상태. 작업 조회 결과(useIdeaAnalysis)를 컨테이너가 화면 상태로 바꿔 넘긴다. */
 export type IdeaInputAnalysis =
   | { status: 'idle' }
-  | { status: 'running'; agents: AnalysisAgentStatuses; traceId?: string }
+  | { status: 'running'; agents: AnalysisAgentStatuses }
   | { status: 'failed'; error: AiJobError; agents: AnalysisAgentStatuses };
 
 export interface IdeaInputPageProps {
@@ -119,7 +119,7 @@ export function IdeaInputPage({
           noValidate
           aria-label="아이디어 입력"
           onSubmit={handleSubmit}
-          className="flex min-w-0 flex-col gap-3 rounded-md border border-line3 bg-surface p-4 xl:flex-1 xl:gap-4 xl:p-6"
+          className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4 xl:flex-1 xl:gap-4 xl:p-6"
         >
           <h2 className="text-h3 text-fg xl:text-h2">어떤 상품을 만들고 싶으신가요?</h2>
           {draftSavedAt && <Notice tone="success">{draftSavedText(draftSavedAt)}</Notice>}
@@ -148,7 +148,6 @@ export function IdeaInputPage({
             <Notice
               tone="error"
               requestId={error.requestId}
-              traceId={error.details?.traceId}
               actions={
                 canStartDirect &&
                 onStartDirect && (
@@ -161,7 +160,10 @@ export function IdeaInputPage({
               {ideaErrorMessage(error)}
             </Notice>
           )}
-          {/* 모바일(171:3481)은 시작 버튼이 위, 임시 저장이 아래다. */}
+          {/*
+            모바일(171:3481)은 시작 버튼이 위, 임시 저장이 아래다. DOM(포커스) 순서는 데스크톱 보이는 순서(임시 저장 → 시작)이고,
+            모바일은 세로를 거꾸로 쌓아 모양을 맞춘다. 데스크톱·모바일 DOM을 하나로 맞출 수 없어 데스크톱을 택했다(ROC-273).
+          */}
           <div className="flex flex-col-reverse gap-3 xl:flex-row xl:gap-2">
             <Button className="min-w-0 xl:flex-1" onClick={onSaveDraft}>
               임시 저장
@@ -170,7 +172,7 @@ export function IdeaInputPage({
               type="submit"
               variant="point"
               className="min-w-0 xl:flex-1"
-              disabled={isRunning}
+              aria-disabled={isRunning}
             >
               {isRunning ? (
                 '분석 중…'
@@ -185,11 +187,11 @@ export function IdeaInputPage({
           </div>
         </form>
 
-        {/* 모바일 프레임(171:3481)에는 이 카드가 없다. 분석 중·실패에는 진행과 실행 ID를 보여야 해서 그때만 보인다(Figma에 없음). */}
+        {/* 모바일 프레임(171:3481)에는 이 카드가 없다. 분석 중·실패에는 진행을 보여야 해서 그때만 보인다(Figma에 없음). */}
         <section
           aria-labelledby={sideHeadingId}
           className={cx(
-            'flex flex-col gap-2.5 rounded-md border border-line3 bg-surface p-5 xl:w-105 xl:shrink-0',
+            'flex flex-col gap-2.5 rounded-md border border-line bg-surface p-5 xl:w-105 xl:shrink-0',
             analysis.status === 'idle' && 'max-xl:hidden',
           )}
         >
@@ -209,13 +211,14 @@ export function IdeaInputPage({
           <p className="text-caption text-cap">
             분석 결과는 검토용이에요. 최종 가격과 상품 정보는 기업이 정해요.
           </p>
-          {isRunning && (
-            <p role="status" className="text-caption text-cap">
-              {analysis.traceId && `실행 ID ${analysis.traceId} · `}보통 20초 안에 끝나요
-            </p>
-          )}
+          {isRunning && <p className="text-caption text-cap">보통 20초 안에 끝나요</p>}
         </section>
       </div>
+      {/* 진행·오류 알림. 오른쪽 카드는 분석 전 모바일에서 숨겨지고 분석이 시작될 때 나타나므로, 늘 보이는 main 끝에 두고 문구만 바꾼다(WCAG 4.1.3). */}
+      <AgentProgressStatus
+        label="1차 분석"
+        agents={AGENTS.map((agent) => ({ name: agent.name, status: agents[agent.key] }))}
+      />
     </main>
   );
 }
