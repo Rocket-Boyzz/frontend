@@ -893,7 +893,7 @@ describeFeature(feature, ({ AfterEachScenario, Scenario, ScenarioOutline }) => {
     ({ Given, And, When, Then }) => {
       Given('기업 K가 올린 사진 I1이 대표 이미지 미리보기에 보이고', () => {});
 
-      And('검사 결과가 pass인 생성 이미지 N1의 결과 카드가 보이고', async () => {
+      And('생성 이미지 N1의 결과 카드가 보이고', async () => {
         openProductPage({ image: IMAGE_STATES['기업이 올린 사진이다'] });
         expect(previewImageUrls()).toContain(UPLOADED_URL);
         clickAiButton();
