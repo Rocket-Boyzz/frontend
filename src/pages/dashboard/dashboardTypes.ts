@@ -177,6 +177,29 @@ export interface ProposedDashboardMetrics {
    * 문구는 서버 임시 문구라 label·basis로 분기하지 않는다.
    */
   judgements?: ServerJudgement[];
+  /**
+   * 가격 평가 분포(FR-039, ROC-201, backend ROC-317·ADR 2026-11-12-price-survey, 공통 ADR-076 제안). 서버는 늘 객체로 보낸다.
+   * 응답이 없어도 키·모양이 같고(수 0·비율 null·smallSample true), 모양이 다르면 이 키가 없다(블록 단위로만 버린다).
+   */
+  priceSurvey?: PriceSurvey;
+}
+
+/**
+ * 소비자가 주문한 이 테스트 상품의 가격을 비싸다·적절하다·싸다로 평가한 결과(backend ROC-314 priceRating).
+ * 기간 기준은 평가 제출 시각이 아니라 주문 시각이고, 응답 1건은 주문 품목 1개의 평가다(같은 소비자가 두 주문에서 평가하면 2건이라 "명"이 아니다).
+ * 비율은 0~1 소수(셋째 자리 반올림 한 번)이고 응답이 0건이면 null이다. 고유 조회자 기준 소표본(core.smallSample)과 따로 판단한다.
+ */
+export interface PriceSurvey {
+  /** 세 수의 합 */
+  responses: number;
+  expensiveCount: number;
+  fairCount: number;
+  cheapCount: number;
+  expensiveRate: Ratio | null;
+  fairRate: Ratio | null;
+  cheapRate: Ratio | null;
+  /** responses가 서버 기준(설정 값, 기본 30건) 미만. 0건도 true라 0건과 소표본은 responses로 가른다. */
+  smallSample: boolean;
 }
 
 /** 핵심 타깃 1·2위 차이 판정. close는 차이가 1%p 미만(동률 포함), distinct는 그 이상이다. */
