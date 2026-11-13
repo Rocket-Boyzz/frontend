@@ -70,9 +70,9 @@ describe('ROC-201 가격 평가 분포 패널: 정상', () => {
     expect(view.getByText('응답 52건')).toBeInTheDocument();
     const items = view.getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual([
-      '비싸다 28.8%15건',
-      '적절하다 57.7%30건',
-      '싸다 13.5%7건',
+      '비싸다 28.8% 15건',
+      '적절하다 57.7% 30건',
+      '싸다 13.5% 7건',
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('ROC-201 가격 평가 분포 패널: 정상', () => {
       within(panel())
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['비싸다 33.3%1건', '적절하다 33.3%1건', '싸다 33.3%1건']);
+    ).toEqual(['비싸다 33.3% 1건', '적절하다 33.3% 1건', '싸다 33.3% 1건']);
   });
 
   it('카테고리 비교 문구는 없다(ROC-317이 비교 값을 내지 않는다)', () => {
@@ -203,9 +203,9 @@ describe('ROC-201 가격 평가 분포 패널: 소표본(0 < 응답 < 30건)', (
     const view = within(panel());
     expect(view.getByText('응답 12건 · 표본 적음')).toBeInTheDocument();
     expect(view.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      '비싸다 50.0%6건',
-      '적절하다 33.3%4건',
-      '싸다 16.7%2건',
+      '비싸다 50.0% 6건',
+      '적절하다 33.3% 4건',
+      '싸다 16.7% 2건',
     ]);
     expect(view.queryByText(PRICE_SURVEY_EMPTY)).not.toBeInTheDocument();
   });
@@ -255,6 +255,17 @@ describe('ROC-201 가격 평가 분포 패널: 응답 0건', () => {
     expect(view.getByText('응답 0건')).toBeInTheDocument();
   });
 
+  it('설명 문장(테스트 가격·30건 기준)은 보이지 않고 안내만 보인다(머리줄 "응답 0건"은 그대로)', () => {
+    renderPanel(withSurvey(EMPTY_SURVEY));
+
+    const view = within(panel());
+    expect(view.queryByText(/구매자가 남긴/)).not.toBeInTheDocument();
+    expect(view.queryByText(/30건 이상부터 판단에 쓰며/)).not.toBeInTheDocument();
+    expect(view.queryByText(/적정가를 정하지 않습니다/)).not.toBeInTheDocument();
+    expect(view.getByText('아직 가격 평가 응답이 없습니다.')).toBeInTheDocument();
+    expect(view.getByText('응답 0건')).toBeInTheDocument();
+  });
+
   it('소표본으로도 보이지 않고(0건과 소표본은 responses로 가른다) 분포·기준가 줄도 없다', () => {
     renderPanel(withSurvey(EMPTY_SURVEY));
 
@@ -289,6 +300,14 @@ describe('ROC-201 가격 평가 분포 패널: 접근성', () => {
     expect(
       within(panel()).getByRole('list', { name: '가격 평가 응답 수와 비율' }),
     ).toBeInTheDocument();
+  });
+
+  it('목록 항목은 비율과 건수 사이가 띄어져 읽힌다("비싸다 28.8% 15건")', () => {
+    renderPanel(withSurvey(FIGMA_SURVEY));
+
+    const [first] = within(panel()).getAllByRole('listitem');
+    // 보이는 글자 두 덩어리 사이에 공백 글자가 있어 화면 읽기 프로그램이 붙여 읽지 않는다(listitem은 이름을 내용에서 받지 않아 글자 내용으로 확인한다).
+    expect(first.textContent).toBe('비싸다 28.8% 15건');
   });
 
   it('섹션은 제목으로 이름이 붙는다', () => {

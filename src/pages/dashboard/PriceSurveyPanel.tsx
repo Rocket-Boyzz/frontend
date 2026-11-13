@@ -10,7 +10,7 @@ import type { PriceSurvey, ProductMetrics } from './dashboardTypes';
  *
  * - 응답 1건은 주문 품목 1개의 평가라 같은 소비자가 두 번 평가할 수 있다. 그래서 단위는 Figma의 "명"이 아니라 "건"이다.
  * - 비율은 서버 값(0~1)을 ×100 소수 첫째 자리로만 보인다(공통 ADR-040). 막대 길이만 건수 비율로 나눈다.
- * - 응답이 0건이면 안내만 보인다. 0건과 소표본은 둘 다 smallSample true라 responses로 가른다.
+ * - 응답이 0건이면 안내만 보인다(머리줄의 응답 수는 남기고, 판단 기준을 말하는 설명 문장은 뺀다. 사용자 결정 2026-11-13). 0건과 소표본은 둘 다 smallSample true라 responses로 가른다.
  * - 0 < 응답 < 30건이면 비율을 보이고 응답 수 옆에 "표본 적음"을 붙인다. 기준은 고유 조회자(대시보드 소표본)와 따로 서버가 정한 smallSample이다.
  * - Figma의 "구매자의 73%"(응답률)와 "같은 카테고리 테스트 상품 평균 …"(카테고리 비교)는 서버가 값을 내지 않아 그리지 않는다.
  *   "가상 구매 직후"도 쓰지 않는다: 평가는 배송 완료 주문 카드에서 받는다(프론트 ADR 2026-11-12-price-rating-in-order-card).
@@ -75,16 +75,16 @@ export function PriceSurveyPanel({ metrics, testPrice }: PriceSurveyPanelProps) 
           {isSmall && ' · 표본 적음'}
         </p>
       </div>
-      <p className="text-caption text-sub">
-        구매자가 남긴 테스트 가격 {formatPrice(testPrice)}에 대한 응답(선택)입니다. 응답{' '}
-        {PRICE_SURVEY_MIN_RESPONSES}건 이상부터 판단에 쓰며, 적정가를 정하지 않습니다.
-      </p>
       {isEmpty ? (
         <p data-testid="price-survey-empty" className="text-caption text-cap">
           {PRICE_SURVEY_EMPTY}
         </p>
       ) : (
         <>
+          <p className="text-caption text-sub">
+            구매자가 남긴 테스트 가격 {formatPrice(testPrice)}에 대한 응답(선택)입니다. 응답{' '}
+            {PRICE_SURVEY_MIN_RESPONSES}건 이상부터 판단에 쓰며, 적정가를 정하지 않습니다.
+          </p>
           <AnswerBar survey={survey} />
           <AnswerList survey={survey} />
           <PriceReference metrics={metrics} />
@@ -128,6 +128,7 @@ function AnswerList({ survey }: { survey: PriceSurvey }) {
           <span className="text-body-sm-strong whitespace-nowrap text-fg">
             {label} {formatRate(rateOf(survey, key))}
           </span>
+          {/* flex 칸 사이의 공백 글자는 화면에 그려지지 않는다. 화면 읽기 프로그램이 "28.8%15건"으로 붙여 읽지 않게 둔다. */}{' '}
           <span className="text-caption whitespace-nowrap text-cap">
             {formatCount(countOf(survey, key), '건')}
           </span>

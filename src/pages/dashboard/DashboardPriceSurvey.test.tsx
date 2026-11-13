@@ -46,7 +46,7 @@ describe('ROC-201 대시보드의 가격 평가 분포 패널', () => {
       within(panel)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['비싸다 28.8%15건', '적절하다 57.7%30건', '싸다 13.5%7건']);
+    ).toEqual(['비싸다 28.8% 15건', '적절하다 57.7% 30건', '싸다 13.5% 7건']);
     // 가격 위치 패널과 같은 행(2열 격자)에 있다.
     const position = screen.getByRole('region', { name: '테스트 가격의 카테고리 안 위치' });
     expect(position.parentElement).toBe(panel.parentElement);
