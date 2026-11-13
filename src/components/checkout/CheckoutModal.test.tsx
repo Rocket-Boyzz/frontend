@@ -79,7 +79,7 @@ describe('CheckoutModal(SCR-009) — ROC-33', () => {
     expect(handleSubmit).toHaveBeenCalledWith({ paymentMethod: 'card', payLabel: '새벽카드' });
   });
 
-  it('가상 카드를 바꾸면 그 카드 이름을, 다른 결제 수단을 고르면 수단 이름을 넘긴다', () => {
+  it('가상 카드를 바꾸면 그 카드 이름을 넘기고, 다른 결제 수단을 고르면 카드 고르기를 접는다', () => {
     const handleSubmit = vi.fn();
     renderCheckout({ onSubmit: handleSubmit, initialIsAgreed: true });
 
@@ -90,18 +90,6 @@ describe('CheckoutModal(SCR-009) — ROC-33', () => {
     // 카드 고르기는 가상 카드의 추가 항목이라 다른 수단을 고르면 숨긴다.
     fireEvent.click(screen.getByRole('radio', { name: /간편결제/ }));
     expect(screen.queryByRole('radio', { name: /노을카드/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '8,600원 가상 결제하기' }));
-    expect(handleSubmit).toHaveBeenLastCalledWith({
-      paymentMethod: 'easyPay',
-      payLabel: '간편결제',
-    });
-
-    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
-    fireEvent.click(screen.getByRole('button', { name: '8,600원 가상 결제하기' }));
-    expect(handleSubmit).toHaveBeenLastCalledWith({
-      paymentMethod: 'bankTransfer',
-      payLabel: '무통장 입금',
-    });
   });
 
   it('결제 처리 중에는 단계만 보여 주고 결제 버튼·닫기를 막는다', () => {
@@ -179,5 +167,186 @@ describe('CheckoutModal(SCR-009) — ROC-33', () => {
     renderCheckout({ open: false });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('CheckoutModal 간편결제·무통장 입금 상세 — ROC-328', () => {
+  const PAY_BUTTON = { name: '8,600원 가상 결제하기' };
+
+  it('간편결제를 고르면 결제 앱 3칸이 펼쳐지고 네이버페이가 기본으로 골라져 안내문과 연결된다', () => {
+    renderCheckout();
+
+    expect(screen.queryByRole('group', { name: '결제 앱 고르기' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /간편결제/ }));
+
+    const group = screen.getByRole('group', { name: '결제 앱 고르기' });
+    expect(within(group).getAllByRole('radio')).toHaveLength(3);
+    expect(within(group).getByRole('radio', { name: /네이버페이/ })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: /카카오페이/ })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: /토스페이/ })).not.toBeChecked();
+    expect(group).toHaveAccessibleDescription('가상 간편결제예요. 결제 앱 없이 바로 결제돼요.');
+    // 가상 카드의 카드 고르기는 접힌다.
+    expect(screen.queryByRole('radio', { name: /새벽카드/ })).not.toBeInTheDocument();
+  });
+
+  it('고른 결제 앱 칸에만 장식용 체크 배지가 있고, 앱을 바꾸면 배지가 따라간다', () => {
+    renderCheckout({ initialPaymentMethod: 'easyPay' });
+
+    // 배지는 장식(aria-hidden)이라 선택 상태는 라디오가 전달한다. 은행 칸·가상 카드에는 없다.
+    const badgeCount = (radio: HTMLElement) =>
+      radio.closest('label')?.querySelectorAll(':scope > [aria-hidden="true"]').length;
+    const naver = screen.getByRole('radio', { name: /네이버페이/ });
+    const kakao = screen.getByRole('radio', { name: /카카오페이/ });
+    const toss = screen.getByRole('radio', { name: /토스페이/ });
+    expect([naver, kakao, toss].map(badgeCount)).toEqual([1, 0, 0]);
+
+    fireEvent.click(toss);
+    expect([naver, kakao, toss].map(badgeCount)).toEqual([0, 0, 1]);
+
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    const bankBadges = within(screen.getByRole('group', { name: '은행 고르기' }))
+      .getAllByRole('radio')
+      .map(badgeCount);
+    expect(bankBadges).toEqual([0, 0, 0]);
+  });
+
+  it('카드·앱·은행 어느 조합이든 payLabel은 백엔드 상한(50자) 이하다', () => {
+    const MAX_PAY_LABEL_LENGTH = 50;
+    const handleSubmit = vi.fn();
+    renderCheckout({ onSubmit: handleSubmit, initialIsAgreed: true });
+    const labels: string[] = [];
+    const submitWith = (radioName: RegExp) => {
+      fireEvent.click(screen.getByRole('radio', { name: radioName }));
+      fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+      labels.push(handleSubmit.mock.lastCall?.[0].payLabel);
+    };
+
+    for (const card of [/새벽카드/, /노을카드/, /한입카드/]) submitWith(card);
+    fireEvent.click(screen.getByRole('radio', { name: /간편결제/ }));
+    for (const app of [/네이버페이/, /카카오페이/, /토스페이/]) submitWith(app);
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    for (const bank of [/새벽은행/, /노을은행/, /한입은행/]) submitWith(bank);
+
+    expect(labels).toHaveLength(9);
+    expect(labels.every((label) => [...label].length <= MAX_PAY_LABEL_LENGTH)).toBe(true);
+  });
+
+  it('간편결제에서 앱을 바꾸면 주문 요청의 payLabel이 그 앱 이름이 된다', () => {
+    const handleSubmit = vi.fn();
+    renderCheckout({ onSubmit: handleSubmit, initialIsAgreed: true });
+
+    fireEvent.click(screen.getByRole('radio', { name: /간편결제/ }));
+    fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+    expect(handleSubmit).toHaveBeenLastCalledWith({
+      paymentMethod: 'easyPay',
+      payLabel: '네이버페이',
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /카카오페이/ }));
+    fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+    expect(handleSubmit).toHaveBeenLastCalledWith({
+      paymentMethod: 'easyPay',
+      payLabel: '카카오페이',
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /토스페이/ }));
+    fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+    expect(handleSubmit).toHaveBeenLastCalledWith({
+      paymentMethod: 'easyPay',
+      payLabel: '토스페이',
+    });
+  });
+
+  it('무통장 입금을 고르면 은행 3칸과 가상 계좌 정보·경고가 펼쳐지고 새벽은행이 기본이다', () => {
+    renderCheckout();
+
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+
+    const group = screen.getByRole('group', { name: '은행 고르기' });
+    expect(within(group).getAllByRole('radio')).toHaveLength(3);
+    expect(within(group).getByRole('radio', { name: /새벽은행/ })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: /노을은행/ })).not.toBeChecked();
+    expect(within(group).getByRole('radio', { name: /한입은행/ })).not.toBeChecked();
+    expect(within(group).getAllByText('가상 계좌')).toHaveLength(3);
+
+    expect(within(group).getByText('입금 계좌').nextElementSibling).toHaveTextContent(
+      '새벽은행 1004-2580-0815',
+    );
+    expect(within(group).getByText('예금주').nextElementSibling).toHaveTextContent(
+      '내일의장(가상)',
+    );
+    expect(within(group).getByText('입금 확인').nextElementSibling).toHaveTextContent(
+      '결제하기를 누르면 바로 입금된 것으로 처리돼요',
+    );
+    expect(group).toHaveAccessibleDescription(
+      '실제 계좌가 아니에요. 돈을 보내지 말고 결제하기만 눌러 주세요.',
+    );
+  });
+
+  it('무통장 입금에서 은행을 바꾸면 입금 계좌의 은행 이름과 payLabel이 따라 바뀐다', () => {
+    const handleSubmit = vi.fn();
+    renderCheckout({ onSubmit: handleSubmit, initialIsAgreed: true });
+
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+    expect(handleSubmit).toHaveBeenLastCalledWith({
+      paymentMethod: 'bankTransfer',
+      payLabel: '새벽은행 무통장 입금',
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /노을은행/ }));
+    expect(screen.getByText('입금 계좌').nextElementSibling).toHaveTextContent(
+      '노을은행 1004-2580-0815',
+    );
+    fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+    expect(handleSubmit).toHaveBeenLastCalledWith({
+      paymentMethod: 'bankTransfer',
+      payLabel: '노을은행 무통장 입금',
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /한입은행/ }));
+    fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+    expect(handleSubmit).toHaveBeenLastCalledWith({
+      paymentMethod: 'bankTransfer',
+      payLabel: '한입은행 무통장 입금',
+    });
+  });
+
+  it('다른 결제 수단으로 바꾸면 펼쳐졌던 상세가 접히고, 가상 카드로 돌아오면 카드 이름을 넘긴다', () => {
+    const handleSubmit = vi.fn();
+    renderCheckout({ onSubmit: handleSubmit, initialIsAgreed: true });
+
+    fireEvent.click(screen.getByRole('radio', { name: /간편결제/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    expect(screen.queryByRole('group', { name: '결제 앱 고르기' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '은행 고르기' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: /가상 카드/ }));
+    expect(screen.queryByRole('group', { name: '은행 고르기' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+    expect(handleSubmit).toHaveBeenLastCalledWith({ paymentMethod: 'card', payLabel: '새벽카드' });
+  });
+
+  it('고른 앱·은행은 다른 수단을 갔다 와도 유지된다(고른 카드와 같다)', () => {
+    renderCheckout({ initialPaymentMethod: 'easyPay' });
+
+    fireEvent.click(screen.getByRole('radio', { name: /토스페이/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /한입은행/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /간편결제/ }));
+    expect(screen.getByRole('radio', { name: /토스페이/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    expect(screen.getByRole('radio', { name: /한입은행/ })).toBeChecked();
+  });
+
+  it('처음 결제 수단을 간편결제·무통장 입금으로 정해 열 수 있다(화면 상태 미리보기)', () => {
+    const { unmount } = renderCheckout({ initialPaymentMethod: 'easyPay' });
+    expect(screen.getByRole('radio', { name: /간편결제/ })).toBeChecked();
+    expect(screen.getByRole('group', { name: '결제 앱 고르기' })).toBeInTheDocument();
+    unmount();
+
+    renderCheckout({ initialPaymentMethod: 'bankTransfer' });
+    expect(screen.getByRole('radio', { name: /무통장 입금/ })).toBeChecked();
+    expect(screen.getByRole('group', { name: '은행 고르기' })).toBeInTheDocument();
   });
 });

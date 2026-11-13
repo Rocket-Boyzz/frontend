@@ -10,6 +10,8 @@ import type {
   CheckoutSubmission,
   PaymentMethod,
 } from './checkoutTypes';
+import { BANKS, EASY_PAY_APPS, type BankId, type EasyPayAppId } from './paymentDetailOptions';
+import { BankTransferPicker, EasyPayPicker } from './PaymentDetailPickers';
 import { Receipt } from './Receipt';
 
 const SCREEN_ID = 'SCR-009';
@@ -87,11 +89,24 @@ const VIRTUAL_CARDS: readonly VirtualCard[] = [
 const PEER_FOCUS_RING =
   'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary';
 
-function getPayLabel(method: PaymentMethod, cardId: VirtualCardId): string {
-  if (method === 'card') {
-    return VIRTUAL_CARDS.find((card) => card.id === cardId)?.name ?? PAYMENT_METHODS[0].label;
+/** 고른 결제 수단 이름(payLabel). 가상 카드 = 카드 이름, 간편결제 = 앱 이름, 무통장 입금 = '{은행} 무통장 입금'. 백엔드 상한은 50자다. */
+function getPayLabel(
+  method: PaymentMethod,
+  cardId: VirtualCardId,
+  appId: EasyPayAppId,
+  bankId: BankId,
+): string {
+  const methodLabel = PAYMENT_METHODS.find((option) => option.id === method)?.label ?? method;
+  switch (method) {
+    case 'card':
+      return VIRTUAL_CARDS.find((card) => card.id === cardId)?.name ?? methodLabel;
+    case 'easyPay':
+      return EASY_PAY_APPS.find((app) => app.id === appId)?.name ?? methodLabel;
+    case 'bankTransfer': {
+      const bankName = BANKS.find((bank) => bank.id === bankId)?.name ?? BANKS[0].name;
+      return `${bankName} ${methodLabel}`;
+    }
   }
-  return PAYMENT_METHODS.find((option) => option.id === method)?.label ?? method;
 }
 
 export interface CheckoutModalProps {
@@ -107,6 +122,8 @@ export interface CheckoutModalProps {
   isSubmitting?: boolean;
   /** 결제 실패. 결제 버튼 위에 오류를 보여 주고 다시 누를 수 있다(Figma에 없는 상태). */
   submitError?: CheckoutError;
+  /** 처음 골라 둘 결제 수단. 기본은 가상 카드다. 화면 상태 미리보기(간편결제·무통장 입금 선택 프레임)에 쓴다. */
+  initialPaymentMethod?: PaymentMethod;
   /** 동의 상자의 처음 값. 화면 상태 미리보기(Figma 100:500은 체크된 모습)에 쓴다. */
   initialIsAgreed?: boolean;
   /** 결제를 한 번 누른 상태로 시작한다. 미리보기에서 동의 미체크 오류(199:2392)를 보여 줄 때 쓴다. */
@@ -130,14 +147,17 @@ function CheckoutDialog({
   onSubmit,
   isSubmitting = false,
   submitError,
+  initialPaymentMethod = 'card',
   initialIsAgreed = false,
   initialHasSubmitAttempt = false,
 }: CheckoutModalProps) {
   const titleId = useId();
   const agreementId = useId();
   const submitButtonId = useId();
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialPaymentMethod);
   const [cardId, setCardId] = useState<VirtualCardId>('dawn');
+  const [easyPayAppId, setEasyPayAppId] = useState<EasyPayAppId>('naver');
+  const [bankId, setBankId] = useState<BankId>('dawn');
   const [isAgreed, setIsAgreed] = useState(initialIsAgreed);
   const [hasSubmitAttempt, setHasSubmitAttempt] = useState(initialHasSubmitAttempt);
 
@@ -161,7 +181,10 @@ function CheckoutDialog({
       document.getElementById(agreementId)?.focus();
       return;
     }
-    onSubmit?.({ paymentMethod, payLabel: getPayLabel(paymentMethod, cardId) });
+    onSubmit?.({
+      paymentMethod,
+      payLabel: getPayLabel(paymentMethod, cardId, easyPayAppId, bankId),
+    });
   }
 
   return (
@@ -206,6 +229,10 @@ function CheckoutDialog({
               onPaymentMethodChange={setPaymentMethod}
               cardId={cardId}
               onCardChange={setCardId}
+              easyPayAppId={easyPayAppId}
+              onEasyPayAppChange={setEasyPayAppId}
+              bankId={bankId}
+              onBankChange={setBankId}
             />
             <Receipt amount={totalAmount} />
           </div>
@@ -273,14 +300,22 @@ interface PaymentMethodsProps {
   onPaymentMethodChange: (method: PaymentMethod) => void;
   cardId: VirtualCardId;
   onCardChange: (cardId: VirtualCardId) => void;
+  easyPayAppId: EasyPayAppId;
+  onEasyPayAppChange: (appId: EasyPayAppId) => void;
+  bankId: BankId;
+  onBankChange: (bankId: BankId) => void;
 }
 
-/** 결제 수단(가상) 3종과, 가상 카드를 골랐을 때만 보이는 카드 고르기(방식별 추가 항목). */
+/** 결제 수단(가상) 3종과, 고른 수단 바로 아래에만 펼쳐지는 상세 고르기(카드·결제 앱·은행). */
 function PaymentMethods({
   paymentMethod,
   onPaymentMethodChange,
   cardId,
   onCardChange,
+  easyPayAppId,
+  onEasyPayAppChange,
+  bankId,
+  onBankChange,
 }: PaymentMethodsProps) {
   const name = useId();
   return (
@@ -330,6 +365,12 @@ function PaymentMethods({
               </label>
               {option.id === 'card' && isSelected && (
                 <VirtualCardPicker cardId={cardId} onCardChange={onCardChange} />
+              )}
+              {option.id === 'easyPay' && isSelected && (
+                <EasyPayPicker appId={easyPayAppId} onAppChange={onEasyPayAppChange} />
+              )}
+              {option.id === 'bankTransfer' && isSelected && (
+                <BankTransferPicker bankId={bankId} onBankChange={onBankChange} />
               )}
             </Fragment>
           );

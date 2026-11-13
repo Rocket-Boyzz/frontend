@@ -20,7 +20,10 @@ export type PaymentMethod = 'card' | 'easyPay' | 'bankTransfer';
 /** '결제하기'가 밖으로 넘기는 값. payLabel은 주문 요청의 payLabel(고른 결제 수단 이름)로 쓴다. */
 export interface CheckoutSubmission {
   paymentMethod: PaymentMethod;
-  /** 가상 카드면 카드 이름(예: '새벽카드'), 그 밖에는 수단 이름(예: '간편결제'). 완료·주문 내역에 표시한다(D23). */
+  /**
+   * 고른 결제 수단 이름. 가상 카드는 카드 이름(예: '새벽카드'), 간편결제는 앱 이름(예: '카카오페이'),
+   * 무통장 입금은 '{은행} 무통장 입금'(예: '새벽은행 무통장 입금'). 완료·주문 내역에 표시한다(D23). 백엔드는 50자 이하만 받는다.
+   */
   payLabel: string;
 }
 
