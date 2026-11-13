@@ -32,10 +32,7 @@ import { type InsightJobApi, jobKey } from './useInsightJob';
  * 문장은 AIR-008을 지킨다: 적정가 확정·구매력 단정·출시 성공 보장 표현이 없고, 소표본 고객군으로 결론 내리지 않는다.
  */
 
-export const MOCK_RUNNING_TRACE_ID = 'run-a7k3m9x2p4';
-
 export const MOCK_INSIGHT_RESULT: InsightResult = {
-  traceId: 'run-q8w2e5r1t9',
   attempts: 2,
   insight: {
     conclusion:
@@ -84,23 +81,20 @@ export const MOCK_INSIGHT_NOW = '2026-10-26T03:00:00Z';
 
 /**
  * 첫 상품 전체 기간의 생성 기록 3건(최신순): 오늘 1건, 지난날 2건.
- * 오늘 기록의 결과는 MOCK_INSIGHT_RESULT이고, 지난 기록은 같은 문장에 실행 ID·생성 시각만 다르다.
+ * 오늘 기록의 결과는 MOCK_INSIGHT_RESULT이고, 지난 기록은 같은 문장에 생성 시각만 다르다.
  */
 export const MOCK_INSIGHT_HISTORY: readonly InsightHistoryItem[] = [
   {
     id: '6f1c2a90-3d4b-4e8f-9a21-7b5c0d9e8f13',
     generatedAt: '2026-10-26T00:12:00Z',
-    traceId: 'run-q8w2e5r1t9',
   },
   {
     id: '2b7e4d16-8c3a-4f05-b1d9-5e6a7c8b9d20',
     generatedAt: '2026-10-25T01:40:00Z',
-    traceId: 'run-p3k8d1m6v2',
   },
   {
     id: '9a3f5c27-1e8d-4b6a-8c04-2d7e9f1a3b46',
     generatedAt: '2026-10-24T05:05:00Z',
-    traceId: 'run-h7c2x9n4b5',
   },
 ];
 
@@ -108,9 +102,9 @@ export const MOCK_INSIGHT_HISTORY: readonly InsightHistoryItem[] = [
 export const MOCK_INSIGHT_PAST_HISTORY: readonly InsightHistoryItem[] =
   MOCK_INSIGHT_HISTORY.slice(1);
 
-/** 생성 기록 한 건의 결과(상세 응답). 문장은 MOCK_INSIGHT_RESULT와 같고 실행 ID·생성 시각만 그 기록 값이다. */
+/** 생성 기록 한 건의 결과(상세 응답). 문장은 MOCK_INSIGHT_RESULT와 같고 생성 시각만 그 기록 값이다. */
 export function mockHistoryResult(item: InsightHistoryItem): InsightResult {
-  return { ...MOCK_INSIGHT_RESULT, traceId: item.traceId, generatedAt: item.generatedAt };
+  return { ...MOCK_INSIGHT_RESULT, generatedAt: item.generatedAt };
 }
 
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -212,14 +206,14 @@ export function createMockInsightHistoryApi({
 export const MOCK_INSIGHT_FAILED: AiError = {
   code: 'INSIGHT_FAILED',
   message: '인사이트를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.',
-  details: { traceId: MOCK_RUNNING_TRACE_ID, attempts: 3 },
+  details: { attempts: 3 },
 };
 
 /** (이전 코드) 검사 3번 모두 실패(BE-API §11 FAILED 예) */
 export const MOCK_VALIDATION_FAILED: AiError = {
   code: 'INSIGHT_VALIDATION_FAILED',
   message: '3번 시도 모두 검사를 통과하지 못했습니다.',
-  details: { traceId: MOCK_RUNNING_TRACE_ID, attempts: 3 },
+  details: { attempts: 3 },
 };
 
 /** LLM 오류로 3번 모두 실패(api-convention 공통 오류 예) */
@@ -227,7 +221,7 @@ export const MOCK_AI_UNAVAILABLE: AiError = {
   code: 'AI_UNAVAILABLE',
   message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
   requestId: 'req_7f3c21',
-  details: { traceId: MOCK_RUNNING_TRACE_ID, attempts: 3 },
+  details: { attempts: 3 },
 };
 
 /** 월 AI 예산 상한(접수 응답 503). 문구는 명세에 없어 목에서 정했다(서버 문구 자리). */
@@ -250,10 +244,7 @@ export const MOCK_NO_DATA: AiError = {
  * 가격 위치는 카테고리 중앙값 기준이고 가격은 모두 100g(ml)당이다(ADR-035, 공통 ADR-041 제안, pricePosition.unitPrice·medianPrice·p25Price·p75Price).
  * 소표본 리포트 생성 허용은 ADR-039(제안)를 따른다.
  */
-export function mockSmallSampleInsightResult(
-  metrics: ProductMetrics,
-  traceId: string,
-): InsightResult {
+export function mockSmallSampleInsightResult(metrics: ProductMetrics): InsightResult {
   const { core, conversionRate, range, proposed = {} } = metrics;
   const viewers = formatCount(core.uniqueViewers);
   const buyers = formatCount(core.uniqueBuyers);
@@ -289,7 +280,6 @@ export function mockSmallSampleInsightResult(
   }
 
   return {
-    traceId,
     attempts: 1,
     insight: {
       conclusion: `표본이 적어 출시 여부나 핵심 타깃을 판단하기 어렵습니다. ${span} 동안 고유 조회자 ${viewers}이 모였고, 수치는 참고로만 보고 조회자가 ${SMALL_SAMPLE_MIN_VIEWERS}명 이상 모인 뒤 다시 확인하는 것을 권합니다.`,
@@ -358,7 +348,6 @@ function priceSentence(
 interface MockJobRecord {
   productId: string;
   period: DashboardPeriod;
-  traceId: string;
   polls: number;
   /** 같은 날 결과를 다시 쓴 접수(202 COMPLETED)면 그 기록. 조회하면 RUNNING 없이 바로 이 기록의 결과로 끝난다. */
   reused?: InsightHistoryItem;
@@ -368,11 +357,6 @@ interface MockJobRecord {
 
 /** RUNNING으로 보이는 조회 횟수. 2초 간격이면 접수 후 약 6초 만에 끝난다(Figma "보통 30초 안에"보다 짧게). */
 const MOCK_RUNNING_POLLS = 2;
-
-/** 실행 ID 모양(Figma "run-q8w2e5r1t9")을 흉내 낸다. 작업마다 다르고, 한 작업 안에서는 같다. */
-function mockTraceId(jobId: string): string {
-  return `run-${jobId.replace(/-/g, '').slice(0, 10)}`;
-}
 
 /**
  * 끝난 작업 응답. 리포트 본문(고유 조회자 214명·3주)은 첫 상품 전체 기간의 숫자라 그 조합에서만 완료로 낸다.
@@ -386,16 +370,14 @@ function finishedJob(
   now: Date,
 ): InsightJob {
   const [first, second] = MOCK_COMPANY_PRODUCTS;
-  const { traceId } = record;
   const metrics = metricsOf(record.productId, record.period, 'week');
   if (metrics && isSmallSample(metrics.core)) {
     return {
       jobId,
       type: 'insight',
       status: 'COMPLETED',
-      traceId,
       result: {
-        ...mockSmallSampleInsightResult(metrics, traceId),
+        ...mockSmallSampleInsightResult(metrics),
         generatedAt: now.toISOString(),
       },
     };
@@ -405,17 +387,15 @@ function finishedJob(
       jobId,
       type: 'insight',
       status: 'COMPLETED',
-      traceId,
       // 새로 만든 결과는 지금 시각에 생성된 것으로 둔다(생성 기록 맨 앞에 들어가 오늘 기록이 된다).
-      result: { ...MOCK_INSIGHT_RESULT, traceId, generatedAt: now.toISOString() },
+      result: { ...MOCK_INSIGHT_RESULT, generatedAt: now.toISOString() },
     };
   }
   const base =
     record.productId === second.id || record.productId === first.id
       ? MOCK_VALIDATION_FAILED
       : MOCK_AI_UNAVAILABLE;
-  const error: AiError = { ...base, details: { ...base.details, traceId } };
-  return { jobId, type: 'insight', status: 'FAILED', traceId, error };
+  return { jobId, type: 'insight', status: 'FAILED', error: base };
 }
 
 /** 목 지표 조회(기본 mockProductMetrics). 테스트가 고유 조회자 0명 같은 응답을 넣을 때 바꾼다. */
@@ -452,8 +432,7 @@ export function createMockInsightApi({
       const jobId = createUuidV4();
       const statusUrl = `/api/v1/ai-jobs/${jobId}`;
       const reused = records.todayOf(productId, period);
-      const traceId = reused?.traceId ?? mockTraceId(jobId);
-      jobs.set(jobId, { productId, period, traceId, polls: 0, ...(reused && { reused }) });
+      jobs.set(jobId, { productId, period, polls: 0, ...(reused && { reused }) });
       if (reused) {
         return {
           jobId,
@@ -485,7 +464,6 @@ export function createMockInsightApi({
           jobId,
           type: 'insight',
           status: 'COMPLETED',
-          traceId: reused.traceId,
           result,
           generatedAt: reused.generatedAt,
           regenerableAt: nextSeoulMidnight(records.now()),
@@ -495,7 +473,7 @@ export function createMockInsightApi({
       }
       record.polls += 1;
       if (record.polls <= MOCK_RUNNING_POLLS) {
-        return { jobId, type: 'insight', status: 'RUNNING', traceId: record.traceId };
+        return { jobId, type: 'insight', status: 'RUNNING' };
       }
       const now = records.now();
       const job = finishedJob(jobId, record, metricsOf, now);
@@ -504,7 +482,6 @@ export function createMockInsightApi({
         const item: InsightHistoryItem = {
           id: createUuidV4(),
           generatedAt: now.toISOString(),
-          traceId: record.traceId,
         };
         records.save(record.productId, record.period, item, job.result);
         record.finished = {

@@ -83,18 +83,17 @@ describe('ROC-61 목 인사이트 API(202 + jobId, 작업 조회)', () => {
     expect(accepted.statusUrl).toBe(`/api/v1/ai-jobs/${accepted.jobId}`);
   });
 
-  it('첫 상품 전체 기간은 RUNNING을 거쳐 COMPLETED이고, 한 작업 안에서 실행 ID가 같다', async () => {
+  it('첫 상품 전체 기간은 RUNNING을 거쳐 COMPLETED이고, 작업 응답에 실행 ID를 싣지 않는다(ROC-313)', async () => {
     const { jobs } = await pollAll(FIRST.id);
     expect(jobs.map((job) => job.status)).toEqual(['RUNNING', 'RUNNING', 'COMPLETED']);
-    const traceIds = new Set(jobs.map((job) => job.traceId));
-    expect(traceIds.size).toBe(1);
-    expect(jobs[2].result?.traceId).toBe(jobs[0].traceId);
+    for (const job of jobs) expect(job).not.toHaveProperty('traceId');
+    expect(jobs[2].result).not.toHaveProperty('traceId');
   });
 
   it('리포트 본문(214명·3주)은 첫 상품 전체 기간에만 쓰고, 다른 기간·상품은 실패 목이다', async () => {
     const otherPeriod = (await pollAll(FIRST.id, LAST_WEEK)).jobs.at(-1)!;
     expect(otherPeriod.status).toBe('FAILED');
-    expect(otherPeriod.error?.details?.traceId).toBe(otherPeriod.traceId);
+    expect(otherPeriod.error?.details).not.toHaveProperty('traceId');
     expect((await pollAll(SECOND.id)).jobs.at(-1)?.error?.code).toBe('INSIGHT_VALIDATION_FAILED');
   });
 
@@ -102,7 +101,6 @@ describe('ROC-61 목 인사이트 API(202 + jobId, 작업 조회)', () => {
     const { jobs } = await pollAll(THIRD.id, LAST_WEEK);
     const done = jobs.at(-1)!;
     expect(done.status).toBe('COMPLETED');
-    expect(done.result?.traceId).toBe(done.traceId);
     const { core } = mockProductMetrics(THIRD.id, LAST_WEEK, 'week')!;
     expect(core.uniqueViewers).toBeLessThan(30);
     const insight = done.result!.insight;
@@ -126,12 +124,6 @@ describe('ROC-61 목 인사이트 API(202 + jobId, 작업 조회)', () => {
     // AIR-008: 금지 표현을 쓰지 않는다
     const text = JSON.stringify(insight);
     for (const banned of ['성공을 보장', '적정가', '구매력']) expect(text).not.toContain(banned);
-  });
-
-  it('작업마다 실행 ID가 다르다', async () => {
-    const a = (await pollAll(FIRST.id)).jobs[0].traceId;
-    const b = (await pollAll(FIRST.id)).jobs[0].traceId;
-    expect(a).not.toBe(b);
   });
 });
 
@@ -202,7 +194,6 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
   it('ROC-216 가격 문장은 100g당 가격을 100g당 중앙값과 비교한다(Figma 382:4230). 전체 가격 4,900원은 비교에 쓰지 않는다', () => {
     const { improve } = mockSmallSampleInsightResult(
       withPricePosition(UNIT_PRICE_POSITION),
-      'run-1',
     ).insight;
     expect(improve).toBe(
       `테스트 상품 100g당 가격 942원은 비빔면 100g당 중앙값 870원보다 8.3% 높고 25~75% 구간 안에 있습니다. ${HOLD_PRICE_DIRECTION}`,
@@ -214,16 +205,11 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
 
   it('ROC-216 단위가 ml이면 "100ml당", 단위가 없으면 100g당을 붙이지 않고 "단위 가격"이라 쓴다', () => {
     expect(
-      mockSmallSampleInsightResult(
-        withPricePosition({ ...UNIT_PRICE_POSITION, amountUnit: 'ml' }),
-        'run-1',
-      ).insight.improve,
+      mockSmallSampleInsightResult(withPricePosition({ ...UNIT_PRICE_POSITION, amountUnit: 'ml' }))
+        .insight.improve,
     ).toMatch(/^테스트 상품 100ml당 가격 942원은 비빔면 100ml당 중앙값 870원보다 8\.3% 높고 /);
     const withoutUnit = { ...UNIT_PRICE_POSITION, amountUnit: undefined };
-    const { improve } = mockSmallSampleInsightResult(
-      withPricePosition(withoutUnit),
-      'run-1',
-    ).insight;
+    const { improve } = mockSmallSampleInsightResult(withPricePosition(withoutUnit)).insight;
     expect(improve).toMatch(/^테스트 상품 단위 가격 942원은 비빔면 중앙값 870원보다 8\.3% 높고 /);
     expect(improve).not.toContain('100g당');
   });
@@ -232,7 +218,6 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
     expect(
       mockSmallSampleInsightResult(
         withPricePosition({ ...UNIT_PRICE_POSITION, diffRate: -0.2, unitPrice: 696 }),
-        'run-1',
       ).insight.improve,
     ).toMatch(
       /^테스트 상품 100g당 가격 696원은 비빔면 100g당 중앙값 870원보다 20\.0% 낮고 25~75% 구간 밖에 있습니다\./,
@@ -240,7 +225,6 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
     expect(
       mockSmallSampleInsightResult(
         withPricePosition({ ...UNIT_PRICE_POSITION, diffRate: 0, unitPrice: 870 }),
-        'run-1',
       ).insight.improve,
     ).toMatch(
       /^테스트 상품 100g당 가격 870원은 비빔면 100g당 중앙값 870원과 같고 25~75% 구간 안에 있습니다\./,
@@ -250,9 +234,7 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
   it('ROC-216 가격 위치가 없으면 가격 문장을 쓰지 않고 가격 방향 판단 보류 문장만 쓴다', () => {
     const metrics = mockProductMetrics(FIRST.id, LAST_WEEK, 'week')!;
     const noPrice = { ...metrics, proposed: { ...metrics.proposed, pricePosition: undefined } };
-    expect(mockSmallSampleInsightResult(noPrice, 'run-1').insight.improve).toBe(
-      HOLD_PRICE_DIRECTION,
-    );
+    expect(mockSmallSampleInsightResult(noPrice).insight.improve).toBe(HOLD_PRICE_DIRECTION);
   });
 
   it('위험 요인: 수집 7일째까지는 "수집 N일째라 진열 초기 …", 그보다 길면 기간 표현 없이 소표본 위험만 쓴다', () => {
@@ -262,20 +244,16 @@ describe('ROC-61 소표본 목 문장(Figma 382:4168 구성, 가격 위치는 �
       collection: { ...metrics.collection, listedAt },
     });
     // range.to 2026-10-25. 10/20 진열 → 6일째, 10/19 진열 → 7일째, 10/18 진열 → 8일째
-    expect(
-      mockSmallSampleInsightResult(listedOn('2026-10-19T15:00:00Z'), 'run-1').insight.risk,
-    ).toBe(
+    expect(mockSmallSampleInsightResult(listedOn('2026-10-19T15:00:00Z')).insight.risk).toBe(
       '가상 구매는 실제 결제와 다를 수 있습니다. 수집 6일째라 진열 초기 조회자의 반응이 크게 반영되었을 수 있습니다.',
     );
-    expect(
-      mockSmallSampleInsightResult(listedOn('2026-10-18T15:00:00Z'), 'run-1').insight.risk,
-    ).toMatch(/수집 7일째라 진열 초기/);
+    expect(mockSmallSampleInsightResult(listedOn('2026-10-18T15:00:00Z')).insight.risk).toMatch(
+      /수집 7일째라 진열 초기/,
+    );
     const later =
       '가상 구매는 실제 결제와 다를 수 있습니다. 표본이 적어 몇 명의 행동만으로도 전환율이 크게 달라질 수 있습니다.';
-    expect(
-      mockSmallSampleInsightResult(listedOn('2026-10-17T15:00:00Z'), 'run-1').insight.risk,
-    ).toBe(later);
-    expect(mockSmallSampleInsightResult(metrics, 'run-1').insight.risk).toBe(later);
+    expect(mockSmallSampleInsightResult(listedOn('2026-10-17T15:00:00Z')).insight.risk).toBe(later);
+    expect(mockSmallSampleInsightResult(metrics).insight.risk).toBe(later);
   });
 });
 

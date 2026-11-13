@@ -27,7 +27,6 @@ function jobFor(scenario: MockIntroDraftScenario): IntroDraftJob {
       return {
         ...base,
         status: 'COMPLETED',
-        traceId: 'run-demo02',
         result: {
           attempts: 1,
           description: MOCK_DESCRIPTION,
@@ -39,7 +38,6 @@ function jobFor(scenario: MockIntroDraftScenario): IntroDraftJob {
       return {
         ...base,
         status: 'COMPLETED',
-        traceId: 'run-demo04',
         result: {
           attempts: 2,
           description: `${MOCK_DESCRIPTION} 오징어 90% 함유.`,
@@ -57,11 +55,9 @@ function jobFor(scenario: MockIntroDraftScenario): IntroDraftJob {
       return {
         ...base,
         status: 'FAILED',
-        traceId: 'run-demo03',
         error: {
           code: 'AI_UNAVAILABLE',
           message: '2회 다시 시도했지만 실패했어요.',
-          details: { traceId: 'run-demo03' },
         },
       };
     case 'running':

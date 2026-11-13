@@ -137,7 +137,6 @@ describe('ROC-306 대표 이미지 생성 작업 상태(ADR-013 202 + 2초 간�
       job({ status: 'COMPLETED', result: RESULT }),
       job({
         status: 'FAILED',
-        traceId: 'run-img-2',
         error: { code: 'IMAGE_GENERATION_FAILED', message: '이미지를 만들지 못했습니다.' },
       }),
     );
@@ -159,7 +158,6 @@ describe('ROC-306 대표 이미지 생성 작업 상태(ADR-013 202 + 2초 간�
       error: {
         code: 'IMAGE_GENERATION_FAILED',
         message: '이미지를 만들지 못했습니다.',
-        details: { traceId: 'run-img-2' },
       },
     });
     expect(result.current.state.candidate).toEqual(RESULT);
@@ -342,7 +340,7 @@ describe('ROC-306 대표 이미지 생성 작업 상태(ADR-013 202 + 2초 간�
   it('접수한 뒤 5분 안에 끝나지 않으면 조회를 멈추고 실패로 둔다', async () => {
     const api: ImageGenerationApi = {
       submit: vi.fn().mockResolvedValue(ACCEPTED),
-      getJob: vi.fn().mockResolvedValue(job({ status: 'RUNNING', traceId: 'run-img-3' })),
+      getJob: vi.fn().mockResolvedValue(job({ status: 'RUNNING' })),
     };
     const { result } = renderHook(() => useImageGeneration(api));
     act(() => {
@@ -357,7 +355,7 @@ describe('ROC-306 대표 이미지 생성 작업 상태(ADR-013 202 + 2초 간�
     expect(result.current.state.isRunning).toBe(false);
     expect(result.current.state.failure).toMatchObject({
       kind: 'failed',
-      error: { code: IMAGE_GENERATION_POLL_TIMEOUT_CODE, details: { traceId: 'run-img-3' } },
+      error: { code: IMAGE_GENERATION_POLL_TIMEOUT_CODE },
     });
   });
 

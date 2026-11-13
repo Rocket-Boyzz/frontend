@@ -5,7 +5,6 @@ import {
   MOCK_INSIGHT_HISTORY,
   MOCK_INSIGHT_RESULT,
   MOCK_NO_DATA,
-  MOCK_RUNNING_TRACE_ID,
   MOCK_VALIDATION_FAILED,
 } from './insightMocks';
 import type { AiError, InsightJob, InsightPanelState } from './insightTypes';
@@ -38,7 +37,6 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
       job: {
         jobId: LATEST.id,
         status: 'COMPLETED',
-        traceId: MOCK_INSIGHT_RESULT.traceId,
         result: MOCK_INSIGHT_RESULT,
       },
     });
@@ -81,7 +79,6 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
     const reportJob = {
       jobId: LATEST.id,
       status: 'COMPLETED',
-      traceId: MOCK_INSIGHT_RESULT.traceId,
       result: MOCK_INSIGHT_RESULT,
     };
 
@@ -134,7 +131,7 @@ describe('ROC-229 리포트 칸 상태 = 생성 작업 + 생성 기록', () => {
 
     it('고른 기록을 바꾸면 바꾼 기록의 리포트에 실패 안내가 따라온다', () => {
       const other = MOCK_INSIGHT_HISTORY[1];
-      const result = { ...MOCK_INSIGHT_RESULT, traceId: other.traceId };
+      const result = { ...MOCK_INSIGHT_RESULT, generatedAt: other.generatedAt };
       expect(
         resolveInsightPanelState(failed, {
           ...READY,
@@ -218,11 +215,10 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
   const report: InsightJob = {
     jobId: LATEST.id,
     status: 'COMPLETED',
-    traceId: MOCK_INSIGHT_RESULT.traceId,
     result: MOCK_INSIGHT_RESULT,
   };
 
-  it('작업 실패면 리포트 상태에 화면 고정 문구·실행 ID를 담은 failed 안내가 붙는다(서버 문구·코드는 담지 않는다, ROC-220)', () => {
+  it('작업 실패면 리포트 상태에 화면 고정 문구만 담은 failed 안내가 붙는다(서버 문구·코드·실행 ID는 담지 않는다, ROC-220·ROC-313)', () => {
     const view = insightViewOf(
       {
         kind: 'reportWithFailure',
@@ -232,7 +228,6 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
           job: {
             jobId: 'job-9',
             status: 'FAILED',
-            traceId: MOCK_RUNNING_TRACE_ID,
             error: MOCK_VALIDATION_FAILED,
           },
         },
@@ -245,7 +240,6 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
       failure: {
         kind: 'failed',
         message: '생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
-        traceId: MOCK_RUNNING_TRACE_ID,
       },
     });
   });
@@ -291,19 +285,17 @@ describe('ROC-63 지난 리포트 + 실패 안내 상태를 그릴 상태로 바
   });
 });
 
-describe('ROC-62 실제 응답 모양: 실행 ID·생성 시각은 결과 안이 아니라 작업 응답·기록에 있다', () => {
-  const { traceId: _traceId, generatedAt: _generatedAt, ...REAL_RESULT } = MOCK_INSIGHT_RESULT;
-  void _traceId;
+describe('ROC-62 실제 응답 모양: 생성 시각은 결과 안이 아니라 작업 응답·기록에 있다', () => {
+  const { generatedAt: _generatedAt, ...REAL_RESULT } = MOCK_INSIGHT_RESULT;
   void _generatedAt;
 
-  it('완료 작업 응답 최상위의 traceId·generatedAt을 리포트 결과에 채운다', () => {
+  it('완료 작업 응답 최상위의 generatedAt을 리포트 결과에 채운다(실행 ID는 채우지 않는다, ROC-313)', () => {
     const view = insightViewOf(
       {
         kind: 'job',
         job: {
           jobId: 'job-1',
           status: 'COMPLETED',
-          traceId: 'run-top',
           generatedAt: '2026-10-26T00:12:00Z',
           result: REAL_RESULT,
         },
@@ -312,8 +304,9 @@ describe('ROC-62 실제 응답 모양: 실행 ID·생성 시각은 결과 안이
     );
     expect(view).toMatchObject({
       kind: 'report',
-      result: { traceId: 'run-top', generatedAt: '2026-10-26T00:12:00Z' },
+      result: { generatedAt: '2026-10-26T00:12:00Z' },
     });
+    expect(view).not.toHaveProperty('result.traceId');
   });
 
   it('결과 안에 이미 있는 값(이전 모양)은 그대로 둔다', () => {
@@ -323,35 +316,32 @@ describe('ROC-62 실제 응답 모양: 실행 ID·생성 시각은 결과 안이
         job: {
           jobId: 'job-1',
           status: 'COMPLETED',
-          traceId: 'run-top',
-          result: { ...REAL_RESULT, traceId: 'run-inside' },
+          generatedAt: '2026-10-27T00:00:00Z',
+          result: { ...REAL_RESULT, generatedAt: '2026-10-26T00:12:00Z' },
         },
       },
       true,
     );
-    expect(view).toMatchObject({ kind: 'report', result: { traceId: 'run-inside' } });
+    expect(view).toMatchObject({ kind: 'report', result: { generatedAt: '2026-10-26T00:12:00Z' } });
   });
 
-  it('고른 기록의 상세 결과에는 목록 기록의 traceId·generatedAt을 채운다', () => {
+  it('고른 기록의 상세 결과에는 목록 기록의 generatedAt을 채운다', () => {
     const panel = resolveInsightPanelState(IDLE, {
       ...READY,
       selected: { status: 'ready', result: REAL_RESULT },
     });
     expect(panel).toMatchObject({
       kind: 'job',
-      job: {
-        traceId: LATEST.traceId,
-        result: { traceId: LATEST.traceId, generatedAt: LATEST.generatedAt },
-      },
+      job: { result: { generatedAt: LATEST.generatedAt } },
     });
   });
 });
 
 describe('ROC-220 실패를 표본 부족(NO_DATA) / 그 외 두 갈래로 나눈다', () => {
   const GENERAL_FAILURE = '생성 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.';
-  const failedJob = (error: AiError, traceId?: string): InsightPanelState => ({
+  const failedJob = (error: AiError): InsightPanelState => ({
     kind: 'job',
-    job: { jobId: 'job-1', status: 'FAILED', ...(traceId && { traceId }), error },
+    job: { jobId: 'job-1', status: 'FAILED', error },
   });
 
   it('작업 조회의 NO_DATA는 데이터 없음(표본 부족)이고 다시 만들 수 있다', () => {
@@ -372,11 +362,10 @@ describe('ROC-220 실패를 표본 부족(NO_DATA) / 그 외 두 갈래로 나�
     expect(insightViewOf({ kind: 'idle' }, false)).toEqual({ kind: 'noData' });
   });
 
-  it('INSIGHT_FAILED는 서버 문구·코드를 쓰지 않고 일반 안내와 실행 ID만 담는다', () => {
-    expect(insightViewOf(failedJob(MOCK_INSIGHT_FAILED, 'run-1'), true)).toEqual({
+  it('INSIGHT_FAILED는 서버 문구·코드·실행 ID를 쓰지 않고 일반 안내만 담는다', () => {
+    expect(insightViewOf(failedJob(MOCK_INSIGHT_FAILED), true)).toEqual({
       kind: 'failed',
       message: GENERAL_FAILURE,
-      traceId: 'run-1',
     });
   });
 

@@ -51,17 +51,11 @@ export interface IntroDraftJobResult {
   unknownNumbers: string[];
 }
 
-/** 화면이 쓰는 결과. 실행 ID(traceId)는 result가 아니라 작업 응답 최상위에 있어 화면에서 붙인다. */
-export interface IntroDraftResult extends IntroDraftJobResult {
-  traceId?: string;
-}
-
 /** GET /ai-jobs/{jobId} 응답(type: intro_draft). 값이 없는 키는 빠진다. */
 export interface IntroDraftJob {
   jobId: string;
   type: 'intro_draft';
   status: AiJobStatus;
-  traceId?: string;
   createdAt?: string;
   result?: IntroDraftJobResult;
   error?: AiJobError;

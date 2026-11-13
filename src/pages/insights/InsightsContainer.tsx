@@ -44,12 +44,7 @@ export function InsightsContainer({
       // generatedAt은 서버가 완료 응답에 늘 주므로 클라이언트 시계 폴백은 거의 쓰이지 않는다.
       // 서버가 준 값이 아니라 이 브라우저가 지어낸 시각이라, 서버 값이 없을 때만 임시로 쓴다.
       const generatedAt = job.generatedAt ?? result.generatedAt ?? new Date().toISOString();
-      const traceId = job.traceId ?? result.traceId;
-      history.add(
-        target,
-        { id: job.insightId ?? job.jobId, generatedAt, ...(traceId !== undefined && { traceId }) },
-        result,
-      );
+      history.add(target, { id: job.insightId ?? job.jobId, generatedAt }, result);
       // 완료한 인사이트는 오늘 만든 것으로 서버가 기록한다. 바로 잠그고 목록을 다시 불러와 서버가 판단하게 한다.
       history.markCreatedToday(target, job.regenerableAt);
     },

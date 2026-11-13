@@ -84,13 +84,12 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     );
   });
 
-  it('분석 중에는 시작 버튼을 막고 단계별 진행과 실행 ID를 보인다', () => {
+  it('분석 중에는 시작 버튼을 막고 단계별 진행을 보이며 실행 ID는 보이지 않는다(ROC-313)', () => {
     renderPage({
       oneLiner: '매콤 닭가슴살 컵밥',
       analysis: {
         status: 'running',
         agents: { category: 'done', price: 'running', trend: 'waiting' },
-        traceId: 'run-a1b2c3',
       },
     });
 
@@ -101,7 +100,8 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     expect(agentRow('카테고리 분류')).toHaveTextContent('완료');
     expect(agentRow('가격 참고 정보')).toHaveTextContent('진행 중');
     expect(agentRow('키워드 트렌드')).toHaveTextContent('대기');
-    expect(screen.getByText('실행 ID run-a1b2c3 · 보통 20초 안에 끝나요')).toBeInTheDocument();
+    expect(screen.getByText('보통 20초 안에 끝나요')).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID/)).not.toBeInTheDocument();
   });
 
   // TC 시나리오 없음: ROC-273 — 1차 분석 진행·오류를 늘 있는 알림 영역으로 알리고, 분석 중에도 시작 버튼에 포커스가 남는다(WCAG 2.4.3·4.1.3)
@@ -215,7 +215,7 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     expect(onStart).toHaveBeenCalledWith('매콤 닭가슴살 컵밥');
   });
 
-  it('AI 오류는 실행 ID와 함께 알리고 바로 만들기로 진행할 수 있다', () => {
+  it('AI 오류는 실행 ID 없이 알리고 바로 만들기로 진행할 수 있다(ROC-313)', () => {
     const onStartDirect = vi.fn();
     renderPage({
       onStartDirect,
@@ -225,7 +225,6 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
         error: {
           code: 'AI_UNAVAILABLE',
           message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
-          details: { traceId: 'run-q8w2e5r1t9' },
         },
         agents: WAITING,
       },
@@ -233,8 +232,7 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('LLM 응답 오류로 3번 시도 모두 실패했습니다.');
-    expect(alert).toHaveTextContent('실행 ID');
-    expect(alert).toHaveTextContent('run-q8w2e5r1t9');
+    expect(alert).not.toHaveTextContent('실행 ID');
     fireEvent.click(within(alert).getByRole('button', { name: '상품 페이지 바로 만들기' }));
     expect(onStartDirect).toHaveBeenCalled();
   });

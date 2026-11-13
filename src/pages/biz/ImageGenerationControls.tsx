@@ -51,13 +51,12 @@ export interface ImageGenerationControlsProps {
 function FailureNotice({ failure }: { failure: ImageGenerationFailure }) {
   const { kind, error } = failure;
   const lines = imageGenerationNoticeLines(kind, error);
-  const traceId = typeof error.details?.traceId === 'string' ? error.details.traceId : undefined;
-  // 실행·요청 ID는 AI 작업이 실패했을 때만 보인다(고객 문의용). 안내성 응답(횟수·입력 같음 등)에는 붙이지 않는다.
+  // 요청 ID는 AI 작업이 실패했을 때만 보인다(고객 문의용). 안내성 응답(횟수·입력 같음 등)에는 붙이지 않는다.
   const isFailure = kind === 'failed' || kind === 'unavailable';
   return (
     <Notice
       tone={imageGenerationNoticeTone(kind)}
-      {...(isFailure && { requestId: error.requestId, traceId })}
+      {...(isFailure && { requestId: error.requestId })}
     >
       {lines.map((line) => (
         <span key={line} className="block">

@@ -147,7 +147,7 @@ describe('ROC-262 설명 초안 작업 조회 GET /ai-jobs/{jobId}', () => {
     expect(job).toEqual({ jobId: 'job/9', type: 'intro_draft', status: 'RUNNING' });
   });
 
-  it('완료하면 초안·검사 결과·걸린 표현·확인할 숫자와 최상위 traceId를 읽는다', async () => {
+  it('완료하면 초안·검사 결과·걸린 표현·확인할 숫자를 읽고 최상위 traceId(실행 ID)는 읽지 않는다(ROC-313)', async () => {
     server = mockApi(() => ({
       status: 200,
       data: {
@@ -170,7 +170,6 @@ describe('ROC-262 설명 초안 작업 조회 GET /ai-jobs/{jobId}', () => {
       jobId: 'job-9',
       type: 'intro_draft',
       status: 'COMPLETED',
-      traceId: 'run-demo02',
       createdAt: '2026-11-10T00:00:00Z',
       result: {
         attempts: 1,
@@ -220,7 +219,7 @@ describe('ROC-262 설명 초안 작업 조회 GET /ai-jobs/{jobId}', () => {
     });
   });
 
-  it('FAILED는 HTTP 오류가 아니라 200의 error로 받고 실행 ID를 남긴다', async () => {
+  it('FAILED는 HTTP 오류가 아니라 200의 error로 받고 실행 ID는 남기지 않는다(ROC-313)', async () => {
     server = mockApi(() => ({
       status: 200,
       data: {
@@ -238,16 +237,16 @@ describe('ROC-262 설명 초안 작업 조회 GET /ai-jobs/{jobId}', () => {
 
     const job = await getIntroDraftJob('job-9');
 
-    expect(job).toMatchObject({
+    expect(job).toEqual({
+      jobId: 'job-9',
+      type: 'intro_draft',
       status: 'FAILED',
-      traceId: 'run-demo03',
       error: {
         code: 'AI_UNAVAILABLE',
         message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.',
-        details: { traceId: 'run-demo03', attempts: 3 },
+        details: { attempts: 3 },
       },
     });
-    expect(job.result).toBeUndefined();
   });
 
   it('error의 code를 읽을 수 없는 FAILED는 error 없이 받는다(화면이 기본 문구를 쓴다)', async () => {
@@ -265,15 +264,24 @@ describe('ROC-262 설명 초안 작업 조회 GET /ai-jobs/{jobId}', () => {
   it.each([
     ['type이 다른 작업', { jobId: 'job-9', type: 'insight', status: 'RUNNING' }],
     ['모르는 상태', { jobId: 'job-9', type: 'intro_draft', status: 'WAITING' }],
-    [
-      '문자열이 아닌 traceId',
-      { jobId: 'job-9', type: 'intro_draft', status: 'RUNNING', traceId: 1 },
-    ],
   ])('%s은 예상과 다른 응답 오류로 던진다', async (_name, data) => {
     server = mockApi(() => ({ status: 200, data }));
 
     await expect(getIntroDraftJob('job-9')).rejects.toMatchObject({
       code: CLIENT_ERROR_CODES.unexpectedResponse,
+    });
+  });
+
+  it('traceId는 어떤 모양이어도 응답을 거부하지 않고 읽지 않는다(ROC-313)', async () => {
+    server = mockApi(() => ({
+      status: 200,
+      data: { jobId: 'job-9', type: 'intro_draft', status: 'RUNNING', traceId: 1 },
+    }));
+
+    await expect(getIntroDraftJob('job-9')).resolves.toEqual({
+      jobId: 'job-9',
+      type: 'intro_draft',
+      status: 'RUNNING',
     });
   });
 

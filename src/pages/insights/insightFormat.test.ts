@@ -6,7 +6,6 @@ import {
   formatReportSpan,
   isInsightVerified,
   passedCheckLabels,
-  traceIdOf,
 } from './insightFormat';
 import type { InsightChecks, InsightEvidence, InsightResult } from './insightTypes';
 
@@ -160,17 +159,5 @@ describe('ROC-61 AI 인사이트 표기', () => {
     expect(failureKind('INSIGHT_VALIDATION_FAILED')).toBe('failed');
     expect(failureKind('AI_UNAVAILABLE')).toBe('failed');
     expect(failureKind('SOMETHING_NEW')).toBe('failed');
-  });
-
-  it('실행 ID는 작업 응답 → 결과 → 오류 details 순서로 찾는다', () => {
-    expect(traceIdOf({ jobId: 'j', status: 'RUNNING', traceId: 'run-a' })).toBe('run-a');
-    expect(
-      traceIdOf({
-        jobId: 'j',
-        status: 'FAILED',
-        error: { code: 'X', message: '', details: { traceId: 'run-b' } },
-      }),
-    ).toBe('run-b');
-    expect(traceIdOf({ jobId: 'j', status: 'CREATED' })).toBeUndefined();
   });
 });

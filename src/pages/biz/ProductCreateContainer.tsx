@@ -66,7 +66,6 @@ function toIdeaInputAnalysis(state: IdeaAnalysisState): IdeaInputAnalysis {
       return {
         status: 'running',
         agents: agentStatusesForRunning(state.jobStatus),
-        ...(state.traceId && { traceId: state.traceId }),
       };
     case 'failed':
       return {

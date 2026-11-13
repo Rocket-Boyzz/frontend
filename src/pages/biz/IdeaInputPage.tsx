@@ -42,7 +42,7 @@ const ALL_WAITING: AnalysisAgentStatuses = {
 /** SCR-017의 분석 상태. 작업 조회 결과(useIdeaAnalysis)를 컨테이너가 화면 상태로 바꿔 넘긴다. */
 export type IdeaInputAnalysis =
   | { status: 'idle' }
-  | { status: 'running'; agents: AnalysisAgentStatuses; traceId?: string }
+  | { status: 'running'; agents: AnalysisAgentStatuses }
   | { status: 'failed'; error: AiJobError; agents: AnalysisAgentStatuses };
 
 export interface IdeaInputPageProps {
@@ -148,7 +148,6 @@ export function IdeaInputPage({
             <Notice
               tone="error"
               requestId={error.requestId}
-              traceId={error.details?.traceId}
               actions={
                 canStartDirect &&
                 onStartDirect && (
@@ -188,7 +187,7 @@ export function IdeaInputPage({
           </div>
         </form>
 
-        {/* 모바일 프레임(171:3481)에는 이 카드가 없다. 분석 중·실패에는 진행과 실행 ID를 보여야 해서 그때만 보인다(Figma에 없음). */}
+        {/* 모바일 프레임(171:3481)에는 이 카드가 없다. 분석 중·실패에는 진행을 보여야 해서 그때만 보인다(Figma에 없음). */}
         <section
           aria-labelledby={sideHeadingId}
           className={cx(
@@ -212,11 +211,7 @@ export function IdeaInputPage({
           <p className="text-caption text-cap">
             분석 결과는 검토용이에요. 최종 가격과 상품 정보는 기업이 정해요.
           </p>
-          {isRunning && (
-            <p className="text-caption text-cap">
-              {analysis.traceId && `실행 ID ${analysis.traceId} · `}보통 20초 안에 끝나요
-            </p>
-          )}
+          {isRunning && <p className="text-caption text-cap">보통 20초 안에 끝나요</p>}
         </section>
       </div>
       {/* 진행·오류 알림. 오른쪽 카드는 분석 전 모바일에서 숨겨지고 분석이 시작될 때 나타나므로, 늘 보이는 main 끝에 두고 문구만 바꾼다(WCAG 4.1.3). */}

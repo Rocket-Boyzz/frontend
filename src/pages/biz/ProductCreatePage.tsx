@@ -47,7 +47,7 @@ import {
   introDraftPassedText,
   introDraftUnknownNumbersText,
 } from './introDraftText';
-import type { IntroDraftResult } from './introDraftTypes';
+import type { IntroDraftJobResult } from './introDraftTypes';
 import { type IntroDraftApi, useIntroDraft } from './useIntroDraft';
 import { ImageGenerationControls } from './ImageGenerationControls';
 import {
@@ -401,9 +401,9 @@ export function ProductCreatePage({
   // 설명 초안 요청 전 검사·접수 거절로 칸에 보이는 오류. 최종 미리보기 오류(validationErrors)와 따로 두어 요약 문구에 섞이지 않게 한다.
   const [draftErrors, setDraftErrors] = useState<ProductCreateErrors>({});
   // 상세 설명 칸에 채운 초안의 검사 결과·확인할 숫자. 직접 고치면 더 이상 이 초안의 결과가 아니라 지운다.
-  const [introDraftResult, setIntroDraftResult] = useState<IntroDraftResult>();
+  const [introDraftResult, setIntroDraftResult] = useState<IntroDraftJobResult>();
   // 쓴 글이 있어 덮어써도 되는지 묻는 중인 초안.
-  const [pendingIntroDraft, setPendingIntroDraft] = useState<IntroDraftResult>();
+  const [pendingIntroDraft, setPendingIntroDraft] = useState<IntroDraftJobResult>();
   // 초안은 버튼을 누른 뒤 한참 만에 도착한다. 그 사이 고친 값을 잃지 않으려고 최신 입력값을 ref에 둔다(이벤트·비동기 처리에서만 읽는다).
   const latestValuesRef = useRef<ProductCreateValues>({
     ...EMPTY_PRODUCT_CREATE_VALUES,
@@ -581,7 +581,7 @@ export function ProductCreatePage({
   }
 
   /** 초안을 상세 설명 칸에 채운다. 채운 내용은 실시간 미리보기에도 바로 반영된다. */
-  function applyIntroDraft(result: IntroDraftResult) {
+  function applyIntroDraft(result: IntroDraftJobResult) {
     // 초안은 한참 뒤 도착하므로, 요청한 때의 값이 아니라 그 사이 고친 값을 기준으로 상세 설명만 바꾼다.
     changeValues({ description: result.description }, latestValuesRef.current);
     setIntroDraftResult(result);
@@ -1186,20 +1186,17 @@ export function ProductCreatePage({
               {introDraftState.status === 'failed' && (
                 <Notice tone="error">
                   {INTRO_DRAFT_FAILED_NOTICE}
-                  {/* 데스크톱(Figma 50:772)은 서버 문구·실행 ID를 에이전트 카드에 보인다. 카드가 없는 모바일(53:1312)에서만 안내 상자에 넣는다. */}
+                  {/* 데스크톱(Figma 50:772)은 서버 문구를 에이전트 카드에 보인다. 카드가 없는 모바일(53:1312)에서만 안내 상자에 넣는다. */}
                   <span className="xl:hidden">{introDraftFailedDetail(introDraftState.error)}</span>
                 </Notice>
               )}
               {introDraftResult && (
                 <>
                   {introDraftResult.productCheck.result === 'pass' ? (
-                    <Notice tone="success">{introDraftPassedText(introDraftResult.traceId)}</Notice>
+                    <Notice tone="success">{introDraftPassedText()}</Notice>
                   ) : (
                     <Notice tone="warn">
-                      {introDraftFailedCheckText(
-                        introDraftResult.productCheck.hits,
-                        introDraftResult.traceId,
-                      )}
+                      {introDraftFailedCheckText(introDraftResult.productCheck.hits)}
                     </Notice>
                   )}
                   {introDraftResult.unknownNumbers.length > 0 && (

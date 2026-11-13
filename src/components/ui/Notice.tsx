@@ -11,8 +11,6 @@ export interface NoticeProps {
   children: ReactNode;
   /** 서버 오류 응답의 requestId. 있으면 "요청 ID"로 보여 준다. */
   requestId?: string;
-  /** AI 실행 오류의 traceId. 있으면 "실행 ID"로 보여 준다. */
-  traceId?: string;
   /** 문구 아래 행동 버튼(재시도·직접 작성 등). Button size="sm"을 권장한다. */
   actions?: ReactNode;
   /** 바깥 여백·너비 같은 배치용 클래스. */
@@ -72,14 +70,12 @@ export function Notice({
   tone = 'note',
   children,
   requestId,
-  traceId,
   actions,
   className,
   id,
   announce = true,
 }: NoticeProps) {
   const style = TONE_STYLE[tone];
-  const hasMeta = Boolean(requestId || traceId);
 
   return (
     <div
@@ -90,21 +86,13 @@ export function Notice({
       {style.icon && <Icon name={style.icon} size={16} className={style.iconColor} />}
       <div className="min-w-0 flex-1">
         <div className={style.text}>{children}</div>
-        {hasMeta && (
-          // 요청 ID·실행 ID는 Figma에 없어 Caption(12px, text/caption)으로 보완했다.
+        {requestId && (
+          // 요청 ID는 Figma에 없어 Caption(12px, text/caption)으로 보완했다.
           <dl className="mt-1 text-caption text-cap">
-            {requestId && (
-              <div className="flex flex-wrap gap-1">
-                <dt>요청 ID</dt>
-                <dd className="break-all">{requestId}</dd>
-              </div>
-            )}
-            {traceId && (
-              <div className="flex flex-wrap gap-1">
-                <dt>실행 ID</dt>
-                <dd className="break-all">{traceId}</dd>
-              </div>
-            )}
+            <div className="flex flex-wrap gap-1">
+              <dt>요청 ID</dt>
+              <dd className="break-all">{requestId}</dd>
+            </div>
           </dl>
         )}
         {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}

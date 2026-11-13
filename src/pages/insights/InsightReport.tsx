@@ -117,7 +117,6 @@ export function InsightReport({
           history={history}
           now={fixedNow}
           onCreate={onCreate}
-          traceId={result.traceId}
           {...retryWait.head}
         />
         {retryWait.failure && <FailureBlock failure={retryWait.failure} history={history} />}
@@ -181,7 +180,7 @@ export function FailureBlock({
 }
 
 /**
- * 리포트 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기 → 실행 ID. 모바일은 고르기 아래로 버튼 줄이 내려간다.
+ * 리포트 머리(Figma 508:4647): 제목 → 생성 기록 고르기 + 새로 만들기. 모바일은 고르기 아래로 버튼 줄이 내려간다.
  * 고른 기록의 결과를 불러오지 못했을 때도 이 머리는 그대로 둔다(다른 기록을 고르거나 새로 만들 수 있게).
  */
 export function ReportHead({
@@ -189,7 +188,6 @@ export function ReportHead({
   history,
   now: fixedNow,
   onCreate,
-  traceId,
   isRetryWaiting = false,
   sharedHintId,
 }: {
@@ -198,8 +196,6 @@ export function ReportHead({
   /** "· 오늘" 표시 기준 시각. 없으면 지금 시각 */
   now?: Date;
   onCreate: () => void;
-  /** 고른 기록의 실행 ID. 결과를 못 불러왔으면 기록 목록의 값을 쓴다. */
-  traceId?: string;
   /**
    * 새로 만들기가 실패한 지 30초가 안 돼 막는 중(ROC-64, useRetryWaitLink). 하루 한 번 제한은 이미 걸러진 값이다.
    * 막는 동안 자기 안내 자리는 비우고, 실패 안내의 "잠시 후 다시 시도해 주세요." 문장(sharedHintId)을 설명으로 쓴다.
@@ -262,7 +258,6 @@ export function ReportHead({
           )}
         </div>
       </div>
-      {traceId && <p className="text-caption break-all text-cap">실행 ID {traceId}</p>}
     </div>
   );
 }
@@ -721,10 +716,7 @@ function EvidenceAside({
           </ul>
         </div>
       )}
-      <div className="text-caption text-cap">
-        {result.traceId && <p className="break-all">실행 ID {result.traceId}</p>}
-        {generatedAt && <p>{generatedAt} 생성</p>}
-      </div>
+      <div className="text-caption text-cap">{generatedAt && <p>{generatedAt} 생성</p>}</div>
     </aside>
   );
 }

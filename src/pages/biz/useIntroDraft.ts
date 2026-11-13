@@ -5,7 +5,6 @@ import {
   startPollDeadline,
   toAiJobError,
   UNKNOWN_JOB_ERROR,
-  withTraceId,
 } from '../../api/aiJobs';
 import { toApiError } from '../../api/apiError';
 import { shouldRetryQuery } from '../../api/queryRetry';
@@ -14,7 +13,7 @@ import type {
   IntroDraftAccepted,
   IntroDraftJob,
   IntroDraftRequest,
-  IntroDraftResult,
+  IntroDraftJobResult,
 } from './introDraftTypes';
 import { toSaveFailure } from './productDraftErrors';
 import type { ProductCreateErrors } from './productCreateForm';
@@ -28,7 +27,7 @@ export interface IntroDraftApi {
 export type IntroDraftState =
   | { status: 'idle' }
   | { status: 'running' }
-  | { status: 'completed'; result: IntroDraftResult }
+  | { status: 'completed'; result: IntroDraftJobResult }
   | { status: 'failed'; error: AiJobError };
 
 /**
@@ -38,7 +37,7 @@ export type IntroDraftState =
  * - failed: 접수·작업이 실패했다(401·403·503·504, 작업 FAILED, 조회 오류). state에도 같은 오류가 있다.
  */
 export type IntroDraftOutcome =
-  | { status: 'completed'; result: IntroDraftResult }
+  | { status: 'completed'; result: IntroDraftJobResult }
   | { status: 'rejected'; fieldErrors: ProductCreateErrors }
   | { status: 'failed'; error: AiJobError };
 
@@ -131,8 +130,6 @@ export function useIntroDraft(api: IntroDraftApi) {
         }
 
         const deadline = startPollDeadline();
-        // 상한에 걸리면 마지막으로 받은 실행 ID를 남긴다.
-        let lastTraceId: string | undefined;
         let isFirstPoll = accepted.status === 'COMPLETED' || accepted.status === 'FAILED';
         let consecutiveFailures = 0;
         for (;;) {
@@ -144,7 +141,6 @@ export function useIntroDraft(api: IntroDraftApi) {
             return fail({
               code: INTRO_DRAFT_POLL_TIMEOUT_CODE,
               message: INTRO_DRAFT_POLL_TIMEOUT_MESSAGE,
-              ...(lastTraceId && { details: { traceId: lastTraceId } }),
             });
           }
 
@@ -162,19 +158,14 @@ export function useIntroDraft(api: IntroDraftApi) {
           }
           if (isStale()) return null;
           consecutiveFailures = 0;
-          if (job.traceId) lastTraceId = job.traceId;
 
           if (job.status === 'COMPLETED' && job.result) {
-            const result: IntroDraftResult = {
-              ...job.result,
-              ...(job.traceId && { traceId: job.traceId }),
-            };
-            setState({ status: 'completed', result });
-            return { status: 'completed', result };
+            setState({ status: 'completed', result: job.result });
+            return { status: 'completed', result: job.result };
           }
           // COMPLETED인데 result가 없으면 보여 줄 초안이 없어 실패로 다룬다.
           if (job.status === 'FAILED' || job.status === 'COMPLETED') {
-            return fail(withTraceId(job.error ?? UNKNOWN_JOB_ERROR, job.traceId));
+            return fail(job.error ?? UNKNOWN_JOB_ERROR);
           }
         }
       } finally {

@@ -35,11 +35,6 @@ const FAILED_LEADS: Record<InsightFailureLead, string> = {
  */
 export const RETRY_WAIT_HINT = '잠시 후 다시 시도해 주세요.';
 
-/**
- * 운영자 확인 문구(ROC-220). 실제 알림 채널은 없고 서버 로그만 남으므로(ADR-048) "알림을 보냈어요"라고 쓰지 않는다.
- * 실행 ID가 있을 때만 보여 운영자가 원인을 찾을 단서가 있다는 사실과 맞춘다.
- */
-const OPERATOR_CAN_CHECK = '운영자가 실행 ID로 원인을 확인할 수 있어요.';
 const DASHBOARD_STILL_AVAILABLE = '위 판정 카드와 대시보드 탭의 지표는 그대로 볼 수 있어요.';
 
 export interface InsightFailureNoticeProps {
@@ -102,13 +97,7 @@ export function InsightFailureNotice({
           {FAILED_LEADS[lead]} {view.message}
         </KeepWords>
       </Notice>
-      <Bullets
-        items={[
-          view.traceId && `실행 ID ${view.traceId} — 문의할 때 알려 주세요.`,
-          view.traceId && OPERATOR_CAN_CHECK,
-          stillAvailable,
-        ]}
-      />
+      <Bullets items={[stillAvailable]} />
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"

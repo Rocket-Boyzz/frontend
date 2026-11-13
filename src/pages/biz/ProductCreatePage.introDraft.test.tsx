@@ -67,7 +67,6 @@ function completedJob(partial: Partial<NonNullable<IntroDraftJob['result']>> = {
     jobId: 'job-9',
     type: 'intro_draft',
     status: 'COMPLETED',
-    traceId: 'run-demo02',
     result: {
       attempts: 1,
       description: DRAFT,
@@ -83,7 +82,6 @@ function failedJob(): IntroDraftJob {
     jobId: 'job-9',
     type: 'intro_draft',
     status: 'FAILED',
-    traceId: 'run-demo03',
     error: { code: 'AI_UNAVAILABLE', message: 'LLM 응답 오류로 3번 시도 모두 실패했습니다.' },
   };
 }
@@ -239,7 +237,7 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
     expect(await screen.findByRole('button', { name: /설명 초안 만들기/ })).toBeEnabled();
   });
 
-  it('완료하면 비어 있던 상세 설명 칸을 바로 채우고 미리보기에도 반영하며 검사 통과·실행 ID를 보인다', async () => {
+  it('완료하면 비어 있던 상세 설명 칸을 바로 채우고 미리보기에도 반영하며 검사 통과를 보이되 실행 ID는 보이지 않는다(ROC-313)', async () => {
     renderPage(apiWith(completedJob()));
 
     clickDraftButton();
@@ -248,10 +246,9 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(within(previewCard()).getByText(DRAFT)).toBeInTheDocument();
     expect(
-      screen.getByText(
-        '초안 금지어 검사 통과 · 실행 ID run-demo02 · 생성된 초안의 사실과 표현을 확인하고 고쳐 주세요.',
-      ),
+      screen.getByText('초안 금지어 검사 통과 · 생성된 초안의 사실과 표현을 확인하고 고쳐 주세요.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/실행 ID/)).not.toBeInTheDocument();
     expect(within(agentPanel()).getByText('완료')).toBeInTheDocument();
     expect(within(agentPanel()).getByText(/소개문 초안 작성 · 금지어 검사 통과/)).toBeVisible();
   });
@@ -378,7 +375,7 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
     expect(screen.queryByText(/입력하지 않은 숫자가 초안에 있어요/)).not.toBeInTheDocument();
   });
 
-  it('작업이 실패하면 화면은 멈추지 않고 실행 ID·직접 작성 안내를 보이며, 다시 시도하면 초안을 채운다', async () => {
+  it('작업이 실패하면 화면은 멈추지 않고 직접 작성 안내를 보이며 실행 ID는 보이지 않고, 다시 시도하면 초안을 채운다', async () => {
     const api = apiWith(failedJob(), completedJob());
     renderPage(api);
 
@@ -389,16 +386,16 @@ describe('ROC-262 SCR-019 "✧ 설명 초안 만들기" 연동', () => {
         '설명 초안을 만들지 못했어요. 상세 설명을 직접 작성해 주세요. 입력한 상품 정보는 그대로 남아 있어요.',
       ),
     ).toBeInTheDocument();
-    // 에이전트 카드가 없는 모바일(53:1312)에서도 서버 문구와 실행 ID를 안내 상자에서 볼 수 있다(데스크톱은 CSS로 숨긴다).
+    // 에이전트 카드가 없는 모바일(53:1312)에서도 서버 문구를 안내 상자에서 볼 수 있다(데스크톱은 CSS로 숨긴다).
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('LLM 응답 오류로 3번 시도 모두 실패했습니다.');
-    expect(alert).toHaveTextContent('실행 ID run-demo03');
-    expect(within(alert).getByText(/실행 ID run-demo03/)).toHaveClass('xl:hidden');
+    expect(alert).not.toHaveTextContent('실행 ID');
+    expect(within(alert).getByText(/LLM 응답 오류로 3번/)).toHaveClass('xl:hidden');
     const panel = agentPanel();
     expect(within(panel).getByText('오류')).toBeInTheDocument();
     expect(
       within(panel).getByText(
-        '소개문 초안을 만들지 못했어요. LLM 응답 오류로 3번 시도 모두 실패했습니다. · 실행 ID run-demo03',
+        '소개문 초안을 만들지 못했어요. LLM 응답 오류로 3번 시도 모두 실패했습니다.',
       ),
     ).toBeInTheDocument();
     expect(descriptionInput()).toHaveAttribute(

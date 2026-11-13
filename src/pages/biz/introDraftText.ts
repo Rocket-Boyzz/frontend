@@ -1,10 +1,10 @@
 import type { AnalysisAgentStatus, AiJobError } from './ideaAnalysisTypes';
-import type { IntroDraftHit, IntroDraftResult } from './introDraftTypes';
+import type { IntroDraftHit, IntroDraftJobResult } from './introDraftTypes';
 import type { IntroDraftState } from './useIntroDraft';
 
 /*
  * SCR-019 설명 초안 문구. Figma 193:3440(대기)·193:3640(진행)·50:347(완료)·50:736(실패)의 문구를 그대로 쓴다.
- * Figma에 없는 것(검사 미통과, 확인할 숫자, 실행 ID 없는 실패, 덮어쓰기 확인)은 같은 말투로 정했다.
+ * Figma에 없는 것(검사 미통과, 확인할 숫자, 덮어쓰기 확인)은 같은 말투로 정했다.
  */
 
 export const INTRO_DRAFT_BUTTON_LABEL = '설명 초안 만들기';
@@ -61,21 +61,16 @@ function hitLabels(hits: readonly IntroDraftHit[]): string[] {
   return labels;
 }
 
-/** 검사 통과 안내(Figma 50:347). 실행 ID가 없으면 그 부분을 뺀다. */
-export function introDraftPassedText(traceId: string | undefined): string {
-  const runId = traceId ? ` · 실행 ID ${traceId}` : '';
-  return `초안 금지어 검사 통과${runId} · 생성된 초안의 사실과 표현을 확인하고 고쳐 주세요.`;
+/** 검사 통과 안내(Figma 50:347). */
+export function introDraftPassedText(): string {
+  return '초안 금지어 검사 통과 · 생성된 초안의 사실과 표현을 확인하고 고쳐 주세요.';
 }
 
 /** 검사 미통과 경고(Figma 없음). 초안은 채우되 걸린 표현을 알리고 통과로 표시하지 않는다. */
-export function introDraftFailedCheckText(
-  hits: readonly IntroDraftHit[],
-  traceId: string | undefined,
-): string {
+export function introDraftFailedCheckText(hits: readonly IntroDraftHit[]): string {
   const words = hitLabels(hits);
   const found = words.length > 0 ? `: ${words.join(', ')}` : '';
-  const runId = traceId ? ` · 실행 ID ${traceId}` : '';
-  return `초안에 수정이 필요한 표현이 있어요${found}${runId} · 고친 뒤 최종 미리보기에서 다시 검사합니다.`;
+  return `초안에 수정이 필요한 표현이 있어요${found} · 고친 뒤 최종 미리보기에서 다시 검사합니다.`;
 }
 
 /** 입력하지 않은 숫자 확인 안내(AC-05, Figma 없음). */
@@ -89,20 +84,17 @@ export interface IntroDraftAgentView {
   description: string;
 }
 
-/** 실패한 작업의 에이전트 줄 설명(Figma 50:736). 서버 문구가 있으면 뒤에 붙이고 실행 ID는 · 뒤에 쓴다. */
+/** 실패한 작업의 에이전트 줄 설명(Figma 50:736). 서버 문구가 있으면 뒤에 붙인다. */
 function failedDescription(error: AiJobError): string {
   return `소개문 초안을 만들지 못했어요.${introDraftFailedDetail(error)}`;
 }
 
 /**
- * 실패한 작업의 서버 문구와 실행 ID(앞에 공백). 에이전트 줄 설명에 붙고,
+ * 실패한 작업의 서버 문구(앞에 공백). 에이전트 줄 설명에 붙고,
  * 에이전트 카드가 없는 모바일(53:1312)에서는 실패 안내 상자 안에서 같은 내용을 보인다.
  */
 export function introDraftFailedDetail(error: AiJobError): string {
-  const traceId = error.details?.traceId;
-  const message = error.message ? ` ${error.message}` : '';
-  const runId = typeof traceId === 'string' ? ` · 실행 ID ${traceId}` : '';
-  return `${message}${runId}`;
+  return error.message ? ` ${error.message}` : '';
 }
 
 /** 상태에 맞는 에이전트 줄(Figma Agent Row 29:153). */
@@ -126,7 +118,7 @@ export function introDraftAgentView(state: IntroDraftState): IntroDraftAgentView
   }
 }
 
-function checkSummary(result: IntroDraftResult): string {
+function checkSummary(result: IntroDraftJobResult): string {
   return result.productCheck.result === 'pass'
     ? '금지어 검사 통과'
     : '금지어 검사에서 수정할 표현이 나왔어요';

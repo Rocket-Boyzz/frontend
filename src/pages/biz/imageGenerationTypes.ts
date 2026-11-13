@@ -50,7 +50,6 @@ export interface ImageGenerationJob {
   jobId: string;
   type: 'image_draft';
   status: AiJobStatus;
-  traceId?: string;
   createdAt?: string;
   result?: ImageGenerationJobResult;
   error?: AiJobError;

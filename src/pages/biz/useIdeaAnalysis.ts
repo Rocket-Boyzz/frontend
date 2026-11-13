@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AI_JOB_POLL_INTERVAL_MS,
-  toAiJobError,
-  UNKNOWN_JOB_ERROR,
-  withTraceId,
-} from '../../api/aiJobs';
+import { AI_JOB_POLL_INTERVAL_MS, toAiJobError, UNKNOWN_JOB_ERROR } from '../../api/aiJobs';
 import { type ApiError, toApiError } from '../../api/apiError';
 import { shouldRetryQuery } from '../../api/queryRetry';
 import { clearIdeaJob, type IdeaJob, saveIdeaJob } from './ideaAnalysisStorage';
@@ -31,7 +26,7 @@ export type IdeaAnalysisRunningStatus = Extract<AiJobStatus, 'CREATED' | 'RUNNIN
 export type IdeaAnalysisState =
   | { status: 'idle' }
   /** jobStatus: 마지막으로 받은 서버 상태. 접수 요청 중이거나 아직 조회 전이면 CREATED다. */
-  | { status: 'running'; jobStatus: IdeaAnalysisRunningStatus; traceId?: string }
+  | { status: 'running'; jobStatus: IdeaAnalysisRunningStatus }
   | { status: 'completed'; result: IdeaAnalysisResult }
   | { status: 'failed'; error: AiJobError };
 
@@ -147,20 +142,17 @@ export function useIdeaAnalysis(api: IdeaAnalysisApi) {
 
         if (job.status === 'COMPLETED' && job.result) {
           clearIdeaJob();
-          // 실행 ID는 서버 result가 아니라 작업 응답에 있어 화면에서 result에 붙인다(IdeaAnalysisResult.traceId).
-          const result = { ...job.result, ...(job.traceId && { traceId: job.traceId }) };
-          setState({ status: 'completed', result });
-          return result;
+          setState({ status: 'completed', result: job.result });
+          return job.result;
         }
         // COMPLETED인데 result가 없으면 보여 줄 결과가 없어 실패로 다룬다.
         if (job.status === 'FAILED' || job.status === 'COMPLETED') {
           clearIdeaJob();
-          return fail(withTraceId(job.error ?? UNKNOWN_JOB_ERROR, job.traceId));
+          return fail(job.error ?? UNKNOWN_JOB_ERROR);
         }
         setState({
           status: 'running',
           jobStatus: job.status === 'RUNNING' ? 'RUNNING' : 'CREATED',
-          ...(job.traceId && { traceId: job.traceId }),
         });
       }
     },

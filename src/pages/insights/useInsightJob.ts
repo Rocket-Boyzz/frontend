@@ -27,13 +27,12 @@ export interface InsightJobApi {
   getJob: (jobId: string) => Promise<InsightJob>;
 }
 
-/** 폴링 상한에 걸린 작업. 마지막으로 받은 실행 ID는 남기고 일반 실패로 보인다. */
+/** 폴링 상한에 걸린 작업. 일반 실패로 보인다. */
 function pollTimeoutJob(job: InsightJob): InsightJob {
   return {
     jobId: job.jobId,
     type: 'insight',
     status: 'FAILED',
-    ...(job.traceId && { traceId: job.traceId }),
     error: { code: INSIGHT_POLL_TIMEOUT_CODE, message: INSIGHT_POLL_TIMEOUT_MESSAGE },
   };
 }
@@ -45,12 +44,10 @@ const POLLING_STATUSES: ReadonlySet<string> = new Set(['CREATED', 'RUNNING']);
 /** 접수·조회 요청 자체가 실패했을 때(400·503·연결 실패). 서버 문구 규칙은 getApiErrorMessage를 따른다. */
 export function toAiError(error: unknown): AiError {
   const apiError = toApiError(error);
-  const traceId = apiError.details?.traceId;
   return {
     code: apiError.code,
     message: toAiErrorMessage(apiError),
     ...(apiError.requestId && { requestId: apiError.requestId }),
-    ...(typeof traceId === 'string' && { details: { traceId } }),
   };
 }
 

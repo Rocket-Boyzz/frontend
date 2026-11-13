@@ -7,24 +7,18 @@ import {
 } from './introDraftText';
 
 describe('ROC-262 설명 초안 문구', () => {
-  it('검사 통과 안내는 실행 ID가 있을 때만 그 부분을 쓴다(Figma 50:347)', () => {
-    expect(introDraftPassedText('run-demo02')).toBe(
-      '초안 금지어 검사 통과 · 실행 ID run-demo02 · 생성된 초안의 사실과 표현을 확인하고 고쳐 주세요.',
-    );
-    expect(introDraftPassedText(undefined)).toBe(
+  it('검사 통과 안내에는 실행 ID가 없다(ROC-313, Figma 50:347)', () => {
+    expect(introDraftPassedText()).toBe(
       '초안 금지어 검사 통과 · 생성된 초안의 사실과 표현을 확인하고 고쳐 주세요.',
     );
   });
 
   it('검사 미통과 경고는 같은 표현을 한 번만 쓰고 모르는 종류는 종류 없이 쓴다', () => {
-    const text = introDraftFailedCheckText(
-      [
-        { type: 'brand', text: '농심' },
-        { type: 'brand', text: '농심' },
-        { type: 'new-type', text: '그 표현' },
-      ],
-      undefined,
-    );
+    const text = introDraftFailedCheckText([
+      { type: 'brand', text: '농심' },
+      { type: 'brand', text: '농심' },
+      { type: 'new-type', text: '그 표현' },
+    ]);
 
     expect(text).toBe(
       '초안에 수정이 필요한 표현이 있어요: ‘농심’(브랜드명·상표), ‘그 표현’ · 고친 뒤 최종 미리보기에서 다시 검사합니다.',
@@ -61,11 +55,11 @@ describe('ROC-262 설명 초안 문구', () => {
     expect(
       introDraftAgentView({
         status: 'failed',
-        error: { code: 'AI_UNAVAILABLE', message: '', details: { traceId: 'run-demo03' } },
+        error: { code: 'AI_UNAVAILABLE', message: '' },
       }),
     ).toEqual({
       status: 'error',
-      description: '소개문 초안을 만들지 못했어요. · 실행 ID run-demo03',
+      description: '소개문 초안을 만들지 못했어요.',
     });
   });
 });
