@@ -1,26 +1,8 @@
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useId, useState } from 'react';
 import { cx, FOCUS_RING } from '../../components/ui/classNames';
+import { DESKTOP_MEDIA_QUERY, useMediaQuery } from '../../utils/useMediaQuery';
 import { FAQS, SECTION_IDS } from './onboardingContent';
 import { SectionLabel } from './SectionLabel';
-
-/** 데스크톱 배치가 시작하는 너비. Tailwind `xl`(80rem = 1280px)과 같다. */
-const DESKTOP_MEDIA_QUERY = '(min-width: 80rem)';
-
-function subscribeDesktop(onChange: () => void) {
-  if (typeof window.matchMedia !== 'function') return () => {};
-  const media = window.matchMedia(DESKTOP_MEDIA_QUERY);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-}
-
-function getDesktopSnapshot() {
-  return typeof window.matchMedia === 'function' && window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
-}
-
-/** matchMedia가 없는 환경(jsdom)과 서버는 모바일(접는 목록)로 본다. */
-function useIsDesktop() {
-  return useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, () => false);
-}
 
 /** 데스크톱: 질문과 답을 모두 펼쳐 둔 회색 카드(Figma faq 906:16480). */
 function FaqCard({ question, answer }: { question: string; answer: string }) {
@@ -64,7 +46,8 @@ function FaqAccordionItem({ question, answer }: { question: string; answer: stri
 
 /** 자주 묻는 질문(Figma faq 906:16472, 모바일 faq). "자주 묻는 질문" 앵커의 도착 구역이다. */
 export function FaqSection() {
-  const isDesktop = useIsDesktop();
+  // matchMedia가 없는 환경(jsdom)은 모바일(접는 목록)로 본다.
+  const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY, false);
   return (
     <section
       id={SECTION_IDS.faq}
