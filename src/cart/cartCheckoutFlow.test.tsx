@@ -488,7 +488,7 @@ describe('Idempotency-Key 재사용 규칙 (ROC-40)', () => {
 
     await screen.findByRole('dialog', { name: '가상 주문이 완료됐어요' });
     const [first, second] = orderCalls();
-    expect((second.body as OrderBody).payLabel).toBe('간편결제');
+    expect((second.body as OrderBody).payLabel).toBe('네이버페이');
     expect(keyOf(second)).not.toBe(keyOf(first));
   });
 

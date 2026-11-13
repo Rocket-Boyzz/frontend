@@ -111,8 +111,8 @@
    * Foundations 변수가 없어 배너 이미지(데스크톱 파일)에서 값을 옮겼다. 배너 id와 이름을 맞춘다.
    * 이미지는 왼쪽이 밝고 오른쪽이 약간 진해서 왼쪽 끝 색(--color-banner-*)과 오른쪽 끝 색(--color-banner-*-end)을 따로 둔다.
    */
-  --color-banner-frozen-meal: #fde0c5; /* 냉동/간편조리식품 · 새벽 피치 */
-  --color-banner-frozen-meal-end: #fedcbd; /* 이미지 오른쪽 끝 색 */
+  --color-banner-frozen-meal: #fde1c3; /* 냉동/간편조리식품 · 새벽 피치 */
+  --color-banner-frozen-meal-end: #fdd9b1; /* 이미지 오른쪽 끝 색 */
   --color-banner-snack: #dad9f5; /* 스낵/과자 · 인디고 틴트 */
   --color-banner-snack-end: #cfcdef; /* 이미지 오른쪽 끝 색 */
   --color-banner-noodle: #d6e2f6; /* 라면/면류 · 새벽 하늘 */
@@ -166,6 +166,11 @@
   --color-kakao: #fee500;
   --color-kakao-ink: #191919;
   --color-naver: #03c75a;
+  /*
+   * SCR-009 간편결제 앱 칸(831:5690·831:5693·831:5696)도 같은 브랜드 색을 쓴다: 네이버페이 = naver(글자 흰색), 카카오페이 = kakao(글자 kakao-ink), 토스페이 = toss(글자 흰색).
+   * 토스만 소셜 로그인에 없어 프레임 값을 옮겼다. Foundations 변수가 없다.
+   */
+  --color-toss: #0064ff;
   --color-google-line: #dadce0;
   --color-google-blue: #4285f4;
   --color-google-ink: #1f1f1f;
