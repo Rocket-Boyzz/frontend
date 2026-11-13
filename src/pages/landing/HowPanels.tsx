@@ -36,7 +36,7 @@ function PanelFrame({ number, tintClassName, title, description, children }: Pan
       )}
     >
       <div className="absolute top-6 left-6 flex flex-col items-start gap-2 whitespace-nowrap text-fg xl:top-14 xl:left-14 xl:gap-4">
-        <p className="text-black-56 xl:text-black-120">{number}</p>
+        <p className="text-headline-xl leading-none xl:text-black-120">{number}</p>
         <h3 className="text-black-20 xl:text-black-36">{title}</h3>
         <p className="text-body-sm text-fg2 xl:text-copy-lg">{description}</p>
       </div>
@@ -86,11 +86,14 @@ export function SignInPanel() {
         </>
       }
     >
-      <ScaledDecor className="top-61 left-6 w-90 [--s:0.7278] xl:top-23 xl:left-128 xl:w-104 xl:[--s:1]">
+      <ScaledDecor className="top-61 left-6 w-90 [--s:0.7278] xl:top-23 xl:left-128 xl:w-108 xl:[--s:1]">
         <div className="flex flex-col gap-2.5 xl:bg-surface xl:p-7">
-          <SocialButton provider="kakao" />
-          <SocialButton provider="naver" />
-          <SocialButton provider="google" />
+          {/* 카드는 연령대 타일 3개(120×3 + 간격 8×2 = 376)에 맞춰 432이고, 소셜 버튼은 카드 안에서 360이다. */}
+          <div className="flex w-90 flex-col gap-2.5">
+            <SocialButton provider="kakao" />
+            <SocialButton provider="naver" />
+            <SocialButton provider="google" />
+          </div>
           <div className="flex flex-col gap-2.5 max-xl:hidden">
             <p className="text-body-strong text-fg">연령대</p>
             <div className="flex gap-2">
@@ -242,7 +245,11 @@ const EXAMPLE_ORDER: VirtualOrder = {
 /** 가상 배송 "배송 중" 장면이 멈추는 시각: 주문 후 10.5초(배송 중 시작)에서 막 넘긴 때. 지도 트럭과 "약 4초 뒤 도착"이 이 시각 기준이다. */
 const EXAMPLE_ORDER_NOW_MS = Date.parse(EXAMPLE_ORDER.createdAt) + 10_500;
 
-/** 장면 03. 주문 카드(배송 중)를 0.98배(모바일 0.7318배)로 놓는다. 카드는 어느 너비에서나 모바일 한 단 모양이다. */
+/**
+ * 장면 03. 주문 카드(배송 중)를 데스크톱은 0.98배로, 모바일은 0.54배로 놓는다. 카드는 어느 너비에서나 모바일 한 단 모양이다.
+ * 모바일 패널은 높이 440이고 글(번호·제목·설명)이 위 24~168을 차지한다. 카드(원래 358×441)가 글을 덮거나 패널 아래에서 잘리지 않도록
+ * 설명 아래 16px(top 184)에서 시작해 아래 여백 16px 이상(카드 높이 238, 끝 422)이 남는 0.54배로 줄였다(2026-11-14 사용자 결정, Figma 모바일 프레임의 0.7318배·top 103은 글을 덮어서 따르지 않는다).
+ */
 export function OrderPanel() {
   return (
     <PanelFrame
@@ -266,7 +273,7 @@ export function OrderPanel() {
         </>
       }
     >
-      <ScaledDecor className="top-44 left-6 w-89.5 [--s:0.7318] xl:top-11 xl:left-148.25 xl:[--s:0.98]">
+      <ScaledDecor className="top-46 left-6 w-89.5 [--s:0.54] xl:top-11 xl:left-148.25 xl:[--s:0.98]">
         <OrderCard
           order={EXAMPLE_ORDER}
           stage="shipping"

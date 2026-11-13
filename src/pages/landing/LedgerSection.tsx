@@ -2,7 +2,7 @@ import { cx } from '../../components/ui/classNames';
 import { LANDING_CONTAINER } from './landingLayout';
 import { SectionLabel } from './SectionLabel';
 
-/** 가계부 예시 수치. 실제 사용자 수치가 아니라 화면 예시다(요구사항 확정 전 임시 문구·값). */
+/** 가계부 예시 값. 실제 사용자 수치가 아니다. 화면에는 예시라고 표기하지 않고 sr-only 문구로만 안내한다(2026-11-14 사용자 결정). */
 const LEDGER_EXAMPLE = {
   month: '11월 가계부',
   streakLabel: '무지출 14일째',
@@ -32,9 +32,12 @@ function DayCell({ day, isLast }: { day: number; isLast: boolean }) {
         data-stamp=""
         className={cx(
           'absolute flex items-center justify-center rounded-full border-point-ink',
-          'top-3.75 -left-px size-8.5 border-[1.5px] text-stamp-sm text-point-ink',
-          'xl:top-5 xl:left-px xl:size-11 xl:border-2 xl:text-stamp',
-          isLast ? 'rotate-14 bg-point text-fg xl:border-[2.5px] xl:text-stamp-lg' : 'rotate-12',
+          'top-3.75 -left-px size-8.5 border-[1.5px] text-stamp-sm xl:top-5 xl:left-px xl:size-11',
+          // 14일 도장은 살구색으로 채워 글자가 어두운 색(text-fg)이고, 14도로 더 기울며 테두리와 글자가 조금 더 굵고 크다.
+          // 글자 색·크기·테두리 두께는 두 경우가 겹치지 않게 갈라 둔다(같은 속성 클래스를 함께 붙이면 CSS 순서로 이긴다).
+          isLast
+            ? 'rotate-14 bg-point text-fg xl:border-[2.5px] xl:text-stamp-lg'
+            : 'rotate-12 text-point-ink xl:border-2 xl:text-stamp',
         )}
       >
         무지출
@@ -45,7 +48,7 @@ function DayCell({ day, isLast }: { day: number; isLast: boolean }) {
 
 /**
  * 짠테크 가계부(Figma ledger 906:6047, 모바일 906:6574). 연보라 바탕, 왼쪽 제목·설명, 오른쪽 예시 가계부 카드.
- * 카드는 예시다. 수치(무지출 14일째·9번·31개·₩312,400)는 실제 사용자 값이 아니라 화면 예시이고, 화면 읽기 프로그램에는 "예시 데이터" 문구로 알린다(Figma에는 눈에 보이는 예시 표기가 없다).
+ * 카드는 예시다. 수치(무지출 14일째·9번·31개·₩312,400)는 실제 사용자 값이 아니라 화면 예시이고, 화면 읽기 프로그램에는 "예시 데이터" 문구로 알린다(Figma에 없는 눈에 보이는 예시 표기는 두지 않기로 2026-11-14에 사용자가 결정했다).
  * 통계 3칸은 데스크톱에만 있고 모바일 프레임에는 없다. 모션(ROC-334): 도장이 차례로 찍히고 아낀 돈 숫자가 올라간다. 정적 화면은 도장이 모두 찍히고 ₩312,400이 보이는 최종 모습이다.
  */
 export function LedgerSection() {
@@ -101,7 +104,7 @@ export function LedgerSection() {
               </p>
               <p
                 data-odometer=""
-                className="flex h-10 w-37.5 items-center justify-end overflow-hidden text-black-28 xl:h-14 xl:w-60 xl:text-black-40"
+                className="flex h-10 w-37.5 items-center justify-end overflow-hidden text-headline-xs leading-[1.4] xl:h-14 xl:w-60 xl:text-black-40"
               >
                 {LEDGER_EXAMPLE.savedAmount}
               </p>
