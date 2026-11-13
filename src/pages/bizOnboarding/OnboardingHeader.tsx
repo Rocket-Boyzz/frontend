@@ -16,13 +16,33 @@ const HEADER_LINK = cx('inline-flex min-h-6 items-center rounded-xs whitespace-n
 export interface OnboardingHeaderProps {
   /** 로그인한 기업이면 "로그인"·"시작하기" 대신 "관리자 페이지로" 하나만 보인다(2026-11-14 결정). */
   isCompanySignedIn: boolean;
+  /**
+   * 세션을 복원하는 중이면 true. "로그인·시작하기"가 먼저 보였다가 "관리자 페이지로"로 바뀌는 깜빡임이 없도록,
+   * 이 자리는 같은 크기의 보이지 않는 빈 자리만 둔다. 끝나면 실제 링크로 바뀐다.
+   */
+  isAuthPending?: boolean;
+}
+
+/** 복원 중 오른쪽 자리. 비로그인 헤더(로그인 · 시작하기)와 같은 크기를 차지하지만 보이지 않고 읽히지도 않는다. */
+function AccountPlaceholder() {
+  return (
+    <span aria-hidden="true" className="invisible flex items-center gap-4 xl:gap-5">
+      <span className={cx(HEADER_LINK, 'text-body-sm-strong')}>로그인</span>
+      <span className="hidden xl:contents">
+        <span className={buttonClassName({ variant: 'primary', size: 'sm' })}>시작하기</span>
+      </span>
+    </span>
+  );
 }
 
 /**
  * 기업 온보딩 상단(Figma biz-head 906:16159, 모바일 906:16858). 로고 + "비즈니스", 같은 페이지 앵커 메뉴, 소비자 서비스·로그인·시작하기.
  * 모바일은 앵커 메뉴와 소비자 서비스 링크를 메뉴 버튼 뒤로 접는다. 펼친 모습은 Figma에 없어 기존 토큰으로 만들었다.
  */
-export function OnboardingHeader({ isCompanySignedIn }: OnboardingHeaderProps) {
+export function OnboardingHeader({
+  isCompanySignedIn,
+  isAuthPending = false,
+}: OnboardingHeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuId = useId();
 
@@ -67,7 +87,9 @@ export function OnboardingHeader({ isCompanySignedIn }: OnboardingHeaderProps) {
                 소비자 서비스
               </Link>
             </span>
-            {isCompanySignedIn ? (
+            {isAuthPending ? (
+              <AccountPlaceholder />
+            ) : isCompanySignedIn ? (
               <Link
                 to={BIZ_ADMIN_PATH}
                 className={buttonClassName({ variant: 'primary', size: 'sm' })}
