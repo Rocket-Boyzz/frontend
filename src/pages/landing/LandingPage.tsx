@@ -294,7 +294,10 @@ function PublicFooter() {
             </Link>
           </li>
           <li>
-            <Link to={ROUTES.bizLogin.path} className={cx('rounded-xs hover:text-fg', FOCUS_RING)}>
+            <Link
+              to={ROUTES.bizOnboarding.path}
+              className={cx('rounded-xs hover:text-fg', FOCUS_RING)}
+            >
               기업용 서비스
             </Link>
           </li>
