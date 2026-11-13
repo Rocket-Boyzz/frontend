@@ -1,0 +1,116 @@
+import { cx } from '../../components/ui/classNames';
+import {
+  COMPARISON_COLUMNS,
+  COMPARISON_NOTE,
+  COMPARISON_ROW_LABELS,
+  COMPARISON_SUMMARIES,
+  SECTION_IDS,
+} from './onboardingContent';
+import { SectionLabel } from './SectionLabel';
+
+/** 내일의 장 열(마지막 열)을 강조한다. */
+const HIGHLIGHT_INDEX = COMPARISON_COLUMNS.length - 1;
+
+/** 데스크톱 방식 비교표(Figma table 906:16269). 왼쪽 기준 열 + 방식 3열, 내일의 장 열이 강조된다. */
+function ComparisonTable() {
+  return (
+    <div className="hidden overflow-hidden rounded-card border border-line2 xl:flex">
+      <div className="flex w-55 flex-col">
+        <div className="h-14 bg-sunk" />
+        {COMPARISON_ROW_LABELS.map((label) => (
+          <div
+            key={label}
+            className="flex h-13 items-center border-t border-line px-5 text-body-sm-strong whitespace-nowrap text-sub"
+          >
+            {label}
+          </div>
+        ))}
+      </div>
+      {COMPARISON_COLUMNS.map((column, columnIndex) => {
+        const isHighlight = columnIndex === HIGHLIGHT_INDEX;
+        return (
+          <div
+            key={column.name}
+            className={cx(
+              'flex min-w-0 flex-1 flex-col',
+              isHighlight && 'border-2 border-primary bg-tint',
+            )}
+          >
+            <div
+              className={cx(
+                'flex h-14 items-center px-5 text-body-strong whitespace-nowrap',
+                isHighlight ? 'bg-primary text-on-ink' : 'bg-sunk text-fg',
+              )}
+            >
+              {column.name}
+            </div>
+            {column.cells.map((cell) => (
+              <div
+                key={cell}
+                className={cx(
+                  'flex h-13 items-center border-t px-5 whitespace-nowrap',
+                  isHighlight
+                    ? 'border-tint2 text-body-sm-strong text-fg'
+                    : 'border-line text-body-sm text-sub',
+                )}
+              >
+                {cell}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 모바일 요약 카드 셋(Figma 모바일 comparison 906:16935). 내일의 장 카드만 강조 테두리다. */
+function ComparisonCards() {
+  return (
+    <ul className="flex flex-col gap-4 xl:hidden">
+      {COMPARISON_SUMMARIES.map((summary, index) => {
+        const isHighlight = index === HIGHLIGHT_INDEX;
+        return (
+          <li
+            key={summary.name}
+            className={cx(
+              'flex flex-col gap-1 rounded-panel px-4.5 py-4',
+              isHighlight ? 'border-emphasis border-primary bg-tint' : 'bg-sunk',
+            )}
+          >
+            <p className={cx('text-body-strong', isHighlight ? 'text-primary-ink' : 'text-fg')}>
+              {summary.name}
+            </p>
+            <p className="text-body-sm text-fg2">{summary.measure}</p>
+            <p className="text-caption text-sub">{summary.detail}</p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** 방식 비교(Figma comparison · 방식 비교 906:16263, 모바일 comparison 906:16935). "서비스" 앵커의 도착 구역이다. */
+export function ComparisonSection() {
+  return (
+    <section
+      id={SECTION_IDS.service}
+      aria-labelledby="biz-comparison-title"
+      className="mx-auto box-content flex max-w-288 flex-col gap-4 px-5 pt-12 xl:gap-12 xl:px-4 xl:pt-28"
+    >
+      <div className="flex flex-col gap-4 xl:gap-3.5">
+        <SectionLabel>왜 내일의 장인가</SectionLabel>
+        <h2
+          id="biz-comparison-title"
+          className="text-headline-xs text-fg xl:text-headline-lg xl:whitespace-nowrap"
+        >
+          설문은 말을 듣고, <br />
+          쇼핑은 행동을 봅니다.
+        </h2>
+      </div>
+      <ComparisonTable />
+      <ComparisonCards />
+      <p className="hidden text-caption whitespace-nowrap text-cap xl:block">{COMPARISON_NOTE}</p>
+    </section>
+  );
+}
