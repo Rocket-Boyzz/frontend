@@ -8,10 +8,12 @@ import { OrderCard } from './OrderCard';
 import {
   OrderPriceRatings,
   PRICE_RATING_CONFIRM_HOLD_MS,
+  PRICE_RATING_SAVE_ERROR_MESSAGE,
   type SubmitPriceRating,
 } from './OrderPriceRatings';
 
-// TC 시나리오 없음: ROC-315 — 카드 하단 가격 평가의 대상 품목·제출 중·확인 뒤 사라짐·실패 후 재시도·포커스. 사용자 흐름은 price-rating.feature가 확인한다.
+// TC 시나리오 없음: ROC-315 — 카드 하단 가격 평가의 대상 품목·위치·가로 나열·제출 중·확인 뒤 사라짐·실패 후 재시도·포커스. API까지 거치는 화면 흐름은 MyPagePriceRating.test.tsx가 확인한다.
+// 원래 src/features/price-rating.feature(frontend 초안, TC ID 없음)의 시나리오였으나 bdd-test 규칙에 따라 일반 테스트로 옮겼다.
 function item(name: string, overrides: Partial<VirtualOrderItem> = {}): VirtualOrderItem {
   return {
     productId: `id-${name}`,
@@ -48,7 +50,7 @@ function row(name: string) {
 }
 
 function choose(name: string, label: string) {
-  fireEvent.click(within(row(name)).getByRole('button', { name: label }));
+  fireEvent.click(within(row(name)).getByRole('button', { name: `${label}, ${name}` }));
 }
 
 /** 이행·거절을 테스트가 정하는 제출 함수. */
@@ -118,9 +120,8 @@ describe('OrderPriceRatings 제출', () => {
     });
     expect(row('콜라')).toHaveAttribute('aria-busy', 'true');
     expect(within(row('콜라')).getByText('보내는 중…')).toBeInTheDocument();
-    expect(within(row('콜라')).getByRole('button', { name: '적당해요' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    expect(within(row('콜라')).getByRole('button', { name: '적당해요, 콜라' })).toHaveClass(
+      'bg-ink',
     );
     choose('콜라', '싸요');
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -183,11 +184,12 @@ describe('OrderPriceRatings 제출', () => {
 
     await act(async () => first.reject(new Error('서버 오류')));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('저장하지 못했어요');
+    expect(screen.getByRole('alert')).toHaveTextContent(PRICE_RATING_SAVE_ERROR_MESSAGE);
+    expect(PRICE_RATING_SAVE_ERROR_MESSAGE).toBe('저장하지 못했어요. 다시 골라 주세요.');
     within(row('콜라'))
       .getAllByRole('button')
       .forEach((button) => {
-        expect(button).toHaveAttribute('aria-pressed', 'false');
+        expect(button).not.toHaveClass('bg-ink');
         expect(button).not.toHaveAttribute('aria-disabled', 'true');
       });
     choose('콜라', '적당해요');
@@ -218,9 +220,10 @@ describe('OrderPriceRatings 제출', () => {
     ]);
   });
 
-  it('줄이 사라질 때 포커스가 그 안에 있었으면 남은 줄의 첫 답으로 옮긴다', async () => {
-    renderRatings(orderOf([item('콜라'), item('김밥')]));
-    within(row('콜라')).getByRole('button', { name: '싸요' }).focus();
+  it('줄이 사라질 때 포커스가 그 안에 있었으면 칩이 아닌 가로 스크롤 영역으로 옮겨, Enter를 거듭 눌러도 다음 상품에 제출되지 않는다', async () => {
+    const onSubmit = vi.fn<SubmitPriceRating>(() => Promise.resolve());
+    renderRatings(orderOf([item('콜라'), item('김밥')]), onSubmit);
+    within(row('콜라')).getByRole('button', { name: '싸요, 콜라' }).focus();
     choose('콜라', '싸요');
     await act(async () => {});
 
@@ -228,12 +231,18 @@ describe('OrderPriceRatings 제출', () => {
       vi.advanceTimersByTime(PRICE_RATING_CONFIRM_HOLD_MS);
     });
 
-    expect(within(row('김밥')).getByRole('button', { name: '비싸요' })).toHaveFocus();
+    const area = screen.getByRole('group', { name: '이 가격, 어떠세요? (선택)' });
+    expect(row('김밥')).toBeInTheDocument();
+    expect(area).toHaveFocus();
+    expect(document.activeElement?.tagName).not.toBe('BUTTON');
+    // 저장하면 바꿀 수 없어서(서버 409) 다음 상품의 첫 답("비싸요")에 포커스가 있으면 Enter 두 번에 바로 제출된다. 포커스가 버튼이 아니라 Enter가 아무것도 하지 않는다.
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ productId: 'id-콜라' });
   });
 
   it('남은 줄이 없으면 포커스를 주문번호 제목으로 옮겨 길을 잃지 않게 한다', async () => {
     renderRatings(orderOf([item('콜라')]));
-    within(row('콜라')).getByRole('button', { name: '적당해요' }).focus();
+    within(row('콜라')).getByRole('button', { name: '적당해요, 콜라' }).focus();
     choose('콜라', '적당해요');
     await act(async () => {});
 
@@ -314,7 +323,8 @@ describe('OrderCard 하단 가격 평가 위치', () => {
     const area = within(card).getByRole('group', { name: '이 가격, 어떠세요? (선택)' });
     expect(area).toHaveClass('flex', 'gap-3', 'overflow-x-auto', 'scroll-px-3');
     expect(area).not.toHaveClass('flex-col');
-    expect(area).toHaveAttribute('tabindex', '0');
+    // Tab 정지점(tabindex)은 실제로 넘칠 때만이라 아래 '가로 스크롤 영역' 묶음에서 확인한다(jsdom은 레이아웃이 없다).
+    expect(area).toHaveAttribute('role', 'group');
     expect(
       within(area)
         .getAllByRole('group')
@@ -331,14 +341,35 @@ describe('OrderCard 하단 가격 평가 위치', () => {
     area.focus();
     await userEvent.tab();
     expect(document.activeElement).toBe(
-      within(row('콜라')).getByRole('button', { name: '비싸요' }),
+      within(row('콜라')).getByRole('button', { name: '비싸요, 콜라' }),
     );
     await userEvent.tab();
     await userEvent.tab();
     await userEvent.tab();
     expect(document.activeElement).toBe(
-      within(row('김밥')).getByRole('button', { name: '비싸요' }),
+      within(row('김밥')).getByRole('button', { name: '비싸요, 김밥' }),
     );
+  });
+
+  it('Tab으로 한 묶음의 마지막 답에서 다음 묶음의 첫 답으로 옮겨 가며, 둘 다 가로 스크롤 영역 안에 있다', async () => {
+    renderCard(orderOf([item('콜라'), item('김밥')]), 'arrived');
+    const area = screen.getByRole('group', { name: '이 가격, 어떠세요? (선택)' });
+
+    within(row('콜라')).getByRole('button', { name: '싸요, 콜라' }).focus();
+    await userEvent.tab();
+
+    expect(within(row('김밥')).getByRole('button', { name: '비싸요, 김밥' })).toHaveFocus();
+    expect(area.contains(document.activeElement)).toBe(true);
+  });
+
+  it('이미 답한 상품만 있는 카드와 기존 상품만 있는 카드에는 가격 평가를 붙이지 않는다', () => {
+    const answered = renderCard(orderOf([item('콜라', { priceRating: 'fair' })]), 'arrived');
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    answered.unmount();
+
+    renderCard(orderOf([item('감자칩', { productType: 'existing' })]), 'arrived');
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /비싸요/ })).not.toBeInTheDocument();
   });
 
   it('배송 중인 카드에는 붙이지 않는다', () => {
@@ -355,5 +386,110 @@ describe('OrderCard 하단 가격 평가 위치', () => {
     expect(card.lastElementChild).toBe(
       within(card).getByText('결제 금액 (가상) · 실제 지출 0원').parentElement,
     );
+  });
+});
+
+describe('OrderPriceRatings 가로 스크롤 영역(ROC-315)', () => {
+  const originalScrollWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollWidth');
+  const originalClientWidth = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
+
+  /** jsdom은 레이아웃이 없어 둘 다 0이다. 영역이 넘치는지(scrollWidth > clientWidth)를 정하려고 덮어쓴다. */
+  function mockWidths(scrollWidth: number, clientWidth: number) {
+    Object.defineProperty(Element.prototype, 'scrollWidth', {
+      configurable: true,
+      get: () => scrollWidth,
+    });
+    Object.defineProperty(Element.prototype, 'clientWidth', {
+      configurable: true,
+      get: () => clientWidth,
+    });
+  }
+
+  afterEach(() => {
+    if (originalScrollWidth)
+      Object.defineProperty(Element.prototype, 'scrollWidth', originalScrollWidth);
+    if (originalClientWidth)
+      Object.defineProperty(Element.prototype, 'clientWidth', originalClientWidth);
+  });
+
+  function area() {
+    return screen.getByRole('group', { name: '이 가격, 어떠세요? (선택)' });
+  }
+
+  function rect(left: number, right: number): DOMRect {
+    return { left, right, top: 0, bottom: 0, width: right - left, height: 0 } as DOMRect;
+  }
+
+  it('넘치지 않으면 Tab 정지점이 아니다(tabindex -1). 그래도 포커스는 받을 수 있다', () => {
+    mockWidths(240, 310);
+    renderRatings(orderOf([item('콜라')]));
+
+    expect(area()).toHaveAttribute('tabindex', '-1');
+    area().focus();
+    expect(area()).toHaveFocus();
+  });
+
+  it('실제로 넘칠 때만 Tab 정지점이다(tabindex 0)', () => {
+    mockWidths(492, 310);
+    renderRatings(orderOf([item('콜라'), item('김밥')]));
+
+    expect(area()).toHaveAttribute('tabindex', '0');
+  });
+
+  it('묶음이 줄어 더는 넘치지 않으면 Tab 정지점에서 빠진다', async () => {
+    mockWidths(492, 310);
+    renderRatings(orderOf([item('콜라'), item('김밥')]));
+    expect(area()).toHaveAttribute('tabindex', '0');
+
+    mockWidths(240, 310);
+    vi.useFakeTimers();
+    choose('콜라', '싸요');
+    await act(async () => {});
+    act(() => {
+      vi.advanceTimersByTime(PRICE_RATING_CONFIRM_HOLD_MS);
+    });
+    vi.useRealTimers();
+
+    expect(area()).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('오른쪽에 가려진 칩에 포커스가 가면 칩과 포커스 링이 보이게 그 영역만 가로로 스크롤한다', () => {
+    mockWidths(492, 310);
+    renderRatings(orderOf([item('콜라'), item('김밥')]));
+    const chip = within(row('김밥')).getByRole('button', { name: '비싸요, 김밥' });
+    vi.spyOn(area(), 'getBoundingClientRect').mockReturnValue(rect(0, 310));
+    vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue(rect(268, 315));
+
+    chip.focus();
+
+    // 칩 오른쪽 315 + 가장자리 여백 12 - 영역 오른쪽 310 = 17px.
+    expect(area().scrollLeft).toBe(17);
+  });
+
+  it('왼쪽에 가려진 칩에 포커스가 가면 왼쪽으로 스크롤한다', () => {
+    mockWidths(492, 310);
+    renderRatings(orderOf([item('콜라'), item('김밥')]));
+    area().scrollLeft = 100;
+    const chip = within(row('콜라')).getByRole('button', { name: '비싸요, 콜라' });
+    vi.spyOn(area(), 'getBoundingClientRect').mockReturnValue(rect(0, 310));
+    vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue(rect(-4, 43));
+
+    chip.focus();
+
+    // 영역 왼쪽 0 + 여백 12 - 칩 왼쪽 -4 = 16px 되돌린다.
+    expect(area().scrollLeft).toBe(84);
+  });
+
+  it('이미 영역 안에 다 보이는 칩이나 영역 자신에 포커스가 가면 스크롤하지 않는다', () => {
+    mockWidths(492, 310);
+    renderRatings(orderOf([item('콜라'), item('김밥')]));
+    const chip = within(row('콜라')).getByRole('button', { name: '적당해요, 콜라' });
+    vi.spyOn(area(), 'getBoundingClientRect').mockReturnValue(rect(0, 310));
+    vi.spyOn(chip, 'getBoundingClientRect').mockReturnValue(rect(80, 160));
+
+    chip.focus();
+    expect(area().scrollLeft).toBe(0);
+    area().focus();
+    expect(area().scrollLeft).toBe(0);
   });
 });
