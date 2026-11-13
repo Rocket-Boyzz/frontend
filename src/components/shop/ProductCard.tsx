@@ -15,13 +15,18 @@ export const PRODUCT_GRID_CLASS =
 
 interface ProductCardProps {
   product: ProductSummary;
+  /**
+   * true면 화면 너비와 상관없이 S(모바일 2열 173) 글자 크기를 쓴다. 장식용 축소 카드(랜딩 이용 방법 02)처럼
+   * 데스크톱 너비에서도 S 모양이어야 할 때만 쓴다. 기본은 xl부터 L 글자 크기.
+   */
+  compact?: boolean;
 }
 
 /**
  * 장보기·홈 상품 카드(94:119). 누르면 상품 상세 페이지로 간다.
  * Figma의 Type(출시 예정·기존 상품) 변형은 모양이 같고, 화면에서는 구분하지 않는다(D21).
  */
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, compact = false }: ProductCardProps) {
   return (
     <Link
       to={productDetailPath(product.id)}
@@ -30,9 +35,11 @@ export function ProductCard({ product }: ProductCardProps) {
       {/* 상품명이 바로 아래에 있어 이미지는 장식으로 둔다. */}
       <ProductImage imageUrl={product.imageUrl} alt="" className="w-full" />
       <div className="flex flex-col gap-1 break-words">
-        <p className="text-body-sm text-fg xl:text-body">{product.name}</p>
+        <p className={cx('text-body-sm text-fg', !compact && 'xl:text-body')}>{product.name}</p>
         <p className="text-caption text-cap">{product.unitLabel}</p>
-        <p className="text-body-strong text-fg xl:text-h3">{formatPrice(product.price)}</p>
+        <p className={cx('text-body-strong text-fg', !compact && 'xl:text-h3')}>
+          {formatPrice(product.price)}
+        </p>
       </div>
     </Link>
   );

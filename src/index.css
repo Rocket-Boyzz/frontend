@@ -137,23 +137,16 @@
   --color-menu-dim: rgb(18 23 38 / 0.2);
 
   /*
-   * 랜딩(SCR-001 v3 208:2835·209:2866)과 인증 화면 브랜드 영역 전용 색. Foundations 변수가 없어 프레임 값을 옮겼다.
+   * 인증 화면 브랜드 영역·진단 배지 전용 색. Foundations 변수가 없어 프레임 값을 옮겼다(랜딩 v3 전용이던 hero 그라데이션·참여 단계 그림 색은 v4 개편 ROC-332에서 뺐다).
    * indigo/50·indigo/75·indigo/200·apricot/400은 Foundations의 tint·tint2·point와 값이 같아 그것을 쓴다(indigo/75였던 navy-tint는 tint와 값 차이가 눈에 띄지 않아 tint로 합쳤다).
    */
-  --color-hero-from: #0f1430; /* hero 그라데이션 시작 */
-  --color-hero-via: #2a2a7a; /* hero 그라데이션 중간 */
-  --color-hero-to: #5b5bea; /* hero 그라데이션 끝 */
   --color-hero-sub: #c7cbf5; /* hero·모바일 기업 브랜드 영역의 보조 문구 */
-  --color-hero-index: #8e93d9; /* hero 아래 '01 / DISCOVER TOMORROW' */
-  --color-illust-indigo: #eef0ff; /* 참여 단계 01 그림 바탕 */
-  --color-illust-apricot: #fff1e3; /* 참여 단계 02 그림 바탕 */
-  --color-illust-lavender: #ecebff; /* 참여 단계 03 그림 바탕 */
-  --color-illust-violet: #8b8bf5; /* 그림 속 상품 카드 */
-  --color-illust-gray: #c9cce0; /* 그림 속 상품 카드 */
+  --color-illust-apricot: #fff1e3; /* 분석 배지(AnalysisBadges) 바탕 */
+  --color-apricot-50: #fff1e3; /* apricot/50: 랜딩 v4 이용 방법 장면 02 바탕(illust-apricot·warn-tint와 값이 같다) */
 
   /*
    * 기업 온보딩(SCR-037, ROC-333) 전용 색. Foundations 변수가 아니라 프레임이 쓰는 색 변수(sky/navy-950, indigo/100)다.
-   * indigo/300(#a5a8f5)은 chart-main-soft와 값이 같아 그것을 쓴다. hero-from(#0f1430)과 navy-950은 값이 1 차이라 프레임 값을 따로 둔다.
+   * indigo/300(#a5a8f5)은 chart-main-soft와 값이 같아 그것을 쓴다. 인증 화면의 어두운 바탕(#0f1430)과 navy-950은 값이 1 차이라 프레임 값을 따로 둔다.
    */
   --color-navy-950: #0e1430; /* sky/navy-950: 리포트 구성 어두운 띠 */
   --color-chart-heat-2: #d4d6fc; /* indigo/100: 연령대·성별 히트 칸 2단계(1=tint, 3=tint2, 4=primary) */
@@ -283,6 +276,116 @@
   --text-price-black--line-height: 1.2;
   --text-price-black--letter-spacing: 0em;
   --text-price-black--font-weight: 900;
+  /*
+   * 소비자 온보딩(SCR-001 랜딩 v4, ROC-332) 큰 글자. Foundations 글자 스타일에 없어 프레임 값을 옮겼다.
+   * black-NN: Noto Sans KR Black(900). 이름 숫자가 px 크기다. 자간은 크기의 -2~-5%(20·22는 -2%, 30~40은 -3%, 44~112는 -4%, 120~128·64는 -5%).
+   * 기존 headline-*와 크기가 같은 값은 토큰을 두지 않고 headline-*에 행간만 덧붙여 쓴다(구역 제목 56=headline-xl, 모바일 장면 번호 56·28 지표=headline-xl·xs, 모바일 슬롯 44=headline-md).
+   * 한 곳에서만 쓰는 거대한 ₩0(240·520)은 토큰이 아니라 MegaFooter의 상수다.
+   * copy-NN: Regular 본문. 행간 1.6~1.65, 자간 -1%(Foundations body는 행간 1.5, 자간 -0.2px라 값이 달라 따로 둔다). ticker·ticker-sm: 공감 문장 띠(Medium 500, 행간 1.3).
+   * 500 웹폰트는 main.tsx에서 불러온다. 라벨은 label-lg(데스크톱 14)·label-md(모바일 12) Bold(행간 1.4, 자간 -1%)다.
+   */
+  --text-black-20: 1.25rem;
+  --text-black-20--line-height: 1.3;
+  --text-black-20--letter-spacing: -0.4px;
+  --text-black-20--font-weight: 900;
+  --text-black-22: 1.375rem;
+  --text-black-22--line-height: 1.2;
+  --text-black-22--letter-spacing: -0.44px;
+  --text-black-22--font-weight: 900;
+  --text-black-30: 1.875rem;
+  --text-black-30--line-height: 1.24;
+  --text-black-30--letter-spacing: -0.9px;
+  --text-black-30--font-weight: 900;
+  --text-black-36: 2.25rem;
+  --text-black-36--line-height: 1.3;
+  --text-black-36--letter-spacing: -1.08px;
+  --text-black-36--font-weight: 900;
+  --text-black-40: 2.5rem;
+  --text-black-40--line-height: 1.4;
+  --text-black-40--letter-spacing: -1.2px;
+  --text-black-40--font-weight: 900;
+  --text-black-48: 3rem;
+  --text-black-48--line-height: 1.1;
+  --text-black-48--letter-spacing: -1.92px;
+  --text-black-48--font-weight: 900;
+  --text-black-64: 4rem;
+  --text-black-64--line-height: 1.08;
+  --text-black-64--letter-spacing: -3.2px;
+  --text-black-64--font-weight: 900;
+  --text-black-96: 6rem;
+  --text-black-96--line-height: 1.08;
+  --text-black-96--letter-spacing: -3.84px;
+  --text-black-96--font-weight: 900;
+  --text-black-112: 7rem;
+  --text-black-112--line-height: 1.1;
+  --text-black-112--letter-spacing: -4.48px;
+  --text-black-112--font-weight: 900;
+  --text-black-120: 7.5rem;
+  --text-black-120--line-height: 1;
+  --text-black-120--letter-spacing: -6px;
+  --text-black-120--font-weight: 900;
+  --text-black-128: 8rem;
+  --text-black-128--line-height: 1.04;
+  --text-black-128--letter-spacing: -6.4px;
+  --text-black-128--font-weight: 900;
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.4;
+  --text-label-lg--letter-spacing: -0.14px;
+  --text-label-lg--font-weight: 700;
+  --text-label-md: 0.75rem;
+  --text-label-md--line-height: 1.4;
+  --text-label-md--letter-spacing: -0.12px;
+  --text-label-md--font-weight: 700;
+  --text-copy-xl: 1.1875rem;
+  --text-copy-xl--line-height: 1.65;
+  --text-copy-xl--letter-spacing: -0.19px;
+  --text-copy-xl--font-weight: 400;
+  --text-copy-lg: 1.0625rem;
+  --text-copy-lg--line-height: 1.6;
+  --text-copy-lg--letter-spacing: -0.17px;
+  --text-copy-lg--font-weight: 400;
+  --text-copy-md: 1rem;
+  --text-copy-md--line-height: 1.6;
+  --text-copy-md--letter-spacing: -0.16px;
+  --text-copy-md--font-weight: 400;
+  --text-copy-18: 1.125rem;
+  --text-copy-18--line-height: 1.6;
+  --text-copy-18--letter-spacing: -0.18px;
+  --text-copy-18--font-weight: 400;
+  --text-copy-sm: 0.9375rem;
+  --text-copy-sm--line-height: 1.6;
+  --text-copy-sm--letter-spacing: -0.15px;
+  --text-copy-sm--font-weight: 400;
+  /* 큰 시작 버튼(Button xl): L 버튼(15px)의 1.25배 18.75px Bold. */
+  --text-cta: 1.171875rem;
+  --text-cta--line-height: 1.5;
+  --text-cta--letter-spacing: -0.25px;
+  --text-cta--font-weight: 700;
+  /* 가계부 도장 글자(Black). stamp=데스크톱 10, stamp-sm=모바일 8, stamp-lg=데스크톱 14일째 11. day=모바일 날짜 9 Regular. */
+  --text-stamp: 0.625rem;
+  --text-stamp--line-height: 1;
+  --text-stamp--letter-spacing: -0.2px;
+  --text-stamp--font-weight: 900;
+  --text-stamp-lg: 0.6875rem;
+  --text-stamp-lg--line-height: 1;
+  --text-stamp-lg--letter-spacing: -0.22px;
+  --text-stamp-lg--font-weight: 900;
+  --text-stamp-sm: 0.5rem;
+  --text-stamp-sm--line-height: 1;
+  --text-stamp-sm--letter-spacing: -0.24px;
+  --text-stamp-sm--font-weight: 900;
+  --text-day: 0.5625rem;
+  --text-day--line-height: 1;
+  --text-day--letter-spacing: -0.09px;
+  --text-day--font-weight: 500;
+  --text-ticker: 1.375rem;
+  --text-ticker--line-height: 1.3;
+  --text-ticker--letter-spacing: -0.22px;
+  --text-ticker--font-weight: 500;
+  --text-ticker-sm: 1rem;
+  --text-ticker-sm--line-height: 1.3;
+  --text-ticker-sm--letter-spacing: -0.16px;
+  --text-ticker-sm--font-weight: 500;
   /* 기업 온보딩 모바일 질문 목록의 펼침 표시(+·−). 20px Regular. */
   --text-toggle: 1.25rem;
   --text-toggle--line-height: 1;
@@ -330,9 +433,7 @@
   --radius-tile: 10px; /* KPI 칸, 번호 확인 완료 상자 */
   --radius-illust: 14px; /* 참여 단계 그림 바탕, 모바일 로고 받침 */
   --radius-card: 20px; /* 참여 단계·시작 카드, 주문 영수증 */
-  --radius-hero: 28px; /* hero, 기업 소개 띠 */
-  --radius-plate: 36px; /* hero 로고 받침 */
-  --radius-art: 48px; /* hero 로고 유리판 */
+  --radius-cta: 7.5px; /* 큰 시작 버튼(Button xl) */
   --radius-panel: 18px; /* 기업 온보딩 리포트 구성 카드·모바일 방식 비교 카드 */
 
   /*
@@ -348,10 +449,7 @@
   --shadow-menu-item: 0 2px 6px 0 rgb(26 26 77 / 0.08);
 
   /* 랜딩·인증 화면 그림자. Foundations Effect에 없어 프레임 값을 옮겼다. */
-  --shadow-hero: 0 24px 48px -8px rgb(51 51 153 / 0.25); /* hero */
   --shadow-mock: 0 24px 48px -12px rgb(0 0 0 / 0.35); /* 남색 영역 위 예시 카드 */
-  --shadow-illust: 0 8px 20px 0 rgb(77 77 153 / 0.15); /* 참여 단계 그림 속 카드 */
-  --shadow-plate: 0 16px 32px 0 rgb(0 0 51 / 0.3); /* hero 로고 받침 */
   --shadow-logo: 0 6px 14px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 로고 받침 */
   --shadow-float: 0 18px 36px 0 rgb(26 26 77 / 0.16); /* 소비자 패널 가상 카드·영수증 */
   --shadow-sticker: 0 8px 16px 0 rgb(26 26 77 / 0.1); /* 소비자 패널 칩·스탬프 */

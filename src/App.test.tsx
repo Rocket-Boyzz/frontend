@@ -30,9 +30,9 @@ const MY_PAGE_FOR_COMPANY = '마이페이지는 소비자 계정에서 이용할
 const JOIN_FOR_COMPANY = '이 화면은 소비자 계정에서만 이용할 수 있습니다.';
 const GENERIC_DENIED = '이 페이지에 접근할 권한이 없습니다.';
 const NOT_FOUND_TITLE = '페이지를 찾을 수 없습니다.';
-// 비회원 전용 화면의 h1(Figma 정식안 제목)
+// 비회원 전용 화면의 h1(Figma 정식안 제목). 랜딩은 v4(ROC-332) 제목이다.
 const GUEST_HEADINGS = {
-  landing: '내일의 신상품을오늘, 먼저 고르다.',
+  landing: '사는 맛은 진짜, 결제는 가짜.',
   consumerLogin: '가상 쇼핑 시작하기',
   bizLogin: '기업 로그인',
   bizSignup: '회사 정보를 입력해 주세요',

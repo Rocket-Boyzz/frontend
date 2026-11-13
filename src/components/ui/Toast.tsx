@@ -69,7 +69,15 @@ export function Toast({
   );
 }
 
-function ToastBubble({ message, showIcon }: { message: ReactNode; showIcon: boolean }) {
+interface ToastBubbleProps {
+  message: ReactNode;
+  showIcon: boolean;
+  /** false면 등장·퇴장 애니메이션을 두지 않는다. 화면에 정지한 장식(랜딩 이용 방법 02의 "담았어요")으로 쓸 때. */
+  animated?: boolean;
+}
+
+/** Toast의 말풍선. 알림 영역(role="status")·위치·타이머 없이 모양만 필요할 때 이것만 쓴다(ToastBubble). */
+export function ToastBubble({ message, showIcon, animated = true }: ToastBubbleProps) {
   const isExiting = useIsExiting();
   return (
     <div
@@ -78,7 +86,7 @@ function ToastBubble({ message, showIcon }: { message: ReactNode; showIcon: bool
       className={cx(
         'flex max-w-full items-center gap-2.5 rounded-xl bg-ink px-5 py-3.5 text-body-strong shadow-modal',
         PANEL_EDGE_CLASS,
-        'motion-safe:animate-pop-in motion-safe:data-closing:animate-pop-out',
+        animated && 'motion-safe:animate-pop-in motion-safe:data-closing:animate-pop-out',
         isExiting ? 'pointer-events-none' : 'pointer-events-auto',
       )}
     >
