@@ -10,6 +10,8 @@ import { DELIVERY_STAGES, type DeliveryStage } from './deliveryStatus';
  * 주문 내역(머리 줄·품목·금액)은 카드 폭 그대로다. Tailwind가 클래스를 문자열로 찾으므로 전체 클래스 이름을 적는다.
  */
 const DELIVERY_PROGRESS_WIDTH_CLASS = 'mx-auto w-full max-w-140 xl:contents';
+/** singleColumn일 때 폭: 2단 격자로 풀지 않고(xl:contents 없음) 카드 폭을 쓴다. 랜딩의 모바일 모양 장식 카드가 데스크톱 너비에서도 한 단이어야 해서 둔다. */
+const SINGLE_COLUMN_WIDTH_CLASS = 'w-full';
 
 /**
  * xl 이상 카드 안 2단 격자(OrderCard)에서 놓이는 자리. 장면은 왼쪽 단의 2~5행을 차지하고 위에서부터 놓이며(비율을 지키려고 늘리지 않는다),
@@ -25,6 +27,8 @@ export interface DeliveryProgressProps {
   createdAt: string;
   /** 시각을 고정할 때(화면 상태 미리보기·테스트) 그 시각(ms). 없으면 지도가 지금 시각으로 움직인다. */
   fixedNow?: number;
+  /** true면 xl 이상에서도 2단 격자에 놓지 않고 장면·문구·진행 막대를 세로 한 단으로 쌓는다(OrderCard singleColumn). */
+  singleColumn?: boolean;
   className?: string;
 }
 
@@ -36,23 +40,39 @@ export interface DeliveryProgressProps {
  * 이름은 break-keep으로 단어 단위 줄바꿈한다(칸 폭을 넘는 이름이 단어 중간에서 끊기지 않게). 390px에서는 5개 이름이 모두 한 줄에 들어간다.
  * 블록은 xl 미만에서 최대 폭을 두고 가운데에 두고, xl 이상에서는 카드 2단 격자에 놓인다(DELIVERY_PROGRESS_WIDTH_CLASS).
  */
-export function DeliveryProgress({ stage, createdAt, fixedNow, className }: DeliveryProgressProps) {
+export function DeliveryProgress({
+  stage,
+  createdAt,
+  fixedNow,
+  singleColumn = false,
+  className,
+}: DeliveryProgressProps) {
   const currentIndex = DELIVERY_STAGES.findIndex((info) => info.stage === stage);
   const current = DELIVERY_STAGES[currentIndex];
 
   return (
     <div
       data-testid="delivery-progress"
-      className={cx('flex flex-col gap-3', DELIVERY_PROGRESS_WIDTH_CLASS, className)}
+      className={cx(
+        'flex flex-col gap-3',
+        singleColumn ? SINGLE_COLUMN_WIDTH_CLASS : DELIVERY_PROGRESS_WIDTH_CLASS,
+        className,
+      )}
     >
-      <div className={SCENE_SLOT_CLASS}>
+      <div className={singleColumn ? undefined : SCENE_SLOT_CLASS}>
         <DeliveryScene stage={stage} createdAt={createdAt} fixedNow={fixedNow} />
       </div>
-      <div data-testid="delivery-copy" className={cx('flex flex-col', COPY_SLOT_CLASS)}>
+      <div
+        data-testid="delivery-copy"
+        className={cx('flex flex-col', !singleColumn && COPY_SLOT_CLASS)}
+      >
         <p className="text-panel text-fg">{current.label}</p>
         <p className="text-delivery-desc text-sub">{current.message}</p>
       </div>
-      <ol aria-label="배송 진행" className={cx('flex items-start gap-1', TRACK_SLOT_CLASS)}>
+      <ol
+        aria-label="배송 진행"
+        className={cx('flex items-start gap-1', !singleColumn && TRACK_SLOT_CLASS)}
+      >
         {DELIVERY_STAGES.map((info, index) => {
           const isReached = index <= currentIndex;
           const isCurrent = index === currentIndex;

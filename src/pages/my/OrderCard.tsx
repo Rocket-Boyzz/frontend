@@ -33,6 +33,11 @@ interface OrderCardProps {
   onUnavailableProduct?: () => void;
   /** 배송 완료 카드 하단에서 가격 평가를 저장하는 일(ROC-315). memo가 풀리지 않게 안정된 함수를 넘긴다. */
   onSubmitPriceRating?: SubmitPriceRating;
+  /**
+   * true면 xl 이상에서도 2단 격자·데스크톱 표기(연도·"(가상)") 대신 모바일 한 단 모양으로 그린다.
+   * 폭이 좁은 장식 카드(랜딩 이용 방법 03)가 데스크톱 너비에서도 모바일 카드와 같아야 할 때만 쓴다. 기본은 화면 너비를 따른다.
+   */
+  singleColumn?: boolean;
 }
 
 /** 내려간 상품 안내를 받는 쪽이 없을 때(단위 테스트·미리보기) 쓰는 빈 함수. */
@@ -65,6 +70,7 @@ export const OrderCard = memo(function OrderCard({
   fixedNow,
   onUnavailableProduct = ignoreUnavailableProduct,
   onSubmitPriceRating = acceptPriceRating,
+  singleColumn = false,
 }: OrderCardProps) {
   const time = formatOrderTime(order.createdAt);
   const isProgressHidden = useIsDeliveryProgressHidden(stage);
@@ -72,37 +78,43 @@ export const OrderCard = memo(function OrderCard({
   const [wasProgressHiddenAtFirstRender] = useState(isProgressHidden);
   const isReducedMotion = usePrefersReducedMotion();
   const arrival = isProgressHidden ? formatArrivalDate(order.createdAt) : null;
+  const isTwoColumn = !isProgressHidden && !singleColumn;
+  // 데스크톱 전용 표기(연도·"(가상)")를 숨기는 클래스. singleColumn은 어느 너비에서나 모바일 표기다.
+  const desktopOnlyClass = singleColumn ? 'hidden' : 'max-xl:hidden';
 
   return (
     <article
       className={cx(
         'flex flex-col gap-3 rounded-md border border-line bg-surface p-4',
-        !isProgressHidden && TWO_COLUMN_CARD_CLASS,
+        isTwoColumn && TWO_COLUMN_CARD_CLASS,
       )}
     >
-      <div
-        className={cx('flex flex-wrap items-center gap-x-2', !isProgressHidden && HEAD_SPAN_CLASS)}
-      >
+      <div className={cx('flex flex-wrap items-center gap-x-2', isTwoColumn && HEAD_SPAN_CLASS)}>
         {/* tabIndex -1: 가격 평가 묶음이 사라질 때 포커스를 돌려받는 자리(OrderPriceRatings). 탭 순서에는 들지 않는다. */}
         <h3 tabIndex={-1} className="text-body-strong whitespace-nowrap text-fg">
           주문번호 {order.orderNo}
         </h3>
         <p className="min-w-px flex-1 text-right text-caption text-cap">
           <time dateTime={order.createdAt}>
-            <span className="max-xl:hidden">{time.year}</span>
+            <span className={desktopOnlyClass}>{time.year}</span>
             {time.rest}
           </time>
           {order.payLabel && (
             <>
               {' · '}
               {order.payLabel}
-              <span className="max-xl:hidden">{' (가상)'}</span>
+              <span className={desktopOnlyClass}>{' (가상)'}</span>
             </>
           )}
         </p>
       </div>
       {!isProgressHidden && (
-        <DeliveryProgress stage={stage} createdAt={order.createdAt} fixedNow={fixedNow} />
+        <DeliveryProgress
+          stage={stage}
+          createdAt={order.createdAt}
+          fixedNow={fixedNow}
+          singleColumn={singleColumn}
+        />
       )}
       {isProgressHidden ? (
         <div
@@ -130,17 +142,19 @@ export const OrderCard = memo(function OrderCard({
           </ul>
         </div>
       ) : (
-        <ul className={cx('text-body-sm text-fg2 min-w-0 break-words', ITEMS_SLOT_CLASS)}>
+        <ul
+          className={cx(
+            'text-body-sm text-fg2 min-w-0 break-words',
+            isTwoColumn && ITEMS_SLOT_CLASS,
+          )}
+        >
           {order.items.map((item) => (
             <li key={item.productId}>{formatOrderItemLine(item)}</li>
           ))}
         </ul>
       )}
       <div
-        className={cx(
-          'flex items-center justify-between gap-3',
-          !isProgressHidden && TOTAL_SLOT_CLASS,
-        )}
+        className={cx('flex items-center justify-between gap-3', isTwoColumn && TOTAL_SLOT_CLASS)}
       >
         <p className="text-body-sm text-sub">결제 금액 (가상) · 실제 지출 0원</p>
         <p className="text-body-strong text-fg">{formatPrice(order.totalAmount)}</p>
