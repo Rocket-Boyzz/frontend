@@ -184,11 +184,51 @@ describe('CheckoutModal 간편결제·무통장 입금 상세 — ROC-328', () =
     expect(within(group).getByRole('radio', { name: /네이버페이/ })).toBeChecked();
     expect(within(group).getByRole('radio', { name: /카카오페이/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /토스페이/ })).not.toBeChecked();
-    expect(group).toHaveAccessibleDescription(
-      '가상 간편결제예요. 결제 앱이 열리지 않고 이 화면에서 바로 가상 결제돼요.',
-    );
+    expect(group).toHaveAccessibleDescription('가상 간편결제예요. 결제 앱 없이 바로 결제돼요.');
     // 가상 카드의 카드 고르기는 접힌다.
     expect(screen.queryByRole('radio', { name: /새벽카드/ })).not.toBeInTheDocument();
+  });
+
+  it('고른 결제 앱 칸에만 장식용 체크 배지가 있고, 앱을 바꾸면 배지가 따라간다', () => {
+    renderCheckout({ initialPaymentMethod: 'easyPay' });
+
+    // 배지는 장식(aria-hidden)이라 선택 상태는 라디오가 전달한다. 은행 칸·가상 카드에는 없다.
+    const badgeCount = (radio: HTMLElement) =>
+      radio.closest('label')?.querySelectorAll(':scope > [aria-hidden="true"]').length;
+    const naver = screen.getByRole('radio', { name: /네이버페이/ });
+    const kakao = screen.getByRole('radio', { name: /카카오페이/ });
+    const toss = screen.getByRole('radio', { name: /토스페이/ });
+    expect([naver, kakao, toss].map(badgeCount)).toEqual([1, 0, 0]);
+
+    fireEvent.click(toss);
+    expect([naver, kakao, toss].map(badgeCount)).toEqual([0, 0, 1]);
+
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    const bankBadges = within(screen.getByRole('group', { name: '은행 고르기' }))
+      .getAllByRole('radio')
+      .map(badgeCount);
+    expect(bankBadges).toEqual([0, 0, 0]);
+  });
+
+  it('카드·앱·은행 어느 조합이든 payLabel은 백엔드 상한(50자) 이하다', () => {
+    const MAX_PAY_LABEL_LENGTH = 50;
+    const handleSubmit = vi.fn();
+    renderCheckout({ onSubmit: handleSubmit, initialIsAgreed: true });
+    const labels: string[] = [];
+    const submitWith = (radioName: RegExp) => {
+      fireEvent.click(screen.getByRole('radio', { name: radioName }));
+      fireEvent.click(screen.getByRole('button', PAY_BUTTON));
+      labels.push(handleSubmit.mock.lastCall?.[0].payLabel);
+    };
+
+    for (const card of [/새벽카드/, /노을카드/, /한입카드/]) submitWith(card);
+    fireEvent.click(screen.getByRole('radio', { name: /간편결제/ }));
+    for (const app of [/네이버페이/, /카카오페이/, /토스페이/]) submitWith(app);
+    fireEvent.click(screen.getByRole('radio', { name: /무통장 입금/ }));
+    for (const bank of [/새벽은행/, /노을은행/, /한입은행/]) submitWith(bank);
+
+    expect(labels).toHaveLength(9);
+    expect(labels.every((label) => [...label].length <= MAX_PAY_LABEL_LENGTH)).toBe(true);
   });
 
   it('간편결제에서 앱을 바꾸면 주문 요청의 payLabel이 그 앱 이름이 된다', () => {

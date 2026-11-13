@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { Icon } from '../ui';
 import { cx } from '../ui/classNames';
 import {
   ACCOUNT_HOLDER,
@@ -59,12 +60,25 @@ export function EasyPayPicker({
               />
               <span className="text-panel whitespace-nowrap">{app.wordmark}</span>
               <span className="text-caption whitespace-nowrap">{app.name}</span>
+              {/*
+                고른 앱 칸의 체크 배지(839:6008): 지름 20px 흰 원 안에 Icon/Check/14, 체크 색 action/primary.
+                Figma 위치는 칸 바깥 가장자리에서 위·오른쪽 8px인데, absolute는 3px 테두리 안쪽 기준이라 5px(top-1.25)로 둔다.
+                장식이라 숨기고 선택 상태는 라디오가 전달한다.
+              */}
+              {isSelected && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1.25 right-1.25 flex size-5 items-center justify-center rounded-full bg-surface text-primary"
+                >
+                  <Icon name="check" size={14} />
+                </span>
+              )}
             </label>
           );
         })}
       </div>
       <p id={noteId} className="text-caption break-keep text-cap">
-        가상 간편결제예요. 결제 앱이 열리지 않고 이 화면에서 바로 가상 결제돼요.
+        가상 간편결제예요. 결제 앱 없이 바로 결제돼요.
       </p>
     </fieldset>
   );
