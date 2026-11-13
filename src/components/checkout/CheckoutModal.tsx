@@ -96,14 +96,15 @@ function getPayLabel(
   appId: EasyPayAppId,
   bankId: BankId,
 ): string {
+  const methodLabel = PAYMENT_METHODS.find((option) => option.id === method)?.label ?? method;
   switch (method) {
     case 'card':
-      return VIRTUAL_CARDS.find((card) => card.id === cardId)?.name ?? PAYMENT_METHODS[0].label;
+      return VIRTUAL_CARDS.find((card) => card.id === cardId)?.name ?? methodLabel;
     case 'easyPay':
-      return EASY_PAY_APPS.find((app) => app.id === appId)?.name ?? PAYMENT_METHODS[1].label;
+      return EASY_PAY_APPS.find((app) => app.id === appId)?.name ?? methodLabel;
     case 'bankTransfer': {
       const bankName = BANKS.find((bank) => bank.id === bankId)?.name ?? BANKS[0].name;
-      return `${bankName} ${PAYMENT_METHODS[2].label}`;
+      return `${bankName} ${methodLabel}`;
     }
   }
 }
