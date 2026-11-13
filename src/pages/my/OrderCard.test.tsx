@@ -232,8 +232,9 @@ describe('OrderCard 배송 완료 모습(ROC-296, 공통 ADR-071, Figma Order Ca
   });
 });
 
+// TC 시나리오 없음: ROC-332 — singleColumn 주문 카드는 데스크톱 너비에서도 한 단 모바일 모양(연도·"(가상)" 없음)이다.
 describe('OrderCard singleColumn(ROC-332, 랜딩 이용 방법 03 장식 카드)', () => {
-  it('singleColumn이면 xl에서도 2단 격자와 데스크톱 전용 표기 없이 한 단 모바일 모양이다', () => {
+  it('ROC-332: singleColumn이면 xl에서도 2단 격자와 데스크톱 전용 표기 없이 한 단 모바일 모양이다', () => {
     render(
       <MemoryRouter>
         <OrderCard

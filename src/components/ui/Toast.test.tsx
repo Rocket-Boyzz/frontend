@@ -131,8 +131,9 @@ describe('Toast 등장·퇴장 (ROC-277)', () => {
   });
 });
 
+// TC 시나리오 없음: ROC-332 — Toast 말풍선을 알림 영역 없이 장식으로 단독으로 쓸 수 있고, animated=false면 등장 애니메이션이 없다.
 describe('ToastBubble(장식용 단독 사용)', () => {
-  it('알림 영역 없이 말풍선만 그리고, animated=false면 등장 애니메이션이 없다', () => {
+  it('ROC-332: 알림 영역 없이 말풍선만 그리고, animated=false면 등장 애니메이션이 없다', () => {
     render(<ToastBubble message="장바구니에 담았어요" showIcon animated={false} />);
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -141,7 +142,7 @@ describe('ToastBubble(장식용 단독 사용)', () => {
     expect(bubble?.className).not.toMatch(/animate-pop-in/);
   });
 
-  it('기본은 등장 애니메이션이 붙는다', () => {
+  it('ROC-332: 기본은 등장 애니메이션이 붙는다', () => {
     render(<ToastBubble message="저장했어요" showIcon />);
 
     expect(screen.getByText('저장했어요').parentElement?.className).toMatch(/animate-pop-in/);
