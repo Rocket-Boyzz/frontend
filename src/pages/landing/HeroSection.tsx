@@ -21,7 +21,10 @@ export function HeroSection() {
       <div className={LANDING_CONTAINER}>
         <div className="flex flex-col items-start gap-5 pt-9 pb-8 xl:gap-0 xl:p-0 xl:pt-28">
           <SectionLabel>가상 쇼핑 · 실제 결제 0원</SectionLabel>
-          <h1 id="landing-hero-title" className="text-black-48 text-fg xl:mt-7 xl:text-black-96">
+          <h1
+            id="landing-hero-title"
+            className="text-black-48 text-fg max-[339px]:text-headline-md max-[339px]:leading-[1.1] xl:mt-7 xl:text-black-96"
+          >
             <span data-line="" className="block h-15 pt-0.75 whitespace-nowrap xl:h-26 xl:pt-0">
               사는 맛은 진짜,
             </span>{' '}

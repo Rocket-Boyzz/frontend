@@ -35,7 +35,7 @@ export function ReasonSection() {
           <div className="h-18 w-full overflow-hidden border-b border-fg [--row:4.5rem] xl:h-34 xl:[--row:8.5rem]">
             <div
               data-reel=""
-              className="-translate-y-[calc(var(--row)*6)] text-black-44 xl:text-black-112"
+              className="-translate-y-[calc(var(--row)*6)] text-headline-md leading-[1.1] max-[369px]:text-headline-sm xl:text-black-112"
             >
               <ul aria-hidden="true">
                 {REASONS.map((reason) => (

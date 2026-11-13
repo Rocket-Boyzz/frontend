@@ -278,15 +278,12 @@
   --text-price-black--font-weight: 900;
   /*
    * 소비자 온보딩(SCR-001 랜딩 v4, ROC-332) 큰 글자. Foundations 글자 스타일에 없어 프레임 값을 옮겼다.
-   * black-NN: Noto Sans KR Black(900). 이름 숫자가 px 크기다. 자간은 크기의 -2~-6%(20·22는 -2%, 28~40은 -3%, 44~112는 -4%, 120~128·64는 -5%, 520은 -6%).
-   * black-56은 모바일 장면 번호(행간 1)이고, 구역 제목 56은 headline-xl(행간 1.22, 프레임 1.24)을 쓴다.
-   * copy-NN: Regular 본문. 행간 1.6~1.65, 자간 -1%. ticker·ticker-sm: 공감 문장 띠(Medium 500, 행간 1.3).
-   * 500 웹폰트는 main.tsx에서 불러온다. 라벨은 label-lg(데스크톱 14)·label-md(모바일 12) Bold다.
+   * black-NN: Noto Sans KR Black(900). 이름 숫자가 px 크기다. 자간은 크기의 -2~-5%(20·22는 -2%, 30~40은 -3%, 44~112는 -4%, 120~128·64는 -5%).
+   * 기존 headline-*와 크기가 같은 값은 토큰을 두지 않고 headline-*에 행간만 덧붙여 쓴다(구역 제목 56=headline-xl, 모바일 장면 번호 56·28 지표=headline-xl·xs, 모바일 슬롯 44=headline-md).
+   * 한 곳에서만 쓰는 거대한 ₩0(240·520)은 토큰이 아니라 MegaFooter의 상수다.
+   * copy-NN: Regular 본문. 행간 1.6~1.65, 자간 -1%(Foundations body는 행간 1.5, 자간 -0.2px라 값이 달라 따로 둔다). ticker·ticker-sm: 공감 문장 띠(Medium 500, 행간 1.3).
+   * 500 웹폰트는 main.tsx에서 불러온다. 라벨은 label-lg(데스크톱 14)·label-md(모바일 12) Bold(행간 1.4, 자간 -1%)다.
    */
-  --text-black-18: 1.125rem;
-  --text-black-18--line-height: 1.4;
-  --text-black-18--letter-spacing: -0.36px;
-  --text-black-18--font-weight: 900;
   --text-black-20: 1.25rem;
   --text-black-20--line-height: 1.3;
   --text-black-20--letter-spacing: -0.4px;
@@ -295,10 +292,6 @@
   --text-black-22--line-height: 1.2;
   --text-black-22--letter-spacing: -0.44px;
   --text-black-22--font-weight: 900;
-  --text-black-28: 1.75rem;
-  --text-black-28--line-height: 1.4;
-  --text-black-28--letter-spacing: -0.84px;
-  --text-black-28--font-weight: 900;
   --text-black-30: 1.875rem;
   --text-black-30--line-height: 1.24;
   --text-black-30--letter-spacing: -0.9px;
@@ -311,18 +304,10 @@
   --text-black-40--line-height: 1.4;
   --text-black-40--letter-spacing: -1.2px;
   --text-black-40--font-weight: 900;
-  --text-black-44: 2.75rem;
-  --text-black-44--line-height: 1.1;
-  --text-black-44--letter-spacing: -1.76px;
-  --text-black-44--font-weight: 900;
   --text-black-48: 3rem;
   --text-black-48--line-height: 1.1;
   --text-black-48--letter-spacing: -1.92px;
   --text-black-48--font-weight: 900;
-  --text-black-56: 3.5rem;
-  --text-black-56--line-height: 1;
-  --text-black-56--letter-spacing: -2.24px;
-  --text-black-56--font-weight: 900;
   --text-black-64: 4rem;
   --text-black-64--line-height: 1.08;
   --text-black-64--letter-spacing: -3.2px;
@@ -343,14 +328,6 @@
   --text-black-128--line-height: 1.04;
   --text-black-128--letter-spacing: -6.4px;
   --text-black-128--font-weight: 900;
-  --text-black-240: 15rem;
-  --text-black-240--line-height: 1;
-  --text-black-240--letter-spacing: -14.4px;
-  --text-black-240--font-weight: 900;
-  --text-black-520: 32.5rem;
-  --text-black-520--line-height: 1;
-  --text-black-520--letter-spacing: -31.2px;
-  --text-black-520--font-weight: 900;
   --text-label-lg: 0.875rem;
   --text-label-lg--line-height: 1.4;
   --text-label-lg--letter-spacing: -0.14px;
