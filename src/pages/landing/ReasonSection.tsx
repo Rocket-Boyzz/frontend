@@ -1,0 +1,61 @@
+import { LANDING_CONTAINER } from './landingLayout';
+import { MarkedWord } from './MarkedWord';
+import { SectionLabel } from './SectionLabel';
+
+const REASONS = [
+  '월급날이니까.',
+  '비가 오니까.',
+  '오늘 고생했으니까.',
+  '세일 끝나기 전에.',
+  '내일의 나를 위해.',
+  '택배 기다리는 맛에.',
+] as const;
+
+const ANSWER = '어차피 0원이니까.';
+
+/**
+ * 오늘의 지름 명분(Figma slot 906:6023, 모바일 906:6554). 살구색 바탕에 "오늘 이걸 사는 이유는" 뒤로 명분이 한 줄씩 바뀌는 슬롯.
+ * 정적 화면은 슬롯이 멈춘 마지막 줄 "어차피 0원이니까."(흰 형광펜)가 창에 보이는 모습이다.
+ * 슬롯 창(reel window)은 줄 높이 한 칸이고, 줄 묶음(reel)을 위로 6칸 올려 마지막 줄이 보이게 한다(모션에서 이 올림 값을 움직인다, ROC-334).
+ * 앞의 명분 여섯 줄은 꾸밈이라 화면 읽기 프로그램에서 숨기고, 결론 줄만 읽는다.
+ * 데스크톱에는 슬롯 아래 보조 문구가 있고 모바일 프레임에는 없다.
+ */
+export function ReasonSection() {
+  return (
+    <section aria-labelledby="landing-reason-title" className="bg-point text-fg">
+      <div className={LANDING_CONTAINER}>
+        <div className="flex flex-col items-start gap-4.5 py-18 xl:gap-7 xl:py-40">
+          <SectionLabel>오늘의 지름 명분</SectionLabel>
+          <h2
+            id="landing-reason-title"
+            className="text-black-30 whitespace-nowrap xl:text-headline-xl"
+          >
+            오늘 이걸 사는 이유는
+          </h2>
+          <div className="h-18 w-full overflow-hidden border-b border-fg [--row:4.5rem] xl:h-34 xl:[--row:8.5rem]">
+            <div
+              data-reel=""
+              className="-translate-y-[calc(var(--row)*6)] text-black-44 xl:text-black-112"
+            >
+              <ul aria-hidden="true">
+                {REASONS.map((reason) => (
+                  <li key={reason} className="flex h-(--row) items-center whitespace-nowrap">
+                    {reason}
+                  </li>
+                ))}
+              </ul>
+              <p className="flex h-(--row) items-center whitespace-nowrap">
+                <MarkedWord markerClassName="-inset-x-1.25 top-6.5 h-4 bg-surface xl:-inset-x-2 xl:top-16.75 xl:h-10">
+                  {ANSWER}
+                </MarkedWord>
+              </p>
+            </div>
+          </div>
+          <p className="text-body-lg font-medium max-xl:hidden">
+            어떤 명분이 나와도 결론은 같아요. 여긴 0원이거든요.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
