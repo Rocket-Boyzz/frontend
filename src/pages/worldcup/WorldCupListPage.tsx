@@ -12,7 +12,7 @@ import { worldCupPlayPath } from './worldCupPaths';
  * 대결마다 고른 결과를 보내지 않는 지금(우승 결과 1건만 보낸다, 공통 ADR-070) 사실이 아니다. 카드의 "참여 N회"는 목록 응답에 없어 보이지 않는다.
  * 월드컵은 기업만 만들고 소비자 화면은 만든 쪽에 따른 구분(탭·표시)이 없다(ADR-070 후속, Figma 173:1498에서 탭 제거).
  */
-const INTRO_MESSAGE = '둘 중 더 나왔으면 하는 상품을 골라 주세요.';
+const INTRO_MESSAGE = '두 상품 중 마음에 드는 쪽을 골라 우승 상품을 정해 보세요.';
 
 export interface WorldCupListPageProps {
   worldCups?: readonly WorldCupSummary[];

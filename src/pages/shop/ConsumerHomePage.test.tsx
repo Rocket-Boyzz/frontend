@@ -955,6 +955,22 @@ describe('ConsumerHomePage(SCR-005)', () => {
     }
   });
 
+  it('ROC-321: 월드컵 홍보 카드는 대결 장식(스크린리더에서 숨김)과 주요 행동(primary) 버튼을 두고, 고정 질문 문구를 쓰지 않는다', () => {
+    renderInRouter(<ConsumerHomePage sections={[makeSection(4, '가분류', 1)]} />);
+
+    const promo = screen.getByRole('region', { name: '상품 월드컵' });
+    const motif = within(promo).getByText('VS').closest('[aria-hidden="true"]');
+    expect(motif).not.toBeNull();
+    for (const name of ['참여', '참여하기']) {
+      expect(within(promo).getByRole('link', { name })).toHaveClass(
+        'bg-primary',
+        'text-on-primary',
+      );
+    }
+    expect(within(promo).getByText('두 상품 중 마음에 드는 쪽 고르기')).toBeInTheDocument();
+    expect(within(promo).queryByText(/더 나왔으면/)).not.toBeInTheDocument();
+  });
+
   it('불러오는 중·조회 오류·진열 상품 없음 상태를 보여 준다', () => {
     const { unmount } = renderInRouter(<ConsumerHomePage isLoading />);
     expect(screen.getByRole('status')).toHaveTextContent('홈 상품을 불러오는 중');

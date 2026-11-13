@@ -86,6 +86,16 @@ describe('LandingPage(SCR-001)', () => {
     expect(within(header).queryByText('상품 월드컵')).not.toBeInTheDocument();
   });
 
+  it('ROC-321: 월드컵 단계 설명은 특정 질문이 아닌 범용 문구다(데스크톱·모바일)', () => {
+    renderInRouter(<LandingPage />);
+
+    expect(
+      screen.getByText('두 상품 중 마음에 드는 쪽을 골라 주세요. 작은 선택이 큰 신호가 돼요.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('두 상품 중 마음에 드는 쪽 고르기')).toBeInTheDocument();
+    expect(screen.queryByText(/더 나왔으면/)).not.toBeInTheDocument();
+  });
+
   it('운영자 진입 경로를 두지 않는다', () => {
     renderInRouter(<LandingPage />);
 

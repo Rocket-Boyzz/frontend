@@ -1,15 +1,21 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/apiError';
 import { createFakeWorldCupApi } from '../../test/worldCupFake';
 import { createResultQueueStore } from '../../api/worldCupResultDelivery';
+import { PICK_ANIMATION_MS } from './worldCupLayout';
 import { clearSession, signIn } from '../../auth/session';
 import { makeAccessToken } from '../../test/accessTokens';
 import { errorBody, mockApi } from '../../test/mockApi';
 import { LOCATION_TEST_ID, renderWithRoute, TEST_AUTH_STATES } from '../../test/renderWithRoute';
 import { stubWorldCupApi } from '../../test/worldCupApi';
+import { worldCupApi } from '../../api/worldCups';
 
 /*
+ * TC 시나리오 없음: ROC-321 — 소비자는 대결 화면에서 월드컵 제목(h1)을 보고 상품 카드 전체를 눌러(Tab·Enter·Space 포함) 고르며,
+ * 고르면 고른 카드는 강조되고 다른 카드는 흐려진 뒤(400ms) 다음 대결로 넘어가고 그동안 추가 선택은 막힌다.
+ *
  * TC 시나리오 없음: ROC-271·ROC-297 — 소비자는 만든 쪽에 따른 구분 없이 한 목록에서 월드컵을 골라 8강으로 대결하고,
  * 결승까지 마치면 우승 결과 1건만 보내며 우승 결과 화면에서 우승 랭킹을 본다(공통 ADR-070).
  */
@@ -48,7 +54,7 @@ function cupTitles() {
 
 /** 지금 경기의 첫째 후보를 고른다. */
 function pickFirst() {
-  const [firstPick] = screen.getAllByRole('button', { name: /이 상품 선택$/ });
+  const [firstPick] = screen.getAllByRole('button', { name: / 선택$/ });
   fireEvent.click(firstPick);
 }
 
@@ -97,7 +103,7 @@ describe('상품 월드컵 목록(ROC-271)', () => {
 
     expect(pathname()).toBe(FIRST_CUP_PATH);
     expect(
-      await screen.findByRole('heading', { level: 1, name: '둘 중 더 나왔으면 하는 상품은?' }),
+      await screen.findByRole('heading', { level: 1, name: FIRST_CUP_TITLE }),
     ).toBeInTheDocument();
     expect(screen.getByText('8강 · 1 / 4')).toBeInTheDocument();
   });
@@ -154,7 +160,7 @@ describe('상품 월드컵 진행(ROC-271)', () => {
     renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
 
     expect(await screen.findByText('8강 · 1 / 4')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /이 상품 선택$/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: / 선택$/ })).toHaveLength(2);
     expect(screen.getByRole('progressbar', { name: '라운드 진행' })).toHaveAttribute(
       'aria-valuenow',
       '1',
@@ -174,7 +180,7 @@ describe('상품 월드컵 진행(ROC-271)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: RESULT_TITLE })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '우승 상품' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /이 상품 선택$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: / 선택$/ })).not.toBeInTheDocument();
   });
 
   it('대결 화면에는 월드컵을 만든 쪽(운영진·기업)을 표시하지 않는다', async () => {
@@ -192,8 +198,12 @@ describe('상품 월드컵 진행(ROC-271)', () => {
     renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
     await screen.findByText('8강 · 1 / 4');
 
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
-    expect(screen.getAllByText(/원$/)).toHaveLength(2);
+    const picks = screen.getAllByRole('button', { name: / 선택$/ });
+    expect(picks).toHaveLength(2);
+    for (const pick of picks) {
+      // 이름은 "상품명 선택", 규격·가격은 설명으로 이어진다.
+      expect(pick).toHaveAccessibleDescription(/ · [\d,]+원$/);
+    }
   });
 
   it('ROC-297: 대결마다 보내지 않는다. 결승 전까지 6번 고르는 동안 결과 제출은 없다', async () => {
@@ -233,7 +243,7 @@ describe('상품 월드컵 진행(ROC-271)', () => {
     renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
     await screen.findByText('8강 · 1 / 4');
 
-    const [firstPick] = screen.getAllByRole('button', { name: /이 상품 선택$/ });
+    const [firstPick] = screen.getAllByRole('button', { name: / 선택$/ });
     // 다시 그리기 전에 두 번째 클릭이 들어오는 경우(느린 기기의 연타). act로 묶어 두 클릭 사이에 화면을 다시 그리지 않는다.
     act(() => {
       firstPick.click();
@@ -242,7 +252,7 @@ describe('상품 월드컵 진행(ROC-271)', () => {
     expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
 
     for (let match = 0; match < 5; match += 1) pickFirst();
-    const [finalPick] = screen.getAllByRole('button', { name: /이 상품 선택$/ });
+    const [finalPick] = screen.getAllByRole('button', { name: / 선택$/ });
     act(() => {
       finalPick.click();
       finalPick.click();
@@ -572,5 +582,232 @@ describe('임시 큐 다시 보내기(ROC-297)', () => {
     await waitFor(() =>
       expect(stubs.submitResult).toHaveBeenCalledWith(FIRST_CUP_ID, PENDING.result),
     );
+  });
+});
+
+/** jsdom에는 matchMedia가 없다. 동작 줄이기 설정 여부만 답한다. */
+function stubReducedMotion(isReduced: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(prefers-reduced-motion: reduce)' && isReduced,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+describe('상품 월드컵 대결 카드 선택(ROC-321)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** 애니메이션을 재는 테스트용. 가짜 타이머로 시간을 직접 흘리고 동작 줄이기가 꺼진 환경으로 둔다. */
+  async function openFirstMatch() {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubReducedMotion(false);
+    stubWorldCupApi({}, FIXED_RANDOM);
+    renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
+    await screen.findByText('8강 · 1 / 4');
+  }
+
+  function advance(ms: number) {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  }
+
+  function cards() {
+    return screen.getAllByRole('button', { name: / 선택$/ });
+  }
+
+  function playToFinal() {
+    for (let match = 0; match < 6; match += 1) {
+      fireEvent.click(cards()[0]);
+      advance(PICK_ANIMATION_MS);
+    }
+    expect(screen.getByText('결승 · 1 / 1')).toBeInTheDocument();
+  }
+
+  it('ROC-321: 제목(h1)은 월드컵 제목이고 고정 질문 문구와 선택하기 버튼은 없다', async () => {
+    stubWorldCupApi({}, FIXED_RANDOM);
+    renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
+    await screen.findByText('8강 · 1 / 4');
+
+    expect(screen.getByRole('heading', { level: 1, name: FIRST_CUP_TITLE })).toBeInTheDocument();
+    expect(screen.queryByText('둘 중 더 나왔으면 하는 상품은?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /선택하기|이 상품 선택/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(이 상품 선택|선택)$/)).not.toBeInTheDocument();
+    // 선택 방법 안내는 데스크톱·모바일 모두에 보인다(숨기지 않는다).
+    const hint = screen.getByText('카드를 눌러 골라 주세요');
+    expect(hint).not.toHaveClass('xl:hidden');
+    expect(hint).not.toHaveClass('max-xl:hidden');
+    // 카드 둘이 곧 선택 버튼이고, 접근 가능한 이름에 상품명이 들어간다.
+    expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual([
+      '불향 마라 비빔면 선택',
+      '버터풍미 오징어채 선택',
+    ]);
+  });
+
+  it('ROC-321: 긴 월드컵 제목은 줄바꿈되도록 break-words를 건 h1에 전부 들어간다', async () => {
+    const longTitle = '아주긴제목'.repeat(20);
+    stubWorldCupApi({
+      getWorldCup: async (worldCupId) => {
+        const detail = await createFakeWorldCupApi({
+          latencyMs: 0,
+          random: FIXED_RANDOM,
+        }).getWorldCup(worldCupId);
+        return { ...detail, title: longTitle };
+      },
+    });
+    renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
+
+    const heading = await screen.findByRole('heading', { level: 1, name: longTitle });
+    expect(heading).toHaveClass('break-words', 'w-full');
+  });
+
+  it('ROC-321: 카드는 Tab 순서에 들어가는 버튼이고 Enter로 고를 수 있다', async () => {
+    await openFirstMatch();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    for (const card of cards()) {
+      expect(card.tagName).toBe('BUTTON');
+      expect(card).not.toHaveAttribute('tabindex', '-1');
+    }
+    act(() => cards()[0].focus());
+    expect(cards()[0]).toHaveFocus();
+    await user.keyboard('{Enter}');
+    advance(PICK_ANIMATION_MS);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+  });
+
+  it('ROC-321: 카드는 Space로도 고를 수 있다', async () => {
+    await openFirstMatch();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    act(() => cards()[1].focus());
+    expect(cards()[1]).toHaveFocus();
+    await user.keyboard(' ');
+    advance(PICK_ANIMATION_MS);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+  });
+
+  it('ROC-321: 키보드로 고르면 다음 경기의 첫 카드로 포커스가 이어진다', async () => {
+    await openFirstMatch();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    act(() => cards()[0].focus());
+    await user.keyboard('{Enter}');
+    advance(PICK_ANIMATION_MS);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+    expect(cards()[0]).toHaveFocus();
+  });
+
+  it('ROC-321: 고르면 고른 카드는 강조하고 다른 카드는 흐리며, 400ms 뒤에야 다음 경기로 넘어간다', async () => {
+    await openFirstMatch();
+    const [first, second] = cards();
+    expect(first).not.toHaveAttribute('aria-disabled');
+
+    fireEvent.click(first);
+
+    expect(first).toHaveClass('border-primary', 'ring-1', 'ring-primary');
+    expect(second).toHaveClass('opacity-40');
+    expect(second).not.toHaveClass('border-primary');
+    expect(first).toHaveAttribute('aria-disabled', 'true');
+    expect(second).toHaveAttribute('aria-disabled', 'true');
+    advance(PICK_ANIMATION_MS - 1);
+    expect(screen.getByText('8강 · 1 / 4')).toBeInTheDocument();
+
+    advance(1);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+    // 다음 경기의 카드는 다시 아무것도 고르지 않은 모습이다.
+    for (const card of cards()) {
+      expect(card).not.toHaveAttribute('aria-disabled');
+      expect(card).not.toHaveClass('opacity-40', 'border-primary');
+    }
+  });
+
+  it('ROC-321: 애니메이션 중에 같은 카드를 다시 누르거나 다른 카드를 눌러도 한 경기만 넘어간다', async () => {
+    await openFirstMatch();
+    const [first, second] = cards();
+
+    fireEvent.click(first);
+    fireEvent.click(first);
+    fireEvent.click(second);
+    advance(PICK_ANIMATION_MS);
+    // 넘어간 뒤 타이머가 더 남아 있지 않아 다음 경기가 한 번 더 넘어가지 않는다.
+    advance(PICK_ANIMATION_MS * 3);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+  });
+
+  it('ROC-321: 애니메이션 중 누른 연타는 막혀 결승에서도 결과는 한 번만 제출한다', async () => {
+    await openFirstMatch();
+    const stubs = vi.mocked(worldCupApi.submitResult);
+    playToFinal();
+
+    const [finalPick, otherPick] = cards();
+    fireEvent.click(finalPick);
+    fireEvent.click(otherPick);
+    advance(PICK_ANIMATION_MS);
+
+    expect(screen.getByRole('heading', { level: 1, name: RESULT_TITLE })).toBeInTheDocument();
+    await waitFor(() => expect(stubs).toHaveBeenCalledTimes(1));
+  });
+
+  it('ROC-321: 동작 줄이기 설정이면 선택 표시 없이 바로 다음 경기로 넘어간다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubReducedMotion(true);
+    stubWorldCupApi({}, FIXED_RANDOM);
+    renderWithRoute(FIRST_CUP_PATH, TEST_AUTH_STATES.consumerComplete);
+    await screen.findByText('8강 · 1 / 4');
+
+    fireEvent.click(cards()[0]);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+  });
+
+  it('ROC-321: 결승을 고르고 애니메이션 중에 나가도 우승 결과는 고른 즉시 한 번 제출된다', async () => {
+    await openFirstMatch();
+    const submitResult = vi.mocked(worldCupApi.submitResult);
+    playToFinal();
+
+    fireEvent.click(cards()[0]);
+    // 고른 즉시 제출한다. 화면 전환(400ms)을 기다리지 않는다.
+    await waitFor(() => expect(submitResult).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('link', { name: '나가기' }));
+    advance(PICK_ANIMATION_MS * 2);
+
+    expect(pathname()).toBe('/worldcup');
+    expect(submitResult).toHaveBeenCalledTimes(1);
+  });
+
+  it('ROC-321: 애니메이션 중 포커스를 다른 요소로 옮겼다면 다음 경기로 넘어가도 포커스를 빼앗지 않는다', async () => {
+    await openFirstMatch();
+    const exitLink = screen.getByRole('link', { name: '나가기' });
+
+    act(() => cards()[0].focus());
+    fireEvent.click(cards()[0]);
+    act(() => exitLink.focus());
+    advance(PICK_ANIMATION_MS);
+
+    expect(screen.getByText('8강 · 2 / 4')).toBeInTheDocument();
+    expect(exitLink).toHaveFocus();
+  });
+
+  it('ROC-321: 목록 안내 문구는 특정 질문이 아닌 범용 문구다', async () => {
+    stubWorldCupApi();
+    renderWithRoute('/worldcup', TEST_AUTH_STATES.consumerComplete);
+
+    await screen.findByRole('heading', { level: 2, name: FIRST_CUP_TITLE });
+
+    // 모바일·데스크톱 자리에 한 번씩 있다.
+    expect(
+      screen.getAllByText('두 상품 중 마음에 드는 쪽을 골라 우승 상품을 정해 보세요.'),
+    ).toHaveLength(2);
+    expect(screen.queryByText(/더 나왔으면/)).not.toBeInTheDocument();
   });
 });
