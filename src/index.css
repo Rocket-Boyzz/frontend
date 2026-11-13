@@ -111,8 +111,8 @@
    * Foundations 변수가 없어 배너 이미지(데스크톱 파일)에서 값을 옮겼다. 배너 id와 이름을 맞춘다.
    * 이미지는 왼쪽이 밝고 오른쪽이 약간 진해서 왼쪽 끝 색(--color-banner-*)과 오른쪽 끝 색(--color-banner-*-end)을 따로 둔다.
    */
-  --color-banner-frozen-meal: #fde0c5; /* 냉동/간편조리식품 · 새벽 피치 */
-  --color-banner-frozen-meal-end: #fedcbd; /* 이미지 오른쪽 끝 색 */
+  --color-banner-frozen-meal: #fde1c3; /* 냉동/간편조리식품 · 새벽 피치 */
+  --color-banner-frozen-meal-end: #fdd9b1; /* 이미지 오른쪽 끝 색 */
   --color-banner-snack: #dad9f5; /* 스낵/과자 · 인디고 틴트 */
   --color-banner-snack-end: #cfcdef; /* 이미지 오른쪽 끝 색 */
   --color-banner-noodle: #d6e2f6; /* 라면/면류 · 새벽 하늘 */
