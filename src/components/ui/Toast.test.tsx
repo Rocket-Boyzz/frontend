@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Toast, TOAST_DEFAULT_DURATION_MS, TOAST_DEFAULT_PLACEMENT } from './Toast';
+import { Toast, ToastBubble, TOAST_DEFAULT_DURATION_MS, TOAST_DEFAULT_PLACEMENT } from './Toast';
 
 describe('Toast', () => {
   beforeEach(() => {
@@ -128,5 +128,22 @@ describe('Toast 등장·퇴장 (ROC-277)', () => {
     rerender(<Toast open={false} message="저장했어요" onClose={vi.fn()} />);
 
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+});
+
+describe('ToastBubble(장식용 단독 사용)', () => {
+  it('알림 영역 없이 말풍선만 그리고, animated=false면 등장 애니메이션이 없다', () => {
+    render(<ToastBubble message="장바구니에 담았어요" showIcon animated={false} />);
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    const bubble = screen.getByText('장바구니에 담았어요').parentElement;
+    expect(bubble).toHaveClass('bg-ink');
+    expect(bubble?.className).not.toMatch(/animate-pop-in/);
+  });
+
+  it('기본은 등장 애니메이션이 붙는다', () => {
+    render(<ToastBubble message="저장했어요" showIcon />);
+
+    expect(screen.getByText('저장했어요').parentElement?.className).toMatch(/animate-pop-in/);
   });
 });

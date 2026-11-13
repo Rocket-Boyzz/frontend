@@ -43,6 +43,7 @@ export { TabChip, type TabChipProps } from './TabChip';
 export { tabChipClassName, type TabChipClassNameOptions, type TabChipTone } from './tabChipStyles';
 export {
   Toast,
+  ToastBubble,
   TOAST_DEFAULT_DURATION_MS,
   TOAST_DEFAULT_PLACEMENT,
   type ToastProps,
