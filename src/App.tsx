@@ -111,7 +111,7 @@ function AppRoutes({ devRoutes }: AppProps) {
         <Route path={ROUTES.shopProduct.path} element={<ProductDetailContainer />} />
       </Route>
 
-      {/* 상품 월드컵(FR-043, ROC-271): 소비자 전용. 데이터는 목업 API로 받는다(ADR 2026-11-10-worldcup-mock-first). */}
+      {/* 상품 월드컵(FR-043, ROC-271): 소비자 전용. 데이터는 /api/v1/world-cups로 받는다(ROC-291). */}
       <Route element={<RoleGuard group="consumerWorldCup" allowedRoles={CONSUMER_ONLY} />}>
         <Route path={ROUTES.worldCup.path} element={<WorldCupListContainer />} />
         <Route path={ROUTES.worldCupPlay.path} element={<WorldCupPlayContainer />} />
@@ -125,7 +125,7 @@ function AppRoutes({ devRoutes }: AppProps) {
           바로 만들기(SCR-019, ROC-43)로 갈 수 있다. 모두 목데이터로 그린다. API 연동은 ROC-42·44.
         */}
         <Route path={ROUTES.bizCreate.path} element={<ProductCreateContainer />} />
-        {/* 기업 상품 월드컵 만들기(FR-044, ROC-285). 데이터는 목업 API로 받는다(ADR 2026-11-10-worldcup-mock-first). */}
+        {/* 기업 상품 월드컵 만들기(FR-044, ROC-285). 데이터는 /api/v1/company/world-cups로 받는다(ROC-291). */}
         <Route path={ROUTES.bizWorldCup.path} element={<CompanyWorldCupContainer />} />
         {/* 반려 상품 재요청(SCR-022). 등록 건 id(productDraftId)로 연다. 목데이터로 그린다(ROC-47, 연동 ROC-48). */}
         <Route path={ROUTES.bizProductEdit.path} element={<ProductResubmitContainer />} />

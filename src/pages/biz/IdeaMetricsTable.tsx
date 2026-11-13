@@ -3,6 +3,7 @@ import { Notice } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { BasisChip, DirectionBadge } from './AnalysisBadges';
 import type { IdeaTrend } from './ideaAnalysisTypes';
+import { SectionHead } from './SectionHead';
 import { combinationRows, type MetricRow, metricRows } from './ideaAnalysisView';
 
 /*
@@ -160,9 +161,12 @@ function Row({ row }: { row: MetricRow }) {
 export function IdeaMetricsTable({
   trend,
   productName,
+  sectionNumber,
 }: {
   trend: IdeaTrend;
   productName: string;
+  /** 섹션 머리의 동그라미 번호(ROC-320). 없으면 번호를 그리지 않는다. */
+  sectionNumber?: number;
 }) {
   const headingId = useId();
   const rows = metricRows(trend);
@@ -173,12 +177,14 @@ export function IdeaMetricsTable({
       aria-labelledby={headingId}
       className="overflow-hidden rounded-md border border-line bg-surface"
     >
-      <div className="flex flex-col gap-1 px-5 pt-5 pb-2">
-        <h2 id={headingId} className="text-panel text-fg">
-          요소별 지표
-        </h2>
+      <SectionHead
+        number={sectionNumber}
+        titleId={headingId}
+        title="요소별 지표"
+        className="px-5 pt-5 pb-2"
+      >
         <p className="text-body-sm text-sub">{description(productName)}</p>
-      </div>
+      </SectionHead>
       {rows.length === 1 && (
         <div className="px-5 pb-3">
           <Notice>{SINGLE_ELEMENT_NOTICE}</Notice>

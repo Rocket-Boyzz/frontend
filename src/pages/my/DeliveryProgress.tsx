@@ -32,7 +32,7 @@ export interface DeliveryProgressProps {
  * 주문 카드의 가상 배송 진행(ROC-293, Figma Delivery Progress 조합안 681:427): 단계별 장면 + 제목·설명 + 5칸 진행 막대.
  * 가상 배송 단계는 화면에서 계산한다(ADR-051). 제목·설명 문구는 DELIVERY_STAGES 그대로이고 장면 아래에 둔다.
  * 진행 막대는 지금 단계까지 채우고 지금 단계 이름은 Bold다. 지금 단계는 aria-current="step"으로도 알린다.
- * 단계가 1초마다 바뀔 수 있어 live region은 쓰지 않는다(화면 읽기 프로그램이 매초 읽지 않게). 장면은 꾸밈이라 숨긴다.
+ * 단계가 몇 초마다 바뀔 수 있어(전환 시각 3.5초 간격) live region은 쓰지 않는다(화면 읽기 프로그램이 매초 읽지 않게). 장면은 꾸밈이라 숨긴다.
  * 이름은 break-keep으로 단어 단위 줄바꿈한다(칸 폭을 넘는 이름이 단어 중간에서 끊기지 않게). 390px에서는 5개 이름이 모두 한 줄에 들어간다.
  * 블록은 xl 미만에서 최대 폭을 두고 가운데에 두고, xl 이상에서는 카드 2단 격자에 놓인다(DELIVERY_PROGRESS_WIDTH_CLASS).
  */

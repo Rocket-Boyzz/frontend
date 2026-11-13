@@ -7,12 +7,14 @@ import {
   CATEGORIES_STALE_TIME_MS,
   getCategories,
 } from '../../api/categories';
+import { imageGenerationApi } from '../../api/imageGenerations';
 import { introDraftApi } from '../../api/introDrafts';
 import { uploadProductImage } from '../../api/productImages';
 import { toLoadError } from '../../components/shop/loadError';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { buttonClassName, Icon, Notice, Skeleton, SkeletonGroup } from '../../components/ui';
 import { ROUTES } from '../../routes/paths';
+import { createUuidV4 } from '../../utils/uuid';
 import { invalidateCompanyProductLists, productDraftQueryKey } from './companyProductQueries';
 import type { ProductDraftDetail } from './companyProductTypes';
 import type { CategoryItem, ProductDraftInput, ProductImageState } from './productCreateTypes';
@@ -29,6 +31,7 @@ import {
 } from './productResubmitSource';
 import { toSubmitFailure } from './productSubmitErrors';
 import { usePriceReference } from './usePriceReference';
+import { useImageGeneration } from './useImageGeneration';
 import { useProductImageUpload } from './useProductImageUpload';
 
 const SCREEN_ID = 'SCR-022';
@@ -145,6 +148,9 @@ function ResubmitForm({
   );
   // 대표 이미지를 바꾸면 실제 업로드 API(POST /product-images, ROC-44)로 올린다. 이전 이미지로 시작한다.
   const image = useProductImageUpload(uploadProductImage, existingImageOf(detail));
+  // 대표 이미지 AI 생성(ROC-306)의 그룹 id. 이 수정·재요청 화면을 여는 한 번에 하나다.
+  const [generationGroupId] = useState(createUuidV4);
+  const imageGeneration = useImageGeneration(imageGenerationApi);
   // 고른 소분류의 가격 참고(GET /categories/{id}/price-stats).
   const { priceReference, retry: retryPriceReference } = usePriceReference(subCategoryId);
   const midName = categories.find((item) => String(item.id) === initialValues.midCategoryId)?.name;
@@ -194,6 +200,9 @@ function ResubmitForm({
       onRemoveImage={image.remove}
       onRetryImageUpload={() => void image.retry()}
       introDraftApi={introDraftApi}
+      imageGeneration={imageGeneration}
+      generationGroupId={generationGroupId}
+      onApplyGeneratedImage={image.applyGenerated}
     />
   );
 }

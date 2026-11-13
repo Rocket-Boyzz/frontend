@@ -29,6 +29,8 @@ function makeOrder(index: number) {
         productName: '콜라',
         presentedPrice: 3000,
         quantity: 1,
+        imageUrl: null,
+        productStatus: 'listed',
       },
     ],
     createdAt: '2026-11-05T03:00:00Z',
@@ -231,12 +233,14 @@ describe('MyPageContainer 주문 내역(ROC-40, GET /virtual-orders)', () => {
     expect(screen.queryByText('주문을 더 불러오지 못했어요')).not.toBeInTheDocument();
   });
 
-  it('ROC-40: 주문 카드에 주문 상세 화면으로 가는 링크는 없다', async () => {
+  it('ROC-40: 주문 카드에 주문 상세 화면으로 가는 링크는 없고, 상품 줄 링크만 상품 상세로 간다(ROC-296)', async () => {
     serveOrders(() => ({ status: 200, data: { items: [makeOrder(1)], nextCursor: null } }));
 
     renderWithRouteSource('/my', sessionAuthSource);
 
     const [card] = await screen.findAllByRole('article');
-    expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+    // 도착한 주문의 상품 줄은 상품 상세 링크다. 주문 상세로 가는 링크는 없다.
+    const links = within(card).getAllByRole('link');
+    links.forEach((link) => expect(link.getAttribute('href')).toMatch(/^\/shop\/products\//));
   });
 });

@@ -11,6 +11,15 @@
 > - 후보는 정확히 8개(8강 고정), 대진은 조회할 때마다 완전 무작위, 반복 참여 허용.
 > - 소비자 응답에 만든 쪽(`organizer`)이 없다. 월드컵은 기업만 만든다. 목록의 운영진 제작/기업 등록 탭과 카드·대결의 만든 쪽 표시는 없앴다.
 > - 우승 결과 화면에 우승 랭킹을 보이고, 기업 "우리 회사 월드컵" 목록에서 월드컵별 랭킹을 본다. 월드컵 결과는 대시보드에 넣지 않는다.
+> **ROC-291에서 실제 API로 연동했다(2026-11-12, 후속 상태: 실제 API 연동 완료)**: 계약이 정해져 목업 구현을 `/api/v1` 호출로 바꿨다. "목업 먼저, 계약이 정해지면 구현만 바꾼다"는 결정대로 화면·훅은 거의 고치지 않았고(주석만), `src/api/worldCups.ts`의 `worldCupApi`와 `src/api/companyWorldCups.ts`의 `companyWorldCupApi`가 backend develop(ROC-286~290)을 부른다. 기준은 공통 ADR-070(제안)이 아니라 backend의 실제 응답이다.
+> - 목업 구현·데이터는 화면 테스트용 가짜(`src/test/worldCupFake.ts`·`companyWorldCupFake.ts`와 데이터 파일)로 옮겼다. 앱 코드에서는 쓰지 않는다. 목업 단위 테스트는 규칙이 서버로 넘어가 지웠고, 실제 호출은 `src/api/worldCups.test.ts`·`companyWorldCups.test.ts`가 확인한다.
+> - 프론트가 하던 랭킹 계산(`buildWorldCupRanking`)을 걷어냈다. 순위·우승 횟수·우승 비율은 서버가 준 값을 그대로 쓴다(우승 수가 같으면 서버가 상품 이름 문자 코드 순, 같으면 id 순으로 정한다).
+> - 기업 등록은 `Idempotency-Key`를 `companyWorldCups.ts`가 관리한다. 결과를 모르는 실패(연결 실패·5xx)는 같은 내용으로 다시 보낼 때 같은 키를 쓰고, 업무 오류(4xx)·성공 뒤·내용 변경은 새 키를 쓴다.
+> - 기업 후보 조회는 `type`이 필수라 `upcoming`(우리 회사 테스트 상품)·`existing`(기존 상품)을 따로 받는다. 우리 회사 상품은 전부 받고, 기존 상품(약 400개)은 처음에 한 쪽(20개)만 받아 검색창(서버 `keyword`, 입력 300ms 지연)·분류 칩(`GET /categories`의 중분류, 서버 `categoryId`)으로 좁히고 "더 보기"로 이어 받는다. 이미 고른 후보는 검색·분류를 바꿔도 남는다(Figma 기업 만들기 `174:4933`과 상태 프레임 `757:12595`·`757:12716`·`757:12853`). 분류 필터는 backend ROC-312 병합 전에는 서버가 `categoryId`를 몰라 효과가 없다.
+> - 오류는 서버 message를 그대로 보인다(`WORLD_CUP_CANDIDATE_COUNT`·`INVALID_WORLD_CUP_CANDIDATE`·`WORLD_CUP_NOT_FOUND`). `WORLD_CUP_CLOSED`(409)는 결과 전송이 다시 보내지 않고 버린다(화면에는 보이지 않는다).
+> - 우승 결과의 "상품 보러 가기"는 서버가 준 실제 상품 id로 이동한다. 소비자 목록 응답에는 참여 수가 없어 "참여 N회"는 복원하지 않았다(Figma에도 자리가 없다).
+> - 서버 한계(backend ADR "확인 필요"): ROC-299 병합 전에는 내려간 상품이 든 월드컵이 목록·대진에 그대로 나오고, 그 상품의 "상품 보러 가기"는 상품 상세가 404일 수 있다.
+
 상품 월드컵(FR-043, Should)은 요구사항만 있고 화면 ID, 백엔드 API, 데이터 스키마 표, 월드컵 이벤트 종류가 모두 없다.
 백엔드 API 명세서는 월드컵을 범위 밖으로 두었고, `POST /events`는 이벤트 종류 4개만 받는다.
 11/13 신규 기능 추가 종료 전에 소비자 진행 화면을 만들려면 계약을 기다리지 않고 프론트를 먼저 진행해야 한다.
@@ -34,13 +43,13 @@
 ## 확인 필요
 각 항목 끝의 "후속"은 ROC-297(2026-11-12)에서 적었다. [공통 ADR-070(제안)](https://rocket-boyzz.atlassian.net/wiki/spaces/VZCMZ/pages/16613377)는 제안 상태라, 확정되기 전까지는 목업이 ADR-070을 따른다.
 - 월드컵 API·이벤트 계약(엔드포인트, 필드, `eventType` 값)
-  - 후속: 정해짐(ADR-070). 전용 `/world-cups` API를 쓰고 `behaviorEvent`·`POST /events`에는 넣지 않는다. `src/api/worldCups.ts`의 `WorldCupApi`(getWorldCups·getWorldCup·submitResult·getRanking)가 그 모양이다. 실제 연동은 ROC-291.
+  - 후속: 정해짐(ADR-070). 전용 `/world-cups` API를 쓰고 `behaviorEvent`·`POST /events`에는 넣지 않는다. `src/api/worldCups.ts`의 `WorldCupApi`(getWorldCups·getWorldCup·submitResult·getRanking)가 그 모양이다. 실제 연동은 ROC-291에서 끝났다.
 - 라운드 구성(8강 고정 여부), 대진 순서 방식, 중복 참여 허용 여부의 최종 규칙
   - 후속: 정해짐(ADR-070 결정 4·5). 8강 고정(후보 정확히 8개), 대진은 조회할 때마다 완전 무작위, 반복 참여 허용.
 - 월드컵 화면 ID와 Figma 프레임
   - 후속: Figma 프레임은 있다(목록 `173:1498`, 대결 `173:1561`, 결과 `173:1626`, 우승 랭킹 `719:4017` 등). 화면 ID는 아직 미정이다(ADR-070 확인 필요: 화면 흐름도의 월드컵 화면 ID).
 - 우승 결과의 "상품 보러 가기"는 목업 후보 상품 id로 이동한다. 실제 백엔드에 없는 id일 수 있어, 실제 API 연동 때 목업 후보 id를 실제 상품 id와 맞춰야 한다.
-  - 후속: 그대로다(ROC-291).
+  - 후속: 해결됐다(ROC-291). 서버가 주는 실제 상품 id를 쓴다.
 - 목록의 운영진 제작/기업 등록 탭(Figma `173:1498`)을 가르는 `organizer`가 월드컵 계약에 들어가는지
   - 후속: 들어가지 않음(ADR-070). 월드컵은 기업만 만들고(운영진이 만드는 월드컵은 없다) 소비자 응답에 `organizer`가 없다. 목록의 탭, 카드·대결의 만든 쪽 표시를 없앴고 Figma `173:1498`·`199:2600`의 탭도 지웠다.
 - `submitPick`의 필드(`roundSize`, `matchNumber`, `winnerProductId`, `loserProductId`)는 임시 형태다. 선택 이벤트·제출 계약이 정해지면 바뀐다.

@@ -97,3 +97,57 @@ describe('ROC-45 대표 이미지 업로드 상태', () => {
     expect(result.current.state).toEqual({ status: 'empty' });
   });
 });
+
+describe('ROC-306 AI로 만든 이미지 적용', () => {
+  const GENERATED = {
+    id: 'img-gen-1',
+    url: 'https://images.example/product-images/img-gen-1.webp',
+    mimeType: 'image/webp',
+  };
+
+  it('올리지 않고 바로 올라간 상태로 두고 id·주소를 대표 이미지로 쓴다', () => {
+    const upload = vi.fn();
+    const { result } = renderHook(() => useProductImageUpload(upload));
+
+    act(() => result.current.applyGenerated(GENERATED));
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(result.current.state).toEqual({
+      status: 'uploaded',
+      selected: { name: 'AI로 만든 대표 이미지', byteSize: 0, isGenerated: true },
+      image: {
+        id: 'img-gen-1',
+        imageType: 'generated',
+        mimeType: 'image/webp',
+        url: GENERATED.url,
+      },
+    });
+  });
+
+  it('올린 사진이 있으면 그 사진의 로컬 미리보기 주소를 해제하고 생성 이미지로 바꾼다', async () => {
+    const upload = vi.fn().mockResolvedValue(RESPONSE);
+    const { result } = renderHook(() => useProductImageUpload(upload));
+    await act(async () => result.current.select(pngFile()));
+
+    act(() => result.current.applyGenerated(GENERATED));
+
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-1');
+    expect(result.current.state).toMatchObject({ status: 'uploaded', image: { id: 'img-gen-1' } });
+  });
+
+  it('올리는 중에 적용하면 늦게 온 업로드 응답은 무시한다', async () => {
+    let resolveUpload: (value: ProductImageResponse) => void = () => {};
+    const upload = vi.fn(
+      () => new Promise<ProductImageResponse>((resolve) => (resolveUpload = resolve)),
+    );
+    const { result } = renderHook(() => useProductImageUpload(upload));
+    act(() => {
+      void result.current.select(pngFile());
+    });
+
+    act(() => result.current.applyGenerated(GENERATED));
+    await act(async () => resolveUpload(RESPONSE));
+
+    expect(result.current.state).toMatchObject({ status: 'uploaded', image: { id: 'img-gen-1' } });
+  });
+});

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toLoadError } from '../../components/shop/loadError';
+import { GENERATED_IMAGE_NAME } from './imageGenerationText';
+import type { GeneratedImage } from './imageGenerationTypes';
 import type {
   ProductImageResponse,
   ProductImageState,
@@ -61,11 +63,25 @@ export function useProductImageUpload(
     return start({ ...state.selected, file: state.selected.file });
   }
 
+  /**
+   * AI로 만든 이미지를 대표 이미지로 적용한다(ROC-306). 이미 서버에 있는 이미지라 올리지 않고 바로 올라간 상태로 둔다.
+   * 진행 중인 업로드의 늦은 응답은 무시하고, 이전 로컬 미리보기 주소는 해제한다.
+   */
+  function applyGenerated(image: GeneratedImage) {
+    requestIdRef.current += 1;
+    replacePreviewUrl(null);
+    setState({
+      status: 'uploaded',
+      selected: { name: GENERATED_IMAGE_NAME, byteSize: 0, isGenerated: true },
+      image: { id: image.id, imageType: 'generated', mimeType: image.mimeType, url: image.url },
+    });
+  }
+
   function remove() {
     requestIdRef.current += 1;
     replacePreviewUrl(null);
     setState({ status: 'empty' });
   }
 
-  return { state, select, retry, remove };
+  return { state, select, retry, remove, applyGenerated };
 }

@@ -90,7 +90,7 @@ function WorldCupPlay({ worldCup, onRestart }: WorldCupPlayProps) {
 }
 
 /**
- * 상품 월드컵 진행(ROC-271): 대진 조회 → 대결 → 라운드 진행 → 우승 결과. 데이터는 worldCupApi(지금은 목업)에서 받는다.
+ * 상품 월드컵 진행(ROC-271): 대진 조회 → 대결 → 라운드 진행 → 우승 결과. 데이터는 worldCupApi(/api/v1)에서 받는다.
  * 없는 월드컵·후보가 8개가 아닌 월드컵은 목록으로 돌아가는 안내를, 조회 실패는 다시 시도를 보여 준다.
  * 월드컵 화면에서는 impression을 보내지 않는다. 결승까지 마친 판의 우승 결과만 한 번 보내고(useWorldCupResult), 중간에 그만둔 판은 보내지 않는다.
  */

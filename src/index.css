@@ -382,6 +382,7 @@
    * 그래서 대부분 시작 모습만 keyframe에 두고 both로 끝 모습(= 기본 모습)에 머문다.
    */
   --animate-scene-fade: scene-fade 0.35s both; /* 그림 장면·지도가 들어올 때 */
+  --animate-delivered-in: delivered-in 0.35s ease-out both; /* 도착 장면 뒤 배송 완료 모습이 나타날 때(ROC-296) */
   --animate-scene-wipe: scene-wipe 0.7s cubic-bezier(0.7, 0, 0.2, 1) both; /* 모션 그래픽이 들어올 때 */
   --animate-scene-rise: scene-rise 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; /* 주문 완료 제목 글자 */
   --animate-scene-slant: scene-slant 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; /* 배송 출발 제목 글자 */
@@ -401,6 +402,12 @@
   @keyframes scene-fade {
     from {
       opacity: 0;
+    }
+  }
+  @keyframes delivered-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.25rem);
     }
   }
   @keyframes scene-wipe {
@@ -563,6 +570,30 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/*
+ * 안쪽 스크롤 영역의 위·아래 가장자리 그림자와 얇은 스크롤바(SCR-018 해 볼 것 칸, ROC-320). 스크롤할 내용이 더 있는 쪽에만 보인다.
+ * 흰 덮개(local, 내용과 함께 움직임)가 맨 위·맨 아래에서 그림자(scroll, 고정)를 가린다. 색은 surface·fg 토큰으로만 만든다.
+ */
+@utility scroll-edge-shadow {
+  background:
+    linear-gradient(var(--color-surface) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--color-surface) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(
+        farthest-side at 50% 0,
+        color-mix(in srgb, var(--color-fg) 14%, transparent),
+        transparent
+      )
+      top / 100% 10px no-repeat scroll,
+    radial-gradient(
+        farthest-side at 50% 100%,
+        color-mix(in srgb, var(--color-fg) 14%, transparent),
+        transparent
+      )
+      bottom / 100% 10px no-repeat scroll;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line2) transparent;
 }
 
 /*

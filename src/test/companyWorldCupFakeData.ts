@@ -1,13 +1,13 @@
-import type { CompanyWorldCup, CompanyWorldCupCandidate } from './companyWorldCups';
+import type { CompanyWorldCup, CompanyWorldCupCandidate } from '../api/companyWorldCups';
 
 /*
- * 기업 상품 월드컵 목업 데이터(ADR 2026-11-10-worldcup-mock-first). companyWorldCupMock.ts만 쓴다.
+ * 기업 상품 월드컵 가짜 데이터(ADR 2026-11-10-worldcup-mock-first, ROC-291에서 src/test로 옮김). companyWorldCupFake.ts만 쓴다.
  * 상품 이름·월드컵 항목은 Figma 상품 월드컵 만들기(기업) 174:4933·랭킹 보기 721:5736의 예시 값이다.
  * 상품 id는 목 값이라 실제 백엔드 상품 id와 다를 수 있다.
  */
 
-/** 우리 회사(목업 기업) 진열 중 테스트 상품. */
-export const MOCK_OWN_CANDIDATES: readonly CompanyWorldCupCandidate[] = [
+/** 우리 회사(가짜 기업) 진열 중 테스트 상품. */
+export const FAKE_OWN_CANDIDATES: readonly CompanyWorldCupCandidate[] = [
   { id: 'c3000000-0000-4000-8000-000000000001', name: '불향 마라 비빔면', kind: 'own' },
   { id: 'c3000000-0000-4000-8000-000000000002', name: '마라 두부면 볶음', kind: 'own' },
   { id: 'c3000000-0000-4000-8000-000000000003', name: '들깨 칼국수 컵', kind: 'own' },
@@ -15,7 +15,7 @@ export const MOCK_OWN_CANDIDATES: readonly CompanyWorldCupCandidate[] = [
 ];
 
 /** 진열 중 기존 상품(우리 회사 상품을 뺀 장보기 상품). */
-export const MOCK_EXISTING_CANDIDATES: readonly CompanyWorldCupCandidate[] = [
+export const FAKE_EXISTING_CANDIDATES: readonly CompanyWorldCupCandidate[] = [
   { id: 'c3000000-0000-4000-8000-000000000011', name: '얼큰라면 멀티팩', kind: 'existing' },
   { id: 'c3000000-0000-4000-8000-000000000012', name: '버터꿀 감자칩', kind: 'existing' },
   { id: 'c3000000-0000-4000-8000-000000000013', name: '짜장 비빔면', kind: 'existing' },
@@ -31,7 +31,7 @@ export const MOCK_EXISTING_CANDIDATES: readonly CompanyWorldCupCandidate[] = [
 ];
 
 /** 처음 등록돼 있는 월드컵과 그 후보·우승 횟수. */
-export interface MockCompanyWorldCupSeed {
+export interface FakeCompanyWorldCupSeed {
   worldCup: CompanyWorldCup;
   /** 후보 상품 id 8개. */
   candidateIds: readonly string[];
@@ -40,7 +40,7 @@ export interface MockCompanyWorldCupSeed {
 }
 
 /** Figma 174:4994의 항목(10.25 등록 · 8강 · 진행 중)과 랭킹 보기 721:5736의 우승 횟수 예시(96판)다. */
-export const MOCK_COMPANY_WORLD_CUP_SEEDS: readonly MockCompanyWorldCupSeed[] = [
+export const FAKE_COMPANY_WORLD_CUP_SEEDS: readonly FakeCompanyWorldCupSeed[] = [
   {
     worldCup: {
       id: 'd4000000-0000-4000-8000-000000000001',

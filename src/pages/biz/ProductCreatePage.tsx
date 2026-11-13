@@ -49,7 +49,15 @@ import {
 } from './introDraftText';
 import type { IntroDraftJobResult } from './introDraftTypes';
 import { type IntroDraftApi, useIntroDraft } from './useIntroDraft';
-import { ProductImageField } from './ProductImageField';
+import { ImageGenerationControls } from './ImageGenerationControls';
+import {
+  buildImageGenerationRequest,
+  imageGenerationInputIssue,
+  imageInputSignature,
+} from './imageGenerationForm';
+import type { GeneratedImage } from './imageGenerationTypes';
+import type { ImageGenerationController } from './useImageGeneration';
+import { ProductImageField, type ProductImageFieldHandle } from './ProductImageField';
 import {
   IMAGE_MISSING_MESSAGE,
   IMAGE_UPLOADING_MESSAGE,
@@ -271,6 +279,16 @@ export interface ProductCreatePageProps {
    * 없으면 "✧ 설명 초안 만들기"는 입력 검사만 하고 요청하지 않는다(상태 미리보기).
    */
   introDraftApi?: IntroDraftApi;
+  /**
+   * 대표 이미지 AI 생성(POST /product-image-generations, GET /ai-jobs/{jobId}, ROC-306)의 상태·동작(useImageGeneration).
+   * 컨테이너가 그룹 id와 같은 범위로 들고 있어, 시작 방식 탭을 바꿔 이 화면을 다시 그려도 결과 카드·남은 횟수가 남는다.
+   * 없으면 "사진 올리기"·"AI로 만들기" 버튼 줄 없이 파일 상자만 그린다.
+   */
+  imageGeneration?: ImageGenerationController;
+  /** 이 상품 작성 한 번에 하나인 생성 그룹 id(uuid). 다시 만들기 횟수를 이 단위로 센다. 컨테이너가 만들어 임시 저장과 함께 보관한다. */
+  generationGroupId?: string;
+  /** 결과 카드의 "적용". 대표 이미지를 그 생성 이미지로 바꾼다(수정본의 mainProductImageId가 image.id가 된다). */
+  onApplyGeneratedImage?: (image: GeneratedImage) => void;
   /** 시작 방식. 1차 분석에서 왔으면 idea(탭·단계가 1차 경로로 보인다, 50:347). 기본은 바로 만들기. */
   route?: CreateRoute;
   onRouteChange?: (route: CreateRoute) => void;
@@ -326,6 +344,9 @@ export function ProductCreatePage({
   onSelectImage,
   onRemoveImage,
   onRetryImageUpload,
+  imageGeneration,
+  generationGroupId,
+  onApplyGeneratedImage,
   initialImageSelectionError,
   onSubmit,
   productCheck,
@@ -342,6 +363,11 @@ export function ProductCreatePage({
   const [step, setStep] = useState<ProductCreateStep>(initialStep);
   const introDraft = useIntroDraft(introDraftApi ?? NO_INTRO_DRAFT_API);
   const introDraftState = introDraft.state;
+  const isImageGenerationShown = imageGeneration !== undefined && generationGroupId !== undefined;
+  // 결과 카드에서 "적용"을 누른 뒤 카드가 사라지면 포커스를 대표 이미지 파일 줄로 옮긴다(누른 버튼이 사라지기 때문).
+  const focusImageAfterApplyRef = useRef(false);
+  // "사진 올리기"(대표 이미지 AI 생성 영역)가 파일 선택창을 여는 손잡이.
+  const imageFieldRef = useRef<ProductImageFieldHandle>(null);
   // 상태 미리보기용 목 문구 검사(forbiddenHits)의 검사 시각. 실제 값은 수정본 저장 응답의 checkedAt이다.
   const [mockCheckedAt] = useState(() => new Date().toISOString());
   // 수정본 저장 상태. 저장하는 동안 버튼을 막고, 서버가 돌려준 칸별 오류·금지어·검사 결과를 보인다.
@@ -417,6 +443,13 @@ export function ProductCreatePage({
     focusOnEditRef.current = null;
   }, [step]);
 
+  const hasImageCandidate = imageGeneration?.state.candidate !== undefined;
+  useEffect(() => {
+    if (!focusImageAfterApplyRef.current || hasImageCandidate) return;
+    focusImageAfterApplyRef.current = false;
+    document.getElementById(imageFieldId)?.focus();
+  }, [hasImageCandidate, imageFieldId, image]);
+
   function handleEdit() {
     focusOnEditRef.current = previewButtonId;
     // 진열 요청 오류는 고치기 전 내용에 대한 것이라 지운다. 금지어 검사 결과는 다시 저장해야 바뀐다.
@@ -462,6 +495,16 @@ export function ProductCreatePage({
         ? IMAGE_MISSING_MESSAGE
         : serverImageError;
   const isFormEmpty = isProductCreateEmpty(values) && image.status === 'empty';
+  // 지금 입력으로 만든 대표 이미지 생성 요청. 상품명·소분류·핵심 특징이 비면 null이라 "AI로 만들기"를 누를 수 없다.
+  const imageRequest = generationGroupId
+    ? buildImageGenerationRequest(values, generationGroupId)
+    : null;
+  const imageSignature = imageRequest ? imageInputSignature(imageRequest) : null;
+  const imageInputIssue = imageSignature === null ? imageGenerationInputIssue(values) : null;
+  // 결과 카드(적용 전)와 생성 중 진행 표시가 파일 상자 자리를 대신한다.
+  const isImageBoxHidden =
+    isImageGenerationShown &&
+    (imageGeneration.state.isRunning || imageGeneration.state.candidate !== undefined);
   // 입력값에서 계산한다. 직접 입력·AI 초안·불러온 임시 저장 모두 칸의 값 기준이다(ADR-068).
   const descriptionCount = descriptionLength(values.description);
   const isDescriptionTooLong = descriptionCount > DESCRIPTION_MAX_LENGTH;
@@ -594,7 +637,28 @@ export function ProductCreatePage({
     if (error) return;
     // 이미지를 고르면 '입력 없음' 임시 저장 안내는 더 이상 맞지 않는다. 저장 성공 안내·실패 오류는 이미지와 관계없어 그대로 둔다.
     setIsDraftEmpty(false);
+    // 결과 카드가 파일 상자 자리를 차지하고 있으면 카드를 닫아 업로드 진행·결과(파일 줄)와 오류가 보이게 한다.
+    // 후보만 치운다: 마지막 완료 생성·남은 횟수·같은 입력 기억은 그대로라 "다시 만들기" 규칙은 이어진다.
+    imageGeneration?.dismissCandidate();
     onSelectImage?.(file);
+  }
+
+  /** "✧ AI로 만들기"·"다시 만들기". 입력이 같거나 진행 중이면 보내지 않는다(훅이 막는다). */
+  function handleGenerateImage() {
+    if (!imageRequest || !imageGeneration) return;
+    void imageGeneration.start(imageRequest);
+  }
+
+  /** 결과 카드의 "적용". 생성 이미지를 대표 이미지로 바꾸고 카드를 닫는다. */
+  function handleApplyGeneratedImage() {
+    const candidate = imageGeneration?.state.candidate;
+    if (!imageGeneration || !candidate) return;
+    setServerImageError(undefined);
+    setImageSelectionError(null);
+    setIsDraftEmpty(false);
+    focusImageAfterApplyRef.current = true;
+    onApplyGeneratedImage?.(candidate.image);
+    imageGeneration.dismissCandidate();
   }
 
   function handleRemoveImage() {
@@ -1145,9 +1209,9 @@ export function ProductCreatePage({
             </section>
 
             {/*
-            대표 이미지(Figma 193:3475·53:1409). "AI 이미지 생성 (예시)"는 사용자 결정으로 숨겼고(FR-020 Should, API 없음),
-            "이미지 업로드" 칩 하나만 남으면 고를 것이 없어 탭 줄을 두지 않았다(모바일 53:1409에도 탭이 없다).
-          */}
+              대표 이미지. Figma "SCR-019 … 대표 이미지 AI 생성" 프레임(ROC-306)이 기준이다. 옛 탭 칩(이미지 업로드 / AI 이미지 생성 (예시))은
+              "사진 올리기"·"✧ AI로 만들기" 버튼 두 개로 바뀌었고, 끌어 놓기 상자는 그대로 둔다. 결과 카드·진행 표시는 상자 자리를 대신한다.
+            */}
             <section
               aria-labelledby={imageHeadingId}
               className="flex flex-col gap-3 max-xl:rounded-md max-xl:border max-xl:border-line max-xl:bg-surface max-xl:p-4 xl:gap-2"
@@ -1164,6 +1228,21 @@ export function ProductCreatePage({
                 onFile={handleImageFile}
                 onRemove={handleRemoveImage}
                 onRetry={onRetryImageUpload}
+                isBoxHidden={isImageBoxHidden}
+                ref={imageFieldRef}
+                generator={
+                  isImageGenerationShown ? (
+                    <ImageGenerationControls
+                      state={imageGeneration.state}
+                      signature={imageSignature}
+                      inputIssue={imageInputIssue}
+                      openPicker={() => imageFieldRef.current?.openPicker()}
+                      onGenerate={handleGenerateImage}
+                      onApply={handleApplyGeneratedImage}
+                      applyButtonId={imageFieldId}
+                    />
+                  ) : undefined
+                }
               />
             </section>
 

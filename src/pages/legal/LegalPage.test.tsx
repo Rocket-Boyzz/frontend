@@ -219,6 +219,23 @@ describe('LegalPage 개인정보 처리방침(SCR-035)', () => {
   });
 });
 
+describe('LegalPage 공통 상단(SCR-035·036)', () => {
+  it.each([
+    ['개인정보 처리방침', PRIVACY_DOCUMENT],
+    ['이용약관', TERMS_DOCUMENT],
+  ])('ROC-318: %s 화면의 상단 우측은 기업용 서비스·로그인 링크 두 개뿐이다', (_title, document) => {
+    renderInRouter(<LegalPage content={document} />);
+
+    const header = screen.getByRole('banner');
+    const nav = within(header).getByRole('navigation', { name: '처음 화면 메뉴' });
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['기업용 서비스', '로그인']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/biz/login', '/login']);
+    expect(within(header).queryByText('상품 월드컵')).not.toBeInTheDocument();
+    expect(within(header).queryByRole('link', { name: '시작하기' })).not.toBeInTheDocument();
+  });
+});
+
 describe('LegalPage 이용약관(SCR-036)', () => {
   it('ROC-254: 제목과 제1조~부칙 조항, 안내 상자를 그리고 이용약관 탭이 현재 위치다', () => {
     renderInRouter(<LegalPage content={TERMS_DOCUMENT} />);

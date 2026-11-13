@@ -27,23 +27,17 @@ export function BasisChip({ tone, children }: { tone: SignalTone; children: Reac
   );
 }
 
-/** 칩 목록. 칩마다 한 줄이고, 긴 문구는 칩 안에서 줄바꿈한다(Figma 칩 줄). */
+/** 근거 칩 목록. 칩은 가로로 놓고 줄이 차면 다음 줄로 넘기며, 긴 문구는 칩 안에서 줄바꿈한다. */
 export function BasisChipList({
   chips,
-  isInline = false,
   label,
 }: {
   chips: ReadonlyArray<{ id: string; text: string; tone: SignalTone }>;
-  /** 칩을 한 줄에 이어 놓는다(해석 카드가 하나뿐일 때). */
-  isInline?: boolean;
   label: string;
 }) {
   if (chips.length === 0) return null;
   return (
-    <ul
-      aria-label={label}
-      className={cx('flex gap-1', isInline ? 'flex-row flex-wrap' : 'flex-col items-start')}
-    >
+    <ul aria-label={label} className="flex flex-row flex-wrap gap-1">
       {chips.map((chip) => (
         <li key={chip.id} className="max-w-full">
           <BasisChip tone={chip.tone}>{chip.text}</BasisChip>

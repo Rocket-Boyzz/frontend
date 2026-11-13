@@ -17,6 +17,7 @@ import { BusinessLayout } from '../../layouts/BusinessLayout';
 import type { ConsumerHeaderProps } from '../../components/consumer/ConsumerHeader';
 import { ConsumerLayout } from '../../layouts/ConsumerLayout';
 import { MOCK_CATEGORIES, MOCK_PRICE_STATS } from '../biz/productCreateMocks';
+import { EMPTY_PRODUCT_CREATE_VALUES } from '../biz/productCreateForm';
 import { OperatorLayout } from '../../layouts/OperatorLayout';
 import { ReviewDetailPage, type ReviewDetailPageProps } from '../admin/ReviewDetailPage';
 import { ReviewListPage, type ReviewListPageProps } from '../admin/ReviewListPage';
@@ -84,6 +85,7 @@ import { ConsumerHomePage } from '../shop/ConsumerHomePage';
 import { ProductDetailPage, type ProductDetailPageProps } from '../shop/ProductDetailPage';
 import { MIDDLE_CATEGORY_IDS, SHOP_CATEGORY_MOCKS_WITH_CLOSED } from '../shop/categoryMocks';
 import { ShopPage, type ShopPageProps } from '../shop/ShopPage';
+import { GenerationPreview } from './GenerationPreview';
 import { InsightsHistoryPreview } from './InsightsHistoryPreview';
 import { CartPreview } from './CartPreview';
 import { IdeaInputPreview } from './IdeaInputPreview';
@@ -98,6 +100,12 @@ import {
   MOCK_IDEA_ANALYSIS_TEMPLATE,
   mockAgentStatuses,
 } from '../biz/ideaAnalysisMocks';
+import { buildImageGenerationRequest } from '../biz/imageGenerationForm';
+import {
+  MOCK_GENERATION_GROUP_ID,
+  type MockImageGenerationScenario,
+  mockImageGenerationState,
+} from '../biz/imageGenerationMocks';
 import { createMockIntroDraftApi } from '../biz/introDraftMocks';
 import {
   agentStatusesForError,
@@ -170,13 +178,48 @@ const detailScreen = (page: ReactNode) =>
 const DEV_LOAD_ERROR: LoadError = { requestId: 'req_7f3c21' };
 
 /**
+ * 배송 완료 모습의 상품 이미지 예시(Figma 753:4441): 상품 줄 이미지는 Image/Product Default(47:22)이고, 첫째 주문의 둘째 줄 하나만 imageUrl이 없는 대체 이미지다.
+ * 주문 예시(MOCK_VIRTUAL_ORDERS)는 이미지가 모두 null이라 미리보기에서만 이미지를 채운다.
+ */
+const DEV_PLACEHOLDER_ITEM_INDEX = 1;
+const DEV_ORDERS = MOCK_VIRTUAL_ORDERS.map((order, orderIndex) => ({
+  ...order,
+  items: order.items.map((item, index) => ({
+    ...item,
+    imageUrl: orderIndex === 0 && index === DEV_PLACEHOLDER_ITEM_INDEX ? null : devProductImage,
+  })),
+}));
+
+/**
  * SCR-011 예시. Figma 예시는 첫 카드가 상품 담는 중, 둘째 카드가 도착이다(108:1264·452:4048).
  * 가상 배송 단계가 보는 시각에 따라 바뀌지 않게 시각을 고정한다(첫 주문이 상품 담는 중에 들어선 지 2초 뒤).
  */
 const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
-  orders: MOCK_VIRTUAL_ORDERS,
+  orders: DEV_ORDERS,
   now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.packing + 2_000,
+};
+
+/** SCR-011 배송 완료 예시(ROC-296, Figma 753:4441·753:4608): 두 주문 모두 도착한 뒤다. */
+const MY_PAGE_DELIVERED: MyPageProps = {
+  ...MY_PAGE_DEFAULT,
+  now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.arrived + 60_000,
+};
+
+/**
+ * SCR-011 내려간 상품 안내 예시(ROC-296, Figma 753:4752·753:4770): 주문 하나, 둘째 상품이 진열에서 내려갔다.
+ * 그 줄을 누르면 이동하지 않고 Toast가 뜬다.
+ */
+const MY_PAGE_HIDDEN_PRODUCT: MyPageProps = {
+  ...MY_PAGE_DELIVERED,
+  orders: [
+    {
+      ...DEV_ORDERS[0],
+      items: DEV_ORDERS[0].items.map((item, index) =>
+        index === DEV_PLACEHOLDER_ITEM_INDEX ? { ...item, productStatus: 'hidden' as const } : item,
+      ),
+    },
+  ],
 };
 
 /**
@@ -381,6 +424,17 @@ const DEV_UPLOAD_FAILED: ProductImageState = {
   selected: DEV_SELECTED_IMAGE,
   error: { requestId: 'req_7f3c21' },
 };
+/** AI로 만들어 적용한 대표 이미지(Figma 적용 후, Upload Box Filled). 이미지는 개발용 사진이다. */
+const DEV_GENERATED_IMAGE: ProductImageState = {
+  status: 'uploaded',
+  selected: { name: 'AI로 만든 대표 이미지', byteSize: 0, isGenerated: true },
+  image: {
+    id: 'img-mock-1',
+    imageType: 'generated',
+    mimeType: 'image/webp',
+    url: devProductImage,
+  },
+};
 const BIZ_CREATE_FILLED_PRICE: Partial<ProductCreatePageProps> = {
   initialValues: BIZ_CREATE_FILLED,
   image: DEV_UPLOADED_IMAGE,
@@ -393,6 +447,35 @@ const bizCreateImageScreen = (props: Partial<ProductCreatePageProps>) =>
     onRemoveImage: noop,
     ...props,
   });
+
+/**
+ * 대표 이미지 AI 생성(ROC-306) 상태 미리보기용. 상품 정보는 Figma 50:347 예시로 채우고 대표 이미지는 비워 둔다(적용 후만 이미지가 있다).
+ * 처음 상태(결과 카드·진행·오류)를 정해 넘기고, 미리보기에서 "AI로 만들기"를 누르면 계속 생성 중이다.
+ */
+const bizCreateGenerationScreen = (
+  scenario: MockImageGenerationScenario | null,
+  props: Partial<ProductCreatePageProps> = {},
+) => {
+  const values = { ...EMPTY_PRODUCT_CREATE_VALUES, ...BIZ_CREATE_FILLED };
+  const request = buildImageGenerationRequest(values, MOCK_GENERATION_GROUP_ID);
+  return (
+    <GenerationPreview
+      initialState={
+        scenario && request
+          ? mockImageGenerationState(scenario, devProductImage, request)
+          : undefined
+      }
+      render={(imageGeneration) =>
+        bizCreateImageScreen({
+          imageGeneration,
+          generationGroupId: MOCK_GENERATION_GROUP_ID,
+          onApplyGeneratedImage: noop,
+          ...props,
+        })
+      }
+    />
+  );
+};
 
 /*
  * SCR-023 수요 검증 대시보드(ROC-53). 기업 레이아웃의 /biz/admin 대시보드 탭 안에 그린다. 숫자는 목데이터(Figma 예시 값).
@@ -758,6 +841,20 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     title: '마이페이지·주문 내역 · 기본',
     figmaNodes: ['108:1264', '108:1396'],
     render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} />),
+  },
+  {
+    id: 'my-page-delivered',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 배송 완료',
+    figmaNodes: ['753:4441', '753:4608'],
+    render: () => myScreen(<MyPage {...MY_PAGE_DELIVERED} />),
+  },
+  {
+    id: 'my-page-hidden-product',
+    screenId: 'SCR-011',
+    title: '마이페이지·주문 내역 · 내려간 상품 안내(둘째 상품 줄을 누르면 Toast)',
+    figmaNodes: ['753:4752', '753:4770'],
+    render: () => myScreen(<MyPage {...MY_PAGE_HIDDEN_PRODUCT} />),
   },
   {
     id: 'my-page-delivery-stages',
@@ -1635,6 +1732,94 @@ export const SCREEN_STATES: readonly ScreenState[] = [
         categoryLoadError: DEV_LOAD_ERROR,
         onRetryCategories: noop,
       }),
+  },
+  {
+    id: 'biz-create-image-gen-default',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 기본 (Figma 데스크톱 1440·모바일 390)',
+    figmaNodes: ['774:6402', '777:7842'],
+    render: () => bizCreateGenerationScreen(null),
+  },
+  {
+    id: 'biz-create-image-gen-required-missing',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 필수값 비어 막힘',
+    figmaNodes: ['774:6607', '777:8008'],
+    render: () => (
+      <GenerationPreview
+        render={(imageGeneration) =>
+          bizCreateScreen({
+            imageGeneration,
+            generationGroupId: MOCK_GENERATION_GROUP_ID,
+            onApplyGeneratedImage: noop,
+          })
+        }
+      />
+    ),
+  },
+  {
+    id: 'biz-create-image-gen-running',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 생성 중',
+    figmaNodes: ['774:6806', '777:8174'],
+    render: () => bizCreateGenerationScreen('running'),
+  },
+  {
+    id: 'biz-create-image-gen-result',
+    screenId: 'SCR-019',
+    title:
+      '상품 페이지 작성 · 대표 이미지 AI 생성 · 결과 (입력을 고친 뒤라 다시 만들 수 있는 모양)',
+    figmaNodes: ['774:7014', '777:8343'],
+    render: () => bizCreateGenerationScreen('result'),
+  },
+  {
+    id: 'biz-create-image-gen-unchanged',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 다시 만들기 막힘 (입력 그대로)',
+    figmaNodes: ['775:7222', '777:8880'],
+    render: () => bizCreateGenerationScreen('unchanged'),
+  },
+  {
+    id: 'biz-create-image-gen-applied',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 적용 후',
+    figmaNodes: ['775:7437', '777:9056'],
+    render: () => bizCreateGenerationScreen('applied', { image: DEV_GENERATED_IMAGE }),
+  },
+  {
+    id: 'biz-create-image-gen-failed',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (생성 실패)',
+    figmaNodes: ['775:7641', '777:9198'],
+    render: () => bizCreateGenerationScreen('failed'),
+  },
+  {
+    id: 'biz-create-image-gen-limit',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (횟수 소진)',
+    figmaNodes: ['775:7849', '777:9367'],
+    render: () => bizCreateGenerationScreen('limit'),
+  },
+  {
+    id: 'biz-create-image-gen-daily-limit',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (하루 상한)',
+    figmaNodes: ['775:8067', '777:9546'],
+    render: () => bizCreateGenerationScreen('daily-limit'),
+  },
+  {
+    id: 'biz-create-image-gen-unavailable',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (AI 사용 불가)',
+    figmaNodes: ['775:8275', '777:9715'],
+    render: () => bizCreateGenerationScreen('unavailable'),
+  },
+  {
+    id: 'biz-create-image-gen-budget',
+    screenId: 'SCR-019',
+    title: '상품 페이지 작성 · 대표 이미지 AI 생성 · 오류 (예산 초과)',
+    figmaNodes: ['780:9263', '780:9435'],
+    render: () => bizCreateGenerationScreen('budget'),
   },
   {
     id: 'biz-create-image-uploading',
