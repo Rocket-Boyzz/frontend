@@ -93,11 +93,11 @@ export function HowSection() {
         onScroll={handleScroll}
         style={{ paddingInlineStart: STRIP_EDGE, scrollPaddingInlineStart: STRIP_EDGE }}
         className={cx(
-          'mt-7.5 overflow-x-auto overscroll-x-contain scrollbar-none xl:mt-19.5',
+          'mt-7.5 snap-x snap-mandatory overflow-x-auto overscroll-x-contain scrollbar-none xl:mt-19.5',
           'rounded-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
         )}
       >
-        <ol className="flex w-max snap-x snap-mandatory gap-3 pe-5 xl:gap-8 xl:pe-16">
+        <ol className="flex w-max gap-3 pe-5 xl:gap-8 xl:pe-16">
           <SignInPanel />
           <BrowsePanel />
           <OrderPanel />
