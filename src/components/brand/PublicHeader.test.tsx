@@ -4,13 +4,13 @@ import { renderInRouter } from '../../test/renderInRouter';
 import { PublicHeader } from './PublicHeader';
 
 describe('PublicHeader(랜딩 SCR-001·약관 SCR-035·036 공통 상단)', () => {
-  it('ROC-318: 우측 메뉴는 "기업용 서비스 · 로그인" 텍스트 링크 두 개뿐이고 각각 /biz/login·/login 으로 간다', () => {
+  it('ROC-318·333: 우측 메뉴는 "기업용 서비스 · 로그인" 텍스트 링크 두 개뿐이고 각각 /biz(기업 온보딩)·/login 으로 간다', () => {
     renderInRouter(<PublicHeader />);
 
     const nav = screen.getByRole('navigation', { name: '처음 화면 메뉴' });
     const links = within(nav).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual(['기업용 서비스', '로그인']);
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/biz/login', '/login']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/biz', '/login']);
   });
 
   it('ROC-318: 상품 월드컵 글자와 시작하기 버튼은 헤더에 없다', () => {

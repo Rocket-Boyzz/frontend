@@ -45,6 +45,17 @@ export const ROUTES = {
     source: 'proposed',
   },
   terms: { path: '/terms', screenId: 'SCR-036', screenName: '이용약관', source: 'proposed' },
+  /*
+   * 기업 온보딩(SCR-037, ROC-333). 기업 서비스 진입 화면으로, 누구나 열 수 있는 공개 화면이라 어떤 가드도 거치지 않는다.
+   * 로그인한 기업이 와도 온보딩을 그대로 보여 주고 헤더만 "관리자 페이지로"로 바꾼다. Figma 프레임에는 주소가 없어 proposed로 둔다.
+   * 근거: 공통 ADR(제안) 기업 진입을 /biz 온보딩으로 분리, 로그인은 /biz/login 유지.
+   */
+  bizOnboarding: {
+    path: '/biz',
+    screenId: 'SCR-037',
+    screenName: '기업 온보딩',
+    source: 'proposed',
+  },
   bizLogin: { path: '/biz/login', screenId: 'SCR-014', screenName: '기업 로그인', source: 'poc' },
   bizSignup: {
     path: '/biz/signup',

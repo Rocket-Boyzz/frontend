@@ -15,3 +15,8 @@ export const CONSUMER_CONTAINER_CLASS = 'mx-auto box-content max-w-288 px-4';
  * ConsumerLayout이 이 속성을 가진 요소가 있으면 1280px 미만에서 모바일 헤더·하단 탭을 숨긴다(CSS :has).
  */
 export const OWN_MOBILE_CHROME_ATTRIBUTE = 'data-own-mobile-chrome';
+
+/**
+ * 스크롤해도 화면 위에 고정되는 헤더 줄에 붙이는 속성(ROC-336). 카테고리 펼침 메뉴의 딤이 이 줄의 아래 끝에서 시작하도록 찾는 기준이다.
+ */
+export const STICKY_HEADER_ATTRIBUTE = 'data-consumer-sticky-header';

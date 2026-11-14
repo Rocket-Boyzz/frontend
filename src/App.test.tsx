@@ -30,9 +30,9 @@ const MY_PAGE_FOR_COMPANY = '마이페이지는 소비자 계정에서 이용할
 const JOIN_FOR_COMPANY = '이 화면은 소비자 계정에서만 이용할 수 있습니다.';
 const GENERIC_DENIED = '이 페이지에 접근할 권한이 없습니다.';
 const NOT_FOUND_TITLE = '페이지를 찾을 수 없습니다.';
-// 비회원 전용 화면의 h1(Figma 정식안 제목)
+// 비회원 전용 화면의 h1(Figma 정식안 제목). 랜딩은 v4(ROC-332) 제목이다.
 const GUEST_HEADINGS = {
-  landing: '내일의 신상품을오늘, 먼저 고르다.',
+  landing: '사는 맛은 진짜, 결제는 가짜.',
   consumerLogin: '가상 쇼핑 시작하기',
   bizLogin: '기업 로그인',
   bizSignup: '회사 정보를 입력해 주세요',
@@ -424,6 +424,84 @@ describe('비회원 전용 화면', () => {
     renderWithRoute('/login', consumerIncomplete);
 
     expectPathname('/join');
+  });
+});
+
+describe('기업 온보딩(SCR-037, 공개 화면)', () => {
+  const ONBOARDING_HEADING = '출시는 감이 아니라, 반응으로 정합니다.';
+
+  // ROC-333: /biz는 어떤 가드도 거치지 않아 누구나 같은 온보딩을 본다. 로그인한 기업도 /biz/admin 으로 보내지 않는다.
+  it.each<[string, AuthState]>([
+    ['비로그인', anonymous],
+    ['복원 중', loading],
+    ['소비자', consumerComplete],
+    ['가입 정보 미완성 소비자', consumerIncomplete],
+    ['운영자', operator],
+    ['기업', company],
+  ])('ROC-333: %s 사용자는 /biz 에서 기업 온보딩을 그대로 본다', (_label, viewer) => {
+    const { container } = renderWithRoute(ROUTES.bizOnboarding.path, viewer);
+
+    expectPathname('/biz');
+    expect(container.querySelector('[data-screen-id="SCR-037"]')).toBeInTheDocument();
+    expectScreenHeading(ONBOARDING_HEADING);
+  });
+
+  it.each<[string, AuthState]>([
+    ['비로그인', anonymous],
+    ['소비자', consumerComplete],
+    ['운영자', operator],
+  ])(
+    'ROC-333: %s 사용자의 /biz 헤더에는 로그인·시작하기가 있고 관리자 페이지 버튼은 없다',
+    (_label, viewer) => {
+      renderWithRoute(ROUTES.bizOnboarding.path, viewer);
+
+      const header = screen.getByRole('banner');
+      expect(within(header).getByRole('link', { name: '로그인' })).toHaveAttribute(
+        'href',
+        '/biz/login',
+      );
+      expect(within(header).getByRole('link', { name: '시작하기' })).toHaveAttribute(
+        'href',
+        '/biz/login',
+      );
+      expect(
+        within(header).queryByRole('link', { name: '관리자 페이지로' }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('ROC-333: 세션 복원 중에도 /biz 온보딩은 그리되 헤더 오른쪽은 비우고, 끝나면 비로그인·기업에 맞는 링크로 바뀐다', () => {
+    const { source, setState } = createMutableAuthSource(loading);
+    renderWithRouteSource(ROUTES.bizOnboarding.path, source);
+
+    expectPathname('/biz');
+    expectScreenHeading(ONBOARDING_HEADING);
+    const header = screen.getByRole('banner');
+    for (const name of ['로그인', '시작하기', '관리자 페이지로']) {
+      expect(within(header).queryByRole('link', { name })).not.toBeInTheDocument();
+    }
+
+    act(() => setState(company));
+
+    expectPathname('/biz');
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: '관리자 페이지로' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('banner')).queryByRole('link', { name: '로그인' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('ROC-333: 로그인한 기업의 /biz 헤더는 로그인·시작하기 대신 "관리자 페이지로"(/biz/admin) 하나만 보인다', () => {
+    renderWithRoute(ROUTES.bizOnboarding.path, company);
+
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('link', { name: '관리자 페이지로' })).toHaveAttribute(
+      'href',
+      '/biz/admin',
+    );
+    expect(within(header).queryByRole('link', { name: '로그인' })).not.toBeInTheDocument();
+    expect(within(header).queryByRole('link', { name: '시작하기' })).not.toBeInTheDocument();
   });
 });
 

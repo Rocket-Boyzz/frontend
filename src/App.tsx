@@ -7,6 +7,7 @@ import { BizSignupContainer } from './pages/auth/BizSignupContainer';
 import { ConsumerLoginContainer } from './pages/auth/ConsumerLoginContainer';
 import { JoinContainer } from './pages/auth/JoinContainer';
 import { OAuthCallbackPage } from './pages/auth/OAuthCallbackPage';
+import { BizOnboardingContainer } from './pages/bizOnboarding/BizOnboardingContainer';
 import { LandingContainer } from './pages/landing/LandingContainer';
 import { LegalPage } from './pages/legal/LegalPage';
 import { PRIVACY_DOCUMENT } from './pages/legal/privacyContent';
@@ -68,6 +69,12 @@ function AppRoutes({ devRoutes }: AppProps) {
         path={ROUTES.terms.path}
         element={<LegalPage key={TERMS_DOCUMENT.screenId} content={TERMS_DOCUMENT} />}
       />
+
+      {/*
+        기업 온보딩(SCR-037, ROC-333)도 공개 화면이라 가드 밖에 둔다. 로그인한 기업이 와도 온보딩을 그대로 보여 주고,
+        헤더만 "관리자 페이지로"로 바뀐다(BizOnboardingContainer). 소비자·운영자 로그인 상태에서도 기본 헤더로 열린다.
+      */}
+      <Route path={ROUTES.bizOnboarding.path} element={<BizOnboardingContainer />} />
 
       {/* 로그인 화면은 API에 연결했다(ROC-27). 기업·운영자는 로그인되면 GuestOnlyGuard가 from 또는 역할 홈으로 보낸다. */}
       <Route element={<GuestOnlyGuard />}>

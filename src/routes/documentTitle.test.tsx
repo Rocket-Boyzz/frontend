@@ -30,6 +30,7 @@ describe('documentTitleForPath', () => {
   it.each([
     ['/', '내일의 장'],
     ['/login', '소비자 로그인 · 내일의 장'],
+    ['/biz', '기업 온보딩 · 내일의 장'],
     ['/biz/login', '기업 로그인 · 내일의 장'],
     ['/shop', '장보기 · 내일의 장'],
     ['/shop/products/abc', '상품 상세 · 내일의 장'],

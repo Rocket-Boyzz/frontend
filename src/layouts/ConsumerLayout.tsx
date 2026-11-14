@@ -26,13 +26,17 @@ const MOBILE_CHROME_CLASS = 'max-xl:group-has-[[data-own-mobile-chrome]]/consume
 
 /**
  * 소비자 화면 레이아웃: 소비자 헤더(데스크톱 Header/Consumer, 모바일 Header/Consumer Mobile) + 본문 + 모바일 하단 탭.
- * data-consumer-layout은 index.css가 모바일 하단 고정 바만큼 scroll-padding-bottom을 거는 기준이다(WCAG 2.4.11).
+ * 헤더는 스크롤해도 로고·검색·장바구니(와 데스크톱 메뉴) 줄이 위에 고정된다(ROC-336).
+ * data-consumer-layout은 index.css가 고정 헤더·모바일 하단 고정 바만큼 scroll-padding을 거는 기준이다(WCAG 2.4.11).
  */
 export function ConsumerLayout({ header, activePath, children }: ConsumerLayoutProps) {
   return (
     <div data-consumer-layout="" className="group/consumer min-h-screen bg-bg text-fg">
-      {/* 1280px 미만에서는 데스크톱 헤더가 원래 숨겨져 있어, 감싼 요소를 숨기면 모바일 헤더만 숨는다. */}
-      <div className={MOBILE_CHROME_CLASS}>
+      {/*
+        1280px 미만에서는 데스크톱 헤더가 원래 숨겨져 있어, 감싼 요소를 숨기면 모바일 헤더만 숨는다.
+        contents: 헤더의 고정 줄(sticky)이 이 감싸는 요소가 아니라 레이아웃 전체 안에서 붙게 한다(ROC-336).
+      */}
+      <div className={`contents ${MOBILE_CHROME_CLASS}`}>
         <ConsumerHeader {...header} activePath={activePath} />
       </div>
       {children ?? <Outlet />}

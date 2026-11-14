@@ -2,8 +2,11 @@ import { cx, FOCUS_RING, PRESS_CLASS } from './classNames';
 
 /** Figma Button(29:26) Style. point=주요 행동, primary=로그인·확정, default=보조. */
 export type ButtonVariant = 'point' | 'primary' | 'default';
-/** Figma Button Size. lg=L(48px), sm=S(36px). */
-export type ButtonSize = 'lg' | 'sm';
+/**
+ * Figma Button Size. lg=L(48px), sm=S(36px).
+ * xl=L을 1.25배 키운 큰 시작 버튼(60px, 소비자 랜딩 v4 첫 화면 906:5970). point·primary 전용이고 다른 곳에서는 쓰지 않는다.
+ */
+export type ButtonSize = 'lg' | 'sm' | 'xl';
 
 /*
  * hover는 공통 hover 규칙(README "hover 규칙")을 따른다. 비활성 버튼에는 걸지 않는다.
@@ -17,16 +20,18 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   default: 'border border-line2 bg-surface text-fg2 not-disabled:not-aria-disabled:hover:bg-sunk',
 };
 
+// 모서리는 크기마다 정한다. xl은 L 모서리(6)의 1.25배(radius-cta 7.5).
 const SIZE_CLASS: Record<ButtonSize, string> = {
-  lg: 'h-12 px-5',
-  sm: 'h-9 px-3.5',
+  lg: 'h-12 rounded-sm px-5',
+  sm: 'h-9 rounded-sm px-3.5',
+  xl: 'h-15 rounded-cta px-6.25',
 };
 
 // Figma: point·primary는 Bold(Heading/Panel, Body/Small Strong), default는 Regular(Body/Large, Body/Small).
 const TEXT_CLASS: Record<ButtonVariant, Record<ButtonSize, string>> = {
-  point: { lg: 'text-panel', sm: 'text-body-sm-strong' },
-  primary: { lg: 'text-panel', sm: 'text-body-sm-strong' },
-  default: { lg: 'text-body-lg', sm: 'text-body-sm' },
+  point: { lg: 'text-panel', sm: 'text-body-sm-strong', xl: 'text-cta' },
+  primary: { lg: 'text-panel', sm: 'text-body-sm-strong', xl: 'text-cta' },
+  default: { lg: 'text-body-lg', sm: 'text-body-sm', xl: 'text-cta' },
 };
 
 export interface ButtonClassNameOptions {
@@ -46,7 +51,7 @@ export function buttonClassName({
   className,
 }: ButtonClassNameOptions = {}): string {
   return cx(
-    'inline-flex items-center justify-center gap-1.5 rounded-sm whitespace-nowrap',
+    'inline-flex items-center justify-center gap-1.5 whitespace-nowrap',
     PRESS_CLASS,
     // Figma Disabled: 50% 투명. aria-disabled도 같은 모양이다.
     'disabled:cursor-not-allowed disabled:opacity-50',
