@@ -3,15 +3,32 @@ import { cx } from '../../components/ui/classNames';
 import { TagBadge } from '../biz/AnalysisBadges';
 import { JudgementPill } from '../dashboard/DashboardSummary';
 import { HeatCell } from './mockParts';
+import { motion } from './motion';
 import { HEAT_ROWS, PRICE_SPLIT, REPORT_PARTS, SECTION_IDS } from './onboardingContent';
+import { Reveal } from './Reveal';
 import { SectionLabel } from './SectionLabel';
 
+/*
+ * 리포트 구성 모션(ROC-335, Figma 906:16158 타임라인 13.2초 구간 · 구역이 화면에 들어온 때부터 잰 지연).
+ * 카드 ①~④가 200ms 간격으로 500ms 동안 30px 떠오르고, 번호 표시는 카드가 다 보인 뒤(500ms 뒤)
+ * 350ms 동안 0에서 살짝 넘치며 커진다. 가격 막대 셋은 800·950·1100ms에 500ms 동안 차오른다.
+ */
+const PART_CARD_STAGGER = 200;
+const PART_CARD_RISE = { duration: 500, y: 30 } as const;
+const MARKER_DELAY_AFTER_CARD = 500;
+const PRICE_BAR_DELAYS = [800, 950, 1100] as const;
+
 /** 카드 모서리에 걸친 번호 표시(Figma marker 906:16420). 어두운 띠와 같은 색 테두리로 카드에서 떠 보인다. */
-function Marker({ number }: { number: number }) {
+function Marker({ number, delay }: { number: number; delay: number }) {
+  const pop = motion('marker', { delay, scale: 0 });
   return (
     <span
       aria-hidden="true"
-      className="absolute -top-2.5 -left-2.5 flex size-7.5 items-center justify-center rounded-full border-3 border-navy-950 bg-primary text-badge text-on-ink"
+      className={cx(
+        'absolute -top-2.5 -left-2.5 flex size-7.5 items-center justify-center rounded-full border-3 border-navy-950 bg-primary text-badge text-on-ink',
+        pop.className,
+      )}
+      style={pop.style}
     >
       {number}
     </span>
@@ -19,9 +36,17 @@ function Marker({ number }: { number: number }) {
 }
 
 function PartCard({ number, children }: { number: number; children: ReactNode }) {
+  const cardDelay = (number - 1) * PART_CARD_STAGGER;
+  const rise = motion('rise', { ...PART_CARD_RISE, delay: cardDelay });
   return (
-    <div className="relative flex min-w-0 flex-col gap-3 rounded-panel bg-surface p-5.5 xl:flex-1">
-      <Marker number={number} />
+    <div
+      className={cx(
+        'relative flex min-w-0 flex-col gap-3 rounded-panel bg-surface p-5.5 xl:flex-1',
+        rise.className,
+      )}
+      style={rise.style}
+    >
+      <Marker number={number} delay={cardDelay + MARKER_DELAY_AFTER_CARD} />
       {children}
     </div>
   );
@@ -80,13 +105,21 @@ function ReportPartCards() {
           </p>
           <p className="text-price-black whitespace-nowrap text-fg">7,900~8,900원</p>
           <div className="flex gap-0.5">
-            {PRICE_SPLIT.map((part, index) => (
-              <span
-                key={part.label}
-                style={{ flexGrow: part.percent }}
-                className={cx('h-2.5 flex-shrink-0 basis-0', PRICE_BAR_CLASS[index])}
-              />
-            ))}
+            {PRICE_SPLIT.map((part, index) => {
+              const grow = motion('barW', { delay: PRICE_BAR_DELAYS[index] });
+              return (
+                <span
+                  key={part.label}
+                  // 비율만 의미 있다. 합이 1이라 막대가 너비를 가득 채우고, 모션은 flex-grow를 거의 0에서 이 값까지 키워 너비가 자란다.
+                  style={{ flexGrow: part.percent / 100, ...grow.style }}
+                  className={cx(
+                    'h-2.5 flex-shrink-0 basis-0',
+                    PRICE_BAR_CLASS[index],
+                    grow.className,
+                  )}
+                />
+              );
+            })}
           </div>
           <p className="flex gap-3 text-caption whitespace-nowrap text-sub">
             {PRICE_SPLIT.map((part) => (
@@ -129,7 +162,7 @@ export function ReportAnatomySection() {
       aria-labelledby="biz-report-title"
       className="mx-auto box-content max-w-288 px-4 pt-12 xl:pt-28"
     >
-      <div className="flex flex-col gap-3.5 rounded-3xl bg-navy-950 px-5 py-7 xl:flex-row xl:items-center xl:gap-14 xl:rounded-4xl xl:p-16">
+      <Reveal className="flex flex-col gap-3.5 rounded-3xl bg-navy-950 px-5 py-7 xl:flex-row xl:items-center xl:gap-14 xl:rounded-4xl xl:p-16">
         <div className="flex flex-col gap-3.5 xl:w-95 xl:gap-5 xl:pb-16">
           <SectionLabel className="text-on-ink">리포트</SectionLabel>
           <h2
@@ -161,7 +194,7 @@ export function ReportAnatomySection() {
           </ol>
         </div>
         <ReportPartCards />
-      </div>
+      </Reveal>
     </section>
   );
 }

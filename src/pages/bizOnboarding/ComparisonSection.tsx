@@ -1,4 +1,6 @@
 import { cx } from '../../components/ui/classNames';
+import { motion } from './motion';
+import { Reveal } from './Reveal';
 import {
   COMPARISON_COLUMNS,
   COMPARISON_NOTE,
@@ -11,11 +13,25 @@ import { SectionLabel } from './SectionLabel';
 /** 내일의 장 열(마지막 열)을 강조한다. */
 const HIGHLIGHT_INDEX = COMPARISON_COLUMNS.length - 1;
 
+/*
+ * 비교표 모션(ROC-335, Figma 906:16158 타임라인 4.3초 구간 · 구역이 화면에 들어온 때부터 잰 지연).
+ * 열이 100ms 간격으로 500ms 동안 떠오르고, 강조 열(내일의 장)만 40px, 나머지는 16px 올라온다.
+ * 모바일 요약 카드는 Figma에 모션이 없어 같은 열의 값을 카드 순서에 맞춰 쓴다(Figma 값이 아닌 파생 값).
+ */
+const COLUMN_RISE_DURATION = 500;
+const BASE_COLUMN_RISE = { delay: 0, y: 16 } as const;
+const METHOD_COLUMN_RISES = [
+  { delay: 100, y: 16 },
+  { delay: 200, y: 16 },
+  { delay: 300, y: 40 },
+] as const;
+
 /** 데스크톱 방식 비교표(Figma table 906:16269). 왼쪽 기준 열 + 방식 3열, 내일의 장 열이 강조된다. */
 function ComparisonTable() {
+  const baseRise = motion('rise', { ...BASE_COLUMN_RISE, duration: COLUMN_RISE_DURATION });
   return (
     <div className="hidden overflow-hidden rounded-card border border-line2 xl:flex">
-      <div className="flex w-55 flex-col">
+      <div className={cx('flex w-55 flex-col', baseRise.className)} style={baseRise.style}>
         <div className="h-14 bg-sunk" />
         {COMPARISON_ROW_LABELS.map((label) => (
           <div
@@ -28,13 +44,19 @@ function ComparisonTable() {
       </div>
       {COMPARISON_COLUMNS.map((column, columnIndex) => {
         const isHighlight = columnIndex === HIGHLIGHT_INDEX;
+        const rise = motion('rise', {
+          ...METHOD_COLUMN_RISES[columnIndex],
+          duration: COLUMN_RISE_DURATION,
+        });
         return (
           <div
             key={column.name}
             className={cx(
               'flex min-w-0 flex-1 flex-col',
               isHighlight && 'border-2 border-primary bg-tint',
+              rise.className,
             )}
+            style={rise.style}
           >
             <div
               className={cx(
@@ -70,13 +92,19 @@ function ComparisonCards() {
     <ul className="flex flex-col gap-4 xl:hidden">
       {COMPARISON_SUMMARIES.map((summary, index) => {
         const isHighlight = index === HIGHLIGHT_INDEX;
+        const rise = motion('rise', {
+          ...METHOD_COLUMN_RISES[index],
+          duration: COLUMN_RISE_DURATION,
+        });
         return (
           <li
             key={summary.name}
             className={cx(
               'flex flex-col gap-1 rounded-panel px-4.5 py-4',
               isHighlight ? 'border-emphasis border-primary bg-tint' : 'bg-sunk',
+              rise.className,
             )}
+            style={rise.style}
           >
             <p className={cx('text-body-strong', isHighlight ? 'text-primary-ink' : 'text-fg')}>
               {summary.name}
@@ -93,7 +121,8 @@ function ComparisonCards() {
 /** 방식 비교(Figma comparison · 방식 비교 906:16263, 모바일 comparison 906:16935). "서비스" 앵커의 도착 구역이다. */
 export function ComparisonSection() {
   return (
-    <section
+    <Reveal
+      as="section"
       id={SECTION_IDS.service}
       aria-labelledby="biz-comparison-title"
       className="mx-auto box-content flex max-w-288 flex-col gap-4 px-5 pt-12 xl:gap-12 xl:px-4 xl:pt-28"
@@ -111,6 +140,6 @@ export function ComparisonSection() {
       <ComparisonTable />
       <ComparisonCards />
       <p className="hidden text-caption whitespace-nowrap text-cap xl:block">{COMPARISON_NOTE}</p>
-    </section>
+    </Reveal>
   );
 }

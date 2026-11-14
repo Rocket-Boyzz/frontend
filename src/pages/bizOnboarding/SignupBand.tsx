@@ -1,14 +1,20 @@
 import { Link } from 'react-router';
 import { buttonClassName } from '../../components/ui';
+import { cx } from '../../components/ui/classNames';
+import { motion } from './motion';
 import { BIZ_ENTRY_PATH } from './onboardingContent';
+import { Reveal } from './Reveal';
 
 /**
  * 가입 안내 띠(Figma final-cta 906:16495, 모바일 final-cta). 데스크톱은 [로그인]·[테스트 상품 등록하기] 두 버튼,
  * 모바일은 [테스트 상품 등록하기] 하나다. 두 버튼 모두 기업 로그인(/biz/login)으로 간다. 가입은 로그인 화면의 링크로 이어진다.
  */
 export function SignupBand() {
+  // 두근거림은 크기(scale)를 움직이므로 버튼 누름 효과(scale)와 겹치지 않게 버튼을 감싼 상자에 건다. 마우스를 올리거나 포커스가 가면 멈춘다.
+  const throb = motion('throb');
   return (
-    <section
+    <Reveal
+      as="section"
       aria-labelledby="biz-signup-title"
       className="mx-auto box-content max-w-288 px-4 pt-12 pb-8 xl:py-24"
     >
@@ -28,14 +34,21 @@ export function SignupBand() {
               로그인
             </Link>
           </span>
-          <Link
-            to={BIZ_ENTRY_PATH}
-            className={buttonClassName({ variant: 'primary', className: 'w-full xl:w-auto' })}
+          <div
+            className={cx(
+              'flex w-full hover:[animation-play-state:paused]! focus-within:[animation-play-state:paused]! xl:w-auto',
+              throb.className,
+            )}
           >
-            테스트 상품 등록하기
-          </Link>
+            <Link
+              to={BIZ_ENTRY_PATH}
+              className={buttonClassName({ variant: 'primary', className: 'w-full xl:w-auto' })}
+            >
+              테스트 상품 등록하기
+            </Link>
+          </div>
         </div>
       </div>
-    </section>
+    </Reveal>
   );
 }
