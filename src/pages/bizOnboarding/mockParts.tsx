@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useState } from 'react';
 import { buttonClassName, type ButtonVariant } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import type { HeatLevel } from './onboardingContent';
@@ -71,12 +71,15 @@ export interface HeatCellProps {
   /** 표본 수. 없으면 비율만 보인다. */
   n?: string;
   className?: string;
+  /** 모션 지연·길이 같은 요소별 style. */
+  style?: CSSProperties;
 }
 
 /** Figma Chart/Heat Cell(63:170). 단계별 색은 연함(tint) → 진함(primary). */
-export function HeatCell({ level, rate, n, className }: HeatCellProps) {
+export function HeatCell({ level, rate, n, className, style }: HeatCellProps) {
   return (
     <div
+      style={style}
       className={cx(
         'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-bar text-body-sm-strong',
         HEAT_LEVEL_CLASS[level],
@@ -107,7 +110,8 @@ export function MockField({
   isTextarea = false,
 }: {
   label: string;
-  value: string;
+  /** 문자열 또는 타이핑 모션 같은 장식 글. */
+  value: ReactNode;
   isTextarea?: boolean;
 }) {
   return (
