@@ -28,6 +28,18 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     ]);
   });
 
+  // TC 시나리오 없음: ROC-336 — 하단 탭 장보기는 카테고리 메뉴로 오해되는 햄버거 대신 쇼핑백 아이콘을 쓴다
+  it('ROC-336: 하단 탭 장보기는 카테고리 메뉴로 오해되는 햄버거(menu) 대신 쇼핑백 아이콘이다', () => {
+    renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
+
+    const [, tabBar] = menus();
+    const shopLink = within(tabBar).getByRole('link', { name: '장보기' });
+    expect(shopLink.querySelector('[data-icon="shoppingBag"]')).toBeInTheDocument();
+    expect(shopLink.querySelector('[data-icon="menu"]')).not.toBeInTheDocument();
+    // 헤더 장바구니 버튼과 같은 모양(카트)이면 혼동되므로 쓰지 않는다.
+    expect(shopLink.querySelector('[data-icon^="cart"]')).not.toBeInTheDocument();
+  });
+
   it('ROC-271: 상품 월드컵은 데스크톱 메뉴와 모바일 하단 탭 모두 월드컵 목록 링크다', () => {
     renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
 

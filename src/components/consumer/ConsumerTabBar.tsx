@@ -51,7 +51,12 @@ export function ConsumerTabBar({ activePath }: { activePath?: string }) {
     >
       <ul className="flex items-start">
         <TabLink to={ROUTES.consumerHome.path} icon="home" label="홈" currentPath={currentPath} />
-        <TabLink to={ROUTES.shop.path} icon="menu" label="장보기" currentPath={currentPath} />
+        <TabLink
+          to={ROUTES.shop.path}
+          icon="shoppingBag"
+          label="장보기"
+          currentPath={currentPath}
+        />
         <TabLink
           to={ROUTES.worldCup.path}
           icon="trophy"

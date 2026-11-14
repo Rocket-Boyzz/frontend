@@ -55,7 +55,7 @@ describe('Icon', () => {
     expect(tabTrophy.querySelector('[data-icon="trophyTab"]')).toHaveClass('size-5.5');
   });
 
-  it('Figma Icon 13종(Icon/Cart-empty·Cart-filled·Check 포함)을 모두 제공한다', () => {
+  it('Figma Icon 14종(Icon/Cart-empty·Cart-filled·Check·Shopping-bag 포함)을 모두 제공한다', () => {
     expect(ICON_NAMES).toEqual([
       'search',
       'cart',
@@ -70,6 +70,7 @@ describe('Icon', () => {
       'trash',
       'cartEmpty',
       'cartFilled',
+      'shoppingBag',
     ]);
   });
 

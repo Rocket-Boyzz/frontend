@@ -22,11 +22,12 @@ import homeIcon from './icons/24/home.svg';
 import menuIcon from './icons/24/menu.svg';
 import nextIcon from './icons/24/next.svg';
 import searchIcon from './icons/24/search.svg';
+import shoppingBagIcon from './icons/24/shopping-bag.svg';
 import trashIcon from './icons/24/trash.svg';
 import trophyIcon from './icons/24/trophy.svg';
 import userIcon from './icons/24/user.svg';
 
-/** Figma Icon/*(92:55~92:83, Trash 634:138, Cart-empty·Cart-filled ROC-280, Check ROC-276) 원본 SVG */
+/** Figma Icon/*(92:55~92:83, Trash 634:138, Cart-empty·Cart-filled ROC-280, Check ROC-276, Shopping-bag 911:233 ROC-336) 원본 SVG */
 export const ICON_SOURCES = {
   search: searchIcon,
   cart: cartIcon,
@@ -42,6 +43,8 @@ export const ICON_SOURCES = {
   // 헤더 장바구니 버튼 전용. 담긴 상품 0개는 빈 바구니, 1개 이상은 물건이 담겨 바구니가 찬 모양이다.
   cartEmpty: cartEmptyIcon,
   cartFilled: cartFilledIcon,
+  // 소비자 하단 탭 '장보기' 전용. 햄버거(menu)는 카테고리 메뉴로, 카트는 헤더 장바구니로 오해돼 쇼핑백을 쓴다.
+  shoppingBag: shoppingBagIcon,
 } as const;
 
 export type IconName = keyof typeof ICON_SOURCES;
