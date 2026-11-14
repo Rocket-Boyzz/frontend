@@ -145,12 +145,14 @@ describe('랜딩 모션: 한 번 재생과 반복(ROC-334)', () => {
     }
   });
 
-  it('ROC-334: 마지막 상태가 기본 모습이라 모션 없이도 모든 내용이 읽힌다(도장 14개, 아낀 돈, 슬롯 결론, 이용 방법 3장면)', () => {
+  it('ROC-334: 마지막 상태가 기본 모습이라 모션 없이도 모든 내용이 읽힌다(도장 14개, 지킨 돈, 슬롯 결론, 이용 방법 3장면)', () => {
     renderInRouter(<LandingPage />);
 
     const ledger = screen.getByRole('group', { name: '11월 가계부 예시' });
     expect(within(ledger).getAllByText('무지출', { selector: '[data-stamp]' })).toHaveLength(14);
-    // 숫자 창은 "₩0"을 꾸밈으로 숨기고 아낀 돈만 읽힌다(마지막 상태).
+    // 숫자 창은 "₩0"을 꾸밈으로 숨기고 지킨 돈만 읽힌다(마지막 상태). 라벨은 마이페이지 지킨 돈과 같은 말이다(ROC-339).
+    expect(within(ledger).getByText('이번 달 지킨 돈')).toBeInTheDocument();
+    expect(within(ledger).queryByText(/아낀/)).not.toBeInTheDocument();
     const odometer = ledger.querySelector('[data-odometer]')!;
     expect(odometer.querySelector('[aria-hidden="true"]')).toHaveTextContent('₩0');
     expect(within(odometer as HTMLElement).getByText('₩312,400')).toBeInTheDocument();

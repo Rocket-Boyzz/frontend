@@ -853,7 +853,7 @@
     stamp-slam 351ms both, stamp-appear 51ms cubic-bezier(0.5, 0, 0.5, 1) both; /* 오늘(14일) 도장 쾅(906:6116) */
   --animate-ledger-shake: ledger-shake 231ms 2619ms both; /* 오늘 도장이 찍히는 순간 흔들리는 가계부 카드(906:6054) */
   --animate-ledger-badge: ledger-badge 349ms 2751ms both; /* "무지출 14일째" 배지(906:6057) */
-  --animate-odometer-roll: odometer-roll 500ms 3100ms cubic-bezier(0.7, -0.4, 0.4, 1.4) both; /* 아낀 돈 숫자 굴림(906:6131·6132) */
+  --animate-odometer-roll: odometer-roll 500ms 3100ms cubic-bezier(0.7, -0.4, 0.4, 1.4) both; /* 지킨 돈 숫자 굴림(906:6131·6132) */
   --animate-idea-ring-in: landing-fade 300ms 500ms ease-out both; /* 장면 02 아이디어 상품 테두리(906:6175) */
   --animate-idea-badge-in: idea-badge-in 300ms 600ms both; /* 장면 02 "아이디어 상품" 표시(906:6176) */
   --animate-toast-in: landing-toast-in 300ms 1s ease-out both; /* 장면 02 "장바구니에 담았어요" 토스트(906:6179) */
