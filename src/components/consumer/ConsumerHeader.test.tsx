@@ -178,6 +178,24 @@ describe('ConsumerHeader 모바일 카테고리 버튼 (ROC-341, Figma Header/Co
     expect(button).toHaveFocus();
   });
 
+  it('분류 목록을 불러오는 중이면 시트 안에 로딩 문구를, 실패하면 오류 안내를 보여 준다', () => {
+    const loading = renderHeader({ categories: [], categoryLoad: { isLoading: true } });
+    fireEvent.click(within(mobileBar(loading.container)).getByRole('button', { name: '카테고리' }));
+    expect(
+      within(screen.getByRole('dialog', { name: '카테고리' })).getByRole('status'),
+    ).toHaveTextContent('카테고리를 불러오는 중이에요');
+    loading.unmount();
+
+    const failed = renderHeader({
+      categories: [],
+      categoryLoad: { error: { requestId: 'req_7f3c21' }, onRetry: vi.fn() },
+    });
+    fireEvent.click(within(mobileBar(failed.container)).getByRole('button', { name: '카테고리' }));
+    const dialog = within(screen.getByRole('dialog', { name: '카테고리' }));
+    expect(dialog.getByRole('alert')).toHaveTextContent('카테고리를 불러오지 못했어요');
+    expect(dialog.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+  });
+
   it('검색 화면과 동시에 열리지 않는다', () => {
     const { container } = renderHeader({ categories: SHOP_CATEGORY_MOCKS.items });
     fireEvent.click(within(mobileBar(container)).getByRole('button', { name: '상품 검색' }));
@@ -400,7 +418,7 @@ describe('ConsumerHeader 장바구니 아이콘·담기 애니메이션 (ROC-280
 });
 
 describe('ConsumerHeader 스크롤 고정 (ROC-336, Figma Header/Consumer 93:52·Header/Consumer Mobile 93:88)', () => {
-  // TC 시나리오 없음: ROC-336 — 스크롤하면 안내 띠·유틸 링크 줄은 올라가고 로고·검색·장바구니(와 데스크톱 메뉴) 줄만 위에 고정된다
+  // TC 시나리오 없음: ROC-336 — 스크롤하면 안내 띠·유틸 링크 줄은 올라가고 로고·검색·장바구니(와 모바일의 카테고리 버튼, 데스크톱 메뉴) 줄만 위에 고정된다
   // jsdom은 스크롤·배치를 계산하지 않아 고정 줄의 구성과 sticky 클래스로 확인한다. 실제 고정 동작은 브라우저(1440·390)에서 확인한다.
   const STICKY_SELECTOR = '[data-consumer-sticky-header]';
 
@@ -438,7 +456,8 @@ describe('ConsumerHeader 스크롤 고정 (ROC-336, Figma Header/Consumer 93:52�
     expect(within(mobileBar).getByRole('button', { name: '상품 검색' })).toBeInTheDocument();
     expect(within(mobileBar).getByRole('button', { name: '장바구니' })).toBeInTheDocument();
     expect(within(mobileBar).queryByText(/가상 쇼핑 ·/)).not.toBeInTheDocument();
-    expect(within(mobileBar).queryByText('카테고리')).not.toBeInTheDocument();
+    // 카테고리 버튼은 글자 없는 아이콘 버튼이다. 이름은 aria-label로만 주고 눈에 보이는 글자는 붙이지 않는다.
+    expect(within(mobileBar).getByRole('button', { name: '카테고리' })).toHaveTextContent('');
   });
 
   it('ROC-336: 고정 헤더는 본문의 z-20 패널보다 위에 놓인다', () => {
