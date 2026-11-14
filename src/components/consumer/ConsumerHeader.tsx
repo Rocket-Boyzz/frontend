@@ -12,7 +12,12 @@ import {
   NAV_ITEM_CLASS,
 } from '../ui/classNames';
 import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
-import { CONSUMER_CONTAINER_CLASS, CONSUMER_MENU_LABEL, WORLD_CUP_LABEL } from './consumerMenu';
+import {
+  CONSUMER_CONTAINER_CLASS,
+  CONSUMER_MENU_LABEL,
+  STICKY_HEADER_ATTRIBUTE,
+  WORLD_CUP_LABEL,
+} from './consumerMenu';
 import { MobileSearchSheet } from './MobileSearchSheet';
 import { SearchField } from './SearchField';
 import { isCurrentMenu, useCurrentMenuPath } from './useCurrentMenuPath';
@@ -142,9 +147,19 @@ function CartButton({ cartCount = 0, onOpenCart, className, size }: CartButtonPr
 }
 
 /**
+ * 스크롤해도 화면 위에 남는 헤더 줄(ROC-336, 마켓컬리 방식). 안내 띠·유틸 링크 줄은 위로 올라가고 이 부분만 top 0에 붙는다.
+ * sticky는 가장 가까운 블록 부모 안에서만 붙으므로, 감싼 <header>를 display: contents로 둬서(데스크톱 xl:contents, 모바일 contents)
+ * 이 요소의 붙는 범위가 소비자 레이아웃 전체가 되게 한다. 이 요소의 높이는 index.css의 scroll-padding-top과 같이 바꾼다.
+ * z-30: 본문 안 z-20 패널(장보기 소분류 등)이 고정 헤더 위로 올라오지 않게 한다. 모달은 <dialog>(최상위 레이어)라 영향 없다.
+ */
+const STICKY_HEADER_PROPS = { [STICKY_HEADER_ATTRIBUTE]: '' };
+const STICKY_BAR_CLASS = 'sticky top-0 z-30 shrink-0 border-b border-line3 bg-surface';
+
+/**
  * 데스크톱 헤더(Header/Consumer 93:52, 1440 기준). 안내 띠·흰 바탕은 화면 전체 너비를 쓰고,
  * 오른쪽 링크·로고·검색·장바구니·메뉴 줄의 내용은 본문과 같은 가운데 1152 열(CONSUMER_CONTAINER_CLASS)에 모은다.
- * 각 줄이 열을 가운데에 두려면 가로 자동 여백이 먹도록 헤더를 block으로 둔다(flex-col이면 줄 너비가 내용만큼 줄어든다).
+ * 각 줄이 열을 가운데에 두려면 가로 자동 여백이 먹도록 줄을 block으로 둔다(flex-col이면 줄 너비가 내용만큼 줄어든다).
+ * 스크롤하면 안내 띠·유틸 링크 줄은 올라가고, 로고·검색·장바구니 줄과 메뉴 줄만 위에 고정된다.
  */
 function DesktopHeader({
   currentPath,
@@ -159,68 +174,72 @@ function DesktopHeader({
   categoryMenuPreview,
 }: ConsumerHeaderProps & { currentPath: string }) {
   return (
-    <header className="hidden border-b border-line3 bg-surface xl:block">
+    <header className="hidden xl:contents">
       <p className="bg-strip-bg py-2 text-center text-caption text-strip-fg">
         가상 쇼핑 체험 · 결제와 배송은 실제로 일어나지 않아요
       </p>
-      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center justify-end gap-3 pt-2')}>
-        {nickname && <span className="text-body-sm-strong text-fg">{nickname} 님</span>}
-        <Link to={ROUTES.myPage.path} className={HEADER_UTIL_LINK_CLASS}>
-          마이페이지
-        </Link>
-        <button type="button" onClick={onLogout} className={HEADER_UTIL_LINK_CLASS}>
-          로그아웃
-        </button>
+      <div className="bg-surface">
+        <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center justify-end gap-3 pt-2')}>
+          {nickname && <span className="text-body-sm-strong text-fg">{nickname} 님</span>}
+          <Link to={ROUTES.myPage.path} className={HEADER_UTIL_LINK_CLASS}>
+            마이페이지
+          </Link>
+          <button type="button" onClick={onLogout} className={HEADER_UTIL_LINK_CLASS}>
+            로그아웃
+          </button>
+        </div>
       </div>
-      <div
-        className={cx(
-          CONSUMER_CONTAINER_CLASS,
-          'grid grid-cols-[1fr_auto_1fr] items-center gap-6 py-3',
-        )}
-      >
-        <Link
-          to={ROUTES.consumerHome.path}
-          className={cx('shrink-0 justify-self-start rounded-xs', FOCUS_RING)}
+      <div {...STICKY_HEADER_PROPS} className={STICKY_BAR_CLASS}>
+        <div
+          className={cx(
+            CONSUMER_CONTAINER_CLASS,
+            'grid grid-cols-[1fr_auto_1fr] items-center gap-6 py-3',
+          )}
         >
-          <Logo variant="horizontal" className="h-10 w-36.5" />
-        </Link>
-        {/* 검색어가 바뀌면 입력칸을 새로 만들어 입력 중이던 글자 대신 지금 검색어를 보여 준다. */}
-        <SearchField
-          key={searchKeyword ?? ''}
-          keyword={searchKeyword}
-          onSubmit={onSearchSubmit}
-          className={DESKTOP_SEARCH_WIDTH_CLASS}
-        />
-        <CartButton
-          cartCount={cartCount}
-          onOpenCart={onOpenCart}
-          className="justify-self-end"
-          size="desktop"
-        />
-      </div>
-      <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center gap-7')}>
-        <CategoryMenu
-          categories={categories}
-          loadState={categoryLoad}
-          preview={categoryMenuPreview}
-        />
-        <nav aria-label={CONSUMER_MENU_LABEL}>
-          <ul className="flex items-center gap-7">
-            <li>
-              <NavItem to={ROUTES.consumerHome.path} currentPath={currentPath} label="홈" />
-            </li>
-            <li>
-              <NavItem to={ROUTES.shop.path} currentPath={currentPath} label="장보기" />
-            </li>
-            <li>
-              <NavItem
-                to={ROUTES.worldCup.path}
-                currentPath={currentPath}
-                label={WORLD_CUP_LABEL.desktop}
-              />
-            </li>
-          </ul>
-        </nav>
+          <Link
+            to={ROUTES.consumerHome.path}
+            className={cx('shrink-0 justify-self-start rounded-xs', FOCUS_RING)}
+          >
+            <Logo variant="horizontal" className="h-10 w-36.5" />
+          </Link>
+          {/* 검색어가 바뀌면 입력칸을 새로 만들어 입력 중이던 글자 대신 지금 검색어를 보여 준다. */}
+          <SearchField
+            key={searchKeyword ?? ''}
+            keyword={searchKeyword}
+            onSubmit={onSearchSubmit}
+            className={DESKTOP_SEARCH_WIDTH_CLASS}
+          />
+          <CartButton
+            cartCount={cartCount}
+            onOpenCart={onOpenCart}
+            className="justify-self-end"
+            size="desktop"
+          />
+        </div>
+        <div className={cx(CONSUMER_CONTAINER_CLASS, 'flex items-center gap-7')}>
+          <CategoryMenu
+            categories={categories}
+            loadState={categoryLoad}
+            preview={categoryMenuPreview}
+          />
+          <nav aria-label={CONSUMER_MENU_LABEL}>
+            <ul className="flex items-center gap-7">
+              <li>
+                <NavItem to={ROUTES.consumerHome.path} currentPath={currentPath} label="홈" />
+              </li>
+              <li>
+                <NavItem to={ROUTES.shop.path} currentPath={currentPath} label="장보기" />
+              </li>
+              <li>
+                <NavItem
+                  to={ROUTES.worldCup.path}
+                  currentPath={currentPath}
+                  label={WORLD_CUP_LABEL.desktop}
+                />
+              </li>
+            </ul>
+          </nav>
+        </div>
       </div>
     </header>
   );
@@ -240,41 +259,44 @@ export function ConsumerMobileHeader({
   const [isSearchOpen, setIsSearchOpen] = useState(isMobileSearchPreview);
 
   return (
-    <header className="border-b border-line3 bg-surface xl:hidden">
+    <header className="contents xl:hidden">
       <p className="bg-strip-bg px-4 py-1.5 text-center text-caption text-strip-fg">
         가상 쇼핑 · 결제·배송은 실제로 없어요
       </p>
-      <div className="flex items-center gap-3 px-4 py-2.5">
-        <Link
-          to={ROUTES.consumerHome.path}
-          className={cx('mr-auto flex min-w-0 items-center gap-3 rounded-xs', FOCUS_RING)}
-        >
-          <Logo variant="symbol" alt="" className="size-7" />
-          <span className="text-h3 text-fg">내일의 장</span>
-        </Link>
-        <button
-          type="button"
-          aria-label="상품 검색"
-          onClick={() => setIsSearchOpen(true)}
-          className={cx(ICON_BUTTON_CLASS, 'text-fg')}
-        >
-          <Icon name="search" />
-        </button>
-        <CartButton cartCount={cartCount} onOpenCart={onOpenCart} size="mobile" />
+      {/* 스크롤하면 안내 띠는 올라가고 로고·검색·장바구니 줄만 위에 고정된다. 모바일 검색 시트도 이 안에서 연다. */}
+      <div {...STICKY_HEADER_PROPS} className={STICKY_BAR_CLASS}>
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          <Link
+            to={ROUTES.consumerHome.path}
+            className={cx('mr-auto flex min-w-0 items-center gap-3 rounded-xs', FOCUS_RING)}
+          >
+            <Logo variant="symbol" alt="" className="size-7" />
+            <span className="text-h3 text-fg">내일의 장</span>
+          </Link>
+          <button
+            type="button"
+            aria-label="상품 검색"
+            onClick={() => setIsSearchOpen(true)}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
+          >
+            <Icon name="search" />
+          </button>
+          <CartButton cartCount={cartCount} onOpenCart={onOpenCart} size="mobile" />
+        </div>
+        {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 시트를 그대로 그린다(ROC-277). */}
+        <ExitPresence show={isSearchOpen}>
+          {isSearchOpen && (
+            <MobileSearchSheet
+              keyword={searchKeyword}
+              onSubmit={(keyword) => {
+                setIsSearchOpen(false);
+                onSearchSubmit?.(keyword);
+              }}
+              onClose={() => setIsSearchOpen(false)}
+            />
+          )}
+        </ExitPresence>
       </div>
-      {/* 닫힐 때 퇴장 애니메이션이 끝나기 전까지 시트를 그대로 그린다(ROC-277). */}
-      <ExitPresence show={isSearchOpen}>
-        {isSearchOpen && (
-          <MobileSearchSheet
-            keyword={searchKeyword}
-            onSubmit={(keyword) => {
-              setIsSearchOpen(false);
-              onSearchSubmit?.(keyword);
-            }}
-            onClose={() => setIsSearchOpen(false)}
-          />
-        )}
-      </ExitPresence>
     </header>
   );
 }

@@ -1205,6 +1205,28 @@
       scroll-padding-bottom: 5.5625rem;
     }
   }
+
+  /*
+   * 소비자 헤더의 고정 줄(ROC-336, ConsumerHeader의 data-consumer-sticky-header)이 위에서 가리는 만큼
+   * 스크롤 영역(문서) 위에 여백을 둔다(WCAG 2.4.11). 키보드 포커스·앵커 이동으로 스크롤된 요소가 고정 헤더 뒤에 숨지 않는다.
+   * 기본값은 모바일(1280px 미만): 로고·검색·장바구니 줄 48 + 아래 테두리 1 = 49 + 여유 16 → 4.0625rem.
+   * 데스크톱(1280px 이상)은 로고·검색·장바구니 줄 72 + 메뉴 줄 50 + 아래 테두리 1 = 122.5 + 여유 16 → 8.75rem으로 덮어쓴다.
+   * 기본값과 덮어쓰기를 쓰면 두 구간 사이에 틈(79.99~80rem)이 생기지 않는다.
+   * 상품 상세처럼 모바일 헤더를 숨기는 화면(data-own-mobile-chrome)은 모바일 위 여백이 필요 없어 0이다(데스크톱에서는 헤더가 보이므로 덮어쓴 값을 쓴다).
+   * 값은 ConsumerHeader의 고정 줄 높이를 바꿀 때 같이 바꾼다.
+   */
+  html:has([data-consumer-layout]) {
+    scroll-padding-top: 4.0625rem;
+  }
+  html:has([data-consumer-layout] [data-own-mobile-chrome]) {
+    scroll-padding-top: 0;
+  }
+  @media (min-width: 80rem) {
+    html:has([data-consumer-layout]),
+    html:has([data-consumer-layout] [data-own-mobile-chrome]) {
+      scroll-padding-top: 8.75rem;
+    }
+  }
 }
 
 /*
