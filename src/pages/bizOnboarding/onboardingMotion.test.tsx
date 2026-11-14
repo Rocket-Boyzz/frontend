@@ -18,7 +18,10 @@ class FakeIntersectionObserver {
     this.callback = callback;
     FakeIntersectionObserver.instances.push(this);
   }
-  observe() {}
+  target: Element | undefined;
+  observe(target: Element) {
+    this.target = target;
+  }
   unobserve() {}
   disconnect() {
     this.disconnected = true;
@@ -195,8 +198,8 @@ describe('기업 온보딩 화면 전체', () => {
     expect(states).toHaveLength(8);
     expect(states.every((element) => element.getAttribute('data-motion') === 'armed')).toBe(true);
 
-    act(() => FakeIntersectionObserver.instances[0].notify(true));
     const hero = document.querySelector('section[aria-labelledby="biz-onboarding-title"]');
+    act(() => FakeIntersectionObserver.instances.find((i) => i.target === hero)?.notify(true));
     expect(hero).toHaveAttribute('data-motion', 'play');
     expect(document.querySelectorAll('[data-motion="play"]')).toHaveLength(1);
   });
@@ -235,5 +238,71 @@ describe('기업 온보딩 화면 전체', () => {
     const grows = bars.map((bar) => Number(bar.style.flexGrow));
     expect(grows).toEqual([0.26, 0.58, 0.16]);
     expect(grows.reduce((sum, grow) => sum + grow, 0)).toBeCloseTo(1);
+  });
+});
+
+describe('반복 모션 멈춤(WCAG 2.2.2)', () => {
+  function observerOf(element: Element) {
+    const observer = FakeIntersectionObserver.instances.find(
+      (instance) => instance.target === element,
+    );
+    if (!observer) throw new Error('이 요소를 보는 observer가 없다');
+    return observer;
+  }
+
+  it('ROC-335: 실시간 칩은 화면 밖이면 data-offscreen이 붙고(문구 순환·점이 멈춤), 다시 들어오면 떼어져 이어서 재생한다', () => {
+    stubMotionEnvironment({ reduceMotion: false });
+    renderInRouter(<BizOnboardingPage />);
+    const chip = document.querySelector('[class~="group/chip"]') as HTMLElement;
+    const ticker = chip.querySelector('.animate-onb-ticker, [class*="animate-onb-ticker"]');
+
+    expect(chip).not.toHaveAttribute('data-offscreen');
+    expect(ticker?.className).toContain(
+      'group-data-[offscreen]/chip:[animation-play-state:paused]!',
+    );
+
+    act(() => observerOf(chip).notify(false));
+    expect(chip).toHaveAttribute('data-offscreen');
+
+    act(() => observerOf(chip).notify(true));
+    expect(chip).not.toHaveAttribute('data-offscreen');
+  });
+
+  it('ROC-335: 칩 문구 순환은 첫 화면 예시 영역에 마우스를 올리면 멈추는 클래스가 있다', () => {
+    renderInRouter(<BizOnboardingPage />);
+    const visual = document.querySelector('[class~="group/live"]') as HTMLElement;
+    const ticker = visual.querySelector('[class*="animate-onb-ticker"]');
+
+    expect(ticker?.className).toContain('group-hover/live:[animation-play-state:paused]!');
+  });
+
+  it('ROC-335: 가입 안내 버튼 두근거림도 화면 밖이면 멈추고 들어오면 이어서 재생하며, 마우스·포커스에도 멈춘다', () => {
+    stubMotionEnvironment({ reduceMotion: false });
+    renderInRouter(<BizOnboardingPage />);
+    const throb = document.querySelector('[class*="animate-onb-throb"]') as HTMLElement;
+
+    expect(throb.className).toContain('data-offscreen:[animation-play-state:paused]!');
+    expect(throb.className).toContain('hover:[animation-play-state:paused]!');
+    expect(throb.className).toContain('focus-within:[animation-play-state:paused]!');
+    expect(throb).not.toHaveAttribute('data-offscreen');
+
+    act(() => observerOf(throb).notify(false));
+    expect(throb).toHaveAttribute('data-offscreen');
+
+    act(() => observerOf(throb).notify(true));
+    expect(throb).not.toHaveAttribute('data-offscreen');
+  });
+
+  it('ROC-335: 화면 밖 멈춤은 구역 재생(한 번만)과 따로라서 구역은 play를 유지한다', () => {
+    stubMotionEnvironment({ reduceMotion: false });
+    renderInRouter(<BizOnboardingPage />);
+    const hero = document.querySelector('section[aria-labelledby="biz-onboarding-title"]')!;
+    const chip = document.querySelector('[class~="group/chip"]') as HTMLElement;
+
+    act(() => FakeIntersectionObserver.instances.find((i) => i.target === hero)?.notify(true));
+    act(() => observerOf(chip).notify(false));
+    act(() => observerOf(chip).notify(true));
+
+    expect(hero).toHaveAttribute('data-motion', 'play');
   });
 });

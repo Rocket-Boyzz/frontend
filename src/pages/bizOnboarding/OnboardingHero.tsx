@@ -2,11 +2,12 @@ import { Link } from 'react-router';
 import { buttonClassName } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { JudgementPill } from '../dashboard/DashboardSummary';
-import { motion } from './motion';
+import { motion, PAUSE_WHEN_CHIP_OFFSCREEN, PAUSE_WHEN_VISUAL_HOVERED } from './motion';
 import { HeatCell, MockScale } from './mockParts';
 import { Reveal } from './Reveal';
 import { SectionLabel } from './SectionLabel';
 import { SplitText } from './SplitText';
+import { useInView } from './useInView';
 import {
   BIZ_ENTRY_PATH,
   EXAMPLE_DATA_LABEL,
@@ -173,17 +174,25 @@ function LiveChip() {
   const dot = motion('dot', { delay: LIVE_DOT_DELAY });
   const ticker = motion('ticker', { delay: LIVE_CHIP_POP.delay + TICKER_FIRST_HOLD });
   const messages = [...LIVE_MESSAGES, LIVE_MESSAGES[0]];
+  const { ref, inView } = useInView<HTMLDivElement>();
   return (
     <div
+      ref={ref}
+      data-offscreen={inView ? undefined : ''}
       className={cx(
-        'absolute top-0 left-62.5 hidden items-center gap-2 rounded-full bg-surface px-3.5 py-2 shadow-live-chip xl:flex',
+        'group/chip absolute top-0 left-62.5 hidden items-center gap-2 rounded-full bg-surface px-3.5 py-2 shadow-live-chip xl:flex',
         chipPop.className,
       )}
       style={chipPop.style}
     >
       <span
         aria-hidden="true"
-        className={cx('size-2 rounded-full bg-ok', dot.className)}
+        className={cx(
+          'size-2 rounded-full bg-ok',
+          dot.className,
+          PAUSE_WHEN_CHIP_OFFSCREEN,
+          PAUSE_WHEN_VISUAL_HOVERED,
+        )}
         style={dot.style}
       />
       <div className="relative h-5.5 w-65 overflow-hidden">
@@ -191,6 +200,8 @@ function LiveChip() {
           className={cx(
             'absolute top-0 left-0 w-65 text-body-sm-strong whitespace-nowrap text-fg',
             ticker.className,
+            PAUSE_WHEN_CHIP_OFFSCREEN,
+            PAUSE_WHEN_VISUAL_HOVERED,
           )}
           style={ticker.style}
         >
@@ -284,7 +295,7 @@ export function OnboardingHero() {
         {/* 예시 카드 모음은 장식이라 화면 읽기 프로그램에서 숨긴다. 카드 안의 "예시 데이터" 표기는 눈에 보인다. */}
         <div
           aria-hidden="true"
-          className="relative w-full xl:absolute xl:top-17.5 xl:left-[min(5rem,calc(100%-40rem))] xl:size-155"
+          className="group/live relative w-full xl:absolute xl:top-17.5 xl:left-[min(5rem,calc(100%-40rem))] xl:size-155"
         >
           <div className="xl:absolute xl:top-12.5 xl:left-0">
             <MockScale designWidth={REPORT_CARD_WIDTH} figmaWidth={REPORT_CARD_MOBILE_WIDTH}>

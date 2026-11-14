@@ -59,3 +59,13 @@ export function motion(kind: MotionKind, options: MotionOptions = {}): MotionPro
   if (blur !== undefined) style['--onb-blur'] = `${blur}px`;
   return { className: `${MOTION_CLASS[kind]} ${PAUSE_UNTIL_PLAY}`, style };
 }
+
+/*
+ * 반복 모션(칩 문구 순환·가입 버튼 두근거림)을 멈추는 클래스(WCAG 2.2.2). 이어서 재생하도록 play-state만 바꾼다.
+ * - 화면 밖: useInView가 요소에 data-offscreen을 붙인다. 칩처럼 안쪽 요소가 움직이면 칩 바깥 상자가 group/chip이다.
+ * - 마우스를 올림: 칩은 첫 화면 예시 영역(group/live) 위에 올리면 멈춘다(칩은 장식이라 포커스를 받는 요소가 없다).
+ */
+export const PAUSE_WHEN_OFFSCREEN = 'data-offscreen:[animation-play-state:paused]!';
+export const PAUSE_WHEN_CHIP_OFFSCREEN =
+  'group-data-[offscreen]/chip:[animation-play-state:paused]!';
+export const PAUSE_WHEN_VISUAL_HOVERED = 'group-hover/live:[animation-play-state:paused]!';
