@@ -200,7 +200,6 @@ function ProductDetailView({ productId }: { productId: string }) {
       isUnavailable={isUnavailable}
       canPurchase={isConsumer}
       onAddToCart={handleAddToCart}
-      onOpenCart={cart.open}
       onBuyNow={buyNow.startNewAttempt}
       onSubmitBuyNow={buyNow.submit}
       isSubmittingBuyNow={buyNow.isSubmitting}
@@ -217,7 +216,7 @@ function ProductDetailView({ productId }: { productId: string }) {
  * 분류 이름(categoryName·categoryPath)은 GET /categories 목록에서 상품의 categoryId로 찾아 넘긴다(ROC-241).
  * 목록 조회가 실패해도 상품 상세는 막지 않고 분류 줄만 숨긴다.
  * 바로 구매 주문(ROC-34)은 이 컨테이너가 요청·상태를 갖고 화면에 넘긴다.
- * 담기와 모바일 장바구니 아이콘은 소비자 레이아웃의 장바구니(CartProvider, ROC-38)에 연결한다. 담으면 cart_add를 보내되 장바구니 모달은 열지 않는다(ROC-258). 담았다는 알림은 화면(ProductDetailPage)이 보인다.
+ * 담기는 소비자 레이아웃의 장바구니(CartProvider, ROC-38)에 연결한다(장바구니 아이콘은 공통 헤더가 맡는다). 담으면 cart_add를 보내되 장바구니 모달은 열지 않는다(ROC-258). 담았다는 알림은 화면(ProductDetailPage)이 보인다.
  *
  * 같은 라우트 안에서 다른 상품으로 옮겨 가도(A → B → A) 진입마다 조회 이벤트를 보내도록 상품 id를 key로 둔다.
  */
