@@ -10,7 +10,7 @@ import type {
 import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
 import {
   CONSUMER_CONTAINER_CLASS,
-  STICKY_BAR_BASE_CLASS,
+  OWN_MOBILE_BOTTOM_BAR_ATTRIBUTE,
 } from '../../components/consumer/consumerMenu';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
@@ -97,8 +97,6 @@ export interface ProductDetailPageProps {
   completedOrder?: CompletedOrder;
   /** 완료 모달의 '쇼핑 계속하기'·닫기. 화면은 결제 모달도 닫고 상세로 돌아간다. 부르는 쪽은 completedOrder를 비운다. */
   onCloseOrderComplete?: () => void;
-  /** 모바일 상단 장바구니 아이콘. canPurchase가 false면 두지 않는다. 누르면 장바구니 모달(CartProvider)을 연다. */
-  onOpenCart?: () => void;
 }
 
 const TEXT_LINK_CLASS = cx('rounded-xs hover:text-fg', FOCUS_RING);
@@ -194,7 +192,6 @@ interface ProductBodyProps {
   buyNowError?: CheckoutError;
   completedOrder?: CompletedOrder;
   onCloseOrderComplete?: () => void;
-  onOpenCart?: () => void;
 }
 
 /** 상품 한 개의 상세. 수량은 화면 안 상태라, 다른 상품으로 바뀌면 key로 새로 시작한다. */
@@ -211,7 +208,6 @@ function ProductBody({
   buyNowError,
   completedOrder,
   onCloseOrderComplete,
-  onOpenCart,
 }: ProductBodyProps) {
   const [quantity, setQuantity] = useState(QTY_STEPPER_MIN);
   // 바로 구매 모달에 담은 수량. 모달이 열린 동안 뒤의 수량을 바꿔도 주문 내용은 누른 때 그대로다. null이면 닫힘.
@@ -272,29 +268,14 @@ function ProductBody({
   return (
     <>
       {/*
-        모바일 상단 바(102:1150). 이 요소가 있으면 레이아웃이 모바일 헤더·하단 탭을 숨긴다.
-        스크롤해도 위에 고정한다(ROC-340). 소비자 헤더 고정 줄과 같은 쌓임 순서·배경을 쓰고, Figma에 없는 아래 테두리는 두지 않는다.
-        높이 48(위아래 12 + 아이콘 24)은 index.css의 모바일 scroll-padding-top과 같이 바꾼다.
+        모바일 뒤로가기 줄(102:1150). 공통 모바일 헤더(안내 띠·로고·검색·장바구니) 아래에 뒤로가기와 분류 이름만 둔다(ROC-340).
+        장바구니는 공통 헤더가 맡는다. 헤더 고정 줄만 스크롤을 따라오고 이 줄은 고정하지 않아 스크롤하면 올라간다.
       */}
-      <div
-        data-own-mobile-chrome=""
-        className={cx(STICKY_BAR_BASE_CLASS, 'flex items-center gap-2 py-3 pr-4 pl-3 xl:hidden')}
-      >
+      <div className="flex items-center gap-2 bg-surface py-3 pr-4 pl-3 xl:hidden">
         <Link to={listPath} aria-label="이전 목록으로" className={cx(ICON_BUTTON_CLASS, 'text-fg')}>
           <Icon name="back" />
         </Link>
         <p className="min-w-0 flex-1 truncate text-body-strong text-fg">{categoryName}</p>
-        {/* 장바구니는 담기·구매와 같은 기준으로, 담을 수 없는 사용자(운영자)에게는 두지 않는다. */}
-        {canPurchase && (
-          <button
-            type="button"
-            aria-label="장바구니"
-            onClick={onOpenCart}
-            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
-          >
-            <Icon name="cart" />
-          </button>
-        )}
       </div>
 
       <div className={cx(DETAIL_CONTAINER_CLASS, 'flex flex-col xl:gap-6 xl:pt-6 xl:pb-16')}>
@@ -531,7 +512,6 @@ export function ProductDetailPage({
   buyNowError,
   completedOrder,
   onCloseOrderComplete,
-  onOpenCart,
 }: ProductDetailPageProps) {
   // 탭 제목은 상품 이름. 불러오는 중·오류에는 라우트 기본 제목(상품 상세)을 쓴다.
   useDocumentTitle(isUnavailable ? '판매가 끝난 상품' : product?.name);
@@ -585,7 +565,8 @@ export function ProductDetailPage({
   const categoryText = (categoryPath ?? (categoryName ? [categoryName] : [])).join(' > ');
 
   return (
-    <main data-screen-id={SCREEN_ID}>
+    // 하단 행동 바를 자체로 그리는 화면이라 레이아웃이 하단 탭을 숨긴다(OWN_MOBILE_BOTTOM_BAR_ATTRIBUTE). 불러오는 중·오류 상태에는 두지 않아 하단 탭이 보인다.
+    <main data-screen-id={SCREEN_ID} {...{ [OWN_MOBILE_BOTTOM_BAR_ATTRIBUTE]: '' }}>
       <ProductBody
         key={product.id}
         product={product}
@@ -600,7 +581,6 @@ export function ProductDetailPage({
         buyNowError={buyNowError}
         completedOrder={completedOrder}
         onCloseOrderComplete={onCloseOrderComplete}
-        onOpenCart={onOpenCart}
       />
     </main>
   );

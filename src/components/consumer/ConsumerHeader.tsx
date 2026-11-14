@@ -15,7 +15,6 @@ import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
 import {
   CONSUMER_CONTAINER_CLASS,
   CONSUMER_MENU_LABEL,
-  STICKY_BAR_BASE_CLASS,
   STICKY_HEADER_ATTRIBUTE,
   WORLD_CUP_LABEL,
 } from './consumerMenu';
@@ -151,10 +150,10 @@ function CartButton({ cartCount = 0, onOpenCart, className, size }: CartButtonPr
  * 스크롤해도 화면 위에 남는 헤더 줄(ROC-336, 마켓컬리 방식). 안내 띠·유틸 링크 줄은 위로 올라가고 이 부분만 top 0에 붙는다.
  * sticky는 가장 가까운 블록 부모 안에서만 붙으므로, 감싼 <header>를 display: contents로 둬서(데스크톱 xl:contents, 모바일 contents)
  * 이 요소의 붙는 범위가 소비자 레이아웃 전체가 되게 한다. 이 요소의 높이는 index.css의 scroll-padding-top과 같이 바꾼다.
- * 쌓임 순서(z-30)는 STICKY_BAR_BASE_CLASS를 참고한다. 모달은 <dialog>(최상위 레이어)라 영향 없다.
+ * z-30: 본문 안 z-20 패널(장보기 소분류 등)이 고정 헤더 위로 올라오지 않게 한다. 모달은 <dialog>(최상위 레이어)라 영향 없다.
  */
 const STICKY_HEADER_PROPS = { [STICKY_HEADER_ATTRIBUTE]: '' };
-const STICKY_BAR_CLASS = cx(STICKY_BAR_BASE_CLASS, 'border-b border-line3');
+const STICKY_BAR_CLASS = 'sticky top-0 z-30 shrink-0 border-b border-line3 bg-surface';
 
 /**
  * 데스크톱 헤더(Header/Consumer 93:52, 1440 기준). 안내 띠·흰 바탕은 화면 전체 너비를 쓰고,
