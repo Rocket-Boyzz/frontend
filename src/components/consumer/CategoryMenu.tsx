@@ -27,8 +27,8 @@ function isKeyboardClick(detail: number): boolean {
   return detail === 0;
 }
 
-/** 딤 요소를 다시 찾는 표시. 스크롤로 고정 헤더의 위치가 바뀔 때 시작 위치를 다시 맞추려고 쓴다. */
-const DIM_ATTRIBUTE = 'data-category-dim';
+/** 딤 요소를 다시 찾는 선택자. 스크롤로 고정 헤더의 위치가 바뀔 때 시작 위치를 다시 맞춘다. 딤 요소의 data-category-dim 속성과 같아야 한다. */
+const DIM_SELECTOR = '[data-category-dim]';
 
 /**
  * 딤을 헤더 바로 아래부터 화면 끝까지 깐다(Figma dim 187:2085는 헤더 아래 전체).
@@ -74,7 +74,7 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
     }
     // 열린 채로 스크롤하면 안내 띠가 올라가며 헤더 아래 끝이 위로 움직이므로 딤 시작 위치를 따라 맞춘다.
     function handleViewportChange() {
-      placeBelowHeader(rootRef.current?.querySelector<HTMLElement>(`[${DIM_ATTRIBUTE}]`) ?? null);
+      placeBelowHeader(rootRef.current?.querySelector<HTMLElement>(DIM_SELECTOR) ?? null);
     }
     document.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('scroll', handleViewportChange, { passive: true });
@@ -172,7 +172,7 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
           <>
             <div
               ref={placeBelowHeader}
-              {...{ [DIM_ATTRIBUTE]: '' }}
+              data-category-dim=""
               aria-hidden="true"
               className={cx(
                 'pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-menu-dim',
