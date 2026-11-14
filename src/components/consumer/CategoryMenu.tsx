@@ -7,6 +7,7 @@ import { buildCategoryTree, openChildren, pickActiveMiddle } from '../shop/categ
 import { shopCategoryPath } from '../shop/productPaths';
 import { ExitPresence, Icon } from '../ui';
 import { cx, FOCUS_RING } from '../ui/classNames';
+import { STICKY_HEADER_ATTRIBUTE } from './consumerMenu';
 import { withParticle } from '../../utils/koreanParticle';
 
 export interface CategoryMenuProps {
@@ -26,13 +27,17 @@ function isKeyboardClick(detail: number): boolean {
   return detail === 0;
 }
 
+/** 딤 요소를 다시 찾는 표시. 스크롤로 고정 헤더의 위치가 바뀔 때 시작 위치를 다시 맞추려고 쓴다. */
+const DIM_ATTRIBUTE = 'data-category-dim';
+
 /**
  * 딤을 헤더 바로 아래부터 화면 끝까지 깐다(Figma dim 187:2085는 헤더 아래 전체).
  * 문서 높이를 늘리지 않으려고 fixed로 두고, 시작 위치만 헤더 아래 끝에서 읽어 맞춘다.
+ * 헤더 중 로고·검색·메뉴 줄만 스크롤에 고정되므로(ROC-336) 기준은 <header> 전체가 아니라 그 고정 줄이다.
  */
-function placeBelowHeader(node: HTMLDivElement | null) {
-  const header = node?.closest('header');
-  if (node && header) node.style.top = `${header.getBoundingClientRect().bottom}px`;
+function placeBelowHeader(node: HTMLElement | null) {
+  const stickyBar = node?.closest(`[${STICKY_HEADER_ATTRIBUTE}]`);
+  if (node && stickyBar) node.style.top = `${stickyBar.getBoundingClientRect().bottom}px`;
 }
 
 const MIDDLE_ITEM_CLASS = cx(
@@ -67,8 +72,18 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
         setIsOpen(false);
       }
     }
+    // 열린 채로 스크롤하면 안내 띠가 올라가며 헤더 아래 끝이 위로 움직이므로 딤 시작 위치를 따라 맞춘다.
+    function handleViewportChange() {
+      placeBelowHeader(rootRef.current?.querySelector<HTMLElement>(`[${DIM_ATTRIBUTE}]`) ?? null);
+    }
     document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('scroll', handleViewportChange, { passive: true });
+    window.addEventListener('resize', handleViewportChange);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('scroll', handleViewportChange);
+      window.removeEventListener('resize', handleViewportChange);
+    };
   }, [isOpen]);
 
   // 대분류는 운영 여부와 관계없이 모두 그린다(준비 중 표시).
@@ -157,6 +172,7 @@ export function CategoryMenu({ categories, loadState, preview }: CategoryMenuPro
           <>
             <div
               ref={placeBelowHeader}
+              {...{ [DIM_ATTRIBUTE]: '' }}
               aria-hidden="true"
               className={cx(
                 'pointer-events-none fixed inset-x-0 bottom-0 z-10 bg-menu-dim',

@@ -148,4 +148,17 @@ describe('ConsumerLayout(Header/Consumer·Tab Bar/Consumer)', () => {
     const { container } = renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
     expect(container.querySelector('[data-consumer-layout]')).toBeInTheDocument();
   });
+
+  // TC 시나리오 없음: ROC-336 — 헤더 고정 줄이 본문 포커스 요소를 가리지 않게 문서에 scroll-padding-top을 건다(WCAG 2.4.11)
+  // scroll-padding-top 값은 index.css가 이 표시 속성으로 건다. jsdom은 CSS를 계산하지 않아 브라우저에서 확인한다.
+  it('ROC-336: 헤더 고정 줄이 레이아웃 전체 안에서 붙도록 헤더를 감싸는 요소가 배치에 참여하지 않는다(contents)', () => {
+    const { container } = renderInRouter(<ConsumerLayout>본문</ConsumerLayout>);
+
+    const layout = container.querySelector('[data-consumer-layout]');
+    const stickyBar = container.querySelector('[data-consumer-sticky-header]');
+    // 고정 줄 → <header> → 감싸는 div → 레이아웃. sticky는 가장 가까운 블록 부모 안에서만 붙으므로 둘 다 contents여야 한다.
+    expect(stickyBar?.parentElement).toHaveClass('xl:contents');
+    expect(stickyBar?.parentElement?.parentElement).toHaveClass('contents');
+    expect(stickyBar?.parentElement?.parentElement?.parentElement).toBe(layout);
+  });
 });

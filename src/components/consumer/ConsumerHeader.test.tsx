@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SHOP_CATEGORY_MOCKS } from '../../pages/shop/categoryMocks';
 import { renderInRouter } from '../../test/renderInRouter';
 import { ConsumerHeader, type ConsumerHeaderProps } from './ConsumerHeader';
@@ -151,7 +151,8 @@ describe('ConsumerHeader 본문 폭 정렬 (ROC-280, Figma Header/Consumer 93:52
     const header = screen.getByRole('search').closest('header');
 
     expect(header).not.toHaveClass('max-w-288');
-    expect(header).toHaveClass('bg-surface', 'xl:block');
+    // 헤더 자체는 레이아웃에 참여하지 않고(contents), 흰 바탕은 줄마다 둔다(ROC-336).
+    expect(header).toHaveClass('xl:contents');
     expect(header).not.toHaveClass('flex-col');
   });
 
@@ -333,5 +334,80 @@ describe('ConsumerHeader 장바구니 아이콘·담기 애니메이션 (ROC-280
     rerenderWithCount(rerender, 1);
 
     expect(container.querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+  });
+});
+
+describe('ConsumerHeader 스크롤 고정 (ROC-336, Figma Header/Consumer 93:52·Header/Consumer Mobile 93:88)', () => {
+  // TC 시나리오 없음: ROC-336 — 스크롤하면 안내 띠·유틸 링크 줄은 올라가고 로고·검색·장바구니(와 데스크톱 메뉴) 줄만 위에 고정된다
+  // jsdom은 스크롤·배치를 계산하지 않아 고정 줄의 구성과 sticky 클래스로 확인한다. 실제 고정 동작은 브라우저(1440·390)에서 확인한다.
+  const STICKY_SELECTOR = '[data-consumer-sticky-header]';
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function stickyBars(container: HTMLElement) {
+    const [desktopBar, mobileBar] = Array.from(
+      container.querySelectorAll<HTMLElement>(STICKY_SELECTOR),
+    );
+    return { desktopBar, mobileBar };
+  }
+
+  it('ROC-336: 데스크톱은 로고·검색·장바구니 줄과 메뉴 줄만 고정하고, 안내 띠·유틸 링크 줄은 고정하지 않는다', () => {
+    const { container } = renderHeader({ nickname: '장보는곰' });
+    const { desktopBar } = stickyBars(container);
+
+    expect(desktopBar).toHaveClass('sticky', 'top-0', 'bg-surface');
+    expect(within(desktopBar).getByRole('search')).toBeInTheDocument();
+    expect(within(desktopBar).getByRole('button', { name: '장바구니' })).toBeInTheDocument();
+    expect(within(desktopBar).getByRole('button', { name: /카테고리/ })).toBeInTheDocument();
+    expect(within(desktopBar).getByRole('navigation', { name: '소비자 메뉴' })).toBeInTheDocument();
+    expect(within(desktopBar).queryByText(/가상 쇼핑 체험/)).not.toBeInTheDocument();
+    expect(within(desktopBar).queryByText('장보는곰 님')).not.toBeInTheDocument();
+    expect(within(desktopBar).queryByRole('link', { name: '마이페이지' })).not.toBeInTheDocument();
+    expect(within(desktopBar).queryByRole('button', { name: '로그아웃' })).not.toBeInTheDocument();
+  });
+
+  it('ROC-336: 모바일은 로고·검색·장바구니 줄만 고정하고, 안내 띠는 고정하지 않으며 카테고리를 넣지 않는다', () => {
+    const { container } = renderHeader();
+    const { mobileBar } = stickyBars(container);
+
+    expect(mobileBar).toHaveClass('sticky', 'top-0', 'bg-surface');
+    expect(within(mobileBar).getByRole('button', { name: '상품 검색' })).toBeInTheDocument();
+    expect(within(mobileBar).getByRole('button', { name: '장바구니' })).toBeInTheDocument();
+    expect(within(mobileBar).queryByText(/가상 쇼핑 ·/)).not.toBeInTheDocument();
+    expect(within(mobileBar).queryByText('카테고리')).not.toBeInTheDocument();
+  });
+
+  it('ROC-336: 고정 헤더는 본문의 z-20 패널보다 위에 놓인다', () => {
+    const { container } = renderHeader();
+    const { desktopBar, mobileBar } = stickyBars(container);
+
+    expect(desktopBar).toHaveClass('z-30');
+    expect(mobileBar).toHaveClass('z-30');
+  });
+
+  it('ROC-336: 카테고리 메뉴의 딤은 고정 줄의 아래 끝에서 시작하고, 스크롤하면 따라간다', () => {
+    let stickyBottom = 184;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const bottom = this.hasAttribute('data-consumer-sticky-header') ? stickyBottom : 0;
+      return { bottom, top: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0 } as DOMRect;
+    });
+    const { container } = renderHeader({
+      categories: SHOP_CATEGORY_MOCKS.items,
+      categoryMenuPreview: {},
+    });
+
+    const dim = container.querySelector<HTMLElement>('[data-category-dim]');
+    expect(dim).toHaveStyle({ top: '184px' });
+
+    // 안내 띠·유틸 줄이 올라가 고정 줄이 위에 붙으면(122) 딤도 그 아래에서 시작한다.
+    stickyBottom = 122;
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(dim).toHaveStyle({ top: '122px' });
   });
 });
