@@ -10,11 +10,13 @@ import { cx } from '../../components/ui/classNames';
 import type { VirtualOrder } from '../../api/virtualOrders';
 import { OrderCard } from '../my/OrderCard';
 import { ScaledDecor } from './ScaledDecor';
+import { useSeen } from './useSeen';
 
 /*
  * 이용 방법 3장면(Figma how 906:6133, 모바일 906:6648)의 장면 하나. 연보라(01)·살구(02)·연초록(03) 바탕에 왼쪽 글, 오른쪽 화면 조각이다.
  * 화면 조각(소셜 로그인 버튼·상품 카드·주문 카드)은 기존 컴포넌트를 Figma가 줄인 배율로 놓은 장식이다(ScaledDecor).
  * 글 길이가 모바일에서 달라지는 곳은 모바일에서 감춘 줄을 둔다.
+ * 장면 안의 작은 등장 모션(ROC-334)은 02 장면에만 있다(Figma). 장면이 60% 이상 보이면(data-seen) 한 번 재생한다. 01·03 장면에는 Figma 모션이 없다.
  */
 
 interface PanelFrameProps {
@@ -27,8 +29,12 @@ interface PanelFrameProps {
 
 /** 장면 틀. 데스크톱 1000×520, 모바일 310×440. 글은 왼쪽 위에서 번호·제목·설명 순이다. */
 function PanelFrame({ number, tintClassName, title, description, children }: PanelFrameProps) {
+  const [ref, isSeen] = useSeen<HTMLLIElement>(0.6);
+
   return (
     <li
+      ref={ref}
+      data-seen={isSeen}
       data-panel={number}
       className={cx(
         'relative h-110 w-77.5 shrink-0 snap-start overflow-hidden xl:h-130 xl:w-250',
@@ -141,6 +147,8 @@ const IDEA_PRODUCT_ID = 'landing-noodle';
 /**
  * 장면 02. 상품 카드 3장(0.92배, 모바일 0.4755배) 가운데에 아이디어 상품 표시, 데스크톱은 오른쪽에 "장바구니에 담았어요" 토스트.
  * 카드 사이는 실제 카드 간격 16이다. 모바일 프레임에는 토스트가 없다.
+ * 모션: 장면이 보이면 아이디어 상품 테두리(500ms)·표시(600ms, 튕기며 커짐)·토스트(1000ms, 위에서 내려옴)가 차례로 나타난다. Figma는 장면이 도착한 시각(02 도착 + 200·300·700ms)
+ * 기준인데, 장면이 60% 보일 때 시작하므로 넘기는 시간의 남은 몫(약 300ms)만큼 더해 같은 시점에 나타나게 했다.
  */
 export function BrowsePanel() {
   return (
@@ -178,11 +186,11 @@ export function BrowsePanel() {
                 <>
                   <span
                     data-idea-ring=""
-                    className="pointer-events-none absolute -top-1.5 -left-1.5 size-46.25 rounded-tile border-4 border-point"
+                    className="seen-run pointer-events-none absolute -top-1.5 -left-1.5 size-46.25 rounded-tile border-4 border-point motion-safe:animate-idea-ring-in"
                   />
                   <span
                     data-idea-badge=""
-                    className="absolute top-2 left-2 bg-point px-2 py-1 text-label-md text-fg"
+                    className="seen-run absolute top-2 left-2 bg-point px-2 py-1 text-label-md text-fg motion-safe:animate-idea-badge-in"
                   >
                     아이디어 상품
                   </span>
@@ -192,7 +200,10 @@ export function BrowsePanel() {
           ))}
         </div>
       </ScaledDecor>
-      <div aria-hidden="true" className="absolute top-25.25 left-190.5 max-xl:hidden">
+      <div
+        aria-hidden="true"
+        className="seen-run absolute top-25.25 left-190.5 max-xl:hidden motion-safe:animate-toast-in"
+      >
         <ToastBubble message="장바구니에 담았어요" showIcon animated={false} />
       </div>
     </PanelFrame>
