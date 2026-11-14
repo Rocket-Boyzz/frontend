@@ -391,7 +391,7 @@ describe('ProductDetailPage 모바일 상단 바 스크롤 고정 (ROC-340, Figm
     expect(ownMobileBar(container)).not.toHaveClass('border-b');
   });
 
-  it('ROC-340: 상단 바는 본문과 같은 부모 안에 있어 레이아웃 전체 높이에서 붙는다(감싸는 요소 없음)', () => {
+  it('ROC-340: 상단 바는 감싸는 요소 없이 본문(h1)과 같은 부모 안에 있다', () => {
     const { container } = renderDetail();
     const bar = ownMobileBar(container);
     const heading = screen.getByRole('heading', { level: 1, name: PRODUCT.name });

@@ -24,6 +24,6 @@ export const STICKY_HEADER_ATTRIBUTE = 'data-consumer-sticky-header';
 /**
  * 스크롤해도 화면 위에 고정되는 바의 공통 클래스(ROC-336·ROC-340): 소비자 헤더 고정 줄과 상품 상세 모바일 상단 바가 같이 쓴다.
  * z-30: 본문 안 z-20 패널(장보기 소분류 등)이 고정 바 위로 올라오지 않게 한다. 아래 테두리는 바마다 디자인이 달라 여기에 넣지 않는다.
- * sticky는 가장 가까운 블록 부모 안에서만 붙으므로, 바의 부모는 소비자 레이아웃 전체 높이여야 한다.
+ * sticky는 가장 가까운 블록 부모 안에서만 붙으므로, 그 부모가 스크롤 끝까지 이어져야 한다(헤더는 ConsumerLayout, 상세 바는 상세 <main>).
  */
 export const STICKY_BAR_BASE_CLASS = 'sticky top-0 z-30 shrink-0 bg-surface';
