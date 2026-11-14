@@ -392,6 +392,12 @@ describe('ProductDetailPage 모바일 뒤로가기 줄 (ROC-340, Figma 102:1150)
     expect(container.querySelector('[data-own-mobile-bottom-bar]')).toBeInTheDocument();
   });
 
+  it('ROC-340: 담기·구매를 할 수 없는 사용자(운영자)는 행동 바가 없어 표시 속성이 없고 하단 탭이 그대로 보인다', () => {
+    const { container } = renderDetail({ canPurchase: false });
+
+    expect(container.querySelector('[data-own-mobile-bottom-bar]')).not.toBeInTheDocument();
+  });
+
   it('ROC-340: 불러오는 중·오류 상태에는 표시 속성이 없어 하단 탭이 그대로 보인다', () => {
     const { container, unmount } = renderInRouter(<ProductDetailPage isLoading />);
     expect(container.querySelector('[data-own-mobile-bottom-bar]')).not.toBeInTheDocument();

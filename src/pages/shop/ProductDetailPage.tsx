@@ -99,6 +99,9 @@ export interface ProductDetailPageProps {
   onCloseOrderComplete?: () => void;
 }
 
+/** 하단 행동 바를 자체로 그리는 화면 표시. ConsumerLayout이 하단 탭을 숨기고 index.css가 scroll-padding-bottom을 건다. */
+const OWN_MOBILE_BOTTOM_BAR_PROPS = { [OWN_MOBILE_BOTTOM_BAR_ATTRIBUTE]: '' };
+
 const TEXT_LINK_CLASS = cx('rounded-xs hover:text-fg', FOCUS_RING);
 
 function Breadcrumb({
@@ -565,8 +568,8 @@ export function ProductDetailPage({
   const categoryText = (categoryPath ?? (categoryName ? [categoryName] : [])).join(' > ');
 
   return (
-    // 하단 행동 바를 자체로 그리는 화면이라 레이아웃이 하단 탭을 숨긴다(OWN_MOBILE_BOTTOM_BAR_ATTRIBUTE). 불러오는 중·오류 상태에는 두지 않아 하단 탭이 보인다.
-    <main data-screen-id={SCREEN_ID} {...{ [OWN_MOBILE_BOTTOM_BAR_ATTRIBUTE]: '' }}>
+    // 하단 행동 바를 실제로 그릴 때(canPurchase)만 표시 속성을 달아 레이아웃이 하단 탭을 숨긴다. 운영자·불러오는 중·오류 상태에는 두지 않아 하단 탭이 보인다.
+    <main data-screen-id={SCREEN_ID} {...(canPurchase ? OWN_MOBILE_BOTTOM_BAR_PROPS : undefined)}>
       <ProductBody
         key={product.id}
         product={product}
