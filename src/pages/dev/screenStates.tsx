@@ -197,7 +197,12 @@ const MY_PAGE_DEFAULT: MyPageProps = {
   profile: { nickname: '장보는곰', ageGroup: '20대', gender: '여', loginMethod: '카카오 로그인' },
   orders: DEV_ORDERS,
   now: Date.parse(MOCK_VIRTUAL_ORDERS[0].createdAt) + DELIVERY_STAGE_AFTER_MS.packing + 2_000,
+  // 지킨 돈 카드(ROC-339, Figma 933:8254·933:8364): 가상 주문 2건, 합계 16,900원.
+  savedMoney: { summary: { totalAmount: 16_900, orderCount: 2 } },
 };
+
+/** SCR-011 주문 없음의 지킨 돈 카드(Figma 933:8467): 0원은 기본 글자색이다. */
+const SAVED_MONEY_EMPTY = { summary: { totalAmount: 0, orderCount: 0 } };
 
 /** SCR-011 배송 완료 예시(ROC-296, Figma 753:4441·753:4608): 두 주문 모두 도착한 뒤다. */
 const MY_PAGE_DELIVERED: MyPageProps = {
@@ -875,7 +880,7 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     id: 'my-page',
     screenId: 'SCR-011',
     title: '마이페이지·주문 내역 · 기본',
-    figmaNodes: ['108:1264', '108:1396'],
+    figmaNodes: ['108:1264', '108:1396', '933:8254', '933:8364'],
     render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} />),
   },
   {
@@ -933,8 +938,26 @@ export const SCREEN_STATES: readonly ScreenState[] = [
     id: 'my-page-empty',
     screenId: 'SCR-011',
     title: '마이페이지·주문 내역 · 주문 없음',
-    figmaNodes: ['108:1340'],
-    render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} orders={[]} />),
+    figmaNodes: ['108:1340', '933:8467'],
+    render: () =>
+      myScreen(<MyPage {...MY_PAGE_DEFAULT} orders={[]} savedMoney={SAVED_MONEY_EMPTY} />),
+  },
+  {
+    id: 'my-page-saved-money-loading',
+    screenId: 'SCR-011',
+    title: '마이페이지 · 지킨 돈 불러오는 중(Figma에 없음, 주문 내역은 그대로)',
+    figmaNodes: [],
+    render: () => myScreen(<MyPage {...MY_PAGE_DEFAULT} savedMoney={{ isLoading: true }} />),
+  },
+  {
+    id: 'my-page-saved-money-error',
+    screenId: 'SCR-011',
+    title: '마이페이지 · 지킨 돈 불러오기 실패(Figma에 없음, 주문 내역은 그대로)',
+    figmaNodes: [],
+    render: () =>
+      myScreen(
+        <MyPage {...MY_PAGE_DEFAULT} savedMoney={{ error: DEV_LOAD_ERROR, onRetry: () => {} }} />,
+      ),
   },
   {
     id: 'my-page-loading',
@@ -983,6 +1006,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       homeScreen(homeDefaultPage(), {
         categoryMenuPreview: { activeCategoryId: MIDDLE_CATEGORY_IDS.noodle },
       }),
+  },
+  {
+    id: 'consumer-header-category-sheet',
+    screenId: 'SCR-005',
+    title: '소비자 헤더 · 모바일 헤더의 카테고리 버튼으로 연 전체 화면(ROC-341)',
+    figmaNodes: ['93:88', '187:2159'],
+    render: () => homeScreen(homeDefaultPage(), { isMobileCategoryPreview: true }),
   },
   {
     id: 'consumer-header-cart-count',

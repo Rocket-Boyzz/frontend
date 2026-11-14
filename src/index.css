@@ -853,7 +853,7 @@
     stamp-slam 351ms both, stamp-appear 51ms cubic-bezier(0.5, 0, 0.5, 1) both; /* 오늘(14일) 도장 쾅(906:6116) */
   --animate-ledger-shake: ledger-shake 231ms 2619ms both; /* 오늘 도장이 찍히는 순간 흔들리는 가계부 카드(906:6054) */
   --animate-ledger-badge: ledger-badge 349ms 2751ms both; /* "무지출 14일째" 배지(906:6057) */
-  --animate-odometer-roll: odometer-roll 500ms 3100ms cubic-bezier(0.7, -0.4, 0.4, 1.4) both; /* 아낀 돈 숫자 굴림(906:6131·6132) */
+  --animate-odometer-roll: odometer-roll 500ms 3100ms cubic-bezier(0.7, -0.4, 0.4, 1.4) both; /* 지킨 돈 숫자 굴림(906:6131·6132) */
   --animate-idea-ring-in: landing-fade 300ms 500ms ease-out both; /* 장면 02 아이디어 상품 테두리(906:6175) */
   --animate-idea-badge-in: idea-badge-in 300ms 600ms both; /* 장면 02 "아이디어 상품" 표시(906:6176) */
   --animate-toast-in: landing-toast-in 300ms 1s ease-out both; /* 장면 02 "장바구니에 담았어요" 토스트(906:6179) */
@@ -1201,7 +1201,7 @@
     html:has([data-consumer-layout]) {
       scroll-padding-bottom: 4.8125rem;
     }
-    html:has([data-consumer-layout] [data-own-mobile-chrome]) {
+    html:has([data-consumer-layout] [data-own-mobile-bottom-bar]) {
       scroll-padding-bottom: 5.5625rem;
     }
   }
@@ -1212,18 +1212,14 @@
    * 기본값은 모바일(1280px 미만): 로고·검색·장바구니 줄 48 + 아래 테두리 1 = 49 + 여유 16 → 4.0625rem.
    * 데스크톱(1280px 이상)은 로고·검색·장바구니 줄 72 + 메뉴 줄 50 + 아래 테두리 1 = 122.5 + 여유 16 → 8.75rem으로 덮어쓴다.
    * 기본값과 덮어쓰기를 쓰면 두 구간 사이에 틈(79.99~80rem)이 생기지 않는다.
-   * 상품 상세처럼 모바일 헤더를 숨기는 화면(data-own-mobile-chrome)은 모바일 위 여백이 필요 없어 0이다(데스크톱에서는 헤더가 보이므로 덮어쓴 값을 쓴다).
+   * 상품 상세도 다른 소비자 화면과 같은 공통 헤더를 쓰므로 같은 값이다(ROC-340). 상세의 뒤로가기 줄은 고정하지 않아 더하지 않는다.
    * 값은 ConsumerHeader의 고정 줄 높이를 바꿀 때 같이 바꾼다.
    */
   html:has([data-consumer-layout]) {
     scroll-padding-top: 4.0625rem;
   }
-  html:has([data-consumer-layout] [data-own-mobile-chrome]) {
-    scroll-padding-top: 0;
-  }
   @media (min-width: 80rem) {
-    html:has([data-consumer-layout]),
-    html:has([data-consumer-layout] [data-own-mobile-chrome]) {
+    html:has([data-consumer-layout]) {
       scroll-padding-top: 8.75rem;
     }
   }

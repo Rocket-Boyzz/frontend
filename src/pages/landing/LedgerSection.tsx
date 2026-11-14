@@ -13,7 +13,7 @@ const LEDGER_EXAMPLE = {
     { label: '담은 상품', value: '31개' },
     { label: '실제 지출', value: '₩0' },
   ],
-  savedLabel: '이번 달 아낀 돈',
+  savedLabel: '이번 달 지킨 돈',
   savedAmount: '₩312,400',
 } as const;
 
@@ -60,7 +60,7 @@ function DayCell({ day, isLast }: { day: number; isLast: boolean }) {
  * 카드는 예시다. 수치(무지출 14일째·9번·31개·₩312,400)는 실제 사용자 값이 아니라 화면 예시이고, 화면 읽기 프로그램에는 "예시 데이터" 문구로 알린다(Figma에 없는 눈에 보이는 예시 표기는 두지 않기로 2026-11-14에 사용자가 결정했다).
  * 통계 3칸은 데스크톱에만 있고 모바일 프레임에는 없다.
  * 모션(ROC-334, 카드가 화면에 들어오면 한 번): 도장이 차례로 찍히고, 14일 도장이 쾅 찍힐 때 카드가 흔들리며 "무지출 14일째" 배지가 커졌다 돌아오고,
- * 아낀 돈 숫자가 "₩0"에서 "₩312,400"으로 한 칸 굴러 올라간다(Figma 906:6054~6132). 정적 화면(동작 줄이기 설정 포함)은 도장이 모두 찍히고 ₩312,400이 보이는 최종 모습이다.
+ * 지킨 돈 숫자가 "₩0"에서 "₩312,400"으로 한 칸 굴러 올라간다(Figma 906:6054~6132). 정적 화면(동작 줄이기 설정 포함)은 도장이 모두 찍히고 ₩312,400이 보이는 최종 모습이다.
  */
 export function LedgerSection() {
   const [ref, isSeen] = useSeen<HTMLDivElement>(0.5);
@@ -117,7 +117,7 @@ export function LedgerSection() {
               <p className="text-body-sm-strong xl:text-copy-md xl:font-bold">
                 {LEDGER_EXAMPLE.savedLabel}
               </p>
-              {/* 숫자 창. "₩0"과 아낀 돈을 위아래로 쌓은 줄이 창 높이만큼 올라온다(기본은 아낀 돈이 보이는 -50%). "₩0"은 꾸밈이라 읽지 않는다. */}
+              {/* 숫자 창. "₩0"과 지킨 돈을 위아래로 쌓은 줄이 창 높이만큼 올라온다(기본은 지킨 돈이 보이는 -50%). "₩0"은 꾸밈이라 읽지 않는다. */}
               <div
                 data-odometer=""
                 className="h-10 w-37.5 overflow-hidden text-headline-xs leading-[1.4] xl:h-14 xl:w-60 xl:text-black-40"

@@ -14,6 +14,7 @@ import { ROUTES } from '../../routes/paths';
 import { deliveryStageOf } from './deliveryStatus';
 import { OrderCard } from './OrderCard';
 import type { SubmitPriceRating } from './OrderPriceRatings';
+import { SavedMoneyCard, type SavedMoneyCardProps } from './SavedMoneyCard';
 import { useDeliveryNow } from './useDeliveryNow';
 
 const SCREEN_ID = 'SCR-011';
@@ -82,6 +83,11 @@ export interface MyPageProps {
    * 부르는 쪽이 POST /virtual-orders/{id}/price-ratings와 주문 목록 갱신을 한다. memo 카드가 풀리지 않게 안정된 함수를 넘긴다.
    */
   onSubmitPriceRating?: SubmitPriceRating;
+  /**
+   * 지킨 돈 카드(가상 결제 누적 합계, ROC-339). 서버가 계산한 합계를 받아 그린다(주문 목록을 더하지 않는다).
+   * 없으면 카드를 그리지 않는다. 합계의 로딩·오류는 이 카드 안에서만 보이고 주문 내역 상태와 따로다.
+   */
+  savedMoney?: SavedMoneyCardProps;
 }
 
 function ProfileCard({ profile, onLogout }: { profile: MyPageProfile; onLogout?: () => void }) {
@@ -228,7 +234,8 @@ function OrdersSkeleton() {
  * 도착한 주문 카드는 배송 완료 모습(상품 줄 목록, 줄 전체가 상품 상세 링크, ROC-296)이다. 내려간 상품 줄은 안내 Toast를 띄운다.
  * 로딩·오류 상태는 Figma에 없어 기존 소비자 화면(장보기)의 자리표시·오류 안내 컴포넌트로 만들었다.
  * 가상 배송 진행(단계별 장면·진행 막대, ROC-293)은 화면에서만 계산한다(deliveryStatus.ts, 공통 ADR-051).
- * 가격 평가(SCR-012)는 배송 완료 주문 카드 맨 아래에서 받는다(OrderPriceRatings, ROC-315). 후기 탭·누적 가상 결제는 이 화면 범위가 아니다.
+ * 가격 평가(SCR-012)는 배송 완료 주문 카드 맨 아래에서 받는다(OrderPriceRatings, ROC-315).
+ * 지킨 돈(가상 결제 누적 합계)은 프로필 카드 옆(모바일은 아래)의 카드로 보인다(공통 ADR-077 제안, ROC-339). 합계는 서버 값이다. 후기 탭은 이 화면 범위가 아니다.
  */
 export function MyPage({
   profile = {},
@@ -243,6 +250,7 @@ export function MyPage({
   loadMoreError,
   onLogout,
   onSubmitPriceRating,
+  savedMoney,
 }: MyPageProps) {
   function renderOrders() {
     if (isLoading) {
@@ -309,7 +317,11 @@ export function MyPage({
       )}
     >
       <h1 className="text-h2 text-fg xl:text-h1">마이페이지</h1>
-      <ProfileCard profile={profile} onLogout={onLogout} />
+      {/* 데스크톱은 프로필 카드와 지킨 돈 카드가 1:1 두 칸에 같은 높이, 모바일은 위아래로 쌓는다(Figma 933:8254·933:8364). */}
+      <div className="grid gap-4 xl:grid-cols-2">
+        <ProfileCard profile={profile} onLogout={onLogout} />
+        {savedMoney && <SavedMoneyCard {...savedMoney} />}
+      </div>
       {renderOrders()}
     </main>
   );

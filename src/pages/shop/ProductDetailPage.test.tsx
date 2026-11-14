@@ -248,19 +248,9 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.queryByRole('button', { name: '장바구니 담기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '바로 구매' })).not.toBeInTheDocument();
     expect(screen.queryByText('합계 (가상)')).not.toBeInTheDocument();
-    // 모바일 상단 바의 장바구니도 같은 기준으로 숨긴다.
-    expect(screen.queryByRole('button', { name: '장바구니' })).not.toBeInTheDocument();
     // 담기 알림 영역도 두지 않는다(ROC-258).
     expect(screen.queryByText('장바구니에 담았어요')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
-
-  it('담기·구매를 할 수 있으면 모바일 상단 바의 장바구니 버튼이 콜백을 부른다', () => {
-    const handleOpenCart = vi.fn();
-    renderDetail({ onOpenCart: handleOpenCart });
-
-    fireEvent.click(screen.getByRole('button', { name: '장바구니' }));
-    expect(handleOpenCart).toHaveBeenCalledTimes(1);
   });
 
   it('상품 설명·상품 정보 탭을 바꾼다(구매 반응 탭은 없다)', () => {
@@ -365,5 +355,57 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('서버 오류예요.');
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(handleRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProductDetailPage 모바일 뒤로가기 줄 (ROC-340, Figma 102:1150)', () => {
+  // TC 시나리오 없음: ROC-340 — 모바일 상품 상세도 공통 헤더(스크롤 고정)를 쓰고, 상세 전용 상단 바는 공통 헤더 아래의 뒤로가기·카테고리명 줄이다
+  // jsdom은 스크롤·배치를 계산하지 않아 클래스와 구조로 확인한다. 실제 고정 동작은 브라우저(390·1440)에서 확인한다.
+  function backRow(): HTMLElement {
+    const row = screen.getAllByRole('link', { name: '이전 목록으로' })[0].parentElement;
+    if (!row) throw new Error('뒤로가기 줄을 찾지 못했다');
+    return row;
+  }
+
+  it('ROC-340: 뒤로가기 줄은 뒤로가기 링크와 카테고리명만 두고 장바구니 버튼은 두지 않는다(공통 헤더가 맡는다)', () => {
+    renderDetail();
+    const row = backRow();
+
+    expect(within(row).getByRole('link', { name: '이전 목록으로' })).toBeInTheDocument();
+    expect(within(row).getByText('스낵/과자')).toBeInTheDocument();
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '장바구니' })).not.toBeInTheDocument();
+  });
+
+  it('ROC-340: 뒤로가기 줄은 고정하지 않고(스크롤하면 올라간다) 모바일에서만 보이며 Figma에 없는 테두리가 없다', () => {
+    renderDetail();
+    const row = backRow();
+
+    expect(row).toHaveClass('bg-surface', 'xl:hidden');
+    expect(row).not.toHaveClass('sticky');
+    expect(row).not.toHaveClass('border-b');
+  });
+
+  it('ROC-340: 하단 행동 바를 자체로 그리는 상세 화면에 표시 속성을 달아 하단 탭만 숨기게 한다', () => {
+    const { container } = renderDetail();
+
+    expect(container.querySelector('[data-own-mobile-bottom-bar]')).toBeInTheDocument();
+  });
+
+  it('ROC-340: 담기·구매를 할 수 없는 사용자(운영자)는 행동 바가 없어 표시 속성이 없고 하단 탭이 그대로 보인다', () => {
+    const { container } = renderDetail({ canPurchase: false });
+
+    expect(container.querySelector('[data-own-mobile-bottom-bar]')).not.toBeInTheDocument();
+  });
+
+  it('ROC-340: 불러오는 중·오류 상태에는 표시 속성이 없어 하단 탭이 그대로 보인다', () => {
+    const { container, unmount } = renderInRouter(<ProductDetailPage isLoading />);
+    expect(container.querySelector('[data-own-mobile-bottom-bar]')).not.toBeInTheDocument();
+    unmount();
+
+    const { container: errorContainer } = renderInRouter(
+      <ProductDetailPage error={{ message: '서버 오류예요.' }} />,
+    );
+    expect(errorContainer.querySelector('[data-own-mobile-bottom-bar]')).not.toBeInTheDocument();
   });
 });

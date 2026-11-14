@@ -122,7 +122,7 @@ function cartDialog() {
   return screen.getByRole('dialog', { name: '장바구니' });
 }
 
-/** 담기는 장바구니 모달을 열지 않는다(ROC-258). 모달은 헤더(모바일은 상단 바)의 장바구니 버튼으로만 연다. */
+/** 담기는 장바구니 모달을 열지 않는다(ROC-258). 모달은 헤더(모바일도 공통 모바일 헤더)의 장바구니 버튼으로만 연다. */
 function openCartFromHeader() {
   fireEvent.click(screen.getAllByRole('button', { name: /^장바구니(, [0-9]+개 담김)?$/ })[0]);
   return cartDialog();

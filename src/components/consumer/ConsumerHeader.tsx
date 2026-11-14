@@ -12,6 +12,7 @@ import {
   NAV_ITEM_CLASS,
 } from '../ui/classNames';
 import { CategoryMenu, type CategoryMenuProps } from './CategoryMenu';
+import { CategorySheet } from './CategorySheet';
 import {
   CONSUMER_CONTAINER_CLASS,
   CONSUMER_MENU_LABEL,
@@ -35,7 +36,7 @@ export interface ConsumerHeaderProps {
   searchKeyword?: string;
   /** 데스크톱 검색창 제출. 앞뒤 공백을 지운 검색어를 넘긴다. 빈 검색어는 넘기지 않는다. */
   onSearchSubmit?: (keyword: string) => void;
-  /** 데스크톱 '카테고리' 펼침 메뉴의 분류(GET /categories의 items). 없으면 빈 메뉴가 열린다. */
+  /** 카테고리 분류(GET /categories의 items). 데스크톱 펼침 메뉴와 모바일 카테고리 전체 화면이 같이 쓴다. 없으면 빈 메뉴가 열린다. */
   categories?: readonly CategoryItem[];
   /** 분류 목록 조회 상태. 불러오는 중·실패일 때 카테고리 메뉴 안에 보여 준다(ROC-36). */
   categoryLoad?: CategoryLoadState;
@@ -43,6 +44,8 @@ export interface ConsumerHeaderProps {
   categoryMenuPreview?: CategoryMenuProps['preview'];
   /** 화면 상태 미리보기용: 모바일 검색 전체 화면을 열린 채로 그린다. */
   isMobileSearchPreview?: boolean;
+  /** 화면 상태 미리보기용: 모바일 카테고리 전체 화면을 열린 채로 그린다. */
+  isMobileCategoryPreview?: boolean;
 }
 
 /**
@@ -245,25 +248,37 @@ function DesktopHeader({
   );
 }
 
+type MobileSheet = 'search' | 'category';
+
 /**
  * 모바일 헤더(Header/Consumer Mobile 93:88, 390 기준·최소 360). 메뉴 이동은 하단 탭이 맡는다.
  * 소비자 레이아웃 밖에서 모바일 헤더만 그리는 화면(내 정보 수정 모바일 199:2247)도 쓴다.
+ * 고정 줄: 로고 … [카테고리][검색][장바구니](ROC-341, Figma 93:88의 category). 카테고리 버튼은 검색 버튼과 같은 크기·색이다.
  */
 export function ConsumerMobileHeader({
   cartCount,
   onOpenCart,
   searchKeyword,
   onSearchSubmit,
+  categories = [],
+  categoryLoad,
   isMobileSearchPreview = false,
+  isMobileCategoryPreview = false,
 }: ConsumerHeaderProps) {
-  const [isSearchOpen, setIsSearchOpen] = useState(isMobileSearchPreview);
+  // 검색과 카테고리 전체 화면은 둘 다 화면 전체를 덮으므로 동시에 열리지 않게 하나의 상태로 둔다.
+  const [openSheet, setOpenSheet] = useState<MobileSheet | null>(
+    isMobileSearchPreview ? 'search' : isMobileCategoryPreview ? 'category' : null,
+  );
+  const isSearchOpen = openSheet === 'search';
+  const isCategoryOpen = openSheet === 'category';
+  const closeSheet = () => setOpenSheet(null);
 
   return (
     <header className="contents xl:hidden">
       <p className="bg-strip-bg px-4 py-1.5 text-center text-caption text-strip-fg">
         가상 쇼핑 · 결제·배송은 실제로 없어요
       </p>
-      {/* 스크롤하면 안내 띠는 올라가고 로고·검색·장바구니 줄만 위에 고정된다. 모바일 검색 시트도 이 안에서 연다. */}
+      {/* 스크롤하면 안내 띠는 올라가고 로고·카테고리·검색·장바구니 줄만 위에 고정된다. 모바일 검색·카테고리 시트도 이 안에서 연다. */}
       <div {...STICKY_HEADER_PROPS} className={STICKY_BAR_CLASS}>
         <div className="flex items-center gap-3 px-4 py-2.5">
           <Link
@@ -275,8 +290,16 @@ export function ConsumerMobileHeader({
           </Link>
           <button
             type="button"
+            aria-label="카테고리"
+            onClick={() => setOpenSheet('category')}
+            className={cx(ICON_BUTTON_CLASS, 'text-fg')}
+          >
+            <Icon name="menu" />
+          </button>
+          <button
+            type="button"
             aria-label="상품 검색"
-            onClick={() => setIsSearchOpen(true)}
+            onClick={() => setOpenSheet('search')}
             className={cx(ICON_BUTTON_CLASS, 'text-fg')}
           >
             <Icon name="search" />
@@ -289,11 +312,16 @@ export function ConsumerMobileHeader({
             <MobileSearchSheet
               keyword={searchKeyword}
               onSubmit={(keyword) => {
-                setIsSearchOpen(false);
+                closeSheet();
                 onSearchSubmit?.(keyword);
               }}
-              onClose={() => setIsSearchOpen(false)}
+              onClose={closeSheet}
             />
+          )}
+        </ExitPresence>
+        <ExitPresence show={isCategoryOpen}>
+          {isCategoryOpen && (
+            <CategorySheet categories={categories} loadState={categoryLoad} onClose={closeSheet} />
           )}
         </ExitPresence>
       </div>

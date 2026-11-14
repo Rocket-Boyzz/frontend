@@ -150,6 +150,10 @@ type OrderHistoryReply = { orders: unknown[]; nextCursor?: string } | 'fail';
 function serveOrderHistory(reply: OrderHistoryReply) {
   return mockApi((call: MockApiCall): MockApiReply => {
     if (call.url === '/events') return { status: 202, data: { saved: [], duplicates: [] } };
+    // 지킨 돈 합계(ROC-339)는 이 시나리오들의 관심사가 아니라 항상 성공으로 답한다(주문 내역 실패 안내와 섞이지 않게).
+    if (call.url === '/virtual-orders/summary') {
+      return { status: 200, data: { totalAmount: 0, orderCount: 0 } };
+    }
     if (reply === 'fail') return { status: 500, data: errorBody('INTERNAL_ERROR', '서버 오류') };
     return { status: 200, data: { items: reply.orders, nextCursor: reply.nextCursor ?? null } };
   });
@@ -261,7 +265,7 @@ function cartButtonsInHeader() {
   return screen.getAllByRole('button', { name: /^장바구니(, [0-9]+개 담김)?$/ });
 }
 
-/** 담기는 모달을 열지 않는다(ROC-258). 장바구니 모달은 헤더(모바일은 상단 바)의 장바구니 버튼으로 연다. 이미 열려 있으면 그대로 쓴다. */
+/** 담기는 모달을 열지 않는다(ROC-258). 장바구니 모달은 헤더(모바일도 공통 모바일 헤더)의 장바구니 버튼으로 연다. 이미 열려 있으면 그대로 쓴다. */
 function openCart(): HTMLElement {
   const opened = screen.queryByRole('dialog', { name: '장바구니' });
   if (opened) return opened;
