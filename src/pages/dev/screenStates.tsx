@@ -1008,6 +1008,13 @@ export const SCREEN_STATES: readonly ScreenState[] = [
       }),
   },
   {
+    id: 'consumer-header-category-sheet',
+    screenId: 'SCR-005',
+    title: '소비자 헤더 · 모바일 헤더의 카테고리 버튼으로 연 전체 화면(ROC-341)',
+    figmaNodes: ['93:88', '187:2159'],
+    render: () => homeScreen(homeDefaultPage(), { isMobileCategoryPreview: true }),
+  },
+  {
     id: 'consumer-header-cart-count',
     screenId: 'SCR-005',
     title: '소비자 헤더 · 장바구니 개수 바꿔 보기(애니메이션 확인, Figma에 없음)',

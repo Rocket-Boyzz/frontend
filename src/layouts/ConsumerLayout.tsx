@@ -27,7 +27,7 @@ const MOBILE_TAB_BAR_HIDDEN_CLASS =
 
 /**
  * 소비자 화면 레이아웃: 소비자 헤더(데스크톱 Header/Consumer, 모바일 Header/Consumer Mobile) + 본문 + 모바일 하단 탭.
- * 헤더는 스크롤해도 로고·검색·장바구니(와 데스크톱 메뉴) 줄이 위에 고정된다(ROC-336).
+ * 헤더는 스크롤해도 로고·(모바일은 카테고리)·검색·장바구니(와 데스크톱 메뉴) 줄이 위에 고정된다(ROC-336).
  * data-consumer-layout은 index.css가 고정 헤더·모바일 하단 고정 바만큼 scroll-padding을 거는 기준이다(WCAG 2.4.11).
  */
 export function ConsumerLayout({ header, activePath, children }: ConsumerLayoutProps) {

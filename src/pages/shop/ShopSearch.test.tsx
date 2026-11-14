@@ -191,7 +191,10 @@ describe('검색 결과 없음 (ROC-35, Figma 97:251)', () => {
 describe('카테고리 메뉴 (ROC-35, Figma 187:1756·187:1965·187:2159)', () => {
   it('ROC-35: 홈에서 카테고리에 마우스를 올려 소분류를 누르면 /shop?categoryId= 로 가고 메뉴가 닫힌다', async () => {
     renderAt('/home');
-    const button = await screen.findByRole('button', { name: '카테고리' });
+    // 모바일 헤더에도 같은 이름의 버튼이 있어 데스크톱 헤더 버튼은 메뉴 컨트롤(aria-expanded)로 고른다.
+    const button = (await screen.findAllByRole('button', { name: '카테고리' })).find((candidate) =>
+      candidate.hasAttribute('aria-expanded'),
+    ) as HTMLElement;
 
     fireEvent.mouseEnter(button);
     fireEvent.mouseEnter(screen.getByRole('link', { name: /스낵\/과자/ }));
