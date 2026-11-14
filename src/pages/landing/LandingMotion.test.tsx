@@ -109,13 +109,30 @@ describe('랜딩 모션: 화면에 들어올 때 시작(ROC-334)', () => {
 });
 
 describe('랜딩 모션: 한 번 재생과 반복(ROC-334)', () => {
-  it('ROC-334: 반복(infinite)하는 모션은 공감 문장 띠 흐름과 시작 버튼 두근거림뿐이고 나머지는 한 번 재생이다', () => {
+  it('ROC-334: 반복(infinite)하는 모션은 공감 문장 띠 흐름뿐이고 나머지는 한 번 또는 정해진 횟수만 재생이다', () => {
     renderInRouter(<LandingPage />);
 
     const names = [...new Set(animationClassTokens().map((token) => token.name))];
     expect(names.length).toBeGreaterThan(15);
     const repeating = names.filter((name) => /\binfinite\b/.test(tokenDeclaration(name)));
-    expect(repeating.sort()).toEqual(['cta-pulse', 'landing-marquee']);
+    expect(repeating).toEqual(['landing-marquee']);
+  });
+
+  it('ROC-334: 시작 버튼 두근거림은 1.6초 주기로 3번(4.8초)만 뛰고 멈추며, 푸터 버튼은 화면에 들어올 때 시작한다(WCAG 2.2.2)', () => {
+    renderInRouter(<LandingPage />);
+
+    for (const name of ['cta-pulse', 'cta-pulse-footer']) {
+      expect(tokenDeclaration(name), name).toMatch(/cta-pulse 1\.6s [^;]* 3;/);
+    }
+    const heroButton = screen.getAllByRole('link', { name: '0원으로 쇼핑 시작' })[0];
+    const footerButton = screen.getByRole('link', { name: '지금 0원으로 지르기' });
+    const heroPulse = heroButton.parentElement!;
+    const footerPulse = footerButton.parentElement!;
+    expect(heroPulse).toHaveClass('motion-safe:animate-cta-pulse');
+    expect(footerPulse).toHaveClass('motion-safe:animate-cta-pulse-footer');
+    // 푸터 버튼은 화면에 들어오기 전에는 멈춰 있다가(seen-run) 보이면 시작한다.
+    expect(footerPulse).toHaveClass('seen-run');
+    expect(footerPulse).toHaveAttribute('data-seen');
   });
 
   it('ROC-334: 모든 랜딩 모션은 motion-safe 아래에만 걸려서 동작 줄이기 설정이면 모두 꺼지고 기본 모습(마지막 상태)이 보인다', () => {
@@ -151,22 +168,15 @@ describe('랜딩 모션: 한 번 재생과 반복(ROC-334)', () => {
   });
 });
 
-describe('랜딩 모션: 공감 문장 띠 멈춤(ROC-334)', () => {
-  it('ROC-334: 멈춤 버튼으로 띠를 멈추고 다시 흐르게 할 수 있다', () => {
+describe('랜딩 모션: 공감 문장 띠(ROC-334)', () => {
+  it('ROC-334: 띠에는 멈춤 버튼 같은 조작 요소가 없고 그냥 흐른다', () => {
     renderInRouter(<LandingPage />);
 
-    const track = document.querySelector<HTMLElement>('[data-track]')!;
-    const button = screen.getByRole('button', { name: '문장 띠 움직임 멈추기' });
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(track.style.animationPlayState).toBe('running');
-
-    fireEvent.click(button);
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(track.style.animationPlayState).toBe('paused');
-
-    fireEvent.click(button);
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(track.style.animationPlayState).toBe('running');
+    const region = screen.getByRole('region', { name: '이런 적 있죠' });
+    expect(within(region).queryByRole('button')).not.toBeInTheDocument();
+    expect(document.querySelector<HTMLElement>('[data-track]')!.style.animationPlayState).toBe(
+      'running',
+    );
   });
 
   it('ROC-334: 화면에 들어오기 전에는 멈춰 있고, 보이면 흐른다', () => {
@@ -382,5 +392,39 @@ describe('이용 방법 자동 넘김과 동작 줄이기 설정(ROC-334)', () =
 
     expect(strip().scrollLeft).toBe(stoppedAt);
     expect(strip().style.scrollSnapType).toBe('');
+  });
+  it('ROC-334: 넘김을 막 시작한 순간 직접 넘기기 시작해 멈추면 진행 표시는 실제 스크롤 위치(01)로 돌아온다', () => {
+    stubReducedMotion(false);
+    renderInRouter(<LandingPage />);
+
+    // 넘김이 시작돼 진행 표시는 02로 갔지만 스크롤은 아직 움직이지 않은 순간.
+    act(() => {
+      vi.advanceTimersByTime(INTRO_HOLD_MS);
+    });
+    expect(strip().scrollLeft).toBe(0);
+    expect(document.querySelector<HTMLElement>('[data-counter]')!.style.translate).toBe(
+      '0 -1.75rem',
+    );
+
+    fireEvent.wheel(strip());
+
+    expect(strip().scrollLeft).toBe(0);
+    expect(document.querySelector<HTMLElement>('[data-counter]')!.style.translate).toBe('0 0rem');
+  });
+
+  it('ROC-334: 넘김이 02 장면 가까이에서 멈추면 진행 표시는 가까운 장면(02)으로 맞춘다', () => {
+    stubReducedMotion(false);
+    renderInRouter(<LandingPage />);
+
+    act(() => {
+      vi.advanceTimersByTime(INTRO_HOLD_MS + SLIDE_MS + 50);
+    });
+    expect(strip().scrollLeft).toBe(PANEL_STEP);
+    // 02에 머무는 동안 03 넘김이 시작되기 직전에 멈추면 02에 남는다.
+    fireEvent.keyDown(strip(), { key: 'ArrowLeft' });
+
+    expect(document.querySelector<HTMLElement>('[data-counter]')!.style.translate).toBe(
+      '0 -1.75rem',
+    );
   });
 });
