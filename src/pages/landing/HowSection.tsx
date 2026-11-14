@@ -78,6 +78,18 @@ function ProgressDots({ activeIndex }: { activeIndex: number }) {
 }
 
 /**
+ * 장면 줄의 스크롤 위치에서 가장 가까운 장면 번호(0부터). 장면 한 칸 이동 거리 = 장면 너비 + 간격이다.
+ * 레이아웃이 없는 환경(jsdom)에서는 거리가 0이라 null을 돌려준다.
+ */
+function indexFromScroll(strip: HTMLElement): number | null {
+  const panels = strip.querySelectorAll<HTMLElement>('[data-panel]');
+  if (panels.length < 2) return null;
+  const step = panels[1].offsetLeft - panels[0].offsetLeft;
+  if (step <= 0) return null;
+  return Math.min(PANEL_COUNT - 1, Math.max(0, Math.round(strip.scrollLeft / step)));
+}
+
+/**
  * 이용 방법 가로 3장면(Figma how 906:6133, 모바일 906:6648). 제목 "시작은 30초면 충분해요." 아래에 장면 3장이 가로로 늘어서고,
  * 정적 화면은 01 장면이 보이고 02 장면이 오른쪽에 살짝 보인다.
  * 장면 줄은 스냅이 걸린 가로 스크롤 칸(region)이다. 키보드로 포커스를 받아 좌우 화살표로 넘길 수 있고, 스크롤하면 진행 표시가 따라간다.
@@ -107,6 +119,9 @@ export function HowSection() {
       onIndexChange: setActiveIndex,
       onFinish: () => {
         isAutoplayingRef.current = false;
+        // 넘김 중에는 진행 표시를 넘김 시작에 맞춰 먼저 움직였다. 끝났거나 중간에 멈췄으면 실제 스크롤 위치로 다시 맞춘다.
+        const index = indexFromScroll(strip);
+        if (index !== null) setActiveIndex(index);
       },
     });
     // 사용자가 직접 넘기기 시작하면 멈춘다.
@@ -122,12 +137,8 @@ export function HowSection() {
     // 저절로 넘기는 동안은 진행 표시를 넘김 시작에 맞춰 먼저 움직이므로 스크롤 위치로 덮어쓰지 않는다.
     if (isAutoplayingRef.current) return;
     const strip = stripRef.current;
-    const panels = strip?.querySelectorAll<HTMLElement>('[data-panel]');
-    if (!strip || !panels || panels.length < 2) return;
-    // 장면 한 칸 이동 거리 = 장면 너비 + 간격. 레이아웃이 없는 환경(jsdom)에서는 0이라 건너뛴다.
-    const step = panels[1].offsetLeft - panels[0].offsetLeft;
-    if (step <= 0) return;
-    setActiveIndex(Math.min(PANEL_COUNT - 1, Math.max(0, Math.round(strip.scrollLeft / step))));
+    const index = strip && indexFromScroll(strip);
+    if (typeof index === 'number') setActiveIndex(index);
   }
 
   return (
