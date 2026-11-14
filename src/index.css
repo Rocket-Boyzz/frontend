@@ -696,7 +696,7 @@
    * 곡선은 Figma easeIn·easeOut·easeInOut(CSS ease-in·ease-out·ease-in-out과 같다)과 사용자 곡선(overshoot) 값을 그대로 옮겼다.
    * 요소의 기본 모습(애니메이션이 없을 때)이 "마지막 상태"라 대부분 시작 모습만 keyframe에 두고 both로 끝 모습(= 기본 모습)에 머문다.
    * 동작 줄이기 설정이면 쓰는 곳에서 motion-safe:로 꺼서 모든 모션이 없다(마지막 상태가 그대로 보인다). 화면에 들어올 때 한 번 재생은 seen-run 유틸리티(아래)가 맡는다.
-   * 반복하는 것은 공감 문장 띠(landing-marquee)와 시작 버튼 두근거림(cta-pulse)뿐이다.
+   * 끝없이 반복하는 것은 공감 문장 띠(landing-marquee)뿐이다. 시작 버튼 두근거림(cta-pulse)은 3번만 뛴다.
    */
   --animate-landing-fade: landing-fade 500ms ease-out both; /* 첫 화면 라벨(906:5957) */
   --animate-landing-cta-in: landing-fade 400ms 1.5s ease-out both; /* 첫 화면 시작 버튼 묶음(906:5969) */
@@ -708,7 +708,8 @@
   --animate-marker-hero: landing-marker 500ms 1.1s ease-in-out both; /* "가짜." 형광펜(906:5967) */
   --animate-marker-reason: landing-marker 500ms 2.3s ease-in-out both; /* "어차피 0원이니까." 형광펜(906:6043) */
   --animate-marker-footer: landing-marker 500ms 600ms ease-in-out both; /* "참지" 형광펜(906:6196) */
-  --animate-cta-pulse: cta-pulse 1.6s ease-in-out 2.4s infinite; /* 시작 버튼 두근거림(906:5970). 1.04배까지 커졌다 돌아오기를 계속 반복 */
+  --animate-cta-pulse: cta-pulse 1.6s ease-in-out 2.4s 3; /* 시작 버튼 두근거림(906:5970). 1.04배까지 커졌다 돌아오기를 1.6초 주기로 3번(4.8초)만 하고 원래 크기에서 멈춘다(WCAG 2.2.2) */
+  --animate-cta-pulse-footer: cta-pulse 1.6s ease-in-out 1s 3; /* 푸터 마지막 시작 버튼. Figma 값이 없어 같은 모션을 쓰고, 화면에 들어올 때 1초 뒤 시작한다 */
   --animate-art-drop:
     art-drop 850ms both, art-spin 450ms ease-out both; /* 쇼핑백에 떨어져 담기는 상품(906:5974·5982·5989). 시작 시각은 상품마다 inline으로 */
   --animate-bag-squish: bag-squish 3250ms both; /* 상품이 담길 때마다 눌리는 쇼핑백(906:5996) */

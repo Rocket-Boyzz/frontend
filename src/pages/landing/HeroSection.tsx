@@ -13,7 +13,7 @@ import { useSeen } from './useSeen';
  * 모바일: 글 아래에 보라 면(390 폭 비율)이 이어진다. 시작 버튼은 하단 고정 버튼이 맡아 여기에는 없다.
  * 제목은 줄마다 상자를 둔다. 형광펜은 "가짜."에만 있다.
  * 모션(ROC-334, 화면에 들어오면 한 번): 라벨·설명·시작 버튼 묶음 등장은 데스크톱만(모바일 프레임에 모션이 없다), 제목 줄은 줄 마스크 아래에서 올라오고,
- * "가짜." 형광펜이 칠해지며, 그림 면에서 상품이 떨어져 쇼핑백에 담긴다. 시작 버튼 두근거림은 반복한다(마우스를 올리거나 포커스가 들어가면 멈춘다).
+ * "가짜." 형광펜이 칠해지며, 그림 면에서 상품이 떨어져 쇼핑백에 담긴다. 시작 버튼 두근거림은 3번(4.8초)만 뛰고 원래 크기에서 멈춘다.
  * 동작 줄이기 설정이면 모두 꺼서 기본 모습(제목·형광펜·상품 그림이 놓인 모습)을 그대로 보여 준다.
  */
 export function HeroSection() {
@@ -65,7 +65,7 @@ export function HeroSection() {
             <span className="max-xl:hidden"> </span>쇼핑의 만족감만 챙겨 가세요.
           </p>
           <div className="seen-run flex-col items-start gap-3.5 max-xl:hidden xl:mt-9.25 xl:flex xl:motion-safe:animate-landing-cta-in">
-            <div className="motion-safe:animate-cta-pulse motion-safe:focus-within:[animation-play-state:paused] motion-safe:hover:[animation-play-state:paused]">
+            <div className="seen-run motion-safe:animate-cta-pulse">
               <Link
                 to={ROUTES.consumerLogin.path}
                 className={buttonClassName({ variant: 'point', size: 'xl' })}

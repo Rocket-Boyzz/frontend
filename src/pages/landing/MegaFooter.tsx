@@ -51,13 +51,14 @@ function FooterLinks() {
  * 모바일은 위에서 아래로 쌓고 ₩0(240px)을 높이 190으로 잘라 보인다. 모션(ROC-334)에서 줄별로 나타나고 ₩0이 올라온다.
  * "참지"만 살구색 형광펜을 칠한다. ₩0 글자는 꾸밈이라 화면 읽기 프로그램에서 숨기고, 한 줄 문구가 같은 뜻을 읽어 준다.
  * 모션(ROC-334, 각각 화면에 들어오면 한 번): 제목이 보이면 데스크톱은 줄이 마스크 아래에서 올라오고(모바일 Figma는 줄 모션이 없다) "참지" 형광펜이 칠해지고,
- * 거대한 ₩0이 보이면 아래에서 솟아오르며 데스크톱은 한 줄 문구가 나타난다. 마지막 시작 버튼은 두근거리며 반복한다.
+ * 거대한 ₩0이 보이면 아래에서 솟아오르며 데스크톱은 한 줄 문구가 나타난다. 마지막 시작 버튼은 3번만 두근거리고 멈춘다.
  * 동작 줄이기 설정이면 모두 꺼서 기본 모습을 그대로 보여 준다.
  */
 export function MegaFooter() {
   const [titleRef, isTitleSeen] = useSeen<HTMLHeadingElement>(0.5);
   const [zeroRef, isZeroSeen] = useSeen<HTMLParagraphElement>(0.3);
   const [taglineRef, isTaglineSeen] = useSeen<HTMLParagraphElement>(0.5);
+  const [ctaRef, isCtaSeen] = useSeen<HTMLDivElement>(0.5);
 
   return (
     <footer className="overflow-hidden bg-ink text-on-ink xl:h-295">
@@ -99,7 +100,11 @@ export function MegaFooter() {
               통장 잔고는 그대로예요.
             </p>
             {/* 두근거림은 Figma 타임라인에 이 버튼의 값이 없어 첫 화면 시작 버튼(906:5970)과 같은 값을 쓴다. */}
-            <div className="motion-safe:animate-cta-pulse motion-safe:focus-within:[animation-play-state:paused] motion-safe:hover:[animation-play-state:paused]">
+            <div
+              ref={ctaRef}
+              data-seen={isCtaSeen}
+              className="seen-run motion-safe:animate-cta-pulse-footer"
+            >
               <Link
                 to={ROUTES.consumerLogin.path}
                 className={buttonClassName({ variant: 'point' })}
