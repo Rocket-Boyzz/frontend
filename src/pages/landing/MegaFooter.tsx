@@ -5,6 +5,7 @@ import { ROUTES } from '../../routes/paths';
 import { FOCUS_RING_ON_INK, LANDING_CONTAINER } from './landingLayout';
 import { MarkedWord } from './MarkedWord';
 import { SectionLabel } from './SectionLabel';
+import { useSeen } from './useSeen';
 
 /*
  * 바닥글 링크. 글자는 Figma 값 그대로 on-ink(흰색)다. 어두운 바탕 글자 링크 hover 규칙(ADR hover-rule-dark-background-link)은
@@ -49,8 +50,15 @@ function FooterLinks() {
  * 데스크톱은 높이 1180에 1440 프레임 좌표대로 놓고(내용 너비 1152 기준 absolute), 거대한 ₩0은 아래가 잘린다.
  * 모바일은 위에서 아래로 쌓고 ₩0(240px)을 높이 190으로 잘라 보인다. 모션(ROC-334)에서 줄별로 나타나고 ₩0이 올라온다.
  * "참지"만 살구색 형광펜을 칠한다. ₩0 글자는 꾸밈이라 화면 읽기 프로그램에서 숨기고, 한 줄 문구가 같은 뜻을 읽어 준다.
+ * 모션(ROC-334, 각각 화면에 들어오면 한 번): 제목이 보이면 데스크톱은 줄이 마스크 아래에서 올라오고(모바일 Figma는 줄 모션이 없다) "참지" 형광펜이 칠해지고,
+ * 거대한 ₩0이 보이면 아래에서 솟아오르며 데스크톱은 한 줄 문구가 나타난다. 마지막 시작 버튼은 두근거리며 반복한다.
+ * 동작 줄이기 설정이면 모두 꺼서 기본 모습을 그대로 보여 준다.
  */
 export function MegaFooter() {
+  const [titleRef, isTitleSeen] = useSeen<HTMLHeadingElement>(0.5);
+  const [zeroRef, isZeroSeen] = useSeen<HTMLParagraphElement>(0.3);
+  const [taglineRef, isTaglineSeen] = useSeen<HTMLParagraphElement>(0.5);
+
   return (
     <footer className="overflow-hidden bg-ink text-on-ink xl:h-295">
       <div className={cx(LANDING_CONTAINER, 'xl:h-full')}>
@@ -59,18 +67,29 @@ export function MegaFooter() {
             <SectionLabel tone="light">실제 결제 0원 · 30초면 시작</SectionLabel>
           </div>
           {/* 360 미만(320 등)에서는 "참지 마세요."가 한 줄에 들어가도록 글자를 64에서 48로 줄이고 형광펜도 함께 줄인다. */}
-          <h2 className="text-black-64 max-[359px]:text-black-48 xl:absolute xl:top-47 xl:left-0 xl:text-black-128">
-            <span data-line="" className="block xl:h-34">
-              오늘은
+          <h2
+            ref={titleRef}
+            data-seen={isTitleSeen}
+            className="text-black-64 [--rise:9.125rem] max-[359px]:text-black-48 xl:absolute xl:top-47 xl:left-0 xl:text-black-128"
+          >
+            <span className="block xl:line-mask">
+              <span
+                data-line=""
+                className="seen-run block xl:h-34 xl:motion-safe:animate-footer-line-1"
+              >
+                오늘은
+              </span>
             </span>
-            <span
-              data-line=""
-              className="flex items-center gap-3.5 whitespace-nowrap xl:h-34 xl:gap-8"
-            >
-              <MarkedWord markerClassName="-inset-x-1.25 top-1 h-16 bg-point max-[359px]:top-0.75 max-[359px]:h-12 xl:-inset-x-3 xl:top-1.5 xl:h-31.25">
-                <span className="text-fg">참지</span>
-              </MarkedWord>
-              <span>마세요.</span>
+            <span className="block xl:line-mask">
+              <span
+                data-line=""
+                className="seen-run flex items-center gap-3.5 whitespace-nowrap xl:h-34 xl:gap-8 xl:motion-safe:animate-footer-line-2"
+              >
+                <MarkedWord markerClassName="-inset-x-1.25 top-1 h-16 origin-left bg-point seen-run motion-safe:animate-marker-footer max-[359px]:top-0.75 max-[359px]:h-12 xl:-inset-x-3 xl:top-1.5 xl:h-31.25">
+                  <span className="text-fg">참지</span>
+                </MarkedWord>
+                <span>마세요.</span>
+              </span>
             </span>
           </h2>
           <div className="flex flex-col items-start gap-5.5 xl:absolute xl:top-95.5 xl:right-0 xl:items-end xl:gap-4">
@@ -79,9 +98,15 @@ export function MegaFooter() {
               <br />
               통장 잔고는 그대로예요.
             </p>
-            <Link to={ROUTES.consumerLogin.path} className={buttonClassName({ variant: 'point' })}>
-              지금 0원으로 지르기
-            </Link>
+            {/* 두근거림은 Figma 타임라인에 이 버튼의 값이 없어 첫 화면 시작 버튼(906:5970)과 같은 값을 쓴다. */}
+            <div className="motion-safe:animate-cta-pulse motion-safe:focus-within:[animation-play-state:paused] motion-safe:hover:[animation-play-state:paused]">
+              <Link
+                to={ROUTES.consumerLogin.path}
+                className={buttonClassName({ variant: 'point' })}
+              >
+                지금 0원으로 지르기
+              </Link>
+            </div>
           </div>
           <hr className="h-px w-full border-0 bg-on-ink xl:absolute xl:top-160 xl:left-0" />
           <div className="flex flex-col gap-2.5 xl:absolute xl:top-170 xl:left-0 xl:flex-row xl:gap-12">
@@ -100,15 +125,23 @@ export function MegaFooter() {
             © 2026 내일의 장
           </p>
           <p
+            ref={zeroRef}
+            data-seen={isZeroSeen}
             aria-hidden="true"
             className={cx(
               'h-47.5 w-full overflow-hidden text-point select-none xl:absolute xl:top-186.5 xl:-left-6 xl:h-auto xl:w-auto xl:overflow-visible',
               GIANT_ZERO_CLASS,
             )}
           >
-            <span className="-mt-4 -ml-2 block whitespace-nowrap xl:mt-0 xl:ml-0">₩0</span>
+            <span className="seen-run -mt-4 -ml-2 block whitespace-nowrap [--rise:12.5rem] motion-safe:animate-giant-zero xl:mt-0 xl:ml-0 xl:[--rise:16.25rem]">
+              ₩0
+            </span>
           </p>
-          <p className="text-h2 text-on-ink/70 max-xl:hidden xl:absolute xl:top-271 xl:right-0">
+          <p
+            ref={taglineRef}
+            data-seen={isTaglineSeen}
+            className="seen-run text-h2 text-on-ink/70 max-xl:hidden xl:absolute xl:top-271 xl:right-0 xl:motion-safe:animate-footer-tagline"
+          >
             결제는 가짜, 만족감은 진짜.
           </p>
         </div>
