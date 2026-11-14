@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import bagLogo from '../../assets/brand/logo-symbol-filled.png';
 import artChips from '../../assets/landing/art-chips.svg';
 import artIcecream from '../../assets/landing/art-icecream.svg';
@@ -23,7 +24,16 @@ interface ArtItem {
   centerY: number;
   height: number;
   rotateClass: string;
+  /** 떨어지기 시작하는 시각(ms). */
+  delayMs: number;
+  /** 가방 입구 위치 기준으로 가라앉는 거리(px, 640 폭 기준). */
+  sinkPx: number;
+  /** 떨어지기 시작할 때 돌아 있는 각도(deg). 0도로 돌아오며 떨어진다. */
+  tiltDeg: number;
 }
+
+/** 떨어지기 시작하는 높이: 그림 위쪽 밖(640 폭 기준 -700px). */
+const FALL_FROM_PX = -700;
 
 const ART_ITEMS: readonly ArtItem[] = [
   {
@@ -34,6 +44,9 @@ const ART_ITEMS: readonly ArtItem[] = [
     centerX: 236.09,
     centerY: 442.32,
     rotateClass: 'rotate-12',
+    delayMs: 500,
+    sinkPx: 190,
+    tiltDeg: 40,
   },
   {
     name: 'icecream',
@@ -43,6 +56,9 @@ const ART_ITEMS: readonly ArtItem[] = [
     centerX: 397.45,
     centerY: 276.74,
     rotateClass: '-rotate-10',
+    delayMs: 1300,
+    sinkPx: 330,
+    tiltDeg: -40,
   },
   {
     name: 'milk',
@@ -52,6 +68,9 @@ const ART_ITEMS: readonly ArtItem[] = [
     centerX: 275.89,
     centerY: 176.24,
     rotateClass: 'rotate-6',
+    delayMs: 2100,
+    sinkPx: 450,
+    tiltDeg: 40,
   },
 ];
 
@@ -60,6 +79,11 @@ const BAG = { left: 155, top: 330, width: 330, height: 409 } as const;
 
 function percent(value: number, total: number): string {
   return `${(value / total) * 100}%`;
+}
+
+/** 640 폭 그림 기준 px을 그림 폭의 cqw로(100cqw = 640px). */
+function cqw(px: number): string {
+  return `${(px / CANVAS_WIDTH) * 100}cqw`;
 }
 
 interface ShoppingBagArtProps {
@@ -74,18 +98,27 @@ export function ShoppingBagArt({ className }: ShoppingBagArtProps) {
   return (
     <div
       aria-hidden="true"
-      className={cx('relative aspect-640/760 overflow-hidden bg-primary', className)}
+      className={cx(
+        'relative aspect-640/760 overflow-hidden bg-primary [container-type:inline-size]',
+        className,
+      )}
     >
       {ART_ITEMS.map((item) => (
         <span
           key={item.name}
           data-art={item.name}
-          className="absolute"
-          style={{
-            left: percent(item.centerX - item.width / 2, CANVAS_WIDTH),
-            top: percent(item.centerY - item.height / 2, CANVAS_HEIGHT),
-            width: percent(item.width, CANVAS_WIDTH),
-          }}
+          className="seen-run absolute motion-safe:animate-art-drop"
+          style={
+            {
+              left: percent(item.centerX - item.width / 2, CANVAS_WIDTH),
+              top: percent(item.centerY - item.height / 2, CANVAS_HEIGHT),
+              width: percent(item.width, CANVAS_WIDTH),
+              '--fall-from': cqw(FALL_FROM_PX),
+              '--fall-sink': cqw(item.sinkPx),
+              '--fall-tilt': `${item.tiltDeg}deg`,
+              animationDelay: `${item.delayMs}ms`,
+            } as CSSProperties
+          }
         >
           <img
             src={item.src}
@@ -102,7 +135,7 @@ export function ShoppingBagArt({ className }: ShoppingBagArtProps) {
         width={BAG.width}
         height={BAG.height}
         data-art="bag"
-        className="absolute max-w-none"
+        className="seen-run absolute max-w-none motion-safe:animate-bag-squish"
         style={{
           left: percent(BAG.left, CANVAS_WIDTH),
           top: percent(BAG.top, CANVAS_HEIGHT),
