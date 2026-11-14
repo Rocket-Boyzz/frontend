@@ -43,6 +43,10 @@ function makeOrder(index: number) {
 function serveOrders(handler: (cursor: string | null) => MockApiReply) {
   server?.restore();
   server = mockApi((call) => {
+    // 지킨 돈 합계(ROC-339)는 MyPageSavedMoney.test.tsx가 확인한다. 여기서는 항상 성공으로 답해 주문 내역 오류와 섞이지 않게 한다.
+    if (call.url === '/virtual-orders/summary') {
+      return { status: 200, data: { totalAmount: 0, orderCount: 0 } };
+    }
     if (call.url.startsWith('/virtual-orders')) {
       return handler(new URL(call.url, 'http://x').searchParams.get('cursor'));
     }
@@ -51,7 +55,11 @@ function serveOrders(handler: (cursor: string | null) => MockApiReply) {
 }
 
 function orderRequests() {
-  return server?.calls.filter((call) => call.url.startsWith('/virtual-orders')) ?? [];
+  return (
+    server?.calls.filter(
+      (call) => call.url.startsWith('/virtual-orders') && call.url !== '/virtual-orders/summary',
+    ) ?? []
+  );
 }
 
 beforeEach(() => {

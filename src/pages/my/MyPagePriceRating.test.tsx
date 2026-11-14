@@ -89,6 +89,10 @@ function serve() {
         },
       };
     }
+    // 지킨 돈 합계(ROC-339)는 이 테스트의 관심사가 아니라 항상 성공으로 답한다(목록 장애가 합계 오류 안내로 섞이지 않게).
+    if (call.url === '/virtual-orders/summary') {
+      return { status: 200, data: { totalAmount: 0, orderCount: 0 } };
+    }
     if (call.url.startsWith('/virtual-orders')) {
       if (isListServed && isListDown) {
         return { status: 500, data: errorBody('INTERNAL_ERROR', '서버 내부 오류') };
@@ -116,7 +120,10 @@ function ratingRequests() {
 function orderListRequests() {
   return (
     server?.calls.filter(
-      (call) => call.method === 'GET' && call.url.startsWith('/virtual-orders'),
+      (call) =>
+        call.method === 'GET' &&
+        call.url.startsWith('/virtual-orders') &&
+        call.url !== '/virtual-orders/summary',
     ) ?? []
   );
 }

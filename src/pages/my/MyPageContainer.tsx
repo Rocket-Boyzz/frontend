@@ -4,6 +4,7 @@ import { getSession } from '../../auth/session';
 import { useAuth } from '../../auth/useAuth';
 import { MyPage, type MyPageProfile } from './MyPage';
 import { useSubmitPriceRating } from './useSubmitPriceRating';
+import { useVirtualOrderSummary } from './useVirtualOrderSummary';
 import { useVirtualOrders } from './useVirtualOrders';
 
 function handleLogout() {
@@ -33,11 +34,13 @@ function useConsumerProfile(): MyPageProfile {
 
 /**
  * SCR-011 마이페이지·주문 내역. 프로필 카드는 ROC-39, 주문 목록은 GET /virtual-orders로 불러온다(ROC-40, cursor 20건씩).
+ * 지킨 돈 합계는 주문 목록과 따로 조회한다(ROC-339). 합계가 실패해도 주문 목록은 그대로 보인다.
  * 주문 상세 화면은 없다(화면 흐름도·Figma). 카드 안 품목 줄이 주문 당시 상품명·가격·수량이다.
  */
 export function MyPageContainer() {
   const profile = useConsumerProfile();
   const orders = useVirtualOrders();
+  const savedMoney = useVirtualOrderSummary();
   const submitPriceRating = useSubmitPriceRating();
   return (
     <MyPage
@@ -52,6 +55,12 @@ export function MyPageContainer() {
       onLoadMore={orders.loadMore}
       onLogout={handleLogout}
       onSubmitPriceRating={submitPriceRating}
+      savedMoney={{
+        summary: savedMoney.summary,
+        isLoading: savedMoney.isLoading,
+        error: savedMoney.error,
+        onRetry: savedMoney.retry,
+      }}
     />
   );
 }
