@@ -367,3 +367,36 @@ describe('ProductDetailPage(SCR-007)', () => {
     expect(handleRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ProductDetailPage 모바일 상단 바 스크롤 고정 (ROC-340, Figma 102:1150)', () => {
+  // TC 시나리오 없음: ROC-340 — 모바일 상품 상세에서 스크롤해도 뒤로가기·장바구니 상단 바가 위에 고정된다
+  // jsdom은 스크롤·배치를 계산하지 않아 sticky 클래스와 부모 구조로 확인한다. 실제 고정 동작은 브라우저(390·1440)에서 확인한다.
+  function ownMobileBar(container: HTMLElement): HTMLElement {
+    const bar = container.querySelector<HTMLElement>('[data-own-mobile-chrome]');
+    if (!bar) throw new Error('모바일 상단 바를 찾지 못했다');
+    return bar;
+  }
+
+  it('ROC-340: 상단 바는 소비자 헤더 고정 줄과 같이 위에 붙고 본문 패널보다 위에 놓이며, 모바일에서만 보인다', () => {
+    const { container } = renderDetail();
+    const bar = ownMobileBar(container);
+
+    expect(bar).toHaveClass('sticky', 'top-0', 'z-30', 'bg-surface', 'xl:hidden');
+    expect(within(bar).getByRole('link', { name: '이전 목록으로' })).toBeInTheDocument();
+  });
+
+  it('ROC-340: Figma(102:1150)에 없는 테두리를 넣지 않는다', () => {
+    const { container } = renderDetail();
+
+    expect(ownMobileBar(container)).not.toHaveClass('border-b');
+  });
+
+  it('ROC-340: 상단 바는 본문과 같은 부모 안에 있어 레이아웃 전체 높이에서 붙는다(감싸는 요소 없음)', () => {
+    const { container } = renderDetail();
+    const bar = ownMobileBar(container);
+    const heading = screen.getByRole('heading', { level: 1, name: PRODUCT.name });
+
+    expect(bar.contains(heading)).toBe(false);
+    expect(bar.parentElement?.contains(heading)).toBe(true);
+  });
+});

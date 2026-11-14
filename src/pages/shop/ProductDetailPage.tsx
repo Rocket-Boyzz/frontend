@@ -8,7 +8,10 @@ import type {
   CompletedOrder,
 } from '../../components/checkout/checkoutTypes';
 import { OrderCompleteModal } from '../../components/checkout/OrderCompleteModal';
-import { CONSUMER_CONTAINER_CLASS } from '../../components/consumer/consumerMenu';
+import {
+  CONSUMER_CONTAINER_CLASS,
+  STICKY_BAR_BASE_CLASS,
+} from '../../components/consumer/consumerMenu';
 import { formatPrice } from '../../components/shop/formatPrice';
 import { type LoadError, LoadErrorNotice } from '../../components/shop/LoadErrorNotice';
 import { ProductImage } from '../../components/shop/ProductImage';
@@ -268,10 +271,14 @@ function ProductBody({
 
   return (
     <>
-      {/* 모바일 상단 바(102:1150). 이 요소가 있으면 레이아웃이 모바일 헤더·하단 탭을 숨긴다. */}
+      {/*
+        모바일 상단 바(102:1150). 이 요소가 있으면 레이아웃이 모바일 헤더·하단 탭을 숨긴다.
+        스크롤해도 위에 고정한다(ROC-340). 소비자 헤더 고정 줄과 같은 쌓임 순서·배경을 쓰고, Figma에 없는 아래 테두리는 두지 않는다.
+        높이 48(위아래 12 + 아이콘 24)은 index.css의 모바일 scroll-padding-top과 같이 바꾼다.
+      */}
       <div
         data-own-mobile-chrome=""
-        className="flex items-center gap-2 bg-surface py-3 pr-4 pl-3 xl:hidden"
+        className={cx(STICKY_BAR_BASE_CLASS, 'flex items-center gap-2 py-3 pr-4 pl-3 xl:hidden')}
       >
         <Link to={listPath} aria-label="이전 목록으로" className={cx(ICON_BUTTON_CLASS, 'text-fg')}>
           <Icon name="back" />
