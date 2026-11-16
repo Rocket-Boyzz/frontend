@@ -53,7 +53,10 @@ function ComparisonTable() {
             key={column.name}
             className={cx(
               'flex min-w-0 flex-1 flex-col',
-              isHighlight && 'border-2 border-primary bg-tint',
+              // 표 바깥 상자(rounded-card, 테두리 1px)의 안쪽 곡선에 맞춰 오른쪽 위·아래를 둥글린다.
+              // 사각으로 두면 바깥 상자에 잘려 오른쪽 아래 모서리의 강조 테두리가 끊긴다.
+              isHighlight &&
+                'overflow-hidden rounded-r-[calc(var(--radius-card)-1px)] border-2 border-primary bg-tint',
               rise.className,
             )}
             style={rise.style}

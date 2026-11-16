@@ -56,6 +56,41 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     ).toBeInTheDocument();
   });
 
+  it('ROC-343: 한 줄 소개 입력칸 바로 아래에 분석 가능한 5개 분류 범위를 안내한다', () => {
+    renderPage();
+    const notice = screen.getByRole('group', {
+      name: '지금은 아래 5개 분류의 식품만 분석할 수 있어요',
+    });
+    expect(
+      within(notice)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['냉동/간편조리식품', '스낵/과자', '라면/면류', '밀키트', '아이스크림/빙수']);
+    expect(notice).toHaveTextContent(
+      '음료·과일·생활용품처럼 이 밖의 상품은 아직 분석할 수 없어요.',
+    );
+
+    // 입력칸 → 범위 안내 → 원가·가격·용량 안내 순서(Figma 992:9169)
+    const field = screen.getByLabelText(/상품 한 줄 소개/);
+    const note = screen.getByText(
+      '원가·판매 가격·용량은 이 단계에서 받지 않아요. 다음 단계에서 직접 정해요.',
+    );
+    expect(field.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notice.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('ROC-343: 분석 중·소개 누락 상태에도 같은 범위 안내가 보인다', () => {
+    const { unmount } = renderPage({
+      oneLiner: '매콤 닭가슴살 컵밥',
+      analysis: { status: 'running', agents: WAITING },
+    });
+    expect(screen.getByRole('group', { name: /5개 분류의 식품만/ })).toBeInTheDocument();
+    unmount();
+
+    renderPage({ initialHasSubmitAttempt: true });
+    expect(screen.getByRole('group', { name: /5개 분류의 식품만/ })).toBeInTheDocument();
+  });
+
   it('한 줄 소개가 비면 분석을 시작하지 않고 보완 안내를 보인다(FR-005·AC-01)', () => {
     const onStart = vi.fn();
     renderPage({ onStart, oneLiner: '   ' });
@@ -207,7 +242,7 @@ describe('ROC-41 SCR-017 아이디어 사전 분석 입력', () => {
     });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      '분류할 수 없어요. 식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.',
+      '분류할 수 없어요. 위 5개 분류에 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고쳐 다시 시도해 주세요.',
     );
     expect(agentRow('카테고리 분류')).toHaveTextContent('오류');
     expect(agentRow('키워드 트렌드')).toHaveTextContent('건너뜀');
