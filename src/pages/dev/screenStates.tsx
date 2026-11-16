@@ -1473,8 +1473,8 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-idea',
     screenId: 'SCR-017',
-    title: '아이디어 사전 분석 입력 · 기본(모바일은 171:3481)',
-    figmaNodes: ['171:2839', '171:3481'],
+    title: '아이디어 사전 분석 입력 · 기본 · 카테고리 범위 안내(모바일은 997:9293)',
+    figmaNodes: ['992:9169', '997:9293'],
     render: () => bizIdeaInputScreen({ initialOneLiner: IDEA_ONE_LINER }),
   },
   {
@@ -1513,8 +1513,8 @@ export const SCREEN_STATES: readonly ScreenState[] = [
   {
     id: 'biz-idea-unmapped',
     screenId: 'SCR-017',
-    title: '아이디어 사전 분석 입력 · 분류 불가(CATEGORY_UNMAPPED)',
-    figmaNodes: ['171:3239'],
+    title: '아이디어 사전 분석 입력 · 분류 불가(CATEGORY_UNMAPPED) · 카테고리 범위 안내',
+    figmaNodes: ['992:9249'],
     render: () => bizIdeaFailedScreen({ code: 'CATEGORY_UNMAPPED', message: '' }),
   },
   {

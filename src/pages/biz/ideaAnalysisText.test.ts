@@ -54,7 +54,7 @@ describe('ROC-41 SCR-017 분석 실패', () => {
   it('분류 불가는 Figma 문구와 분류 오류·나머지 건너뜀으로 보인다', () => {
     const error = { code: 'CATEGORY_UNMAPPED', message: '서버 문구' };
     expect(ideaErrorMessage(error)).toBe(
-      '분류할 수 없어요. 식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.',
+      '분류할 수 없어요. 위 5개 분류에 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고쳐 다시 시도해 주세요.',
     );
     expect(agentStatusesForError(error.code)).toEqual({
       category: 'error',
