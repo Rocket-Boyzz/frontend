@@ -2,6 +2,7 @@ import { type FormEvent, useId, useState } from 'react';
 import { Button, Notice, TextField } from '../../components/ui';
 import { cx } from '../../components/ui/classNames';
 import { AgentProgressStatus, AgentRow } from './AgentRow';
+import { CategoryScopeNotice } from './CategoryScopeNotice';
 import { CreateFlowHeader } from './CreateFlowHeader';
 import { type CreateRoute, IDEA_ROUTE_STEPS } from './createFlow';
 import { draftSavedText, ideaErrorMessage, ONE_LINER_REQUIRED_MESSAGE } from './ideaAnalysisText';
@@ -65,6 +66,7 @@ export interface IdeaInputPageProps {
 /**
  * SCR-017 아이디어 사전 분석 입력(1차 · 아이디어 입력). Figma 171:2839 기본 · 171:2972 소개 누락 · 171:3105 분석 중 ·
  * 171:3239 분류 불가 · 193:3826 임시 저장됨 · 171:3481 모바일 390.
+ * 한 줄 소개 아래 범위 안내는 Figma 992:9169(기본)·992:9249(분류 불가)·997:9293(모바일)이고 분석 중·소개 누락에도 같은 자리에 둔다.
  * 한 줄 소개만 받고 원가·가격·용량은 받지 않는다(FR-005). 결과는 SCR-018에서 본다.
  */
 export function IdeaInputPage({
@@ -141,6 +143,7 @@ export function IdeaInputPage({
               </>
             }
           />
+          <CategoryScopeNotice />
           <p className="text-caption text-cap max-xl:hidden">
             원가·판매 가격·용량은 이 단계에서 받지 않아요. 다음 단계에서 직접 정해요.
           </p>

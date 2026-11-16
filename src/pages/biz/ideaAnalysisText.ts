@@ -101,9 +101,9 @@ export const JOB_NOT_FOUND_MESSAGE =
 export const FORBIDDEN_COMPANY_MESSAGE =
   '이 분석은 현재 계정으로 볼 수 없어요. 다시 시도하거나, 분석 없이 상품 페이지를 바로 만들 수 있어요.';
 
-/** 분류 불가 문구(Figma 171:3343). */
+/** 분류 불가 문구(Figma 992:9270). 위 범위 안내 박스의 분류 개수(5개)와 맞춘다(ROC-343). */
 export const CATEGORY_UNMAPPED_MESSAGE =
-  '분류할 수 없어요. 식품 안에서 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고치거나 다시 시도해 주세요.';
+  '분류할 수 없어요. 위 5개 분류에 맞는 소분류를 찾지 못했어요. 한 줄 소개를 고쳐 다시 시도해 주세요.';
 /** 네이버 조회 결과를 받기로 한 시간 안에 받지 못해 작업이 끝났을 때(WAIT_EXPIRED). Figma에 없는 상태라 기존 말투로 정했다. */
 export const WAIT_EXPIRED_MESSAGE =
   '네이버 조회 결과를 제때 받지 못해 분석을 끝내지 못했어요. 다시 시도하거나, 분석 없이 상품 페이지를 바로 만들 수 있어요.';
